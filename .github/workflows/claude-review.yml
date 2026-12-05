@@ -1,7 +1,7 @@
 name: Claude review
 
 # Reviews a pull request against the rules in CLAUDE.md, when asked, and comments on it. Review only: it never pushes commits.
-# The model is picked from what the PR changes (scripts/review-model.mjs, owner rule pr-review-bot.md): Opus for risky paths or a big diff, Sonnet otherwise. Settings: "review" in .github/pr-kit.json; labels review:deep / review:standard override (adding one re-runs the review).
+# The model is picked from what the PR changes (scripts/review-model.mjs, owner rule pr-review-bot.md): Opus for risky paths or a big diff, Sonnet otherwise. Settings: "review" in .github/pr-kit.json; the label you add decides: review:deep or review:standard (deep wins if the PR carries both).
 # Manual only (owner, 2026-12-05): add the label review:standard or review:deep to a PR (draft or not); to review again, remove the label and add it back. It never starts on open, ready or push. The forked-chat /code-review is the review each PR gets; this is an extra when asked for. It bills the owner's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), not API credits, so reviews count against the plan's usage limits. scripts/claudeReviewTriggers.test.ts holds the trigger and the job condition.
 # The rules come from CLAUDE.md at review time, so they are not copied into the prompt below and cannot drift from it.
 # Needs the CLAUDE_CODE_OAUTH_TOKEN repository secret (`claude setup-token`, valid one year). Skipped for forks and bots (no secret there, and Dependabot/screenshots PRs are routine).
@@ -17,8 +17,9 @@ permissions:
   id-token: write
 
 concurrency:
-  # Per label: another label (the chore label added when a PR is created) starts a run that only skips, and must not cancel a review in progress.
-  group: claude-review-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  # One group for every review: label, so adding both never pays for two reviews. Another label (the chore label added when a PR is created) starts a run
+  # that only skips; it gets its own group and cannot cancel a review in progress.
+  group: claude-review-${{ github.event.pull_request.number }}-${{ startsWith(github.event.label.name, 'review:') && 'review' || github.event.label.name }}
   cancel-in-progress: true
 
 jobs:

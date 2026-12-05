@@ -17,7 +17,9 @@ describe('claude-review workflow', () => {
     );
   });
 
-  it('does not let another label cancel a review in progress', () => {
-    expect(yml).toContain('group: claude-review-${{ github.event.pull_request.number }}-${{ github.event.label.name }}');
+  it('shares one group across review: labels, apart from other labels', () => {
+    expect(yml).toContain(
+      "group: claude-review-${{ github.event.pull_request.number }}-${{ startsWith(github.event.label.name, 'review:') && 'review' || github.event.label.name }}",
+    );
   });
 });
