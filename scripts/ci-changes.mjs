@@ -12,7 +12,8 @@ const given = args.find(a => a.startsWith('--files='));
 
 const dep = /^(package(-lock)?\.json|tsconfig.*\.json|\.oxlintrc.*|vite\.config\.js)$/;
 const chromiumAction = f => f.startsWith('.github/actions/install-chromium/'); // the browser install every e2e job runs through (.github/workflows/test.yml, screenshots.yml)
-const docs = f => f !== '.github/pull_request_template.md' && f !== 'README.md' && f !== 'SETUP.md' && !chromiumAction(f) && (/\.md$/.test(f) || f.startsWith('docs/') || f === 'LICENSE' || (f.startsWith('.github/') && !f.startsWith('.github/workflows/test.yml') && f !== '.github/pull_request_template.md'));
+const reviewWorkflow = f => f === '.github/workflows/claude-review.yml'; // a unit test holds its trigger and condition
+const docs = f => !reviewWorkflow(f) && f !== '.github/pull_request_template.md' && f !== 'README.md' && f !== 'SETUP.md' && !chromiumAction(f) && (/\.md$/.test(f) || f.startsWith('docs/') || f === 'LICENSE' || (f.startsWith('.github/') && !f.startsWith('.github/workflows/test.yml') && f !== '.github/pull_request_template.md'));
 // e2e-accounts/ belongs to e2e_sync: `npm run e2e:sync` (scripts/e2e-sync.mjs) runs both the sync and the accounts config; the sharded e2e job only runs e2e/.
 // Each job, and the files that make it worth running. A dependency or tsconfig change counts for all of them.
 const needs = {
@@ -24,7 +25,7 @@ const needs = {
 };
 // README.md and SETUP.md are checked for their generated table of contents by `npm run lint` (the unit job), so they count as light, not docs.
 // Helper scripts, tools and spikes are linted and type-checked by the unit job and need nothing heavier (unless listed above).
-const light = f => /^(scripts|tools|spike)\//.test(f) || f === '.github/pull_request_template.md' || f === 'README.md' || f === 'SETUP.md'; // the template is filled by scripts/pr-body.mjs, whose test reads it
+const light = f => reviewWorkflow(f) || /^(scripts|tools|spike)\//.test(f) || f === '.github/pull_request_template.md' || f === 'README.md' || f === 'SETUP.md'; // the template is filled by scripts/pr-body.mjs, whose test reads it
 
 const all = Object.fromEntries(JOBS.map(j => [j, true]));
 const result = Object.fromEntries(JOBS.map(j => [j, false]));
