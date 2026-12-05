@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-09', feature: 'Meal planner', title: 'A recipe\'s missing ingredients go to Shopping once; Nutrition has no button for it', persona: 'meal-planner', brief: 'diet-meal-planner',
   steps: [
     'Open Daily, Nutrition and look under the day for a button named Add missing ingredients to Shopping.',
-    'Open Recipes, open a planned recipe and press Add missing to Shopping.',
+    'Open Daily, Foods, pick the Recipes section, open a planned recipe and press Add missing to Shopping.',
     'Open Groceries and look at Shopping, then press the recipe\'s button again.',
   ],
   expected: [
