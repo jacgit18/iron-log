@@ -1,14 +1,14 @@
 name: Claude review
 
-# Reviews each pull request against the rules in CLAUDE.md and comments on it. Review only: it never pushes commits.
+# Reviews a pull request against the rules in CLAUDE.md, when asked, and comments on it. Review only: it never pushes commits.
 # The model is picked from what the PR changes (scripts/review-model.mjs, owner rule pr-review-bot.md): Opus for risky paths or a big diff, Sonnet otherwise. Settings: "review" in .github/pr-kit.json; labels review:deep / review:standard override (adding one re-runs the review).
-# Runs once when a PR is opened or marked ready. It bills the owner's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), not API credits, so reviews count against the plan's usage limits. It is not set to re-run on every push; to re-review after a push, close and reopen the PR or add 'synchronize' to the types below.
+# Manual only (owner, 2026-12-05): add the label review:standard or review:deep to a PR (draft or not); to review again, remove the label and add it back. It never starts on open, ready or push. The forked-chat /code-review is the review each PR gets; this is an extra when asked for. It bills the owner's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), not API credits, so reviews count against the plan's usage limits. scripts/claudeReviewTriggers.test.ts holds the trigger and the job condition.
 # The rules come from CLAUDE.md at review time, so they are not copied into the prompt below and cannot drift from it.
 # Needs the CLAUDE_CODE_OAUTH_TOKEN repository secret (`claude setup-token`, valid one year). Skipped for forks and bots (no secret there, and Dependabot/screenshots PRs are routine).
 # Tests, lint and typecheck stay in test.yml; this checks what they cannot: the project conventions.
 on:
   pull_request:
-    types: [opened, ready_for_review, labeled]
+    types: [labeled]
 
 permissions:
   contents: read
@@ -17,13 +17,13 @@ permissions:
   id-token: write
 
 concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
-  # A label event (the chore label added when the PR is created) starts a run that only skips; it must not cancel the review that 'opened' started.
-  cancel-in-progress: ${{ github.event.action != 'labeled' }}
+  # Per label: another label (the chore label added when a PR is created) starts a run that only skips, and must not cancel a review in progress.
+  group: claude-review-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
 
 jobs:
   review:
-    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && !endsWith(github.event.pull_request.user.login, '[bot]') && (github.event.action != 'labeled' || startsWith(github.event.label.name, 'review:')) }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && !endsWith(github.event.pull_request.user.login, '[bot]') && startsWith(github.event.label.name, 'review:') }}
     # Optional (owner, 2026-10-20): never a required check (it is not in the "Protect main" ruleset). A job-level continue-on-error only keeps the
     # workflow run green; the job's own check on the PR would still show red. So it is the review step below that carries continue-on-error.
     runs-on: ubuntu-26.04
@@ -56,8 +56,8 @@ jobs:
           classify_inline_comments: 'false' # the classifier may need an API key; post inline comments directly
           prompt: |
             Review pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
-            Event: ${{ github.event.action }}. Base branch: origin/${{ github.base_ref }}. Head before this push: ${{ github.event.before }}. Head now: ${{ github.event.after }}.
-            If the event is synchronize, this is a re-review of a new push: review only git diff <head before>...<head now> (if that commit is unreachable after a force-push, use the whole PR diff instead). Do not repeat earlier findings: read the existing review comments (gh pr view --comments), say which are fixed, and report only what is still open or newly introduced. For any other event, review the whole diff (git diff origin/<base branch>...HEAD).
+            Base branch: origin/${{ github.base_ref }}. Review the whole diff (git diff origin/<base branch>...HEAD).
+            If the pull request already has review comments (gh pr view --comments), do not repeat them: say which are fixed, and report only what is still open or newly introduced.
             Read CLAUDE.md first and check the diff against every rule in it that applies to the changed files (language, conventions, board reorder and log write paths, audience and feature flags, commit scope, Lighthouse, styles, imports, tests). The PR description must tick exactly one Audience box.
             Also look for obvious bugs, missing tests for new logic, and security problems (auth on routes, untrusted input).
             The project docs (CHANGELOG, DECISIONS, feature-map) live outside this repo, so do not flag them as missing.
