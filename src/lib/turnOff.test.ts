@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN, slotsFor } from './data.js';
+import { BUILTIN } from './data.js';
 import { currentLayout, isFinished, normWeek, setCardDone, tally, weekSlots, weekSlotsAll, colOf } from './logic.js';
-import { isOff, onBoard, onCount, toggleOff } from './turnOff.js';
+import { isOff, onBoard, toggleOff } from './turnOff.js';
 import { normProgram } from '../shared/validate.js';
 import { splitSuperset } from './programMove.js';
+import { progBody, sameProg } from './entryMerge.js';
+import { compareProgram } from './programCompare.js';
+import { weekSummary } from './trends.js';
+import { DEFAULT_CFG } from './logic.js';
 import type { Program, ProgramSlot } from '../types.ts';
 
 const prog = (): Program => structuredClone(BUILTIN.A);
@@ -15,9 +19,9 @@ describe('turn off an exercise card', () => {
     toggleOff(s); expect(s.off).toBe(true); expect(isOff(s)).toBe(true);
     toggleOff(s); expect('off' in s).toBe(false); expect(isOff(s)).toBe(false);
   });
-  it('onBoard and onCount leave off cards out; a card with no key is on', () => {
+  it('onBoard leaves off cards out; a card with no key is on', () => {
     const xs = [{ id: 'a' }, { id: 'b', off: true as const }, { id: 'c' }];
-    expect(onBoard(xs).map(s => s.id)).toEqual(['a', 'c']); expect(onCount(xs)).toBe(2);
+    expect(onBoard(xs).map(s => s.id)).toEqual(['a', 'c']);
   });
   it('weekSlots (the Board) drops the off card; weekSlotsAll (history) keeps it', () => {
     const w = normWeek({}); const p = prog(); const all = weekSlotsAll(p, w).length;
@@ -36,14 +40,28 @@ describe('turn off an exercise card', () => {
     expect(tally(day1(p), w).total).toBe(before);
   });
   it('an off card never blocks isFinished', () => {
-    const w = normWeek({}); const p = prog(); const day = p.days[0]!.slots.filter(s => s.sec !== 'Home' && s.sec !== 'Optional');
-    withOff(p, 1, p.days[0]!.slots.indexOf(day[day.length - 1]!));
-    const slots = weekSlots(p, w).filter(s => s.day === 1);
-    const first = slotsFor(p).find(s => s.day === 1)!;
-    slots.forEach(s => setCardDone(w, s, true));
-    expect(isFinished(slots, w)).toBe(true);
-    expect(isFinished(weekSlotsAll(p, w).filter(s => s.day === 1), w)).toBe(false); // history still sees the card, undone
-    expect(first).toBeTruthy();
+    const w = normWeek({}); const p = prog();
+    const day1 = p.days[0]!.slots; const last = day1.filter(s => s.sec !== 'Home' && s.sec !== 'Optional').pop()!;
+    withOff(p, 1, day1.indexOf(last));
+    const board = weekSlots(p, w).filter(s => s.day === 1); const all = weekSlotsAll(p, w).filter(s => s.day === 1);
+    expect(all.length).toBe(board.length + 1);
+    board.forEach(s => setCardDone(w, s, true)); // every visible card ticked, the off card never is
+    expect(isFinished(board, w)).toBe(true);
+    expect(isFinished(all, w)).toBe(false); // with the off card counted, the day would not finish
+  });
+  it('a day with one off card and the rest ticked counts as complete in the weekly summary', () => {
+    const w = normWeek({}); const p = prog(); withOff(p, 1, 0);
+    weekSlots(p, w).filter(s => s.day === 1).forEach(s => setCardDone(w, s, true));
+    const r = weekSummary({ ...DEFAULT_CFG, prog: 'A' } as never, { A: p }, '2026-12-13', w);
+    expect(r.days[0]).toBe(2);
+  });
+  it('the flag survives Saved programs (the saved body) and a saved program differs from one without it', () => {
+    const p = withOff(prog(), 3, 0);
+    expect(progBody(p).days[2]!.slots[0]!.off).toBe(true);
+    expect(sameProg(p, prog())).toBe(false);
+  });
+  it('Compare is per exercise: a card being off changes none of its rows', () => {
+    expect(compareProgram(withOff(prog(), 1, 0), prog()).flat().every(r => r.status === 'same')).toBe(true);
   });
   it('normProgram keeps off and old programs without it load unchanged', () => {
     const p = withOff(prog(), 2, 1);

@@ -132,6 +132,11 @@
 .edrow.off {
   background: var(--sunk);
 }
+.edrow.off .offpill {
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
 @media (prefers-reduced-motion: reduce) {
   .edsw-track,.edsw-track i {
     transition: none;

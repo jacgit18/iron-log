@@ -6,5 +6,3 @@ export const isOff = (s: { off?: true }): boolean => s.off === true;
 export const onBoard = <T extends { off?: true }>(slots: T[]): T[] => slots.filter(s => !isOff(s));
 // Flips the switch on a card: the key is deleted when the card is turned on, as `bw` and `from` are.
 export function toggleOff(s: ProgramSlot): void { if (s.off) delete s.off; else s.off = true; }
-// Cards still on, for a day of the program editor (the day's "x exercises" counts).
-export const onCount = (slots: { off?: true }[]): number => onBoard(slots).length;
