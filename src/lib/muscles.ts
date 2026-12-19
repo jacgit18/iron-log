@@ -1,6 +1,6 @@
 /* ---------- Muscle map ---------- */
 import { slotsFor, exInfo } from './data.js';
-import { normWeek, phaseOf, defaultPhase, rxOf, colOf, weekSlots } from './logic.js';
+import { normWeek, phaseOf, defaultPhase, rxOf, colOf, weekSlotsAll } from './logic.js';
 import type { Cfg, FlatSlot as Slot, MuscleKey, MuscleTags, Program, Week } from '../types.ts';
 
 export const MUSCLES: Record<MuscleKey, { n: string }> = {
@@ -119,7 +119,7 @@ export const fmtSets = (n: number) => (Math.round(n * 2) / 2).toString();
 export function muscleVolume(cfg: Cfg, week: Week, prog: Program, live: boolean, withSecondary?: boolean) {
   const vol = emptyVolume();
   const untagged = new Set<string>();
-  (live ? weekSlots(prog, week) : slotsFor(prog)).forEach(sl => sl.items.forEach((it, idx) => {
+  (live ? weekSlotsAll(prog, week) : slotsFor(prog)).forEach(sl => sl.items.forEach((it, idx) => {
     const tg = tagsOf(cfg, it.ex); if (!tg) { untagged.add(it.ex); return; } if (tg.mob) return;
     const ph = live ? phaseOf(cfg, week, sl, idx) : defaultPhase(cfg, sl, idx);
     const m = rxOf(cfg, it, ph).match(/(\d+)\s*×/); const sets = (m ? Number(m[1]) : 3) * (sl.type === 'either' ? 0.5 : 1);

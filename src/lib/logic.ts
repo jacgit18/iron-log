@@ -1,5 +1,6 @@
 import { applySplits } from './boardSplit.js';
 import { SKIPPED_NOTE, isSkipMark } from './skipMark.js';
+import { onBoard } from './turnOff.js';
 import { PHASES, PH_KEYS, exInfo, DAY_COUNT, slotsFor } from './data.js';
 import { nowStamp, validStep } from '../shared/validate.js';
 import { weekStartOf, ymd, parseDate, addDays } from '../shared/dates.js';
@@ -349,7 +350,10 @@ export function normExperiments(list: unknown) {
 export const extraSlots = (w: WeekIn): Slot[] => (w.extra || []).map(x => ({ id: x.id, day: x.day, type: 'single', sec: x.add ? 'Added' : 'To try', experiment: true, ...(x.add ? { added: true } : {}), items: [{ ex: x.ex, ph: x.ph }], ...(x.note ? { note: x.note } : {}) }));
 // The week's cards: the program's, then the experiment cards added to this week.
 // The cards of week `key` (its Sunday, YYYY-MM-DD): a card whose `from` is later has not started yet. Without `key`, every card.
-export const weekSlots = (prog: Program, w: WeekIn, key?: string) => { const nw = normWeek(w); return [...applySplits(slotsFor(prog).filter(s => !key || !s.from || s.from <= key), nw.split), ...extraSlots(nw)]; };
+// Board-facing: cards switched off in the Program tab are left out (lib/turnOff.ts), so the Board, its counts and the day-finished check never see them.
+export const weekSlots = (prog: Program, w: WeekIn, key?: string) => onBoard(weekSlotsAll(prog, w, key));
+// History-facing: every card of the week, switched off or not (export, trends, muscles, Excel import), so a logged set for an off card is never lost.
+export const weekSlotsAll = (prog: Program, w: WeekIn, key?: string) => { const nw = normWeek(w); return [...applySplits(slotsFor(prog).filter(s => !key || !s.from || s.from <= key), nw.split), ...extraSlots(nw)]; };
 
 // Same exercise already on the target day, the day before, or the day after (skipped cards don't count).
 // Back-to-back follows the planner's rule: Home and either/or cards never clash, and neither does an exercise on
