@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN } from './data.js';
-import { currentLayout, isFinished, normWeek, setCardDone, tally, weekSlots, weekSlotsAll, colOf } from './logic.js';
+import { ranFor, currentLayout, isFinished, normWeek, setCardDone, tally, weekSlots, weekSlotsAll, colOf } from './logic.js';
 import { isOff, onBoard, toggleOff } from './turnOff.js';
 import { normProgram } from '../shared/validate.js';
 import { splitSuperset } from './programMove.js';
@@ -75,5 +75,13 @@ describe('turn off an exercise card', () => {
     const s: ProgramSlot = { id: 's', type: 'superset', off: true, items: [{ ex: 'a', ph: null, w: null }, { ex: 'b', ph: null, w: null }] };
     const r = splitSuperset(s, 1, 'n')!;
     expect(r.moved.off).toBe(true); expect(r.rest.off).toBe(true);
+  });
+  it('a card ticked and then switched off stays in the week\'s frozen record; an untouched off card stays off', () => {
+    const w = normWeek({}); const p = prog(); const [a, b] = p.days[0]!.slots as [ProgramSlot, ProgramSlot];
+    setCardDone(w, weekSlotsAll(p, w).find(s => s.id === a.id)!, true);
+    a.off = true; b.off = true;
+    const ran = ranFor(p, 'A', w, '2026-12-13').program.days[0]!.slots;
+    expect(ran.find(s => s.id === a.id)!.off).toBeUndefined();
+    expect(ran.find(s => s.id === b.id)!.off).toBe(true);
   });
 });

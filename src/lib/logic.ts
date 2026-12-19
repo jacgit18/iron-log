@@ -45,7 +45,8 @@ export const onlyElsewhere = (slots: { id: string }[], w: WeekIn) => !slots.some
 // The record for week `key` that runs `prog` (key `pk`): its cards that have started by then, each with its id written down. A card an
 // earlier record had that this week ticked, skipped or moved stays in it after it leaves the program, so the week still counts it.
 export function ranFor(prog: Program, pk: ProgKey, w: WeekIn, key: string): WeekRan {
-  const days = prog.days.map((d, di) => ({ ...d, slots: d.slots.map((s, si) => ({ ...s, id: s.id || `${pk}-d${di + 1}s${si + 1}` })).filter(s => !s.from || s.from <= key) }));
+  // A card switched off after this week touched it stays counted in the week's record (history keeps its sets); an untouched off card stays off.
+  const days = prog.days.map((d, di) => ({ ...d, slots: d.slots.map((s, si) => { const c = { ...s, id: s.id || `${pk}-d${di + 1}s${si + 1}` }; if (c.off && touched(c, w)) delete c.off; return c; }).filter(s => !s.from || s.from <= key) }));
   const ids = new Set(days.flatMap(d => d.slots.map(s => s.id)));
   if (w.ran && w.ran.prog === pk) w.ran.program.days.forEach((d, di) => d.slots.forEach(s => { if (!ids.has(s.id) && touched(s, w) && days[di]) days[di].slots.push(s); }));
   const program: Program = { ...structuredClone({ ...prog, days }), key: pk };
