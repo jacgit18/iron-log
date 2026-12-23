@@ -1,13 +1,13 @@
 import type { Boost, DietEntry, PlanSlot, Recipe, SavedMeal, Supplements } from '../types.ts';
-import { parseDate, weekStartOf, ymd } from '../shared/dates.js';
+import { parseDate } from '../shared/dates.js';
 import { shortDay, sundayOf } from './dayNames.js';
 import { MAX_PLAN_AHEAD } from '../shared/diet.js';
 import { shiftDay, totalsFor, missingCarbsFat, fmtNum, oldestDay } from './dietLog.js';
-import type { Plan } from './dietPlan.js';
+import { canBePlanned, isEaten, type Plan } from './dietPlan.js';
 import { portionTag } from './supplementPortion.js';
 import { usualMealOf } from './usualMeal.js';
 import { SLOTS, scheduleOf, slotTally } from './supplements.js';
-import { boardDay, type BoardDay } from './weekBoard.js';
+import { boardDay, type BoardDay, type BoardItem } from './weekBoard.js';
 import { HOT_OZ, TRAIN_OZ_PER_30, fmtOz, goalFor, sumOz } from './water.js';
 
 /* ---------- Nutrition as one week board (brief nutrition-board): which days a week holds, what a day's four meters show, which meal the add sheet starts on, what the Hydration and Supplements sections say. Pure; the board draws it. ---------- */
@@ -119,6 +119,12 @@ export const startMeal = (last: PlanSlot | null | undefined, minutes: number): P
 export type AddMode = 'log' | 'plan';
 export const addMode = (day: string, today: string): AddMode => (day > today ? 'plan' : 'log');
 
+/** Whether a meal shows its own Add button in its header: on a day ahead and on today, for every real meal, empty or not. On a day ahead it plans into the meal that was pressed; on today it logs into it (the entry carries the meal, `DietEntry.s`, button review N8). An earlier day draws no meals, so it has no button: it uses the toolbar. */
+export const mealAddShown = (slot: PlanSlot | null | undefined, day: string, today: string): boolean => !!slot && (addMode(day, today) === 'plan' || day === today);
+
+/** The ways of adding that put food into the meal that was pressed on today: the ones whose log goes through the one stamped port. The scan, Copy yesterday and Save as a meal are not (a scan reads the camera and saves to Recipes; the other two act on a whole day), so they stay on the toolbar and the full menu. */
+export const mealFlows = (flows: readonly AddFlow[]): AddFlow[] => flows.filter(f => f === 'quick' || f === 'oneoff' || f === 'find' || f === 'meals' || f === 'recipes');
+
 /** The add sheet's ways of adding. A future day plans (recipes and saved meals only); today and an earlier day log what was eaten. */
 export type AddFlow = 'quick' | 'barcode' | 'oneoff' | 'find' | 'meals' | 'recipes' | 'copy' | 'savemeal';
 export const ADD_FLOWS: Record<AddFlow, { label: string; hint: string }> = {
@@ -133,8 +139,8 @@ export const ADD_FLOWS: Record<AddFlow, { label: string; hint: string }> = {
 };
 const EAT_FLOWS: readonly AddFlow[] = ['quick', 'barcode', 'oneoff', 'find', 'meals', 'recipes', 'copy', 'savemeal'];
 const PLAN_FLOWS: readonly AddFlow[] = ['meals', 'recipes'];
-/** The shortcut buttons beside + Add food, so the toolbar keeps its shape on every day: today and an earlier day log (scan, quick add, one-off), a day ahead plans (recipes, saved meals). */
-export const toolbarFlows = (day: string, today: string): readonly AddFlow[] => (addMode(day, today) === 'plan' ? ['recipes', 'meals'] : ['barcode', 'quick', 'oneoff']);
+/** The shortcut buttons beside + Add food, so the toolbar keeps its shape on every day: today and an earlier day log (scan; Quick add and One-off food are in the Add food menu, button review N1), a day ahead plans (recipes, saved meals). */
+export const toolbarFlows = (day: string, today: string): readonly AddFlow[] => (addMode(day, today) === 'plan' ? ['recipes', 'meals'] : ['barcode']);
 /** The ways to add on a day. `eaten` is how many foods that day has eaten: with none, "Save as a meal" has nothing to save, so it is not offered (owner, 2026-11-12). */
 export const addFlows = (day: string, today: string, eaten: number): readonly AddFlow[] => (addMode(day, today) === 'plan' ? PLAN_FLOWS : eaten > 0 ? EAT_FLOWS : EAT_FLOWS.filter(f => f !== 'savemeal'));
 
@@ -144,6 +150,11 @@ export const ADD_GROUPS: readonly { label: string; flows: readonly AddFlow[] }[]
   { label: 'From what you have', flows: ['find', 'recipes'] },
   { label: 'Whole days and meals', flows: ['meals', 'copy', 'savemeal'] },
 ];
+/** The menu groups for a meal that was pressed on today: only Saved meals is left of "Whole days and meals", so it joins "From what you have" instead of standing alone under a heading about whole days. */
+export const mealGroups = (groups: readonly { label: string; flows: AddFlow[] }[]): { label: string; flows: AddFlow[] }[] => {
+  const whole = groups.find(g => g.label === 'Whole days and meals');
+  return groups.filter(g => g !== whole).map(g => (g.label === 'From what you have' && whole ? { ...g, flows: [...g.flows, ...whole.flows] } : g));
+};
 export const addGroups = (day: string, today: string, eaten: number): { label: string; flows: AddFlow[] }[] => {
   const on = addFlows(day, today, eaten);
   return ADD_GROUPS.map(g => ({ label: g.label, flows: g.flows.filter(f => on.includes(f)) })).filter(g => g.flows.length > 0);
@@ -179,20 +190,35 @@ export function placeEaten(day: string, today: string, eaten: readonly DietEntry
   for (const e of eaten) {
     if (checked.has(e.id)) continue;
     const usual = e.from ? usualMealOf(e.from, recipes) : undefined;
-    if (usual && day >= today) out.meals[usual].push(e); // a past day draws no meals, only "Not in a meal", so its rows stay there or they would show nowhere
+    if (e.s && day >= today) out.meals[e.s].push(e); // the meal it was logged into (button review N8) beats the food's usual meal and the hour; a past day still draws no meals, as below
+    else if (usual && day >= today) out.meals[usual].push(e); // a past day draws no meals, only "Not in a meal", so its rows stay there or they would show nowhere
     else if (day === today && typeof e.t === 'number') out.meals[mealForHour(e.t)].push(e); else out.none.push(e);
   }
   return out;
 }
 
-/** A meal's calories line on today: planned and eaten food counted together. Nothing eaten: the plan's own line ("620 / 700 kcal"). Something eaten: "n of m kcal eaten" (m is the plan plus the food nobody planned), or just "n kcal" for a meal with no plan. */
-export function mealKcalText(plan: { kcal: number; share: number | null; items: number }, eatenPlanKcal: number, extra: readonly DietEntry[]): string {
-  const extraKcal = extra.reduce((a, e) => a + e.kcal, 0);
-  const fmt = (n: number) => n.toLocaleString('en-US');
-  if (plan.items === 0) return extra.length ? `${fmt(extraKcal)} kcal` : '';
-  if (extra.length === 0 && eatenPlanKcal === 0) return `${fmt(plan.kcal)}${plan.share ? ` / ${fmt(plan.share)}` : ''} kcal`;
-  return `${fmt(eatenPlanKcal + extraKcal)} of ${fmt(plan.kcal + extraKcal)} kcal eaten`;
+/** A meal's header line (brief nutrition-planned-available-tray, amending wording A of nutrition-board-available-list): "2 planned · 5 available", the plate and the tray told in words. Food that is not ticked as eaten never counts toward calories. Once food is eaten the line leads with its calories: "245 kcal eaten · 2 planned · 5 available". "Eaten" means a plan item is ticked or food nobody planned was logged there (`anyEaten`), not that its calories are above 0, so a ticked 0 kcal item reads "0 kcal eaten". `eatenKcal` is the ticked plan food plus the eaten food nobody planned; nothing else is ever added to it. A meal with nothing planned, available or eaten has no line. `available` is the tray's size (`trayRows`). */
+export function mealKcalText(meal: { planned: number; available: number; anyEaten: boolean }, eatenKcal: number): string {
+  const counts = `${meal.planned} planned · ${meal.available} available`;
+  if (meal.anyEaten) return `${eatenKcal.toLocaleString('en-US')} kcal eaten · ${counts}`;
+  return meal.planned > 0 || meal.available > 0 ? counts : '';
 }
+
+/** The two figures a meal header needs: its planned count (items marked planned that can be planned: never a listed daily snack or a drink) its eaten calories (ticked plan food plus the eaten food nobody planned; unticked food adds nothing) and whether anything was eaten at all (a ticked item with no calories still counts). */
+export function mealFigures(items: readonly Pick<BoardItem, 'r'>[], extra: readonly DietEntry[], diet: readonly DietEntry[], snacks?: readonly { id: string }[], drinks?: ReadonlySet<string>): { planned: number; eatenKcal: number; anyEaten: boolean } {
+  const planned = items.filter(x => x.r.item.p === true && canBePlanned(x.r.item, snacks, drinks)).length;
+  const eatenKcal = items.reduce((a, x) => a + (isEaten(x.r.item, diet) ? x.r.kcal ?? 0 : 0), 0) + extra.reduce((a, e) => a + e.kcal, 0);
+  const anyEaten = extra.length > 0 || items.some(x => isEaten(x.r.item, diet));
+  return { planned, eatenKcal, anyEaten };
+}
+
+/** The muted warning beside a meal's header: "25 over snack share", only when a target gives the meal a share and eaten food passes it. Never a block; null otherwise (and always null with no target). `label` is the meal's name. */
+export const mealOverText = (share: number | null, eatenKcal: number, label: string): string | null =>
+  share !== null && eatenKcal > share ? `${(eatenKcal - share).toLocaleString('en-US')} over ${label.toLowerCase()} share` : null;
+
+/** The warning for one meal group of the board. The "Not set" group (`slot` null, items with no meal) has no meal share to compare with, so it never warns, by design (ADR 139 follow-up); a meal gets `mealOverText`. */
+export const slotOverText = (slot: PlanSlot | null, share: number | null, eatenKcal: number, label: string): string | null =>
+  slot === null ? null : mealOverText(share, eatenKcal, label);
 
 /** What a day's targets are. */
 export interface DayTargets { kcal: number | null; protein: number | null; fat: number | null; carbs?: number | null }
@@ -208,8 +234,8 @@ export function planLine(plan: BoardDay, ahead: boolean): string | null {
 }
 
 /** A day as the board draws it: four meters (calories, protein, fat from the diet log on every day, so food only counts once it is eaten or checked off; a day ahead reads 0 and shows its plan in `planLine`; water from the water log against that day's goal), the plan's meals, and the eaten food. */
-export function dayView(day: string, today: string, a: { plan: Plan; recipes: Recipe[]; meals: SavedMeal[]; moved?: Readonly<Record<string, string>>; diet: DietEntry[]; supp: Supplements; body: { d: string; w: number }[]; targets: DayTargets }): DayView {
-  const plan = boardDay(a.plan, day, a.recipes, a.meals, a.targets.kcal, a.moved);
+export function dayView(day: string, today: string, a: { plan: Plan; recipes: Recipe[]; meals: SavedMeal[]; moved?: Readonly<Record<string, string>>; diet: DietEntry[]; supp: Supplements; body: { d: string; w: number }[]; targets: DayTargets; hintsOff?: readonly PlanSlot[]; hintSkips?: Readonly<Record<string, readonly PlanSlot[]>> }): DayView {
+  const plan = boardDay(a.plan, day, a.recipes, a.meals, a.targets.kcal, a.moved, { off: a.hintsOff, skips: a.hintSkips });
   const eaten = a.diet.filter(e => e.d === day);
   const tot = totalsFor(a.diet, day);
   const water = goalFor(a.supp, a.body, day);

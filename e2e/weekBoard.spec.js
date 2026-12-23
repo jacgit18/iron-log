@@ -17,6 +17,7 @@ const board = page => page.locator('.nb');
 const today = page => todayCol(page);
 const col = (page, day) => page.locator(`.nb-col[data-day="${day}"]`);
 const dinner = (c) => c.locator('.wb-slot', { hasText: 'Dinner' });
+const named = (scope, name) => scope.locator('.wb-ct', { hasText: new RegExp(`^${name}`) }); // a planned card's name carries the Planned pill, so its text is not the bare name
 // A day's planned card moved to today (the add sheet no longer plans on today, so a test that needs a planned card on today plans a day ahead and moves it, which is also how a person does it).
 const moveToToday = async (page, name, from) => {
   await moveCard(page, col(page, from), name, { day: 'Thu 24 · today' });
@@ -33,12 +34,12 @@ const plan = async (page, name, { day, meal = 'Dinner' } = {}) => {
   await closeSheet(page);
 };
 
-test('a wide screen opens the board: seven days, meals each, meters with words', async ({ page }) => {
+test('a wide screen opens the board: seven days, meals each with its own Add, meters with words', async ({ page }) => {
   await seed(page);
   await expect(board(page).locator('.nb-col')).toHaveCount(7);
-  for (const m of ['Breakfast', 'Lunch', 'Snack', 'Dinner']) await expect(today(page).locator('.wb-slothd', { hasText: m })).toBeVisible(); // Snack is always there, between Lunch and Dinner (brief daily-snacks)
+  for (const m of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) await expect(today(page).locator('.wb-slothd', { hasText: m })).toBeVisible(); // Snack is always there, after Dinner (brief daily-snacks)
   await expect(today(page).getByText('Nothing planned')).toHaveCount(3);
-  await expect(today(page).getByRole('button', { name: /^Add to / })).toHaveCount(0); // meals have no add button of their own
+  await expect(today(page).getByRole('button', { name: /^Add to / })).toHaveCount(4); // each meal has its own Add: it logs into that meal (button review N8)
   for (const b of ['Calories', 'Protein']) await expect(today(page).getByRole('img', { name: new RegExp(`^${b} eaten so far: `) })).toBeVisible();
   await expect(col(page, TOMORROW).getByRole('img', { name: /^Calories eaten so far: / })).toBeVisible();
 });
@@ -46,17 +47,19 @@ test('a wide screen opens the board: seven days, meals each, meters with words',
 test('planning Dinner shows the card, the plate check and a fix that goes with the food', async ({ page }) => {
   await seed(page);
   await plan(page, 'Chili');
-  await expect(dinner(today(page)).getByText('Chili', { exact: true })).toBeVisible();
+  await expect(named(dinner(today(page)), 'Chili')).toBeVisible();
   await expect(dinner(today(page)).getByText('400 kcal · P 30 g')).toBeVisible();
   const check = dinner(today(page)).getByRole('group', { name: 'Dinner plate check' });
+  // Plan in the add sheet puts the food on the plate as planned, so the plate check reads it at once (brief nutrition-planned-available-tray; an Available food is not read)
   await expect(check).toContainText('✓ Protein');
   await expect(check).toContainText('Carb');
   await expect(check).not.toContainText('✓ Carb');
   await dinner(today(page)).getByRole('button', { name: '+ Add a carb: Rice (goes with Chili)' }).click(); // Rice goes with Chili
+  // the fix adds Rice already marked planned, so the check ticks at once
   await expect(check).toContainText('✓ Carb');
-  await expect(dinner(today(page)).getByText('Rice', { exact: true })).toBeVisible();
-  // today's meters count what was eaten, so nothing planned moves them; the totals of the plan show in the meal header
-  await expect(dinner(today(page)).locator('.wb-slothd')).toContainText('600');
+  await expect(dinner(today(page)).locator('.wb-ct', { hasText: 'Rice' })).toBeVisible();
+  // today's meters count what was eaten, so nothing planned moves them; the meal header tells the menu in words, never calories nobody ate (brief nutrition-board-available-list)
+  await expect(dinner(today(page)).locator('.wb-slothd')).toContainText('2 planned · 0 available');
   // a day ahead's bars wait for eaten food (ADR 126) and the plan is a muted line; both foods have a fat figure, so the line carries it whole
   await plan(page, 'Chili', { day: TOMORROW });
   await plan(page, 'Rice', { day: TOMORROW });
@@ -70,18 +73,18 @@ test('Move to changes the meal of a card, and a card can be moved to another day
   await plan(page, 'Chili');
   const t = today(page);
   await moveCard(page, t, 'Chili', { meal: 'Lunch' });
-  await expect(t.locator('.wb-slot', { hasText: 'Lunch' }).getByText('Chili', { exact: true })).toBeVisible();
-  await expect(dinner(t).getByText('Chili', { exact: true })).toHaveCount(0);
+  await expect(named(t.locator('.wb-slot', { hasText: 'Lunch' }), 'Chili')).toBeVisible();
+  await expect(named(dinner(t), 'Chili')).toHaveCount(0);
   await moveCard(page, t, 'Chili', { day: 'Fri 25' });
-  await expect(t.getByText('Chili', { exact: true })).toHaveCount(0);
-  await expect(col(page, TOMORROW).getByText('Chili', { exact: true })).toBeVisible();
+  await expect(named(t, 'Chili')).toHaveCount(0);
+  await expect(named(col(page, TOMORROW), 'Chili')).toBeVisible();
 });
 
 test('a planned card has a check box only on today; checking it marks it eaten and logs it, unchecking removes the log', async ({ page }) => {
   await seed(page);
   await plan(page, 'Chili');
   await plan(page, 'Chili', { day: TOMORROW });
-  await col(page, TOMORROW).getByText('Chili', { exact: true }).click();
+  await named(col(page, TOMORROW), 'Chili').click();
   await expect(col(page, TOMORROW).getByRole('button', { name: 'Remove Chili' })).toBeVisible();
   await expect(col(page, TOMORROW).getByRole('checkbox', { name: /as eaten/ })).toHaveCount(0);
   const box = today(page).getByRole('checkbox', { name: 'Check Chili as eaten' });

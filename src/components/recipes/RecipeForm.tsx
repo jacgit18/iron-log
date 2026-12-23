@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { VIDEO_ERR, isVideoUrl } from '../../lib/data.js';
 import { withoutUsed } from '../../lib/grocery.js';
 import { cleanGrams, cleanKcal, cleanProtein } from '../../shared/diet.js';
@@ -12,10 +12,13 @@ import { macroLine } from '../../lib/macroLine.js';
 import { sameName, stepsFromText } from '../../lib/recipeList.js';
 import { cleanTag, starterTags, tagCounts, tagKey, tagLimitError } from '../../lib/recipeTags.js';
 import { rescale, servingsNote, typedAmount } from '../../lib/recipeScale.js';
+import { enterTarget, isEdited, pickerShowing, removeRow, restoreRow, UNDO_MS, withoutPending, withPending } from '../../lib/recipeSaferEditing.js';
+import type { Pending } from '../../lib/recipeSaferEditing.js';
+import { canSave, formKey, progressLine, scrollDelta } from '../../lib/recipeFormExtras.js';
+import { LeavePrompt, useFormLeave } from './useFormLeave.js';
 import { pinFor, refreshLink, sauceCandidates, sauceFor, suggestIngredients } from '../../lib/recipeSuggest.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { defaultUsesFor, usesOf } from '../../lib/recipeUses.js';
-import { setBeverage } from '../../lib/usualMeal.js';
 import type { PlanSlot, Recipe, RecipeCategory, RecipeIngredient, RecipeUse } from '../../types.ts';
 import CountsAsChips from './CountsAsChips.js';
 import UsedAsChips from './UsedAsChips.js';
@@ -46,6 +49,7 @@ const sameKey = (n: string, sub?: string) => `${n.trim().toLowerCase()}|${(sub ?
 // 1 serving. Ingredients are compact rows with an amount picker, or typed as a list; each can have an Alternative, and names are offered from your
 // Groceries items as you type (choosing one pins it to that item). Steps are typed one per line. Nutrition per serving is folded away until opened.
 // `start`: a name and link to begin a new recipe with (a link shared in from another app, lib/shareTarget.ts).
+// The form registers what Back and a Daily section switch should do in lib/recipeFormGuard.ts (Recipes.tsx and Daily.tsx ask it; brief recipe-safer-editing).
 export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe; start?: { title: string; url: string } | null; onDone: (savedId: string | null) => void }) {
   const recipes = useAppStore(s => s.recipes);
   const groceryAll = useAppStore(s => s.grocery);
@@ -59,7 +63,6 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
   const [usesPicked, setUsesPicked] = useState(!!recipe?.uses);
   const pickUses = (next: RecipeUse[]) => { setUsesNow(next); setUsesPicked(true); };
   const pickCat = (c: RecipeCategory) => { setCat(c); if (!usesPicked) setUsesNow(defaultUsesFor(c)); };
-  const [beforeBev, setBeforeBev] = useState<RecipeUse[]>(); // the labels the food had when Beverage was turned on, put back when it is turned off
   const [meal, setMeal] = useState<PlanSlot | undefined>(recipe?.meal); // brief nutrition-meal-labels-year-repeat: the food's usual meal
   const countsAs = useCountsAs(recipe?.counts); // brief week-board: what it covers on a plate; automatic until pressed
   const [servings, setServings] = useState(recipe ? (recipe.servings ? String(recipe.servings) : '') : '1');
@@ -100,6 +103,62 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
     const labelled = want ? [...form.querySelectorAll('label')].filter(l => l.textContent?.startsWith(want)).map(l => l.querySelector<HTMLElement>('input, select, textarea')) : [];
     (inputs[0] ?? labelled.find(Boolean) ?? form.querySelector<HTMLElement>(`#rcf-btn-${sectionOf(focusReq.field)}`))?.focus();
   }, [focusReq]);
+  // Safer editing (brief recipe-safer-editing): the form's edits are the fields now against a snapshot taken when it opened; Back, Cancel and reload ask before they lose them.
+  const sig = JSON.stringify([n, cat, uses, meal, servings, minutes, serving, servingG, kcal, protein, carbs, fat, rows, tags, tagText, own, ing, listText !== listBase ? listText : '', steps, note, url]);
+  const [baseSig] = useState(sig);
+  const edited = isEdited(baseSig, sig);
+  const [pickerAt, setPickerAt] = useState<number | null>(null); // the ingredient row whose amount picker is open
+  const [pending, setPending] = useState<Pending<Row>[]>([]); // the rows Remove took out, each with its Undo for 5 seconds (newest last)
+  const [restored, setRestored] = useState<{ at: number; seq: number } | null>(null); // a row Undo put back: IngredientRows moves its own row numbers
+  const undoId = useRef(0);
+  const timers = useRef<number[]>([]);
+  const { asking, gone, keep, cancel, discard } = useFormLeave({ edited, pickerOpen: pickerShowing(pickerAt, listMode, ing.length), closePicker: () => setPickerAt(null), leave: () => onDone(null) });
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // Enter in a text field never saves: a field that handles Enter itself (an ingredient name, the tag box, the amount picker's line) does so; any other moves to the next field, and the last one to Save.
+  const enterForward = (e: KeyboardEvent<HTMLFormElement>) => {
+    const el = e.target;
+    if (e.key !== 'Enter' || !(el instanceof HTMLInputElement) || el.type === 'checkbox' || el.type === 'radio') return;
+    const handled = e.defaultPrevented;
+    e.preventDefault();
+    if (handled) return;
+    const fields = [...e.currentTarget.querySelectorAll<HTMLElement>('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not(:disabled), select:not(:disabled), textarea:not(:disabled)')].filter(f => f.offsetParent !== null);
+    const to = enterTarget(Math.max(0, fields.indexOf(el)), fields.length);
+    (to === 'save' ? document.getElementById('rc-save') : fields[to])?.focus();
+  };
+  // Recipe form extras (brief recipe-form-extras): desktop keys, one save only, a focused field kept in view above the sticky bar.
+  const [saving, setSaving] = useState(false);
+  const savingNow = useRef(false);
+  const isDesktop = () => window.matchMedia('(min-width: 701px)').matches;
+  const extraKey = (e: KeyboardEvent<HTMLFormElement>) => {
+    const pickerOn = pickerShowing(pickerAt, listMode, ing.length);
+    const act = formKey(e, isDesktop(), pickerOn || asking);
+    if (!act || e.defaultPrevented) return;
+    if (act === 'save') { e.preventDefault(); formRef.current?.requestSubmit(); return; }
+    e.preventDefault(); // Esc is Back: the same single step (close the amount picker, else ask or leave)
+    if (pickerOn) setPickerAt(null); else cancel();
+  };
+  const viewOff = useRef<(() => void) | null>(null); // one scroll-into-view listener at a time, removed when the form closes
+  const keepInView = (el: HTMLElement) => {
+    viewOff.current?.();
+    const vv = window.visualViewport, bar = document.querySelector<HTMLElement>('.rcf-foot');
+    const run = () => { if (!el.isConnected) return; const r = el.getBoundingClientRect(), d = scrollDelta(r, { top: 0, bottom: vv?.height ?? window.innerHeight }, bar?.offsetHeight ?? 0); if (d) window.scrollBy({ top: d }); };
+    const t = window.setTimeout(run, 50);
+    vv?.addEventListener('resize', run, { once: true }); // the keyboard finishes opening a moment later
+    viewOff.current = () => { clearTimeout(t); vv?.removeEventListener('resize', run); viewOff.current = null; };
+  };
+  useEffect(() => () => viewOff.current?.(), []);
+  const removeIng = (i: number) => {
+    const out = removeRow<Row>(ing, i, () => ({ n: '', amt: '' }));
+    setIng(out.rows);
+    if (!out.removed) return; // a blank row loses nothing, and never clears an Undo that is waiting
+    const id = ++undoId.current;
+    setPending(list => withPending(list, { ...out.removed!, name: out.removed!.row.n.trim() || `ingredient ${i + 1}`, id }));
+    timers.current.push(window.setTimeout(() => setPending(list => withoutPending(list, id)), UNDO_MS));
+  };
+  const undoRemove = (p: Pending<Row>) => {
+    const back = restoreRow(ing, p, MAX_INGREDIENTS);
+    if (back) { setIng(back); setPending(list => withoutPending(list, p.id)); setRestored({ at: Math.min(p.at, ing.length), seq: (restored?.seq ?? 0) + 1 }); setErr(''); } else setErr(`A recipe holds at most ${MAX_INGREDIENTS} ingredients. Remove one to put ${p.name} back.`);
+  };
   const [calc, setCalc] = useState(false); // the Calculate from ingredients panel is open
   const whole = (t: string) => (/^\d{1,4}$/.test(t.trim()) ? Number(t) : undefined);
 
@@ -129,7 +188,7 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
     setListMode(false);
     return '';
   };
-  const showList = () => { const t = ingredientsToText(ing); setListText(t); setListBase(t); setListMode(true); setErr(''); };
+  const showList = () => { setPickerAt(null); const t = ingredientsToText(ing); setListText(t); setListBase(t); setListMode(true); setErr(''); };
 
   const parts = hasParts({ ing: shownRows() }); // some line links to a food or meal with an amount
   const roll = parts ? mealRollup({ id: recipe?.id, ing: shownRows(), servings: whole(servings) }, recipes) : null;
@@ -155,6 +214,7 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
   const autoMarks = marksOf({ id: recipe?.id ?? '', n, cat, ing: shownRows().filter(i => i.n.trim()), steps: [], ...(autoP !== undefined ? { p: autoP } : {}) }, recipes);
   const pendingTag = () => { const t = cleanTag(tagText); return t && !tags.some(x => tagKey(x) === tagKey(t)) ? tagCounts(recipes).find(c => tagKey(c.tag) === tagKey(t))?.tag ?? t : ''; }; // a tag typed but not added yet is kept on Save
   const save = () => {
+    if (!canSave({ saving: savingNow.current, gone: gone.current })) return;
     if (servings.trim() && !(whole(servings) && whole(servings)! <= 99)) { fail('servings', 'Servings must be a whole number from 1 to 99.'); return; }
     if (minutes.trim() && !(whole(minutes) && whole(minutes)! <= 1440)) { fail('minutes', 'Minutes must be a whole number from 1 to 1440.'); return; }
     if (servingG.trim() && !(whole(servingG) && whole(servingG)! <= MAX_SERVING_G)) { fail('servingG', `Grams per serving must be a whole number from 1 to ${MAX_SERVING_G}.`); return; }
@@ -172,8 +232,10 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
     const source: RecipeIngredient[] = fromList ? fromList.rows : ing;
     const keep = source.filter(i => i.n.trim()).map(i => ({ n: i.n, ...(i.amt?.trim() ? { amt: i.amt } : {}), ...(i.home ? { home: i.home } : {}), ...(i.rid ? { rid: i.rid } : {}), ...(i.rid && i.q !== undefined ? { q: i.q } : {}), ...(i.sub?.trim() ? { sub: i.sub } : {}), ...(i.skip ? { skip: true as const } : {}) }));
     const microOut = recipeMicroToSave({ fromParts, rolled: rolled?.micro, rows, kcalText: kcal, kcalFrom: microKcal }); // from the parts, or the typed rows of a recipe on its own numbers
+    savingNow.current = true; setSaving(true);
     const e = useAppStore.getState().saveRecipe({ ...(recipe ? { id: recipe.id } : {}), ...withMicro(microOut), n, cat, ...(meal ? { meal } : {}), ...(usesPicked && uses.join() !== defaultUsesFor(cat).join() ? { uses } : {}), ...(countsAs.toSave ? { counts: countsAs.toSave } : {}), ...(allTags.length ? { tags: allTags } : {}), ...(parts && own ? { own: true as const } : {}), ing: keep, steps: stepsFromText(steps), servings: whole(servings), ...(serving.trim() ? { serving: serving.trim() } : {}), ...(servingG.trim() ? { servingG: whole(servingG) ?? undefined } : {}), minutes: whole(minutes), ...(k !== undefined ? { kcal: k } : {}), ...(pr !== undefined ? { p: pr } : {}), ...(cb !== undefined ? { c: cb } : {}), ...(ft !== undefined ? { f: ft } : {}), note, ...(url.trim() ? { url: url.trim() } : {}), ...(recipe?.from ? { from: recipe.from } : {}), ...(recipe?.usual !== undefined ? { usual: recipe.usual } : {}) }); // a usual amount has no field here (ReadyMadeForm edits it): it passes through unchanged
-    if (e) { fail(fieldForSaveError(e), e); return; }
+    if (e) { savingNow.current = false; setSaving(false); fail(fieldForSaveError(e), e); return; }
+    gone.current = true;
     const list = useAppStore.getState().recipes;
     onDone(recipe?.id ?? list[list.length - 1]?.id ?? null); // a new recipe is the last one: open it
   };
@@ -252,7 +314,7 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
   };
 
   return (
-    <form ref={formRef} className="rc-form rcf" onSubmit={e => { e.preventDefault(); save(); }} aria-label={recipe ? `Edit ${recipe.n}` : 'New recipe'}>
+    <form ref={formRef} className="rc-form rcf" onSubmit={e => { e.preventDefault(); save(); }} onKeyDown={e => { extraKey(e); enterForward(e); }} onFocus={e => { if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) keepInView(e.target); }} aria-label={recipe ? `Edit ${recipe.n}` : 'New recipe'}>
       <h3 tabIndex={-1}>{recipe ? 'Edit recipe' : 'New recipe'}</h3>
       <div className="rcf-cols">{/* from 1024 px two columns: basics, ingredients and steps beside nutrition and more (RecipeDesktop.css) */}
       <div className="rcf-col">
@@ -262,7 +324,7 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
         </label>
         {n.trim() && sameName(recipes, n, recipe?.id) && <p className="note">You already have a recipe with this name. You can still save it.</p>}
         <UsedAsChips value={uses} options={['meal', 'ingredient', 'drink']} onChange={pickUses} />
-        <UsualMealPicker meal={meal} beverage={uses.includes('drink')} onMeal={setMeal} onBeverage={on => { if (on) setBeforeBev(uses); pickUses(setBeverage(uses, cat, on, beforeBev)); }} />
+        <UsualMealPicker meal={meal} onMeal={setMeal} />
         <div className="rc-meta">
           <label>Category
             <select value={cat} onChange={e => pickCat(e.target.value as RecipeCategory)}>
@@ -283,8 +345,10 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
           <p className="note" role="status">{scaleNote || servingsLine}</p>
           {listMode
             ? <IngredientList text={listText} onText={setListText} onUse={showRows} read={read!.lines.map(l => ('old' in l ? { n: l.old.n, amt: l.old.amt ?? '', ...(l.old.sub ? { sub: l.old.sub } : {}) } : l.row))} cut={read!.cut} />
-            : <IngredientRows rows={ing} options={options} sauces={sauces} foods={foods} meals={meals} partOf={rid => recipes.find(r => r.id === rid)} onAddFood={addFood} onActive={(i, field) => setActive({ i, field })} onRename={rename} onType={typeAmount} onSet={setRow}
-                onRemove={i => setIng(ing.length > 1 ? ing.filter((_, j) => j !== i) : [{ n: '', amt: '' }])} onAdd={() => setIng([...ing, { n: '', amt: '' }])} onAddSauce={addSauce} />}
+            : <IngredientRows rows={ing} open={pickerAt} onOpen={setPickerAt} restored={restored} options={options} sauces={sauces} foods={foods} meals={meals} partOf={rid => recipes.find(r => r.id === rid)} onAddFood={addFood} onActive={(i, field) => setActive({ i, field })} onRename={rename} onType={typeAmount} onSet={setRow}
+                onRemove={removeIng} onAdd={() => setIng([...ing, { n: '', amt: '' }])} onAddSauce={addSauce} />}
+          {!listMode && <p className="note rc-progress" role="status">{progressLine(ing)}</p>}
+          <div role="status">{pending.map(p => <p key={p.id} className="note rc-undo">Removed {p.name}. <button type="button" className="btn sm" aria-label={`Undo remove ${p.name}`} onClick={() => undoRemove(p)}>Undo</button></p>)}</div>
         </div>
       ))}
       {section('steps', (
@@ -362,9 +426,10 @@ export default function RecipeForm({ recipe, start, onDone }: { recipe?: Recipe;
       </div>
       <div className="rcf-foot">
         {err && <p className="note gerr" role="alert">{err}</p>}
+        {asking && <LeavePrompt onKeep={keep} onDiscard={discard} />}
         <div className="rc-actions rc-bar">
-          <button type="button" className="btn ghost" onClick={() => onDone(null)}>Cancel</button>
-          <button type="submit" className="btn primary">Save recipe</button>
+          <button type="button" className="btn ghost" onClick={cancel}>Cancel</button>
+          <button type="submit" id="rc-save" className="btn primary" disabled={saving} aria-busy={saving}>{saving ? 'Saving…' : 'Save recipe'}</button>
         </div>
       </div>
     </form>

@@ -24,6 +24,11 @@ describe('food log in the backup file', () => {
     expect(parseDataFile(JSON.stringify(buildDataFile(snap(eaten), {}))).diet).toEqual(eaten);
   });
 
+  it('keeps the meal s of an entry through the data file (button review N8)', () => {
+    const eaten: DietEntry[] = [{ id: 'p1', d: '2026-10-30', n: 'Oats', kcal: 600, p: 30, s: 'lunch' }];
+    expect(parseDataFile(JSON.stringify(buildDataFile(snap(eaten), {}))).diet).toEqual(eaten);
+  });
+
   it('counts toward the backup score, so a wipe of the food log cannot replace a fuller copy of the same day', () => {
     const full = backupScore(buildDataFile(snap(entries(40)), {}));
     const wiped = backupScore(buildDataFile(snap([]), {}));
@@ -31,6 +36,18 @@ describe('food log in the backup file', () => {
     expect(full).toBeGreaterThanOrEqual(40);
     expect(shouldWrite(full, wiped)).toBe(false);
     expect(shouldWrite(full, backupScore(buildDataFile(snap(entries(30)), {})))).toBe(true); // a normal edit still saves
+  });
+});
+
+describe('At home pin in the backup file (brief ready-made-have-gate)', () => {
+  const food = { id: 'yog', n: 'Greek yogurt', cat: 'ready', ing: [], steps: [], kcal: 100, p: 10 };
+  const withRecipes = (recipes: unknown[]) => ({ ...snap([]), recipes } as unknown as Snapshot);
+  it('keeps a pin and Not tracked on a ready-made food through export and import, and drops a bad one', () => {
+    const back = parseDataFile(JSON.stringify(buildDataFile(withRecipes([{ ...food, home: 'i4' }, { ...food, id: 'b', home: '-' }]), {})));
+    expect(back.recipes?.map(r => r.home)).toEqual(['i4', '-']);
+    const bad = parseDataFile(JSON.stringify(buildDataFile(withRecipes([{ ...food, home: 7 }, { ...food, id: 'b', home: '' }, { ...food, id: 'c', home: 'x'.repeat(61) }]), {})));
+    expect(bad.recipes).toHaveLength(3);
+    for (const r of bad.recipes ?? []) expect(r).not.toHaveProperty('home');
   });
 });
 

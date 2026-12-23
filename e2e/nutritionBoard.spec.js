@@ -54,7 +54,8 @@ test('Weeks run Sunday to Saturday: This week holds today and the days before it
 test('the toolbar names its day, starts on today and follows the day you tap; an earlier day logs like today', async ({ page }) => {
   await openNutrition(page);
   await expect(page.locator('.nb-target')).toHaveText('Adding to Thu 24 · today');
-  for (const f of ['Scan and log', 'Quick add', 'One-off food']) await expect(page.locator('.nb-toolbar').getByRole('button', { name: f, exact: true })).toBeVisible(); // today logs eaten food
+  await expect(page.locator('.nb-toolbar').getByRole('button', { name: 'Scan and log', exact: true })).toBeVisible(); // today logs eaten food
+  for (const f of ['Quick add', 'One-off food']) await expect(page.locator('.nb-toolbar').getByRole('button', { name: f, exact: true })).toHaveCount(0); // they are in the Add food menu
   await expect(page.locator('.nb-toolbar').getByRole('button', { name: 'Recipes', exact: true })).toHaveCount(0);
   await col(page, '2026-09-26').getByRole('button', { name: /^Sat 26/ }).click();
   await expect(page.locator('.nb-target')).toHaveText('Adding to Sat 26');
@@ -70,10 +71,10 @@ test('the toolbar names its day, starts on today and follows the day you tap; an
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Recipes' })).toBeVisible();
   await closeSheet(page);
   await col(page, '2026-09-24').getByRole('button', { name: /^Thu 24/ }).click();
-  await expect(bar.getByRole('button', { name: 'Quick add' })).toBeVisible(); // back on today: log shortcuts
+  await expect(bar.getByRole('button', { name: 'Scan and log', exact: true })).toBeVisible(); // back on today: the log shortcut
   await page.getByRole('button', { name: 'Previous week', exact: true }).click();
   await expect(page.locator('#nb-add')).toBeVisible(); // an earlier day logs eaten food on that date (brief nutrition-any-day-add)
-  await expect(bar.getByRole('button', { name: 'Quick add' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Scan and log', exact: true })).toBeVisible();
   await expect(page.locator('.nb-toolbar')).not.toContainText('read-only');
 });
 
@@ -125,11 +126,11 @@ test('editing an eaten food keeps its carbs and fat', async ({ page }) => {
   await expect(meter(todayCol(page), 'Fat')).toHaveAttribute('aria-label', /: 5 /);
 });
 
-test('empty meals say Nothing planned and have no button; Snack sits between Lunch and Dinner and offers to set up daily snacks', async ({ page }) => {
+test('empty meals say Nothing planned and have no button; Snack sits after Dinner and offers to set up daily snacks', async ({ page }) => {
   await openNutrition(page);
   const c = todayCol(page);
   for (const m of ['Breakfast', 'Lunch', 'Dinner']) await expect(c.locator('.wb-slot', { hasText: m }).first()).toContainText('Nothing planned');
-  await expect(c.locator('.wb-slothd b')).toHaveText(['Breakfast', 'Lunch', 'Snack', 'Dinner', 'Supplements', 'Hydration']); // the four meals in order, then the day's other sections
+  await expect(c.locator('.wb-slothd b')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Supplements', 'Hydration']); // the four meals in order, then the day's other sections
   await expect(c.locator('.wb-slot', { hasText: 'Snack' })).toContainText('No daily snacks yet');
   await expect(c.getByRole('button', { name: 'Set up daily snacks' })).toBeVisible();
   await expect(c.getByRole('button', { name: /^\+ Add/ })).toHaveCount(0);
@@ -209,7 +210,7 @@ test('supplements tick on today, last week and a day ahead, each with its own co
   await expect(col(page, TODAY)).toContainText('1 of 2 taken');
 });
 
-test('an empty meal on a day ahead (not today) has an Add control that opens the add sheet on that day with that meal picked; last week has none', async ({ page }) => {
+test('a meal on a day ahead has an Add control that opens the add sheet on that day with that meal picked; today has one per meal too (nutritionMealAdd.spec.js); last week has none', async ({ page }) => {
   await openNutrition(page);
   await col(page, '2026-09-25').getByRole('button', { name: 'Add to Lunch' }).click();
   const sheet = page.getByRole('dialog');
@@ -219,9 +220,23 @@ test('an empty meal on a day ahead (not today) has an Add control that opens the
   await col(page, '2026-09-25').getByRole('button', { name: 'Add to Dinner' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Dinner' })).toHaveAttribute('aria-pressed', 'true');
   await closeSheet(page);
-  await expect(todayCol(page).getByRole('button', { name: /^Add to / })).toHaveCount(0); // today logs eaten food, which has no meal
+  await expect(todayCol(page).getByRole('button', { name: /^Add to / })).toHaveCount(4); // today logs into the meal pressed (button review N8)
   await page.getByRole('button', { name: 'Previous week', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Add to / })).toHaveCount(0); // the week cannot be changed
+});
+
+test('a meal that already has food on a day ahead keeps its Add control in the header, and today has one per meal', async ({ page }) => {
+  await seedRecipes(page);
+  await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('ironlog:config/main') || '{}'); localStorage.setItem('ironlog:config/main', JSON.stringify({ ...c, diet: { plan: { '2026-09-25': [{ k: 'r', id: 'chili', s: 'lunch', p: true }] } } })); });
+  await page.reload();
+  await openNutrition(page);
+  const fri = col(page, '2026-09-25');
+  await expect(fri.getByText('Chili')).toBeVisible(); // Lunch holds a card
+  await expect(fri.getByRole('button', { name: /^Add to / })).toHaveCount(4); // all four meals, not only the empty ones
+  await fri.getByRole('button', { name: 'Add to Lunch' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Lunch' })).toHaveAttribute('aria-pressed', 'true');
+  await closeSheet(page);
+  await expect(todayCol(page).getByRole('button', { name: /^Add to / })).toHaveCount(4); // today logs into the meal pressed, as its entries now carry the meal
 });
 
 test('the Calories, Protein and Fat bars are filled in their legend colours, and a bar past its target turns the over colour', async ({ page }) => {
@@ -291,6 +306,50 @@ test('a sheet adds one Back step and Back closes it; the page keeps its address'
   expect(await hash(page)).toBe('#/daily/nutrition');
 });
 
+// The available list and planned marker (brief nutrition-board-available-list). The rules are node tests (dietPlan.test.ts, nutritionBoard.test.ts); this covers the wiring: the header words, the tray, Plan and the pill, the warning past the share, a reload.
+test.describe('available list and planned marker', () => {
+  const seedMenu = async (page, kcal = {}) => {
+    const rec = [mk('alm', 'Almonds', 'sides', 170, 6), mk('yog', 'Yogurt', 'sides', 150, 15), mk('bar', 'Protein bar', 'sides', 210, 20), mk('app', 'Apple', 'sides', 95, 0)];
+    await page.evaluate(([l, c]) => {
+      localStorage.setItem('ironlog:recipes/main', JSON.stringify({ schema: 1, items: l }));
+      localStorage.setItem('ironlog:config/main', JSON.stringify({ ...c, diet: { ...(c.kcal ? { kcal: c.kcal } : {}), plan: { '2026-09-24': ['alm', 'yog', 'bar', 'app'].map(id => ({ k: 'r', id, s: 'snack' })) } } }));
+    }, [rec, kcal]);
+    await page.reload();
+  };
+  const snack = c => c.locator('.wb-slot', { has: c.page().locator('.wb-slothd b', { hasText: /^Snack$/ }) });
+  const openTray = async c => { const b = snack(c).getByRole('button', { name: /^Available · / }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
+  test('the header counts planned and available in words, Plan puts a food on the plate with the pill and the count, and it survives a reload', async ({ page }) => {
+    await seedMenu(page);
+    await openNutrition(page);
+    const head = snack(todayCol(page)).locator('.wb-slothd');
+    await expect(head).toContainText('0 planned · 4 available');
+    await expect(head).not.toContainText('kcal'); // 625 kcal of unticked food is never shown against a share
+    await expect(snack(todayCol(page)).getByRole('button', { name: 'Available · 4 for Snack' })).toHaveAttribute('aria-expanded', 'false'); // closed by default
+    await expect(snack(todayCol(page)).locator('.wb-card')).toHaveCount(0);
+    await openTray(todayCol(page));
+    await snack(todayCol(page)).getByRole('button', { name: 'Plan Yogurt' }).click(); // no future copy exists, so Plan asks nothing
+    await expect(head).toContainText('1 planned · 3 available');
+    await expect(snack(todayCol(page)).locator('.wb-planned')).toHaveCount(1);
+    await page.reload(); await openNutrition(page);
+    await expect(snack(todayCol(page)).locator('.wb-slothd')).toContainText('1 planned · 3 available');
+    await expect(snack(todayCol(page)).getByRole('button', { name: 'Available · 3 for Snack' })).toHaveAttribute('aria-expanded', 'true'); // each meal's tray state is remembered in this browser
+  });
+  test('ticking past the meal share warns, with no target nothing warns, and adding stays possible', async ({ page }) => {
+    await seedMenu(page, { kcal: 2200 }); // Snack share 220
+    await openNutrition(page);
+    const head = snack(todayCol(page)).locator('.wb-slothd');
+    await expect(head).toContainText('0 planned · 4 available');
+    await expect(head).not.toContainText('over');
+    await openTray(todayCol(page));
+    await snack(todayCol(page)).getByRole('button', { name: 'Ate Protein bar' }).click();
+    await snack(todayCol(page)).getByRole('button', { name: 'Ate Almonds' }).click();
+    await expect(head).toContainText('380 kcal eaten');
+    await expect(head).toContainText('2 available');
+    await expect(head).toContainText('160 over snack share');
+    await expect(page.locator('#nb-add')).toBeEnabled();
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
@@ -329,7 +388,7 @@ test.describe('on a phone', () => {
   });
 
   for (const width of [375, 390]) {
-    test(`header B and add-food A at ${width} px: Manage is the small button at the right end of the week row (brief nutrition-mobile-manage), Add food last in a row of four equal buttons, centered day text`, async ({ page }) => {
+    test(`header B and add-food A at ${width} px: Manage is the small button at the right end of the week row (brief nutrition-mobile-manage), Add food last in a row of two equal buttons, centered day text`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await openNutrition(page);
       const box = sel => page.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom, r: r.right }; });
@@ -338,15 +397,15 @@ test.describe('on a phone', () => {
       expect(await page.locator('#nb-h').evaluate(e => e.getBoundingClientRect().width)).toBeLessThanOrEqual(1); // the Nutrition heading stays for screen readers but is not drawn: the tab already says it
       expect(manage.h).toBeGreaterThanOrEqual(43.5);
       const add = await box('#nb-add');
-      const three = await page.locator('.nb-tbtns .btn:not(#nb-add)').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { y: r.y, w: r.width, h: r.height }; }));
-      expect(three).toHaveLength(3);
-      expect(await page.locator('.nb-tbtns .btn').allInnerTexts()).toEqual(['Scan and log', 'Quick add', 'One-off food', 'Add food']); // Add food is last, so it is the rightmost
-      expect(three.every(t => Math.abs(t.y - add.y) < 1 && t.h >= 43.5 && Math.abs(t.w - add.w) < 1)).toBe(true); // one row, four equal buttons
-      expect(add.x).toBeGreaterThan(await page.locator('.nb-tbtns .btn').nth(2).evaluate(e => e.getBoundingClientRect().x));
+      const others = await page.locator('.nb-tbtns .btn:not(#nb-add)').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { y: r.y, w: r.width, h: r.height }; }));
+      expect(others).toHaveLength(1);
+      expect(await page.locator('.nb-tbtns .btn').allInnerTexts()).toEqual(['Scan and log', 'Add food']); // Add food is last, so it is the rightmost
+      expect(others.every(t => Math.abs(t.y - add.y) < 1 && t.h >= 43.5 && Math.abs(t.w - add.w) < 1)).toBe(true); // one row, two equal buttons
+      expect(add.x).toBeGreaterThan(await page.locator('.nb-tbtns .btn').nth(0).evaluate(e => e.getBoundingClientRect().x));
       await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; }); // enlarged text: still one row, Add food still rightmost, nothing scrolls sideways
       const big = await page.locator('.nb-tbtns .btn').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: Math.round(r.y) }; }));
       expect(new Set(big.map(b => b.y)).size).toBe(1);
-      expect(big[3].x).toBeGreaterThan(big[2].x);
+      expect(big[1].x).toBeGreaterThan(big[0].x);
       await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
@@ -358,7 +417,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('#nb-add')).toBeVisible();
     await expect(page.locator('.nb-tbtns .btn')).toHaveText(['Recipes', 'Saved meals', 'Add food']);
     await page.getByRole('button', { name: 'Previous week' }).click();
-    await expect(page.locator('.nb-tbtns .btn')).toHaveText(['Scan and log', 'Quick add', 'One-off food', 'Add food']);
+    await expect(page.locator('.nb-tbtns .btn')).toHaveText(['Scan and log', 'Add food']);
     await expect(page.getByText('Last week\'s food cannot be changed')).toHaveCount(0);
   });
 });

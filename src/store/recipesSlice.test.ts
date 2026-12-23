@@ -143,9 +143,9 @@ describe('acceptSuggestions', () => {
     const id_ = (n: string) => st().grocery.items.find(i => i.n === n)!.id;
     const pb = { id: id_('Peanut butter') }, gp = { id: id_('Roasted garlic powder') };
     st().saveRecipe({ n: 'Sauce', cat: 'sauces', ing: [{ n: 'butter' }, { n: 'garlic' }, { n: 'rice' }, { n: 'water' }, { n: 'butter', skip: true }], steps: [] });
-    const id = st().recipes[0]!.id;
+    const id = st().recipes.find(r => !r.fromGroc)!.id;
     expect(st().acceptSuggestions(id, monthKey(new Date()))).toBe(2);
-    expect(st().recipes[0]!.ing.map(i => i.home ?? null)).toEqual([pb.id, gp.id, null, null, null]);
+    expect(st().recipes.find(r => !r.fromGroc)!.ing.map(i => i.home ?? null)).toEqual([pb.id, gp.id, null, null, null]);
     expect(st().acceptSuggestions(id, monthKey(new Date()))).toBe(0);
     expect(st().acceptSuggestions('gone', monthKey(new Date()))).toBe(0);
   });
@@ -157,7 +157,7 @@ describe('addMissingToGrocery', () => {
     st().addGroceryItem({ n: 'Garlic', store: '', qty: '1', price: '', every: false });
     const garlic = st().grocery.items[0]!;
     st().saveRecipe({ n: 'Dressing', cat: 'sauces', ing: [{ n: 'garlic' }, { n: 'parsley' }, { n: 'fresh parsley' }], steps: [] });
-    const id = st().recipes[0]!.id;
+    const id = st().recipes.find(r => !r.fromGroc)!.id;
     expect(st().addMissingToGrocery(id, monthKey(new Date()))).toEqual({ added: 1, already: 1, refused: null });
     expect(st().grocery.items.map(i => i.n).sort()).toEqual(['Garlic', 'parsley']);
     st().setGroceryHave(monthKey(new Date()), garlic.id, true);
@@ -171,7 +171,7 @@ describe('addMissingToGrocery with a full list', () => {
     const { normGrocery } = await import('../lib/grocery.js');
     useAppStore.setState({ grocery: normGrocery({ stores: [], items: Array.from({ length: MAX_ITEMS }, (_, i) => ({ id: `i${i}`, n: `Item ${i}`, store: '', qty: 1, cents: null, every: false, out: false })) }) });
     st().saveRecipe({ n: 'Dip', cat: 'sauces', ing: [{ n: 'saffron' }], steps: [] });
-    const r = st().addMissingToGrocery(st().recipes[0]!.id, monthKey(new Date()));
+    const r = st().addMissingToGrocery(st().recipes.find(r => !r.fromGroc)!.id, monthKey(new Date()));
     expect(r).toMatchObject({ added: 0, already: 0 });
     expect(r.refused).toBeTruthy();
   });
@@ -268,6 +268,15 @@ describe('recipe tags', () => {
     expect('tags' in get('Tacos')).toBe(false);
     expect(st().recipes).toHaveLength(4);
     expect(st().removeTag('weeknight')).toBe(0);
+  });
+  it('restores a deleted tag from the list as it was, and saves it', async () => {
+    const get = await tagged();
+    const before = st().recipes;
+    expect(st().removeTag('weeknight')).toBe(2);
+    expect(st().restoreTag(before, 'weeknight')).toEqual({ restored: 2, skipped: 0 });
+    expect(get('Chili').tags).toEqual(['weeknight', 'Meal prep']); // each recipe's own spelling and order
+    expect(get('Tacos').tags).toEqual(['Weeknight']);
+    expect(st().restoreTag(before, 'weeknight')).toEqual({ restored: 0, skipped: 0 }); // already back
   });
 });
 
@@ -409,5 +418,31 @@ describe('fillRecipeNumbers (brief recipe-auto-nutrition)', () => {
   });
   it('says so when the recipe is gone', () => {
     expect(st().fillRecipeNumbers('nope', fields)).toBe('That recipe is gone.');
+  });
+});
+
+describe('setRecipeHome (brief ready-made-have-gate)', () => {
+  const food = { n: 'Greek yogurt', cat: 'ready' as const, ing: [], steps: [], kcal: 120, p: 15 };
+  it('pins a ready-made food to an item or to Not tracked, clears it, and an edit keeps it', () => {
+    expect(st().saveRecipe(food)).toBeNull();
+    const id = st().recipes[0]!.id;
+    st().setRecipeHome(id, 'item-1');
+    expect(st().recipes[0]).not.toHaveProperty('home'); // no such item on Groceries: nothing is stored
+    useAppStore.setState({ grocery: { stores: ['Anywhere'], items: [{ id: 'item-1', n: 'Greek yogurt', store: 'Anywhere', qty: 1, cents: null, every: false, out: false }] } });
+    st().setRecipeHome(id, 'item-1');
+    expect(st().recipes[0]!.home).toBe('item-1');
+    expect(st().saveRecipe({ ...food, id, n: 'Skyr' })).toBeNull();
+    expect(st().recipes[0]).toMatchObject({ n: 'Skyr', home: 'item-1' });
+    st().setRecipeHome(id, '-');
+    expect(st().recipes[0]!.home).toBe('-');
+    st().setRecipeHome(id, null);
+    expect(st().recipes[0]).not.toHaveProperty('home');
+    st().setRecipeHome('nope', 'item-1'); // an unknown id changes nothing
+    expect(st().recipes).toHaveLength(1);
+  });
+  it('does not pin a recipe that is not a ready-made food', () => {
+    st().saveRecipe(draft);
+    st().setRecipeHome(st().recipes[0]!.id, 'item-1');
+    expect(st().recipes[0]).not.toHaveProperty('home');
   });
 });

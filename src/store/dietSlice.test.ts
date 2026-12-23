@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
 import { effectivePlan } from '../lib/dailySnacks.js';
 import { shiftDay } from '../lib/dietLog.js';
-import { MAX_DIET_PER_DAY } from '../shared/diet.js';
+import { MAX_DAY_ITEMS, MAX_DIET_PER_DAY } from '../shared/diet.js';
 import { ymd } from '../shared/dates.js';
 
 // Your food log and typed targets (ADR 086): added, fixed, removed with Undo, capped per day, and carried through the data file.
@@ -357,7 +357,7 @@ describe('the meal planner', () => {
     const m = meal();
     expect(st().addPlanItem(tomorrow, 'r', 'r1')).toBeNull();
     expect(st().addPlanItem(tomorrow, 'm', m)).toBeNull();
-    expect(st().cfg.diet!.plan![tomorrow]).toEqual([{ k: 'r', id: 'r1' }, { k: 'm', id: m }]);
+    expect(st().cfg.diet!.plan![tomorrow]).toEqual([{ k: 'r', id: 'r1', p: true }, { k: 'm', id: m, p: true }]);
   });
   it('refuses a recipe or meal that is gone, a repeat and a day outside the window', () => {
     expect(st().addPlanItem(today, 'r', 'zzz')).toMatch(/gone/);
@@ -369,7 +369,7 @@ describe('the meal planner', () => {
   it('sets a portion and removes an item; removing the last leaves no plan or diet key behind', () => {
     st().addPlanItem(today, 'r', 'r1');
     st().setPlanPortion(today, 0, 2);
-    expect(st().cfg.diet!.plan![today]).toEqual([{ k: 'r', id: 'r1', x: 2 }]);
+    expect(st().cfg.diet!.plan![today]).toEqual([{ k: 'r', id: 'r1', x: 2, p: true }]);
     st().removePlanItem(today, 0);
     expect(st().cfg.diet).toBeUndefined();
   });
@@ -404,7 +404,7 @@ describe('planToShopping (week to Shopping)', () => {
   it('leaves what is already on the list and adds nothing for an eaten item, a saved meal or no plan', () => {
     st().addGroceryItem({ n: 'Garlic', store: '', qty: '1', price: '', every: false });
     st().saveRecipe({ n: 'Pasta', cat: 'protein', ing: [{ n: 'garlic' }, { n: 'pasta' }], steps: [] });
-    const id = st().recipes[0]!.id;
+    const id = st().recipes.find(r => !r.fromGroc)!.id;
     plan({ k: 'r', id, e: ['gone-entry'] }, { k: 'm', id: 'm1' });
     expect(st().planToShopping([today])).toMatchObject({ added: 1, already: 1 }); // the eaten mark points at a removed entry, so the item still counts
     plan({ k: 'm', id: 'm1' });
@@ -426,7 +426,7 @@ describe('planToShopping (week to Shopping)', () => {
   it('lets Undo remove exactly the items the call created', () => {
     st().addGroceryItem({ n: 'Garlic', store: '', qty: '1', price: '', every: false });
     st().saveRecipe({ n: 'Pasta', cat: 'protein', ing: [{ n: 'garlic' }, { n: 'pasta' }], steps: [] });
-    plan({ k: 'r', id: st().recipes[0]!.id });
+    plan({ k: 'r', id: st().recipes.find(r => !r.fromGroc)!.id });
     const r = st().planToShopping([today]);
     for (const id of r.ids) st().removeGroceryItem(id, { quiet: true });
     expect(itemNames()).toEqual(['Garlic']);
@@ -514,20 +514,48 @@ describe('daily snacks (brief daily-snacks)', () => {
     expect(st().cfg.diet!.plan).toEqual({ [today]: [{ k: 'r', id: 'bar', x: 2, s: 'snack' }] });
   });
   it('ticks a shown snack on a day already holding 8 planned things: it is stored, survives the clean, and the ninth planned thing is still refused (brief snacks-day-cap)', () => {
-    const eight = Array.from({ length: 8 }, (_, i) => ({ k: 'r' as const, id: `x${i}` }));
+    const eight = Array.from({ length: 8 }, (_, i) => ({ k: 'r' as const, id: `x${i}`, p: true as const }));
     st().mutateCfg(c => { c.diet = { snacks: [{ id: 'yog' }], plan: { [tomorrow]: eight } }; });
     expect(st().realizeDailySnack(tomorrow, 'yog')).toBe(8);
     expect(st().cfg.diet!.plan![tomorrow]).toHaveLength(9);
     st().saveDailySnacks([{ id: 'yog' }]); // any later write cleans the plan again
     expect(st().cfg.diet!.plan![tomorrow]).toHaveLength(9);
-    expect(st().addPlanItem(tomorrow, 'r', 'bar')).toMatch(/hold 8/);
-    expect(st().cfg.diet!.plan![tomorrow]).toHaveLength(9);
+    expect(st().addPlanItem(tomorrow, 'r', 'bar')).toBeNull(); // available: the 8 only holds planned things
+    expect(st().setPlanned(tomorrow, 9, true)).toMatch(/8 planned/); // the ninth planned thing is still refused
+    expect(st().cfg.diet!.plan![tomorrow]![9]!.p).toBeUndefined();
   });
-  it('moves a ticked snack to another full day in Snack, and refuses it into another meal there', () => {
+  it('setPlanned marks and unmarks a stored item, keeps the marker through a save, and says why a ninth is refused', () => {
+    st().mutateCfg(c => { c.diet = { plan: { [tomorrow]: [{ k: 'r', id: 'a' }, { k: 'r', id: 'b', s: 'lunch' }] } }; });
+    expect(st().setPlanned(tomorrow, 1, true)).toBeNull();
+    expect(st().cfg.diet!.plan![tomorrow]![1]).toEqual({ k: 'r', id: 'b', s: 'lunch', p: true });
+    st().saveDailySnacks([{ id: 'yog' }]); // a later write cleans the plan again
+    expect(st().cfg.diet!.plan![tomorrow]![1]!.p).toBe(true);
+    expect(st().setPlanned(tomorrow, 1, false)).toBeNull();
+    expect(st().cfg.diet!.plan![tomorrow]![1]).toEqual({ k: 'r', id: 'b', s: 'lunch' });
+    expect(st().setPlanned(tomorrow, 5, true)).toMatch(/gone/);
+  });
+  it('addPlateFix adds the food, marks the item it added as planned and leaves the rest alone, and says nothing', () => {
+    st().mutateCfg(c => { c.diet = { plan: { [tomorrow]: [{ k: 'r', id: 'a' }] } }; });
+    expect(st().addPlateFix(tomorrow, 'bar', 'lunch')).toBe('');
+    const list = st().cfg.diet!.plan![tomorrow]!;
+    expect(list.find(i => i.id === 'bar')).toEqual({ k: 'r', id: 'bar', s: 'lunch', p: true });
+    expect(list.find(i => i.id === 'a')!.p).toBeUndefined();
+  });
+  it('addPlateFix on a day holding 8 planned things still adds the food, leaves it unmarked and says why; a duplicate is refused', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => ({ k: 'r' as const, id: `x${i}`, p: true as const }));
+    st().mutateCfg(c => { c.diet = { plan: { [tomorrow]: eight } }; });
+    expect(st().addPlateFix(tomorrow, 'bar', 'dinner')).toMatch(/^Added, not marked planned\. .*8 planned/);
+    const list = st().cfg.diet!.plan![tomorrow]!;
+    expect(list).toHaveLength(9);
+    expect(list.find(i => i.id === 'bar')).toEqual({ k: 'r', id: 'bar', s: 'dinner' });
+    expect(list.filter(i => i.p)).toHaveLength(8);
+    expect(st().addPlateFix(tomorrow, 'bar', 'dinner')).toMatch(/already/);
+    expect(st().addPlateFix(tomorrow, 'nope', 'dinner')).toMatch(/gone/);
+  });
+  it('moves a ticked snack to another day holding 8 planned things, in Snack or another meal', () => {
     const eight = Array.from({ length: 8 }, (_, i) => ({ k: 'r' as const, id: `x${i}` }));
-    st().mutateCfg(c => { c.diet = { snacks: [{ id: 'yog' }], plan: { [today]: [{ k: 'r', id: 'yog', s: 'snack' }], [tomorrow]: eight } }; });
-    expect(st().movePlanItem(today, 0, tomorrow, 'lunch')).toMatch(/hold 8/);
-    expect(st().movePlanItem(today, 0, tomorrow, 'snack')).toBeNull();
+    st().mutateCfg(c => { c.diet = { snacks: [{ id: 'yog' }], plan: { [today]: [{ k: 'r', id: 'yog', s: 'snack' }], [tomorrow]: eight.map(x => ({ ...x, p: true as const })) } }; });
+    expect(st().movePlanItem(today, 0, tomorrow, 'lunch')).toBeNull(); // not marked planned: it is available wherever it goes
     expect(st().cfg.diet!.plan![tomorrow]).toHaveLength(9);
   });
   it('skips a snack on one day without touching the list or other days', () => {
@@ -542,6 +570,26 @@ describe('daily snacks (brief daily-snacks)', () => {
     const i = st().realizeDailySnack(today, 'yog') as number;
     expect(st().cfg.diet!.plan![today]![i]).toEqual({ k: 'r', id: 'yog', s: 'breakfast' });
     expect(st().realizeDailySnack(today, 'yog')).toBe(i); // a second tap finds the stored one
+  });
+  it('moving a listed snack to Dinner shows it in Dinner on every other day too, not in Snack', () => {
+    st().saveDailySnacks([{ id: 'yog' }]);
+    const i = st().realizeDailySnack(today, 'yog') as number;
+    expect(st().movePlanItem(today, i, today, 'dinner')).toBeNull();
+    expect(st().recipes.find(r => r.id === 'yog')!.meal).toBe('dinner');
+    const plan = effectivePlan(st().cfg.diet, [today, tomorrow], today, st().recipes);
+    expect(plan[today]!.map(x => x.s)).toEqual(['dinner']);
+    expect(plan[tomorrow]!.map(x => [x.id, x.s])).toEqual([['yog', 'dinner']]);
+  });
+  it('a listed snack stored in its food\'s usual meal is skipped on its day when removed or sent to another day, so it does not come back', () => {
+    st().setFoodMeal('yog', 'breakfast');
+    st().saveDailySnacks([{ id: 'yog' }]);
+    const i = st().realizeDailySnack(today, 'yog') as number;
+    st().removePlanItem(today, i);
+    expect(st().cfg.diet!.snackSkips).toEqual({ [today]: ['yog'] });
+    expect(effectivePlan(st().cfg.diet, [today], today, st().recipes)[today]).toBeUndefined();
+    const j = st().realizeDailySnack(tomorrow, 'yog') as number;
+    expect(st().movePlanItem(tomorrow, j, today, 'breakfast')).toBeNull();
+    expect(st().cfg.diet!.snackSkips).toEqual({ [today]: ['yog'], [tomorrow]: ['yog'] });
   });
   it('a shown snack changed in portion or moved is stored first, at the index realizeDailySnack returns, and the other listed snack is untouched', () => {
     st().saveDailySnacks([{ id: 'yog' }, { id: 'bar' }]);
@@ -581,7 +629,7 @@ describe('daily snacks (brief daily-snacks)', () => {
   it('a recipe on the list and planned by hand in another meal hides the listed copy; taking the hand-planned one out or away leaves the listed snack as it was', () => {
     st().saveDailySnacks([{ id: 'yog' }]);
     st().addPlanItem(tomorrow, 'r', 'yog', 'lunch');
-    expect(effectivePlan(st().cfg.diet, [tomorrow], today)[tomorrow]).toEqual([{ k: 'r', id: 'yog', s: 'lunch' }]);
+    expect(effectivePlan(st().cfg.diet, [tomorrow], today)[tomorrow]).toEqual([{ k: 'r', id: 'yog', s: 'lunch', p: true }]);
     st().removePlanItem(tomorrow, 0);
     expect(st().cfg.diet!.snackSkips).toBeUndefined();
     expect(effectivePlan(st().cfg.diet, [tomorrow], today)[tomorrow]).toEqual([{ k: 'r', id: 'yog', s: 'snack', v: true }]);
@@ -678,7 +726,7 @@ describe('copyDietEntries and copyPlanItems (brief nutrition-multi-day-picker)',
     const r = st().copyPlanItems(today, 0, [at(1), at(2), at(3), at(365)]);
     expect(r.done).toEqual([at(1), at(3)]);
     expect(r.skipped.map(s => s.reason)).toEqual(['already there', 'out of reach']);
-    expect(st().cfg.diet!.plan![at(1)]).toEqual([{ k: 'r', id: 'rc', s: 'dinner' }]);
+    expect(st().cfg.diet!.plan![at(1)]).toEqual([{ k: 'r', id: 'rc', s: 'dinner', p: true }]);
     expect(st().cfg.diet!.plan![today]).toHaveLength(1);
     const before = st().cfg.diet!.plan;
     expect(st().copyPlanItems(today, 0, [today]).error).toBeTruthy();
@@ -691,7 +739,7 @@ describe('copyDietEntries and copyPlanItems (brief nutrition-multi-day-picker)',
     expect(r.error).toBeNull();
     expect(r.done).toEqual([at(1), at(3)]);
     expect(r.skipped.map(x => x.reason)).toEqual(['already there', 'out of reach']);
-    expect(st().cfg.diet!.plan![at(3)]).toEqual([{ k: 'r', id: 'rc', s: 'lunch' }]);
+    expect(st().cfg.diet!.plan![at(3)]).toEqual([{ k: 'r', id: 'rc', s: 'lunch', p: true }]);
     const before = st().cfg.diet!.plan;
     expect(st().addPlanItemToDays('r', 'rc', [at(1)], 'lunch').error).toBeTruthy();
     expect(st().addPlanItemToDays('r', 'nope', [at(4)], 'lunch').error).toBe('That recipe is gone.');
@@ -756,6 +804,42 @@ describe('repeats (brief nutrition-meal-labels-year-repeat)', () => {
     expect(st().cfg.diet!.plan).toBeUndefined();
     expect(effectivePlan(st().cfg.diet, [d], today)[d]).toHaveLength(1);
   });
+  it('keep handy: nothing on the card, + Add stores it on that day only, Remove puts it back in the tray', () => {
+    expect(st().saveRepeat(today, { k: 'r', id: 'r1', s: 'breakfast' }, [], undefined, true)).toBeNull();
+    const rid = st().cfg.diet!.repeats![0]!.rid, d = week(1);
+    expect(st().cfg.diet!.repeats![0]).toMatchObject({ h: true, days: every });
+    expect(effectivePlan(st().cfg.diet, [d], today)[d]).toBeUndefined();
+    const at = st().realizeRepeat(d, rid) as number;
+    expect(st().cfg.diet!.plan![d]).toEqual([{ k: 'r', id: 'r1', s: 'breakfast' }]);
+    expect(st().cfg.diet!.repeatSkips![d]).toEqual([rid]); // gone from that day's tray only
+    expect(st().cfg.diet!.repeatSkips![week(2)]).toBeUndefined();
+    st().removePlanItem(d, at);
+    expect(st().cfg.diet!.plan).toBeUndefined();
+    expect(st().cfg.diet!.repeatSkips).toBeUndefined(); // back in the tray
+  });
+  it('keep handy: change to Every day and back; Stop repeating removes it with its skips', () => {
+    st().saveRepeat(today, { k: 'r', id: 'r1', s: 'breakfast' }, [], undefined, true);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    expect(st().saveRepeat(today, { k: 'r', id: 'r1', s: 'breakfast' }, every, rid)).toBeNull();
+    expect(st().cfg.diet!.repeats![0]!.h).toBeUndefined();
+    expect(effectivePlan(st().cfg.diet, [week(1)], today)[week(1)]).toHaveLength(1);
+    expect(st().saveRepeat(today, { k: 'r', id: 'r1', s: 'breakfast' }, [], rid, true)).toBeNull();
+    expect(st().cfg.diet!.repeats![0]!.h).toBe(true);
+    st().realizeRepeat(week(1), rid);
+    st().stopRepeat(rid);
+    expect(st().cfg.diet!.repeats).toBeUndefined();
+    expect(st().cfg.diet!.repeatSkips).toBeUndefined();
+  });
+  it('keep handy: a full day refuses + Add and keeps the item in the tray', () => {
+    st().saveRepeat(today, { k: 'r', id: 'r1', s: 'breakfast' }, [], undefined, true);
+    const rid = st().cfg.diet!.repeats![0]!.rid, d = week(1);
+    useAppStore.setState({ recipes: [...st().recipes, ...Array.from({ length: MAX_DAY_ITEMS }, (_, i) => recipe(`f${i}`, `F${i}`))] });
+    for (let i = 0; i < MAX_DAY_ITEMS; i++) st().addPlanItem(d, 'r', `f${i}`, 'lunch'); // the available list holds 40 things
+    const r = st().realizeRepeat(d, rid);
+    expect(typeof r).toBe('string');
+    expect(r).not.toMatch(/Skip the repeat/);
+    expect(st().cfg.diet!.repeatSkips).toBeUndefined();
+  });
   it('refuses no days and a thirteenth repeat, and edits the days of one that is there', () => {
     expect(st().saveRepeat(today, { k: 'r', id: 'r1' }, [])).toMatch(/at least one day/);
     st().saveRepeat(today, { k: 'r', id: 'r1' }, [1]);
@@ -770,15 +854,15 @@ describe('repeats (brief nutrition-meal-labels-year-repeat)', () => {
 describe('a shown repeat on a full day, and a deleted recipe', () => {
   const today = ymd(new Date()), d = shiftDay(today, 7);
   const recipes = (n: number) => useAppStore.setState({ recipes: Array.from({ length: n }, (_, i) => ({ id: `f${i}`, n: `F${i}`, cat: 'protein' as const, ing: [{ n: 'x' }], steps: [], kcal: 100, p: 5 })) });
-  it('at the 8-item cap is refused with a message and nothing is skipped or stored', () => {
-    recipes(10);
-    for (let i = 0; i < 8; i++) expect(st().addPlanItem(d, 'r', `f${i}`)).toBeNull();
-    st().saveRepeat(today, { k: 'r', id: 'f8' }, [0, 1, 2, 3, 4, 5, 6]);
+  it('at the 40-item limit is refused with a message and nothing is skipped or stored', () => {
+    recipes(42);
+    for (let i = 0; i < 40; i++) expect(st().addPlanItem(d, 'r', `f${i}`)).toBeNull();
+    st().saveRepeat(today, { k: 'r', id: 'f40' }, [0, 1, 2, 3, 4, 5, 6]);
     const rid = st().cfg.diet!.repeats![0]!.rid;
-    expect(st().realizeRepeat(d, rid)).toMatch(/8 things/);
-    expect(st().cfg.diet!.plan![d]).toHaveLength(8);
+    expect(st().realizeRepeat(d, rid)).toMatch(/40 things/);
+    expect(st().cfg.diet!.plan![d]).toHaveLength(40);
     expect(st().cfg.diet!.repeatSkips).toBeUndefined();
-    expect(effectivePlan(st().cfg.diet, [d], today)[d]).toHaveLength(9); // still shown, so a person can skip it
+    expect(effectivePlan(st().cfg.diet, [d], today)[d]).toHaveLength(41); // still shown, so a person can skip it
   });
   it('a snack repeat is stored even on a full day (like a daily snack the cleaner keeps it) and what is stored is what the cleaner keeps', () => {
     recipes(10);
@@ -799,5 +883,141 @@ describe('a shown repeat on a full day, and a deleted recipe', () => {
     expect(st().cfg.diet!.repeatSkips).toBeUndefined();
     st().undoRemoved();
     expect(st().cfg.diet!.repeats!.map(r => r.id).sort()).toEqual(['f0', 'f1']);
+  });
+});
+
+describe('plate hints (brief nutrition-plate-hints-per-meal)', () => {
+  const today = ymd(new Date());
+  it('switches a meal off and on, keeps meal order, and leaves no diet key when all are on again', () => {
+    st().setPlateHint('dinner', false);
+    st().setPlateHint('breakfast', false);
+    expect(st().cfg.diet!.hintsOff).toEqual(['breakfast', 'dinner']);
+    st().setPlateHint('breakfast', true);
+    st().setPlateHint('dinner', true);
+    expect(st().cfg.diet).toBeUndefined();
+  });
+  it('dismisses one meal for one day, once, and keeps other days and other settings', () => {
+    st().setDietTarget('kcal', 2200);
+    st().dismissPlateHint(shiftDay(today, 1), 'breakfast');
+    st().dismissPlateHint(shiftDay(today, 1), 'breakfast');
+    st().dismissPlateHint(shiftDay(today, 2), 'lunch');
+    expect(st().cfg.diet).toMatchObject({ kcal: 2200, hintSkips: { [shiftDay(today, 1)]: ['breakfast'], [shiftDay(today, 2)]: ['lunch'] } });
+  });
+});
+
+describe('Plan, forward Plan and Unplan (brief nutrition-planned-available-tray)', () => {
+  const today = ymd(new Date());
+  const recipe = (id: string, n: string) => ({ id, n, cat: 'ready' as const, ing: [], steps: [], kcal: 100, p: 5 });
+  const every = [0, 1, 2, 3, 4, 5, 6];
+  const d1 = shiftDay(today, 1), d2 = shiftDay(today, 2), d3 = shiftDay(today, 3);
+  const plan = () => st().cfg.diet?.plan ?? {};
+  const put = (p: Record<string, object[]>) => st().mutateCfg(c => { c.diet = { ...(c.diet ?? {}), plan: p as never }; });
+  beforeEach(() => { useAppStore.setState({ recipes: [recipe('a', 'Almonds'), recipe('b', 'Banana'), ...Array.from({ length: 9 }, (_, i) => recipe(`x${i}`, `Food ${i}`))], removed: null }); });
+
+  it('Plan marks one stored item planned and never changes what the day holds', () => {
+    put({ [d1]: [{ k: 'r', id: 'a', s: 'snack' }, { k: 'r', id: 'b', s: 'snack' }] });
+    expect(st().planRow(d1, { index: 0 }, false)).toEqual({ ok: true, message: '' });
+    expect(plan()[d1]).toEqual([{ k: 'r', id: 'a', s: 'snack', p: true }, { k: 'r', id: 'b', s: 'snack' }]);
+  });
+  it('a ninth Plan is refused with the reason and the item stays unplanned (a shown repeat is not stored either)', () => {
+    put({ [d1]: [...Array.from({ length: 8 }, (_, i) => ({ k: 'r', id: `x${i}`, s: 'lunch', p: true })), { k: 'r', id: 'a', s: 'snack' }] });
+    expect(st().planRow(d1, { index: 8 }, false)).toEqual({ ok: false, message: 'A day can hold 8 planned things. Unplan one to plan another.' });
+    expect(plan()[d1]![8]).toEqual({ k: 'r', id: 'a', s: 'snack' });
+    st().saveRepeat(today, { k: 'r', id: 'b', s: 'snack' }, every);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    expect(st().planRow(d1, { rid }, false).ok).toBe(false);
+    expect(plan()[d1]).toHaveLength(9); // nothing was stored for the repeat
+    expect(st().cfg.diet!.repeatSkips).toBeUndefined();
+  });
+  it('This day only on a shown repeat stores a real planned item, skips the repeat there and leaves the repeat unplanned', () => {
+    st().saveRepeat(today, { k: 'r', id: 'b', s: 'snack' }, every);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    expect(st().planRow(d1, { rid }, false).ok).toBe(true);
+    expect(plan()[d1]).toEqual([{ k: 'r', id: 'b', s: 'snack', p: true }]);
+    expect(st().cfg.diet!.repeats![0]).not.toHaveProperty('p');
+    expect(effectivePlan(st().cfg.diet, [d2], today)[d2]![0]!.p).toBeUndefined();
+  });
+  it('This day and every future day marks the stored copies and the repeat in one write, skipping and naming a full day', () => {
+    st().saveRepeat(today, { k: 'r', id: 'b', s: 'snack' }, every);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    put({ [d1]: [{ k: 'r', id: 'b', s: 'snack' }], [d2]: [{ k: 'r', id: 'b', s: 'snack' }], [d3]: [...Array.from({ length: 8 }, (_, i) => ({ k: 'r', id: `x${i}`, s: 'lunch', p: true })), { k: 'r', id: 'b', s: 'snack' }] });
+    const r = st().planRow(d1, { index: 0 }, true);
+    expect(r.ok).toBe(true);
+    expect(r.message).toContain('every future day it appears');
+    expect(r.message).toContain('8 things are planned there already');
+    expect(plan()[d1]![0]!.p).toBe(true);
+    expect(plan()[d2]![0]!.p).toBe(true);
+    expect(plan()[d3]![8]!.p).toBeUndefined();
+    expect(st().cfg.diet!.repeats!.find(x => x.rid === rid)!.p).toBe(true);
+    const later = shiftDay(today, 10);
+    expect(effectivePlan(st().cfg.diet, [later], today)[later]!.find(i => i.id === 'b')!.p).toBe(true);
+  });
+  it('Undo of a forward Plan takes back exactly what it marked', () => {
+    st().saveRepeat(today, { k: 'r', id: 'b', s: 'snack' }, every);
+    put({ [d1]: [{ k: 'r', id: 'b', s: 'snack' }], [d2]: [{ k: 'r', id: 'b', s: 'snack' }, { k: 'r', id: 'a', s: 'snack', p: true }] });
+    st().planRow(d1, { index: 0 }, true);
+    expect(st().removed!.verb).toBe('Planned');
+    expect(st().removed!.restore()).toBe(true);
+    expect(plan()[d1]![0]).toEqual({ k: 'r', id: 'b', s: 'snack' });
+    expect(plan()[d2]).toEqual([{ k: 'r', id: 'b', s: 'snack' }, { k: 'r', id: 'a', s: 'snack', p: true }]); // the other food's plan is kept
+    expect(st().cfg.diet!.repeats![0]).not.toHaveProperty('p');
+  });
+  it('Plan of a handy food stores it planned for this day only; a day at 8 refuses it and it stays handy', () => {
+    st().saveRepeat(today, { k: 'r', id: 'a', s: 'snack' }, every, undefined, true);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    expect(st().planRow(d1, { rid }, true).ok).toBe(true); // handy: no forward, this day only
+    expect(plan()[d1]).toEqual([{ k: 'r', id: 'a', s: 'snack', p: true }]);
+    expect(st().cfg.diet!.repeats![0]).not.toHaveProperty('p');
+    put({ [d2]: Array.from({ length: 8 }, (_, i) => ({ k: 'r', id: `x${i}`, s: 'lunch', p: true })) });
+    expect(st().planRow(d2, { rid }, false).ok).toBe(false);
+    expect(plan()[d2]).toHaveLength(8);
+    expect(st().cfg.diet!.repeatSkips?.[d2]).toBeUndefined(); // still in that day's tray
+  });
+  it('Unplan puts the item in the tray, never removes it, and Undo plans it again; other days stay planned', () => {
+    put({ [d1]: [{ k: 'r', id: 'a', s: 'snack', p: true }], [d2]: [{ k: 'r', id: 'a', s: 'snack', p: true }] });
+    expect(st().unplanRow(d1, 0)).toBeNull();
+    expect(plan()[d1]).toEqual([{ k: 'r', id: 'a', s: 'snack' }]);
+    expect(plan()[d2]![0]!.p).toBe(true);
+    expect(st().removed!.verb).toBe('Unplanned');
+    expect(st().removed!.restore()).toBe(true);
+    expect(plan()[d1]![0]!.p).toBe(true);
+  });
+  it('Unplan of a shown planned repeat stores that day unplanned and leaves the repeat planned for other days', () => {
+    st().saveRepeat(today, { k: 'r', id: 'b', s: 'snack' }, every);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    st().planRow(d1, { rid }, true); // marks the repeat planned (this day stored planned)
+    const rid2 = st().cfg.diet!.repeats![0]!.rid;
+    expect(st().unplanRow(d2, 0, rid2)).toBeNull();
+    expect(plan()[d2]).toEqual([{ k: 'r', id: 'b', s: 'snack' }]);
+    expect(st().cfg.diet!.repeats![0]!.p).toBe(true);
+    expect(effectivePlan(st().cfg.diet, [d3], today)[d3]![0]!.p).toBe(true);
+  });
+  it('an old plan with no p anywhere loads unchanged: everything is available and nothing is lost', () => {
+    put({ [d1]: [{ k: 'r', id: 'a', s: 'snack' }, { k: 'r', id: 'b', s: 'lunch' }] });
+    expect(plan()[d1]).toHaveLength(2);
+    expect(plan()[d1]!.every(i => i.p === undefined)).toBe(true);
+  });
+  it('adding food to a day with Plan puts it on the plate, and on a day that holds 8 planned things it is stored unplanned and waits in the tray', () => {
+    put({ [d1]: Array.from({ length: 7 }, (_, i) => ({ k: 'r', id: `x${i}`, s: 'lunch', p: true })) });
+    expect(st().addPlanItem(d1, 'r', 'a', 'snack')).toBeNull();
+    expect(plan()[d1]!.at(-1)).toEqual({ k: 'r', id: 'a', s: 'snack', p: true }); // the 8th planned
+    expect(st().addPlanItem(d1, 'r', 'b', 'snack')).toBeNull(); // never refused for the 8
+    expect(plan()[d1]!.at(-1)).toEqual({ k: 'r', id: 'b', s: 'snack' });
+    expect(st().addPlanItemToDays('r', 'x8', [d1, d2], 'dinner').done).toEqual([d1, d2]);
+    expect(plan()[d1]!.at(-1)).toEqual({ k: 'r', id: 'x8', s: 'dinner' });
+    expect(plan()[d2]!.at(-1)).toEqual({ k: 'r', id: 'x8', s: 'dinner', p: true });
+  });
+  it('storing a planned repeat (a tick, Less, More or Move) keeps it planned; on a day at 8 it is stored unplanned; Unplan stores it without the marker', () => {
+    st().saveRepeat(today, { k: 'r', id: 'b', s: 'snack' }, every);
+    const rid = st().cfg.diet!.repeats![0]!.rid;
+    st().planRow(d1, { rid }, true); // marks the repeat planned
+    expect(st().realizeRepeat(d2, rid)).toBe(0);
+    expect(plan()[d2]).toEqual([{ k: 'r', id: 'b', s: 'snack', p: true }]);
+    expect(st().realizeRepeat(d3, rid, false)).toBe(0); // what Unplan does
+    expect(plan()[d3]).toEqual([{ k: 'r', id: 'b', s: 'snack' }]);
+    const d4 = shiftDay(today, 4);
+    put({ ...plan(), [d4]: Array.from({ length: 8 }, (_, i) => ({ k: 'r', id: `x${i}`, s: 'lunch', p: true })) });
+    expect(st().realizeRepeat(d4, rid)).toBe(8); // never refused for the 8: it is stored unplanned
+    expect(plan()[d4]![8]).toEqual({ k: 'r', id: 'b', s: 'snack' });
   });
 });

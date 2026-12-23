@@ -12,6 +12,7 @@ import { progBody, sameProg, libDate } from '../lib/entryMerge.js';
 import { leftRotationIds } from '../lib/programArchive.js';
 import { carryPhDef, isLibKey, moveSlotId, moveTargets, programByKey } from '../lib/programMove.js';
 import { copyDaySlots } from '../lib/programDay.js';
+import { toggleOff } from '../lib/turnOff.js';
 
 export const SECTIONS = ['Optional', 'Regular', 'Supersets', 'Plyometric', 'Home']; // Optional and Home cards don't count toward finishing a day (countsForFinish)
 const newId = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -89,6 +90,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
   reorderEdSlot(from, to) {
     get().editProgram(prog => { const sl = prog.days[get().edDay - 1].slots; if (from === to || from < 0 || to < 0 || from >= sl.length || to >= sl.length) return; pinIds(prog, get().edDay); sl.splice(to, 0, ...sl.splice(from, 1)); });
   },
+  toggleEdSlotOff(i) { get().editProgram(prog => { const s = prog.days[get().edDay - 1].slots[i]; if (s) toggleOff(s); }); },
   edRemoved: null,
   // Remove the open day's card at `i`, and keep it so the Removed notice's Undo can put it back in the same place. Ids are written down
   // first, as for a reorder: the cards after it keep their own ticks and phase defaults, and the removed card comes back with its own id.
@@ -368,7 +370,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
       const done = isFinished(currentLayout(get().week, get().activeSlots())[colOf(get().week, day)] || [], get().week);
       return done ? ymd(addDays(now, 7)) : wk;
     };
-    if (orig) { if (orig.from) slot.from = orig.from; }
+    if (orig) { if (orig.from) slot.from = orig.from; if (orig.off) slot.off = true; }
     else slot.from = startOf(days[0]);
     const apply = (prog: Program) => {
       if (days.length > 1) { days.forEach((day, n) => insertSlot(prog.days[day - 1].slots, { ...structuredClone(slot), id: ids[n]!, from: startOf(day) })); return; }

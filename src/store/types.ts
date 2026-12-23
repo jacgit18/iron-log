@@ -4,7 +4,7 @@
 import type { StoreApi } from 'zustand';
 import type { SyncStatus } from '../sync/apiDb.js';
 import type {
-  BodyEntry, CatalogItem, RepeatItem, Cfg, DailySnack, DataFile, DietEntry, DietPace, PlanSlot, Grocery, GroceryData, GroceryLine, GroceryMonth, GroceryShare, GroceryUnit, EquipmentId, Experiment, FlatSlot, FoodType, LibraryItem, LogEntry, Logs, Recipe, RecipeUse, RecipeChips, MuscleKey, MuscleTags, PhaseKey, ProgKey, Program,
+  BodyEntry, CatalogItem, RepeatItem, Cfg, DailySnack, DataFile, DietEntry, DietPace, PlanSlot, Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare, GroceryUnit, EquipmentId, Experiment, FlatSlot, FoodType, LibraryItem, LogEntry, Logs, Recipe, RecipeUse, RecipeChips, MuscleKey, MuscleTags, PhaseKey, ProgKey, Program,
   ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
 } from '../types.ts';
 import type { SkippedDay } from '../lib/dayPicker.ts';
@@ -242,6 +242,8 @@ export interface EditorSlice {
   /** The card the Program editor last removed, so its Undo notice can put it back where it was. */
   edRemoved: EdRemoved | null;
   removeEdSlot(i: number): void;
+  /** Switches the open day's card at `i` off the Board (or back on); the card and its history stay. */
+  toggleEdSlotOff(i: number): void;
   undoRemoveEdSlot(): void;
   dismissEdRemoved(): void;
   /** The card the Program editor last moved to another day, so its notice can offer Undo. */
@@ -334,13 +336,19 @@ export interface DietSlice {
   skipDailySnack(day: string, id: string): void; // a listed snack is not shown on that day (it returns on the others)
   realizeDailySnack(day: string, id: string): number | string; // stores a shown listed snack as a real item of that day's Snack; its index, or an error text (outside the plan window; a day already holding 8 planned things still takes it, snacks never count toward the 8)
   unstoreDailySnack(day: string, index: number): void; // takes back a snack just stored when its log failed (does nothing for an item with an eaten mark)
-  saveRepeat(day: string, item: { k: 'r' | 'm'; id: string; x?: number; s?: PlanSlot }, days: number[], rid?: string): string | null; // repeats the item on those weekdays (0 Sunday to 6 Saturday) of every week from `day`, stored once in cfg.diet.repeats (at most 12); with `rid`, changes that repeat's days; an error text, or null
+  saveRepeat(day: string, item: { k: 'r' | 'm'; id: string; x?: number; s?: PlanSlot }, days: number[], rid?: string, handy?: boolean): string | null; // repeats the item on those weekdays (0 Sunday to 6 Saturday) of every week from `day`, stored once in cfg.diet.repeats (at most 12); with `rid`, changes that repeat's days; `handy` keeps it in its meal's tray on every day from today instead (at most 24, brief nutrition-keep-handy); an error text, or null
   stopRepeat(rid: string): void; // removes the repeat and its skips; items already stored on a day stay
   dropRepeatsFor(id: string): RepeatItem[]; // a deleted recipe or meal takes its repeats and their skips with it; the removed repeats come back for Undo
   restoreRepeats(list: RepeatItem[]): void; // puts repeats back (Undo of a recipe delete)
+  setPlateHint(slot: PlanSlot, on: boolean): void; // switches the plate hint of one meal on or off for every day (cfg.diet.hintsOff)
+  dismissPlateHint(day: string, slot: PlanSlot): void; // hides the plate hint of one meal on that day only (cfg.diet.hintSkips)
   skipRepeatDay(day: string, rid: string): void; // the repeat is not shown on that day only
-  realizeRepeat(day: string, rid: string): number | string; // stores a shown repeat as a real item of that day and skips the repeat there; its index, or an error text (day full or outside the window)
+  realizeRepeat(day: string, rid: string, planned?: boolean): number | string; // stores a shown repeat as a real item of that day and skips the repeat there; its index, or an error text (day full or outside the window)
   unstoreRepeat(day: string, index: number, rid: string): void; // takes back an item realizeRepeat just stored when its log failed
+  addPlateFix(day: string, id: string, slot: PlanSlot): string; // the plate check's one-tap fix: adds the recipe to the meal and marks it planned; '' on success, else the reason (an error, or the 8-planned cap: the food is still added, just not marked)
+  setPlanned(day: string, index: number, on: boolean): string | null; // marks a stored item planned or unmarks it; an error text when the day already holds 8 planned things
+  planRow(day: string, ref: { index?: number; rid?: string }, forward: boolean): { ok: boolean; message: string }; // Plan from a tray row or card (`index` a stored item, `rid` a repeat or handy food shown that day, stored first): this day, or with `forward` the later days it appears too, in one write; refused (nothing stored) when the day holds 8 planned things; gives an Undo notice
+  unplanRow(day: string, index: number, rid?: string): string | null; // Unplan: the item goes back to the tray (a shown planned repeat is stored first, unplanned); an error text, or null; gives an Undo notice
   setPlanEaten(day: string, index: number, ids: string[]): void; // marks a planned item eaten by the log entries its check added (none clears it)
   planToShopping(days: string[], month?: string, today?: string): { added: number; already: number; refused: string | null; recipes: number; ids: string[] }; // the days' planned, uneaten recipes' missing ingredients go on Shopping; `month` is the Shopping month (YYYY-MM, default the clock's); `today` (YYYY-MM-DD, default the clock's) sets the window the listed daily snacks show in; `ids` are the items it created, for Undo
   uncheckPlanItem(day: string, index: number): void; // removes the entries its check added and clears the mark
@@ -354,11 +362,13 @@ export interface RecipesSlice {
   saveRecipes(): void;
   setRecipeMicro(id: string, micro: Micro): string | null; // one serving's vitamins and minerals onto a recipe that has none (never overwrites; brief portion-scaled-micros); an error text, or null
   setRecipeUsual(id: string, usual: number | undefined): string | null; // the usual portion alone (undefined clears it); an error text when the recipe is gone, else null
+  setRecipeHome(id: string, home: string | null): void; // a ready-made food's At home item: an item id, '-' for Not tracked, null to match by name again (brief ready-made-have-gate)
   toggleRecipeFav(id: string): void; // the star on a recipe (brief recipes-find-type-tabs); saved with the recipes
   saveRecipe(d: Omit<Recipe, 'id'> & { id?: string }): string | null; // create (no id) or update; an error text, or null when saved
   copyCatalogRecipe(item: CatalogItem, servings?: number): string | null; // a Library recipe joins Mine as a copy of its own (at `servings`, amounts scaled, when set)
   renameTag(from: string, to: string): { error: string | null; name: string }; // rename a tag on every recipe that has it (a name in use merges); an error text, or null, and the name it ends up with
   removeTag(tag: string): number; // take a tag off every recipe (the recipes stay); how many recipes had it
+  restoreTag(before: readonly Recipe[], tag: string): { restored: number; skipped: number }; // Undo of removeTag: `before` is the recipes list just ahead of it; how many recipes got the tag back, and how many could not (edited since, already at the most tags)
   setRecipeChips(chips: RecipeChips | undefined): void; // hide and reorder the built-in category chips (saved in the settings)
   fillRecipeNumbers(id: string, fields: FillFields): string | { undo: () => boolean }; // write a Fill's numbers, servings and estimate mark in one save (brief recipe-auto-nutrition); no edited mark; `undo` puts the old fields back, false when the recipe changed since; an error text when the recipe is gone or can't hold them
   setFoodTypes(choices: Record<string, FoodType>, uses?: Record<string, RecipeUse[]>): { changed: number; undo: () => boolean }; // give ready-made foods a Type in one save (the review screen's Looks right); `undo` puts back the untyped state for the whole batch, false when something changed since
@@ -367,6 +377,12 @@ export interface RecipesSlice {
   makeMealFromPair(aId: string, bId: string): { id: string } | { error: string }; // a new meal linked to both, numbers rolled up
   undoCatalogCopy(id: string): boolean; // takes back a Library copy made a moment ago, silently (no removed-note); false when it is gone or not a Library copy
   removeRecipe(id: string): void; // Undo is offered (noteRemoved 'recipes')
+  foodForNewItem(item: GroceryItem): void; // brief groceries-make-foods: a new grocery item makes its Food, or pins the Food it matches; nothing for a one-time item, a full Foods list or recipes not loaded yet
+  foodOfRemovedItem(item: GroceryItem, undoAdd: boolean): string[]; // the item is leaving: Undo of an add takes back a Food it made when untouched; otherwise the Food stays and loses its pin (the ids unpinned are returned, for the item's own Undo)
+  repinFoods(ids: string[], itemId: string): void; // Undo of an item's delete: the Foods unpinned a moment ago are pinned to it again (only those with no pin now)
+  setGroceryFoodType(id: string, type: FoodType): void; // a type chip on a waiting Food: type changes, its labels follow, the Food stays flagged
+  confirmGroceryFoods(ids?: string[]): number; // Looks right: the flag goes off these Foods (every waiting one when ids is left out); how many
+  makeFoodsFromItems(only?: string[]): { made: number; waiting: number }; // the opt-in sweep: a flagged Food for each list item that matches none (only the ids given, when given), up to the cap; `waiting` items had no room
   linkIngredient(id: string, index: number, home: string | null): void; // pin one ingredient to an At home item (null unpins)
   acceptSuggestions(id: string, month: string): number; // pin every "Maybe" suggestion of one recipe at once; how many were pinned
   addMissingToGrocery(id: string, month: string): { added: number; already: number; refused: string | null }; // new names go on the list; the rest are on To get already; `refused`: why an add was refused (a full list), else null
@@ -502,6 +518,7 @@ export interface CoreSlice {
   modal: Modal | null;
   weekHist: Record<string, Week> | null; // every saved week, loaded on demand for Progress and exports
   historyLoading: boolean;
+  historyFailed: boolean; // the last history load hit an error, so weekHist may be missing weeks
   dl: Downloads | null | undefined; // undefined = not checked yet, null = unavailable
   bodySel: MuscleKey | null;
   bodySec: boolean;

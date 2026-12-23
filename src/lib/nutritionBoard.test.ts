@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DietEntry, Recipe, Supplements } from '../types.ts';
-import { addFlows, addMode, addGroups, addingTo, carbsMeter, mealForHour, mealKcalText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival } from './nutritionBoard.js';
+import { addFlows, addMode, addGroups, addingTo, mealAddShown, mealFlows, mealGroups, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival } from './nutritionBoard.js';
 
 const TODAY = '2026-11-08'; // a Sunday
 const supp = (over: Partial<Supplements> = {}): Supplements => ({ waterGoal: 64, waterMode: 'weight', water: {}, boost: {}, items: [], taken: {}, ...over });
@@ -145,10 +145,10 @@ describe('the toolbar and what can be added', () => {
     expect(addFlows('2026-11-10', TODAY, 3)).toEqual(['meals', 'recipes']); // a day ahead never had the save row
     expect(addFlows(TODAY, TODAY, 1)).toEqual(expect.arrayContaining(['quick', 'barcode', 'oneoff', 'find', 'meals', 'recipes']));
   });
-  it('the toolbar shortcuts follow the day: today logs, a day ahead plans, last week has none, and each is a way the add sheet offers', () => {
-    expect(toolbarFlows(TODAY, TODAY)).toEqual(['barcode', 'quick', 'oneoff']);
+  it('the toolbar shortcuts follow the day: today and an earlier day log (scan only: Quick add and One-off food are in the Add food menu), a day ahead plans, and each is a way the add sheet offers', () => {
+    expect(toolbarFlows(TODAY, TODAY)).toEqual(['barcode']);
     expect(toolbarFlows('2026-11-12', TODAY)).toEqual(['recipes', 'meals']);
-    expect(toolbarFlows('2026-11-07', TODAY)).toEqual(['barcode', 'quick', 'oneoff']);
+    expect(toolbarFlows('2026-11-07', TODAY)).toEqual(['barcode']);
     for (const d of ['2026-11-07', TODAY, '2026-11-12']) for (const f of toolbarFlows(d, TODAY)) expect(addFlows(d, TODAY, 0)).toContain(f);
   });
 });
@@ -361,6 +361,17 @@ describe('eaten food in meals (brief nutrition-items-row-sheet-and-more)', () =>
     expect(old.none.map(e => e.id)).toEqual(['a']);
     expect(Object.values(old.meals).flat()).toEqual([]);
   });
+  it('food logged into a meal (its own s) stays there ahead of its food\'s usual meal and the hour; on a past day it still goes to "Not in a meal"', () => {
+    const recipes = [{ id: 'cereal', meal: 'breakfast' as const }];
+    const now = placeEaten(TODAY, TODAY, [{ ...at('a', 20), from: 'cereal', s: 'lunch' }, { ...at('b', undefined), s: 'snack' }], emptyPlan, recipes);
+    expect(now.meals.lunch.map(e => e.id)).toEqual(['a']);
+    expect(now.meals.snack.map(e => e.id)).toEqual(['b']);
+    expect(now.none).toEqual([]);
+    const past = '2026-11-05';
+    const old = placeEaten(past, TODAY, [{ ...at('a', 20), d: past, s: 'lunch' }], emptyPlan);
+    expect(old.none.map(e => e.id)).toEqual(['a']);
+    expect(Object.values(old.meals).flat()).toEqual([]);
+  });
   it('every entry on a past day goes to "Not in a meal", hour or not', () => {
     const past = '2026-11-05';
     const p = placeEaten(past, TODAY, [{ ...at('a', 8), d: past }, { ...at('b', undefined), d: past }], emptyPlan);
@@ -380,12 +391,47 @@ describe('eaten food in meals (brief nutrition-items-row-sheet-and-more)', () =>
     expect(v.placed.none).toHaveLength(1);
     expect(v.meters.find(m => m.key === 'kcal')!.value).toBe(500);
   });
-  it('a meal line counts planned and eaten food together', () => {
-    expect(mealKcalText({ kcal: 620, share: 700, items: 2 }, 0, [])).toBe('620 / 700 kcal');
-    expect(mealKcalText({ kcal: 620, share: null, items: 2 }, 300, [])).toBe('300 of 620 kcal eaten');
-    expect(mealKcalText({ kcal: 620, share: 700, items: 2 }, 300, [at('a', 8, 150)])).toBe('450 of 770 kcal eaten');
-    expect(mealKcalText({ kcal: 0, share: null, items: 0 }, 0, [at('a', 8, 150)])).toBe('150 kcal');
-    expect(mealKcalText({ kcal: 0, share: null, items: 0 }, 0, [])).toBe('');
+  it('a meal line tells the menu in words and counts only eaten calories (wording A)', () => {
+    expect(mealKcalText({ planned: 0, available: 4, anyEaten: false }, 0)).toBe('0 planned · 4 available'); // no target, nothing eaten: nothing is compared
+    expect(mealKcalText({ planned: 2, available: 4, anyEaten: false }, 0)).toBe('2 planned · 4 available');
+    expect(mealKcalText({ planned: 2, available: 4, anyEaten: true }, 245)).toBe('245 kcal eaten · 2 planned · 4 available');
+    expect(mealKcalText({ planned: 0, available: 0, anyEaten: true }, 150)).toBe('150 kcal eaten · 0 planned · 0 available');
+    expect(mealKcalText({ planned: 0, available: 0, anyEaten: false }, 0)).toBe('');
+    expect(mealKcalText({ planned: 0, available: 3, anyEaten: true }, 1234)).toBe('1,234 kcal eaten · 0 planned · 3 available');
+  });
+  it('a ticked item with no calories still reads "0 kcal eaten" (review follow-up to ADR 139)', () => {
+    expect(mealKcalText({ planned: 0, available: 2, anyEaten: true }, 0)).toBe('0 kcal eaten · 0 planned · 2 available');
+    expect(mealKcalText({ planned: 1, available: 1, anyEaten: true }, 0)).toBe('0 kcal eaten · 1 planned · 1 available');
+    expect(mealKcalText({ planned: 1, available: 1, anyEaten: false }, 0)).toBe('1 planned · 1 available');
+  });
+  it('mealFigures says something was eaten for a ticked item with no kcal, and for unplanned eaten food with 0 kcal', () => {
+    const it = (id: string, e?: string[], kcal?: number) => ({ r: { item: { k: 'r' as const, id, ...(e ? { e } : {}) }, ...(kcal === undefined ? {} : { kcal }) } }) as never;
+    const diet = [{ id: 'log1', kcal: 0 } as DietEntry];
+    expect(mealFigures([it('a', ['log1'])], [], diet).anyEaten).toBe(true);
+    expect(mealFigures([it('a', ['log1'])], [], diet).eatenKcal).toBe(0);
+    expect(mealFigures([it('a')], [], diet).anyEaten).toBe(false); // listed but not ticked
+    expect(mealFigures([it('a', ['gone'])], [], diet).anyEaten).toBe(false); // its log entry is gone
+    expect(mealFigures([], [{ id: 'x', kcal: 0 } as DietEntry], []).anyEaten).toBe(true);
+  });
+  it('the "Not set" group never warns, even if a share and a lot of eaten food are passed for it (by design)', () => {
+    expect(slotOverText(null, 100, 5000, 'Not set')).toBeNull(); // fails if the Not set group is ever given a warning
+    expect(slotOverText(null, null, 5000, 'Not set')).toBeNull();
+    expect(slotOverText('snack', 220, 245, 'Snack')).toBe('25 over snack share'); // a meal still warns
+    expect(slotOverText('snack', null, 245, 'Snack')).toBeNull();
+  });
+  it('mealFigures counts only eaten calories and only items that can be planned', () => {
+    const it = (id: string, p?: true, s?: 'snack') => ({ r: { item: { k: 'r' as const, id, ...(p ? { p } : {}), ...(s ? { s } : {}) }, kcal: 100 } }) as never;
+    const items = [it('a', true), it('b'), it('tea', true), it('yog', true, 'snack')];
+    const ate: DietEntry[] = [];
+    const f = mealFigures(items, [{ id: 'x', kcal: 50 } as DietEntry], ate, [{ id: 'yog' }], new Set(['tea']));
+    expect(f.planned).toBe(1); // a drink and a listed snack with a stray marker are not planned things
+    expect(f.eatenKcal).toBe(50); // nothing ticked: only the unplanned eaten food
+  });
+  it('the over-share warning needs a share and eaten food past it, never unticked food', () => {
+    expect(mealOverText(220, 245, 'Snack')).toBe('25 over snack share');
+    expect(mealOverText(220, 220, 'Snack')).toBeNull();
+    expect(mealOverText(220, 0, 'Snack')).toBeNull(); // 625 kcal of unticked food is never passed in
+    expect(mealOverText(null, 900, 'Snack')).toBeNull(); // no target: no warning at all
   });
 });
 
@@ -432,5 +478,36 @@ describe('supplements taken through the Add button', () => {
     expect(d.extra.map(e => e.id)).toEqual(['mag']);
     expect(d.text).toBe('1 of 2 taken'); // D3 is scheduled and not ticked; Magnesium is the extra one
     expect(supplementDay(lib, TODAY).extra).toEqual([]);
+  });
+});
+
+describe('mealGroups: the menu of a pressed meal', () => {
+  it('moves Saved meals into "From what you have" and drops the now-empty whole-days group', () => {
+    const groups = addGroups('2026-09-24', '2026-09-24', 3).map(g => ({ ...g, flows: g.flows.filter(f => mealFlows([f]).length > 0) })).filter(g => g.flows.length > 0);
+    expect(groups.map(g => g.label)).toEqual(['Fastest', 'From what you have', 'Whole days and meals']);
+    const merged = mealGroups(groups);
+    expect(merged.map(g => g.label)).toEqual(['Fastest', 'From what you have']);
+    expect(merged[1]!.flows).toEqual(['find', 'recipes', 'meals']);
+  });
+});
+
+describe('mealFlows: the ways that log into a pressed meal', () => {
+  it('keeps Quick add, One-off, Find food, Saved meals and Recipes; leaves out the scan, Copy yesterday and Save as a meal', () => {
+    expect(mealFlows(addFlows('2026-09-24', '2026-09-24', 3))).toEqual(['quick', 'oneoff', 'find', 'meals', 'recipes']);
+  });
+});
+
+describe('mealAddShown: a meal\'s own Add button', () => {
+  const today = '2026-09-24';
+  it('shows on a day ahead, for every real meal', () => {
+    for (const m of ['breakfast', 'lunch', 'dinner', 'snack'] as const) expect(mealAddShown(m, '2026-09-25', today)).toBe(true);
+  });
+  it('shows today for every real meal (it logs into the meal pressed), and never on an earlier day, which draws no meals', () => {
+    for (const m of ['breakfast', 'lunch', 'dinner', 'snack'] as const) expect(mealAddShown(m, today, today)).toBe(true);
+    expect(mealAddShown('lunch', '2026-09-23', today)).toBe(false);
+  });
+  it('is off for the "Not set" group (no meal)', () => {
+    expect(mealAddShown(null, '2026-09-25', today)).toBe(false);
+    expect(mealAddShown(undefined, '2026-09-25', today)).toBe(false);
   });
 });

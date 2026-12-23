@@ -1,7 +1,9 @@
 import { skipSnack } from '../lib/dailySnacks.js';
-import { dropRepeatSkips, removeRepeat, retargetRepeats, removeRepeatsFor, saveRepeat, skipRepeat, skipsAfterLeaving as repeatSkipsAfterLeaving, unskipRepeat } from '../lib/repeats.js';
+import { dropRepeatSkips, pruneHandy, repeatPlanItem, removeRepeat, retargetRepeats, removeRepeatsFor, saveRepeat, skipRepeat, skipsAfterLeaving as repeatSkipsAfterLeaving, skipsAfterRemovingHandy, unskipRepeat } from '../lib/repeats.js';
+import { withHintSwitch } from '../lib/plate.js';
 import { oldestDay, pruned, roomOn } from '../lib/dietLog.js';
-import { addItem, inWindow, removeItem, setEaten, setPortion, type Plan } from '../lib/dietPlan.js';
+import { addItem, canBePlanned, inWindow, markPlanned, planFullReason, removeItem, resolve, setEaten, setPortion, type Plan } from '../lib/dietPlan.js';
+import { applyForward, forwardText, planForward } from '../lib/planForward.js';
 import { entryTotalsAt, portionBasis } from '../lib/portionBasis.js';
 import { monthKey } from '../lib/grocery.js';
 import { moveMeals, remapPlan } from '../lib/quickMeals.js';
@@ -13,9 +15,9 @@ import { addItemsToDays, copyItemToDays, moveItem } from '../lib/weekBoard.js';
 import { idsAdded, plannedShoppingIds } from '../lib/weekShopping.js';
 import { drinkIdsOf } from '../lib/recipeUses.js';
 import { savedMealToRecipe } from '../lib/savedMealToRecipe.js';
-import { MAX_DIET_PER_DAY, MAX_KCAL, MAX_MEAL_ITEMS, MAX_MEAL_NAME, MAX_PROTEIN, RETAIN_DAYS, normDietCfg, normDietEntries, normDietEntry, rateError, targetError } from '../shared/diet.js';
+import { MAX_DIET_PER_DAY, MAX_KCAL, MAX_MEAL_ITEMS, MAX_MEAL_NAME, MAX_PROTEIN, RETAIN_DAYS, normDietCfg, normDietEntries, normDietEntry, rateError, samePlanItem, targetError } from '../shared/diet.js';
 import { ymd } from '../shared/dates.js';
-import type { DailySnack, DietEntry, PlanItem, SavedMeal } from '../types.ts';
+import type { DailySnack, DietEntry, PlanItem, PlanSlot, RepeatItem, SavedMeal } from '../types.ts';
 import type { DietSlice, StoreGet, StoreSet } from './types.ts';
 
 // Your food log (ADR 086): one document, diet/main, saved like every other (synced when syncing is on, in this browser otherwise). Entries are
@@ -33,6 +35,24 @@ const mealsOf = (get: StoreGet): SavedMeal[] => get().cfg.diet?.meals ?? [];
 // The plan lives in cfg.diet.plan (brief diet-meal-planner), keyed by date; every write goes back through normDietCfg with today, which drops earlier days.
 const drinksOf = (get: StoreGet) => drinkIdsOf(get().recipes);
 const planOf = (get: StoreGet): Plan => get().cfg.diet?.plan ?? {};
+
+/** The item marked planned when the day has room (fewer than 8 planned things) and it can be planned (never a drink or a listed daily snack): adding food with a Plan button puts it on the plate (brief nutrition-planned-available-tray); on a day that holds 8 it is stored unplanned and waits in the tray. */
+const markedIfRoom = (get: StoreGet, day: string, item: PlanItem): PlanItem => {
+  const d = get().cfg.diet;
+  return canBePlanned(item, d?.snacks, drinksOf(get)) && !planFullReason(d?.plan?.[day] ?? [], d?.snacks, drinksOf(get)) ? { ...item, p: true } : item;
+};
+
+/** Puts a recipe or saved meal on a day and says where it landed: the stored index of the item just added (found by its own kind, id and meal in the saved plan, never "the last one"), or an error text. */
+function addPlanItemAt(get: StoreGet, day: string, kind: 'r' | 'm', id: string, slot?: PlanSlot): { error: string; index: -1 } | { error: null; index: number } {
+  const there = kind === 'r' ? get().recipes.some(r => r.id === id) : mealsOf(get).some(m => m.id === id);
+  if (!there) return { error: kind === 'r' ? 'That recipe is gone.' : 'That meal is gone.', index: -1 };
+  const item = markedIfRoom(get, day, { k: kind, id, ...(slot ? { s: slot } : {}) });
+  const r = addItem(planOf(get), day, item, ymd(new Date()), get().cfg.diet?.snacks, drinksOf(get));
+  if (r.plan === null) return { error: r.error, index: -1 };
+  putPlan(get, r.plan);
+  const index = (planOf(get)[day] ?? []).findIndex(i => samePlanItem(i, item));
+  return index < 0 ? { error: 'That could not be added.', index: -1 } : { error: null, index };
+}
 const putPlan = (get: StoreGet, plan: Plan, skips?: Record<string, string[]>, repeatSkips?: Record<string, string[]>) => get().mutateCfg(c => {
   const next = { ...(c.diet || {}) };
   if (Object.keys(plan).length) next.plan = plan; else delete next.plan;
@@ -49,6 +69,22 @@ const skipsAfterLeaving = (get: StoreGet, day: string, item: { k: string; id: st
 
 // A stored item that stands for a repeat (the same food in the same meal, on a day the repeat shows) and leaves its place skips that repeat on that day, so the repeat does not come back where the item was.
 const repeatSkipsAfter = (get: StoreGet, day: string, item: PlanItem | undefined): Record<string, string[]> | undefined => repeatSkipsAfterLeaving(get().cfg.diet?.repeats, get().cfg.diet?.repeatSkips, day, item);
+
+// One write for the plan and the repeat list together (a forward Plan, and its Undo, change both); the result goes back through normDietCfg.
+const putPlanAndRepeats = (get: StoreGet, plan: Plan, repeats: readonly RepeatItem[] | undefined) => get().mutateCfg(c => {
+  const next = { ...(c.diet || {}) };
+  if (Object.keys(plan).length) next.plan = plan; else delete next.plan;
+  if (repeats?.length) next.repeats = [...repeats]; else delete next.repeats;
+  const clean = normDietCfg(next, ymd(new Date()));
+  if (clean) c.diet = clean; else delete c.diet;
+});
+
+/** The plan with `p` taken off the item of that food and meal on each of `days`, and off the repeat `rid`: the Undo of a Plan (only what that Plan marked, so a later edit elsewhere is kept). */
+function withoutPlanned(plan: Plan, repeats: readonly RepeatItem[] | undefined, days: readonly string[], food: PlanItem, rid: string | null): { plan: Plan; repeats: RepeatItem[] | undefined } {
+  const next: Plan = { ...plan };
+  for (const d of days) next[d] = (plan[d] ?? []).map(i => { if (!samePlanItem(i, food)) return i; const { p: _p, ...rest } = i; return rest; });
+  return { plan: next, repeats: repeats?.map(r => { if (r.rid !== rid) return r; const { p: _p, ...rest } = r; return rest; }) };
+}
 
 const keyedMicro = (m: unknown): string => Object.entries((m && typeof m === 'object' ? m : {}) as Record<string, number>).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join(',');
 const sameMicro = (a: unknown, b: unknown): boolean => keyedMicro(a) === keyedMicro(b);
@@ -199,13 +235,14 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     return r.added;
   },
 
-  addPlanItem(day, kind, id, slot) {
-    const there = kind === 'r' ? get().recipes.some(r => r.id === id) : mealsOf(get).some(m => m.id === id);
-    if (!there) return kind === 'r' ? 'That recipe is gone.' : 'That meal is gone.';
-    const r = addItem(planOf(get), day, { k: kind, id, ...(slot ? { s: slot } : {}) }, ymd(new Date()), get().cfg.diet?.snacks, drinksOf(get));
-    if (r.plan === null) return r.error;
-    putPlan(get, r.plan);
-    return null;
+  addPlanItem(day, kind, id, slot) { return addPlanItemAt(get, day, kind, id, slot).error; },
+
+  // The plate check's one-tap fix: adds the recipe to the meal and marks it planned (the check reads planned food only). Finds the item it just added by looking for it, not by assuming it went last. Returns the message to show: '' when all went well; when the day already holds 8 planned things the food is still added and the text says why it is not marked planned.
+  addPlateFix(day, id, slot) {
+    const r = addPlanItemAt(get, day, 'r', id, slot);
+    if (r.error !== null) return r.error;
+    const why = get().setPlanned(day, r.index, true);
+    return why ? `Added, not marked planned. ${why}` : '';
   },
 
   // One recipe or saved meal planned on several days in one plan write (the Add sheet's "This day on" and "Pick days"). Days that are full, outside the window or already hold it are skipped and named.
@@ -214,7 +251,7 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     const gone = kind === 'r' ? 'That recipe is gone.' : 'That meal is gone.';
     if (!there) return { done: [], skipped: [], message: gone, error: gone };
     const item: PlanItem = { k: kind, id, ...(slot ? { s: slot } : {}) };
-    const r = addItemsToDays(planOf(get), [...new Set(days)].map(day => ({ day, item })), ymd(new Date()), get().cfg.diet?.snacks, drinksOf(get));
+    const r = addItemsToDays(planOf(get), [...new Set(days)].map(day => ({ day, item: markedIfRoom(get, day, item) })), ymd(new Date()), get().cfg.diet?.snacks, drinksOf(get));
     if (!r.added.length) { const m = plannedText('', '', [], r.skipped); return { done: [], skipped: r.skipped, message: m, error: m }; }
     putPlan(get, r.plan);
     return { done: r.added, skipped: r.skipped, message: '', error: null };
@@ -251,7 +288,66 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     if (next !== plan) putPlan(get, next);
   },
 
-  removePlanItem(day, index) { putPlan(get, removeItem(planOf(get), day, index), skipsAfterLeaving(get, day, planOf(get)[day]?.[index]), repeatSkipsAfter(get, day, planOf(get)[day]?.[index])); },
+  // Marks or unmarks a stored item planned (brief nutrition-board-available-list): an error text when the day already holds 8 planned things, else null. Never changes what the day holds.
+  setPlanned(day, index, on) {
+    const plan = planOf(get), r = markPlanned(plan, day, index, on, get().cfg.diet?.snacks, drinksOf(get));
+    if (r.error !== null) return r.error;
+    if (r.plan !== plan) putPlan(get, r.plan);
+    return null;
+  },
+
+  // Plan from a tray row or a card (brief nutrition-planned-available-tray, ADR 146): the food is marked planned on `day` (a shown repeat is stored first, as ticking does), and with `forward` also on the later days it appears (the stored copies and its repeat) in one write. The day's 8 is checked before anything is stored, so a refused Plan leaves the tray as it was. Gives the board's Undo notice.
+  planRow(day, ref, forward) {
+    const diet = get().cfg.diet, plan0 = planOf(get);
+    const full = planFullReason(plan0[day] ?? [], diet?.snacks, drinksOf(get));
+    if (full) return { ok: false, message: full };
+    let at = ref.index;
+    if (at === undefined) {
+      if (!ref.rid) return { ok: false, message: 'That is gone.' };
+      const r = get().realizeRepeat(day, ref.rid);
+      if (typeof r === 'string') return { ok: false, message: r };
+      at = r;
+    }
+    const it = planOf(get)[day]?.[at];
+    if (!it) return { ok: false, message: 'That is gone.' };
+    const name = resolve(it, get().recipes, mealsOf(get), diet?.mealsMoved).name;
+    const today = ymd(new Date()), drinks = drinksOf(get), snacks = diet?.snacks;
+    const fp = forward ? planForward(planOf(get), diet?.repeats, day, { k: it.k, id: it.id, s: it.s, rp: ref.rid }, today, snacks, drinks) : { marks: [], full: [], repeat: null, ask: false };
+    const out = applyForward(planOf(get), get().cfg.diet?.repeats, fp, day, at, snacks, drinks);
+    if (out.error !== null) return { ok: false, message: out.error };
+    putPlanAndRepeats(get, out.plan, out.repeats);
+    const food: PlanItem = { k: it.k, id: it.id, ...(it.s ? { s: it.s } : {}) }, days = [day, ...fp.marks.map(m => m.day)];
+    if (forward) get().noteRemoved('diet', `${name} for every future day it appears`, () => { // a plain Plan gives no Undo (Unplan is its undo), so it never replaces another pending Undo
+      if (get().blocked()) return false;
+      const back = withoutPlanned(planOf(get), get().cfg.diet?.repeats, days, food, fp.repeat);
+      putPlanAndRepeats(get, back.plan, back.repeats);
+      return true;
+    }, { verb: 'Planned', undone: 'Planned undone' });
+    return { ok: true, message: forward ? forwardText(name, day, fp) : '' };
+  },
+
+  // Unplan: the item moves to the tray (never removed). A shown planned repeat is stored first without the marker (and the repeat skipped that day), so the other days stay planned. Gives the board's Undo notice.
+  unplanRow(day, index, rid) {
+    const rep = rid ? get().cfg.diet?.repeats?.find(r => r.rid === rid) : undefined;
+    const it = rid ? (rep ? repeatPlanItem(rep) : undefined) : planOf(get)[day]?.[index]; // a shown repeat has no stored item yet
+    if (!it) return 'That is gone.';
+    const name = resolve(it, get().recipes, mealsOf(get), get().cfg.diet?.mealsMoved).name;
+    if (rid) { const r = get().realizeRepeat(day, rid, false); if (typeof r === 'string') return r; } else { const err = get().setPlanned(day, index, false); if (err) return err; }
+    const food: PlanItem = { k: it.k, id: it.id, ...(it.s ? { s: it.s } : {}) };
+    get().noteRemoved('diet', name, () => {
+      if (get().blocked()) return false;
+      const now = planOf(get)[day]?.findIndex(i => samePlanItem(i, food)) ?? -1;
+      if (now < 0) return false;
+      return get().setPlanned(day, now, true) === null; // refused (the day filled up since) leaves it in the tray
+    }, { verb: 'Unplanned', undone: 'Planned again' });
+    return null;
+  },
+
+  // Removing an item that was added from a meal's tray (a handy item, brief nutrition-keep-handy) puts it back in that day's tray: its skip is cleared. Moving it does not.
+  removePlanItem(day, index) {
+    const it = planOf(get)[day]?.[index], d = get().cfg.diet;
+    putPlan(get, removeItem(planOf(get), day, index), skipsAfterLeaving(get, day, it), repeatSkipsAfter(get, day, it) ?? skipsAfterRemovingHandy(d?.repeats, d?.repeatSkips, day, it));
+  },
 
   // Daily snacks (brief daily-snacks): the saved list in cfg.diet.snacks, shown in Snack on every day of the plan window.
   saveDailySnacks(list: DailySnack[]) {
@@ -292,8 +388,8 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
 
   // Repeats (brief nutrition-meal-labels-year-repeat): cfg.diet.repeats, each stored once and shown on its weekdays of every week in the plan window.
   // Saving one from a planned item on `day` starts it that day (no back-fill); `rid` edits the days of a repeat already there.
-  saveRepeat(day, item, days, rid) {
-    const r = saveRepeat(get().cfg.diet?.repeats ?? [], { ...(rid ? { rid } : {}), item, days, from: day });
+  saveRepeat(day, item, days, rid, handy) {
+    const r = saveRepeat(pruneHandy(get().cfg.diet?.repeats ?? [], get().recipes), { ...(rid ? { rid } : {}), item, days, from: handy ? ymd(new Date()) : day, ...(handy ? { handy: true } : {}) });
     if (r.list === null) return r.error;
     get().mutateCfg(c => {
       const next = { ...(c.diet || {}), repeats: r.list };
@@ -340,16 +436,34 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     });
   },
 
+  // Plate hints (brief nutrition-plate-hints-per-meal): the setting per meal, and a one-day dismissal. Both go back through normDietCfg, which also drops past days.
+  setPlateHint(slot, on) {
+    get().mutateCfg(c => {
+      const hintsOff = withHintSwitch(c.diet?.hintsOff, slot, on), next = { ...(c.diet || {}) };
+      if (hintsOff.length) next.hintsOff = hintsOff; else delete next.hintsOff;
+      const clean = normDietCfg(next, ymd(new Date()));
+      if (clean) c.diet = clean; else delete c.diet;
+    });
+  },
+  dismissPlateHint(day, slot) {
+    get().mutateCfg(c => {
+      const have = c.diet?.hintSkips ?? {}, next = { ...(c.diet || {}), hintSkips: { ...have, [day]: [...(have[day] ?? []).filter(s => s !== slot), slot] } };
+      const clean = normDietCfg(next, ymd(new Date()));
+      if (clean) c.diet = clean; else delete c.diet;
+    });
+  },
+
   // Skip this day only: the repeat is not shown on that day and shows on the others.
   skipRepeatDay(day, rid) { putPlan(get, planOf(get), undefined, skipRepeat(get().cfg.diet?.repeatSkips, day, rid)); },
 
   // A repeat that is only shown becomes a real item of that day (so it can be ticked, changed or moved) and the repeat is skipped that day, so moving or removing the item does not bring the repeat back; the index of the real item, or an error text (the day is full or outside the window).
-  realizeRepeat(day, rid) {
+  realizeRepeat(day, rid, planned = true) {
     const rep = get().cfg.diet?.repeats?.find(r => r.rid === rid);
     if (!rep) return 'That repeat is gone.';
     // The same cap rule as any add (`addItem`), which is also what the plan cleaner keeps: when the day cannot hold the item the repeat is refused here, before anything is skipped or stored, so it never vanishes.
-    const r = addItem(planOf(get), day, { k: rep.k, id: rep.id, ...(rep.x ? { x: rep.x } : {}), ...(rep.s ? { s: rep.s } : {}) }, ymd(new Date()), get().cfg.diet?.snacks, drinksOf(get));
-    if (r.plan === null) return `${r.error} Skip the repeat on this day to free the spot.`;
+    const stored: PlanItem = { k: rep.k, id: rep.id, ...(rep.x ? { x: rep.x } : {}), ...(rep.s ? { s: rep.s } : {}) };
+    const r = addItem(planOf(get), day, planned && rep.p === true ? markedIfRoom(get, day, stored) : stored, ymd(new Date()), get().cfg.diet?.snacks, drinksOf(get)); // a planned repeat stays planned when it is stored by a tick, Less, More or Move (as long as the day has room); Unplan stores it without the marker
+    if (r.plan === null) return rep.h ? r.error : `${r.error} Skip the repeat on this day to free the spot.`; // a handy item just stays in the tray
     putPlan(get, r.plan, undefined, skipRepeat(get().cfg.diet?.repeatSkips, day, rid));
     return r.plan[day]!.length - 1;
   },

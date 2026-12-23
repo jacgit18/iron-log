@@ -5,8 +5,9 @@ import { PORTION_CEIL, PORTION_MIN, PORTION_STEP, stepEntryCount } from './porti
 
 /* ---------- Less and More on an eaten row (brief nutrition-log-first-portion-row, PR b). Pure: which rows get a stepper, what the amount reads, where a step lands. The store writes (`setDietPortion`, `setPlanPortion`) stay in the components. ---------- */
 
-/** The board's status line: a sentence and, when the change can be taken back, its Undo. */
-export type Say = (t: string, undo?: () => void) => void;
+/** What the board's status line is told: the sentence, an Undo when the change can be taken back, and (optional) one button that offers the next step, such as saving a usual portion. */
+export interface SayAction { label: string; run: () => void }
+export type Say = (t: string, undo?: () => void, action?: SayAction) => void;
 
 type Stepped = Pick<DietEntry, 'kcal' | 'p' | 'c' | 'f' | 'micro' | 'x'>;
 type Unit = Pick<Recipe, 'cat' | 'servings' | 'kcal' | 'p' | 'c' | 'f' | 'usual' | 'unit' | 'plural'>;
@@ -44,3 +45,7 @@ export function plannedEntryStep(entry: Stepped, dir: 1 | -1, max?: number): { c
   if (count === null) return null;
   return { count, plan: count >= PORTION_MIN && count <= PORTION_CEIL && count * 2 === Math.round(count * 2) ? count : null };
 }
+
+/** The accessible name of a card's tick (brief nutrition-planned-available-tray; owner 2026-11-22): a food is "Check Oats as eaten", a drink "Log Water as drunk"; unticking says "Uncheck ... as eaten" or "Uncheck ... as drunk". The tray button says Ate for a food and Drank for a drink. */
+export const tickLabel = (name: string, drink: boolean, done: boolean): string => `${done ? 'Uncheck' : drink ? 'Log' : 'Check'} ${name} as ${drink ? 'drunk' : 'eaten'}`;
+export const tickWord = (drink: boolean): 'Ate' | 'Drank' => (drink ? 'Drank' : 'Ate');

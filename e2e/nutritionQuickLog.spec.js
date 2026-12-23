@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.js';
-import { startFood } from './recipesNav.js';
-import { closeSheet, openAdd, openNutrition } from './nutritionBoardHelpers.js';
+import { openSection, startFood } from './recipesNav.js';
+import { closeSheet, openAdd, openNutrition, stubReader } from './nutritionBoardHelpers.js';
 
 // Logging from the Nutrition tab (brief nutrition-quick-log). The rules (the chips, the numbers, the day check) are node tests (dietRecent.test.ts, dietLog.test.ts);
 // this covers the wiring: the strip, the portion sheet with its Undo, the Log button in Recipes, and a scanned food created and logged once. The reader, the camera and the route
@@ -29,7 +29,7 @@ test('the strip hides with nothing logged; after logging a food the chip logs it
   await expect((await chips(page)).getByText('Recent and favorites')).toHaveCount(0);
   await closeSheet(page);
   await make(page);
-  await page.getByRole('button', { name: 'Add to today' }).click();
+  await page.getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.getByText('Logged Boiled egg, 3 eggs, for today.')).toBeVisible();
   await openDiet(page);
   const strip = await chips(page);
@@ -44,7 +44,7 @@ test('the strip hides with nothing logged; after logging a food the chip logs it
 
 test('the sheet logs a past day and offers a future day as a plan (the plan itself is in logOrPlan.spec.js)', async ({ page }) => {
   await make(page);
-  await page.getByRole('button', { name: 'Back to recipes' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Log', exact: true }).click(); // the row's Log opens the portion sheet
   const tomorrow = await page.evaluate(() => new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
   const yesterday = await page.evaluate(() => new Date(Date.now() - 86400000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
@@ -56,14 +56,40 @@ test('the sheet logs a past day and offers a future day as a plan (the plan itse
   await expect(sheet(page).getByText(new RegExp(`Logged .+: 3 eggs to ${yesterday}\\.`))).toBeVisible();
 });
 
-test('Recipes rows have Log, and the food page has Add to today and no Ate this', async ({ page }) => {
+test('Recipes rows have Log, and the food page has Log and no Ate this', async ({ page }) => {
   await make(page);
   await expect(page.getByRole('button', { name: 'Ate this' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Log', exact: true })).toHaveCount(0); // the page has no Log form
-  await page.getByRole('button', { name: 'Add to today' }).click();
+  await expect(page.getByRole('button', { name: 'Log', exact: true })).toHaveCount(1); // the page's one-tap Log, and no second Log that opens a form
+  await page.getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.getByText('Logged Boiled egg, 3 eggs, for today.')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to recipes' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Log', exact: true })).toBeVisible(); // the row's Log
+});
+
+// A barcode that is not found: "Type the name" must lead to a search box. The reader, the camera and the route are stubbed, as in the scan test below.
+const missingBarcode = async page => {
+  await stubReader(page);
+  await page.route('**/api/foods/barcode/*', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ why: 'not-found' }) }));
+  await page.reload();
+  await openNutrition(page);
+};
+
+test('Scan and log in the toolbar: after a miss, Type the name opens Find food with the search box ready', async ({ page }) => {
+  await missingBarcode(page);
+  await page.getByRole('button', { name: 'Scan and log', exact: true }).click();
+  await page.getByLabel('Barcode photo').setInputFiles(photo);
+  await page.locator('#bc-type').click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Find food' })).toBeVisible();
+  await expect(page.locator('#dt-find-q')).toBeFocused(); // the box to type the name in
+});
+
+test('Scan and log in the Add food sheet: after a miss, Type the name comes back to Find food with the search box ready', async ({ page }) => {
+  await missingBarcode(page);
+  await openAdd(page, 'Scan and log');
+  await page.getByLabel('Barcode photo').setInputFiles(photo);
+  await page.locator('#bc-type').click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Find food' })).toBeVisible();
+  await expect(page.locator('#dt-find-q')).toBeFocused();
 });
 
 test('a scanned food is created with the chosen type and logged once', async ({ page }) => {
@@ -85,10 +111,11 @@ test('a scanned food is created with the chosen type and logged once', async ({ 
   await scanned.getByRole('group', { name: 'Type' }).getByRole('button', { name: 'Drink' }).click();
   await expect(scanned.getByText('72 kcal · P 2.4 · C 2.4 · F 6 g')).toBeVisible();
   const go = scanned.getByRole('button', { name: 'Save and log it' });
-  await go.dblclick(); // a double tap still logs once
+  await go.evaluate(b => { b.click(); b.click(); }); // a double tap still logs once: two clicks on the button itself (dblclick sends the second to the same spot, which holds another control once the card has closed)
   await expect(page.getByText('Saved Almond milk (Silk) to Recipes as drink and logged it.')).toBeVisible();
   await expect(eaten(page)).toHaveCount(1);
   await openRecipes(page);
+  await openSection(page, 'drinks'); // saved as a drink: a Store-bought section
   await expect(page.locator('.rc-row', { hasText: 'Almond milk (Silk)' })).toHaveCount(1);
   await openDiet(page); // the same product scanned again is logged under the saved food, not saved twice
   await page.getByRole('button', { name: 'Scan and log', exact: true }).click(); // the toolbar's button; it replaced the Quick add strip's Scan a food
@@ -97,6 +124,7 @@ test('a scanned food is created with the chosen type and logged once', async ({ 
   await expect(page.getByText('Logged Almond milk (Silk), a food you already had in Recipes.')).toBeVisible();
   await expect(eaten(page)).toHaveCount(2);
   await openRecipes(page);
+  await openSection(page, 'drinks'); // saved as a drink: a Store-bought section
   await expect(page.locator('.rc-row', { hasText: 'Almond milk (Silk)' })).toHaveCount(1);
 });
 
