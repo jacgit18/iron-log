@@ -32,9 +32,16 @@ test('S-09: Nutrition has no grocery button; a recipe adds its missing ingredien
   await openNutrition(page);
   await expect(page.getByRole('button', { name: 'Add missing ingredients to Shopping' })).toHaveCount(0);
   const shoppingRows = async () => { await page.click('#daily-grocery'); await page.click('#groc-view-shopping'); return page.locator('.gget').count(); };
+  // Foods opens on its Meals section, so the Recipes section is picked by name. The row is looked for in the list only: a hidden <option> in the detail pane has the same text.
+  const openOats = async () => {
+    await page.click('#daily-recipes');
+    await page.click('#recipes-sec-recipes');
+    const row = page.locator('button.rc-row').filter({ has: page.getByText('Overnight oats', { exact: true }) });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.click();
+  };
   const before = await shoppingRows();
-  await page.click('#daily-recipes');
-  await page.getByText('Overnight oats', { exact: true }).first().click();
+  await openOats();
   const add = page.getByRole('button', { name: /^Add (\d+ )?missing to Shopping$/ });
   await expect(add).toBeVisible({ timeout: 30_000 });
   await add.click();
@@ -42,8 +49,7 @@ test('S-09: Nutrition has no grocery button; a recipe adds its missing ingredien
   const added = Number((await page.getByText(/^Added \d+ to Shopping\./).innerText()).match(/Added (\d+)/)[1]);
   expect(added).toBeGreaterThan(0);
   expect(await shoppingRows()).toBe(before + added);
-  await page.click('#daily-recipes');
-  await page.getByText('Overnight oats', { exact: true }).first().click();
+  await openOats();
   await page.getByRole('button', { name: 'Add missing to Shopping' }).click();
   await expect(page.getByText(/\d+ (is|are) on Shopping already\./)).toBeVisible();
   expect(await shoppingRows()).toBe(before + added);
