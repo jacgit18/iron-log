@@ -1,6 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
+import { monthKey } from '../lib/grocery.js';
 import { findQuickAdded, quickAddForm } from '../lib/groceryQuickAdd.js';
+
+// A one-time item remembers the month it was made one-time; buying it counts only from that month on, so the tests buy in the current one.
+const MONTH = monthKey(new Date());
 
 // Quick add on Shopping goes through addGroceryItem: a one-time item (When out, out), refused by the same rules as the Inventory add form.
 let useAppStore: typeof import('./useAppStore.js').useAppStore; const st = () => useAppStore.getState();
@@ -49,18 +53,18 @@ describe('one-time items', () => {
     const { usedOneTime, withoutUsed } = await import('../lib/grocery.js');
     st().addGroceryItem(quickAddForm('Milk', 'Aldi'));
     const id = findQuickAdded(st().grocery.items, 'Milk', 'Aldi')!.id;
-    st().setGroceryGot('2026-11', id, true);
+    st().setGroceryGot(MONTH, id, true);
     expect(usedOneTime(st().grocery, st().groceryMonths).has(id)).toBe(true);
     expect(withoutUsed(st().grocery, st().groceryMonths).items.some(i => i.id === id)).toBe(false);
     expect(st().grocery.items.some(i => i.id === id)).toBe(true); // nothing deleted
-    st().setGroceryGot('2026-11', id, false);
+    st().setGroceryGot(MONTH, id, false);
     expect(withoutUsed(st().grocery, st().groceryMonths).items.some(i => i.id === id)).toBe(true);
   });
   it('the same name can be quick-added again once the first one is used', () => {
     st().addGroceryItem(quickAddForm('Milk', 'Aldi'));
     const id = findQuickAdded(st().grocery.items, 'Milk', 'Aldi')!.id;
     expect(st().addGroceryItem(quickAddForm('Milk', 'Aldi'))).toBe('That item is already in this store’s list.');
-    st().setGroceryGot('2026-11', id, true);
+    st().setGroceryGot(MONTH, id, true);
     expect(st().addGroceryItem(quickAddForm('Milk', 'Aldi'))).toBeNull();
     expect(st().grocery.items.filter(i => i.n === 'Milk')).toHaveLength(2);
     expect(findQuickAdded(st().grocery.items, 'Milk', 'Aldi')?.id).not.toBe(id); // Undo on the new notice takes away the new one, not the used one
@@ -68,15 +72,15 @@ describe('one-time items', () => {
   it('unticking a used item is refused while another item holds its name in the store, and works once that one is removed', () => {
     st().addGroceryItem(quickAddForm('Milk', 'Aldi'));
     const first = findQuickAdded(st().grocery.items, 'Milk', 'Aldi')!.id;
-    st().setGroceryGot('2026-11', first, true);
+    st().setGroceryGot(MONTH, first, true);
     st().addGroceryItem(quickAddForm('Milk', 'Aldi'));
     const second = findQuickAdded(st().grocery.items, 'Milk', 'Aldi')!.id;
     expect(second).not.toBe(first);
-    expect(st().setGroceryGot('2026-11', first, false)).toBe(false);
-    expect(st().groceryMonths['2026-11']?.lines[first]?.got).toBe(true); // still bought
+    expect(st().setGroceryGot(MONTH, first, false)).toBe(false);
+    expect(st().groceryMonths[MONTH]?.lines[first]?.got).toBe(true); // still bought
     st().removeGroceryItem(second, { quiet: true });
-    expect(st().setGroceryGot('2026-11', first, false)).toBe(true);
-    expect(st().groceryMonths['2026-11']?.lines[first]?.got).toBeUndefined();
+    expect(st().setGroceryGot(MONTH, first, false)).toBe(true);
+    expect(st().groceryMonths[MONTH]?.lines[first]?.got).toBeUndefined();
   });
   it('ticking One-time on an item bought in an earlier month does not hide it', async () => {
     const { usedOneTime } = await import('../lib/grocery.js');
