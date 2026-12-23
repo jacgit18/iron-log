@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
-import { startRecipe } from './recipesNav.js';
+import { amountText, reopenRow, rowAmount, startRecipe, unfoldAll } from './recipesNav.js';
 
 // The recipe form (brief recipe-form-mobile-desktop): the amount picker, the typed list, Alternative, the folded Nutrition card, servings starting at
 // 1, and the phone and wide layouts. The rules (composing an amount, reading a list) are node tests (amountPicker.test.ts, ingredientList.test.ts);
@@ -64,9 +64,11 @@ test('Type a list reads amounts and "or" alternatives into rows, and the rows co
   await page.getByLabel(/^One ingredient per line/).fill('1 cup rolled oats\n1 cup milk or oat milk\npinch salt');
   await expect(page.getByLabel('What was read').locator('li')).toHaveCount(3);
   await page.getByRole('button', { name: 'Use these ingredients' }).click();
+  await expect(page.getByRole('button', { name: 'Ingredient 2: milk · 1 cup (or oat milk). Edit' })).toBeVisible(); // finished rows fold
+  await expect(rowAmount(page, 2)).toHaveText(amountText('pinch'));
+  await reopenRow(page, 1); // the real fields, not only the folded label
   await expect(page.getByLabel('Ingredient 2', { exact: true })).toHaveValue('milk');
   await expect(page.getByLabel('Alternative for ingredient 2')).toHaveValue('oat milk');
-  await expect(amountBtn(page, 2)).toHaveText('pinch');
   await page.getByRole('button', { name: 'Type a list' }).click();
   await expect(page.getByLabel(/^One ingredient per line/)).toHaveValue('1 cup rolled oats\n1 cup milk or oat milk\npinch salt');
   await page.getByRole('button', { name: 'Save recipe' }).click(); // saving from the list is the same as using it
@@ -80,16 +82,19 @@ test('Type a list keeps the rows of lines you did not change, and the pin and Sk
   });
   await page.reload();
   await page.click('#tab-daily'); await page.click('#daily-recipes');
-  await page.getByRole('button', { name: /^Sauce Custom/ }).click();
+  await page.getByRole('button', { name: /^Sauce/ }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await unfoldAll(page);
   await page.getByRole('button', { name: 'Type a list' }).click();
   await page.getByLabel(/^One ingredient per line/).fill('1 (14 oz) can tomatoes\n1 tsp salt or pepper\n3 cloves garlic');
   await page.getByRole('button', { name: 'Use these ingredients' }).click();
-  await expect(amountBtn(page, 0)).toHaveText('1 (14 oz) can'); // not read as "1"
+  await expect(rowAmount(page, 0)).toHaveText(amountText('1 (14 oz) can')); // not read as "1"
+  await expect(page.getByRole('button', { name: 'Ingredient 2: salt or pepper · 1 tsp · skipped. Edit' })).toBeVisible(); // not split into an Alternative, and the stored skip stayed with its row
+  await expect(rowAmount(page, 2)).toHaveText(amountText('3 cloves')); // the changed line was read again
+  await reopenRow(page, 1);
   await expect(page.getByLabel('Ingredient 2', { exact: true })).toHaveValue('salt or pepper'); // not split into an Alternative
   await expect(page.getByLabel('Alternative for ingredient 2')).toHaveValue('');
-  await expect(page.getByText('Skipped.')).toBeVisible(); // the stored skip stayed with its row
-  await expect(amountBtn(page, 2)).toHaveText('3 cloves'); // the changed line was read again
 });
 
 test('an empty list says so instead of clearing the rows', async ({ page }) => {
@@ -101,14 +106,14 @@ test('an empty list says so instead of clearing the rows', async ({ page }) => {
   await expect(page.getByText('Type at least one ingredient first.')).toBeVisible();
 });
 
-test('Nutrition per serving is folded away, shows its summary, and opens with Edit', async ({ page }) => {
+test('Nutrition fields are there once the section is open (no second Edit button), and folding it shows the summary', async ({ page }) => {
   await open(page);
-  await expect(page.getByLabel('Calories per serving')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit nutrition per serving' }).click();
+  await expect(page.getByRole('button', { name: 'Edit nutrition per serving' })).toHaveCount(0);
   await page.getByLabel('Calories per serving').fill('420');
   await page.getByLabel('Protein per serving (g)').fill('32');
-  await page.getByRole('button', { name: 'Done with nutrition per serving' }).click();
-  await expect(page.getByText('420 kcal · 32 g protein')).toBeVisible();
+  await page.getByRole('button', { name: /^Nutrition per serving/ }).click();
+  await expect(page.getByLabel('Calories per serving')).toBeHidden();
+  await expect(page.locator('.rcf-sum', { hasText: '420 kcal · P 32 g' })).toBeVisible();
 });
 
 test.describe('on a phone', () => {
@@ -137,7 +142,10 @@ test.describe('on a phone, a recipe with an Alternative', () => {
     await page.reload();
     await page.click('#tab-daily'); await page.click('#daily-recipes');
     await page.locator('.rc-row', { hasText: /Oats/ }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await unfoldAll(page);
+    await reopenRow(page, 0);
     const alt = page.getByLabel('Alternative for ingredient 1');
     await alt.fill('');
     await expect(alt).toBeVisible();
@@ -148,11 +156,11 @@ test.describe('on a phone, a recipe with an Alternative', () => {
 
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
-  test('the basics and the ingredients sit side by side, and Alternative is a column', async ({ page }) => {
+  test('the sections stack, and Alternative is a column', async ({ page }) => {
     await open(page);
     const name = await page.getByLabel('Name', { exact: true }).boundingBox();
     const ing = await page.getByLabel('Ingredient 1', { exact: true }).boundingBox();
-    expect(ing.x).toBeGreaterThan(name.x + name.width);
+    expect(ing.y).toBeGreaterThan(name.y + name.height); // brief recipe-form-sections: one column of sections, Ingredients below Basics
     await expect(page.getByLabel('Alternative for ingredient 1')).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Alternative' })).toBeHidden();
     const alt = await page.getByLabel('Alternative for ingredient 1').boundingBox();

@@ -22,10 +22,10 @@ test('calories follow protein, carbs and fat until you type calories yourself', 
   await expect(kcal).toHaveValue('500');
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await closeSheet(page);
-  await expect(eaten(page)).toContainText('500 kcal · 40 g protein · 51 g carbs · 12 g fat');
+  await expect(eaten(page)).toContainText('500 kcal · P 40 · C 51 · F 12 g');
 });
 
-test('Search brings back what you logged with a half-portion stepper', async ({ page }) => {
+test('Search brings back what you logged and logs it at once (log only)', async ({ page }) => {
   await nutrition(page);
   const sheet = await openAdd(page, 'One-off food');
   await sheet.getByLabel('Food', { exact: true }).fill('Rice');
@@ -36,10 +36,14 @@ test('Search brings back what you logged with a half-portion stepper', async ({ 
   await sheet.getByRole('button', { name: /^Find food/ }).click();
   await sheet.getByLabel("Search your past meals and recipes").fill('ric');
   await sheet.getByRole('list', { name: 'Matches' }).getByRole('button', { name: /Rice/ }).click();
-  await sheet.getByRole('button', { name: 'More', exact: true }).click();
-  await expect(sheet.getByText('Rice: 300 kcal · 6 g protein')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await expect(sheet.getByRole('status').last()).toContainText('Added 1.5 portions of Rice.');
+  // A food with no recipe logs at once at one portion (brief nutrition-log-first-portion-row); the sheet stays open, and More on its row makes it 1.5.
+  await expect(sheet.getByRole('status').last()).toContainText('Logged Rice, 1 portion.');
   await closeSheet(page);
   await expect(eaten(page)).toHaveCount(2);
+  await eaten(page).filter({ hasText: 'Rice' }).last().getByRole('button', { name: 'More Rice' }).click();
+  await expect(eaten(page).filter({ hasText: '300 kcal' })).toHaveCount(1);
+  // log only: a food with no recipe has no plan, so Find food is not offered on a day ahead at all
+  await page.locator('.nb-col[data-day="2026-09-26"] .nb-dayname').click();
+  await page.locator('#nb-add').click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Find food/ })).toHaveCount(0);
 });

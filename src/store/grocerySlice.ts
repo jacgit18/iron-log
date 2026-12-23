@@ -1,11 +1,13 @@
 import { findByAlias, withoutAlias } from '../lib/groceryAliases.js';
+import { closeOpen, stampNow } from '../lib/groceryPurchases.js';
 import * as settle from '../lib/grocerySettle.js';
 import { ME as SELF } from '../lib/grocerySplit.js';
 import { LS } from '../lib/storage.js';
 import {
   MAX_GROUPS, MAX_ITEMS, MAX_NOTE, MAX_PEOPLE, MAX_PERSON, MAX_STORES, MONTH_RE, RESERVED_STORE, UNITS, carryOver, cleanCents, cleanPrices, cleanQty, emptyMonth, isReservedName, lineOf, mergeGrocery, monthEmpty, monthKey, newGroceryId, newShareId, normGrocery, normGroceryData, onList, own, parseDollars, storeFor, untickBlock, usedOneTime
 } from '../lib/grocery.js';
-import { cleanAliases, cleanShare } from '../shared/grocery.js';
+import { addReceiptMoney, removeReceiptMoney } from '../lib/groceryLedger.js';
+import { MAX_RCPT_KEY, MAX_STORE, cleanAliases, cleanShare } from '../shared/grocery.js';
 import { validGroceryBudget } from '../shared/validate.js';
 import { storeStatus } from '../lib/grocerySettle.js';
 import type { Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare } from '../types.ts';
@@ -54,7 +56,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
   };
   // Whether any past month still leans on a store: a bought line pinned to it, its tax, or who paid there.
   // A settled mark (`store\npayer\nperson`, paidKey) names it too: dropping the store would orphan the mark and the card it belongs to (N-17b).
-  const historyUses = (name: string) => Object.values(get().groceryMonths).some(m => Object.values(m.lines).some(l => l.got && l.store === name) || own(m.tax, name) !== undefined || own(m.payer, name) !== undefined || Object.keys(m.paid ?? {}).some(k => k.split('\n')[0] === name));
+  const historyUses = (name: string) => Object.values(get().groceryMonths).some(m => Object.values(m.lines).some(l => l.got && l.store === name) || own(m.tax, name) !== undefined || own(m.credit, name) !== undefined || own(m.payer, name) !== undefined || Object.values(m.rcpts ?? {}).some(e => e.store === name) || Object.keys(m.paid ?? {}).some(k => k.split('\n')[0] === name));
   const mutateCatalogue = (fn: (g: Grocery) => string | null): string | null => {
     if (get().blocked()) return 'Still loading your data…';
     const g = structuredClone(get().grocery);
@@ -206,19 +208,24 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       if (isReservedName(typedStore)) return RESERVED_STORE;
       const note = (d.note ?? '').trim().replace(/\s+/g, ' ').slice(0, MAX_NOTE);
       const unit = UNITS.find(u => u === d.unit);
-      return mutateCatalogue(g => {
+      const made: { it?: GroceryItem } = {};
+      const err = mutateCatalogue(g => {
         const store = sameStore(g, typedStore);
         if (g.items.length >= MAX_ITEMS) return `The list is full (${MAX_ITEMS} items).`;
         const used = usedOneTime(g, get().groceryMonths); // a used one-time item is out of the list, so it does not block the same name
         if (g.items.some(i => !used.has(i.id) && i.n.toLowerCase() === n.toLowerCase() && i.store === store)) return 'That item is already in this store’s list.';
         const full = ensureStore(g, store); if (full) return full;
-        g.items.unshift({ id: newGroceryId(g.items, n, Object.values(get().groceryMonths).flatMap(m => Object.keys(m.lines))), n, store, qty, cents, every: !d.oneTime, out: !!d.oneTime, ...(d.oneTime ? { oneTime: monthKey(new Date()) } : {}), ...(note ? { note } : {}), ...(unit ? { unit } : {}) });
+        const item: GroceryItem = { id: newGroceryId(g.items, n, Object.values(get().groceryMonths).flatMap(m => Object.keys(m.lines))), n, store, qty, cents, every: !d.oneTime, out: !!d.oneTime, ...(d.oneTime ? { oneTime: monthKey(new Date()) } : {}), ...(note ? { note } : {}), ...(unit ? { unit } : {}) };
+        g.items.unshift(item); made.it = item;
         return null;
       });
+      if (!err && made.it) get().foodForNewItem(made.it); // brief groceries-make-foods: every add path (Inventory, receipt line) ends here; the Food never blocks the add
+      return err;
     },
 
     updateGroceryItem(id, patch) {
       const was = get().grocery.items.find(i => i.id === id)?.store;
+      const wasName = get().grocery.items.find(i => i.id === id)?.n;
       const err = mutateCatalogue(g => {
         const it = g.items.find(i => i.id === id);
         if (!it) return 'That item is gone.';
@@ -243,6 +250,8 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (patch.every !== undefined) { it.every = patch.every; if (it.every) it.out = false; }
         const used = usedOneTime(g, get().groceryMonths);
         if (g.items.some(i => i !== it && !used.has(i.id) && i.n.toLowerCase() === it.n.toLowerCase() && i.store === it.store)) return 'That item is already in this store’s list.';
+        // A renamed item keeps its Food's name (brief groceries-make-foods); the old name becomes a receipt name so receipts and matching still find it.
+        if (wasName && wasName.toLowerCase() !== it.n.toLowerCase() && get().recipes.some(r => r.cat === 'ready' && r.home === id) && !findByAlias(g.items.filter(x => x !== it), wasName)) { const a = cleanAliases([...(it.aliases ?? []), wasName]); if (a) it.aliases = a; }
         return null;
       });
       if (!err && patch.store !== undefined && was !== undefined && get().grocery.items.find(i => i.id === id)?.store !== was) pinPastStores(id, was);
@@ -255,13 +264,16 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       const it = get().grocery.items[i];
       pinRemoved(it);
       if (mutateCatalogue(g => { g.items = g.items.filter(x => x.id !== id); return null; }) !== null) return;
+      const unpinned = get().foodOfRemovedItem(it, !!opts?.quiet); // quiet is an Undo of an add: it takes back an untouched Food; a delete keeps the Food and clears its pin (brief groceries-make-foods)
       if (opts?.quiet) return; // the receipt Undo removes what Apply made and has its own notice
       get().noteRemoved('grocery', it.n, () => {
-        return mutateCatalogue(g => {
+        const back = mutateCatalogue(g => {
           if (g.items.some(x => x.id === id)) return 'back';
           if (it.store) ensureStore(g, it.store);
           g.items.splice(Math.min(i, g.items.length), 0, it); return null;
         }) === null;
+        if (back) get().repinFoods(unpinned, id);
+        return back;
       });
     },
 
@@ -331,33 +343,47 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       if (get().blocked() || (cents != null && !validGroceryBudget(cents))) return false;
       return get().mutateCfg(c => { if (cents == null) delete c.groceryBudget; else c.groceryBudget = cents; });
     },
-    setGroceryGot(month, id, on) {
+    setGroceryGot(month, id, on, at) {
       const it = get().grocery.items.find(i => i.id === id);
       if (!it || !MONTH_RE.test(month) || get().blocked()) return false; // false: nothing changed (sync is loading), so the screen shows no Undo for it
       if (!on && untickBlock(get().grocery, get().groceryMonths, month, id)) return false; // it would come back beside an item with the same name; the screen says why before it gets here
       mutateMonth(month, m => {
         const l = { ...(m.lines[id] || {}) };
         if (on) {
-          delete l.have; l.got = true;
+          delete l.have; l.got = true; l.at = at ?? l.at ?? stampNow(); // when it was bought: a receipt gives its own date
           if (!l.prices) {
             l.qty = l.qty ?? it.qty; if (l.cents == null && it.cents != null) l.cents = it.cents;
             if (l.cents == null) l.unpriced = true; else delete l.unpriced; // bought with no price: a price the item gets later must not price this month
           }
-        } else { delete l.got; delete l.unpriced; delete l.rc; }
+        } else { delete l.got; delete l.unpriced; delete l.rc; delete l.at; } // an undo takes back the open purchase only; the ones Ran out closed stay
         if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
       });
       return true;
     },
 
-    // The At home tick: you have it this month, so it is off that month's list. Unticking brings it back, and undoes a purchase too (the
-    // same tick shows on both lists). A bought item is already had: ticking changes nothing.
+    // The At home tick: you have it this month, so it is off that month's list. Unticking is "I ran out": a purchase is kept (closed, with its stamp, store and split) and the item
+    // is back on To get unticked, so buying it again is a second purchase (brief grocery-purchase-log). A bought item ticked here changes nothing. False: the item already holds
+    // MAX_BUYS closed purchases this month, so nothing changed.
     setGroceryHave(month, id, on) {
-      if (!get().grocery.items.some(i => i.id === id) || !MONTH_RE.test(month)) return;
+      const it = get().grocery.items.find(i => i.id === id);
+      if (!it || !MONTH_RE.test(month)) return true;
+      let refused = false;
       mutateMonth(month, m => {
-        const l = { ...(m.lines[id] || {}) };
-        if (on) { if (!l.got) l.have = true; } else { delete l.have; delete l.got; delete l.unpriced; } // unticking drops the unpriced mark with the purchase
+        const raw = m.lines[id] || {};
+        const l = { ...raw };
+        if (on) { if (!l.got) l.have = true; }
+        else if (l.got) {
+          const g = get().grocery; const store = storeFor(g, it, m);
+          const parties = settle.partiesFor(g, store === it.store ? it : { ...it, store }, raw);
+          const share: GroceryShare = { with: parties.filter(p => p !== SELF), ...(parties.includes(SELF) ? {} : { notMine: true as const }) };
+          const closed = closeOpen(raw, { qty: raw.qty ?? it.qty, cents: raw.cents ?? (raw.unpriced ? null : it.cents), store, share });
+          if (!closed) { refused = true; return; }
+          m.lines[id] = closed;
+          return;
+        } else delete l.have;
         if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
       });
+      return !refused;
     },
 
     setGroceryQty(month, id, qty) {
@@ -578,6 +604,15 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
       });
     },
+    setGroceryReceiptShare(month, id, share) { // a receipt's split for one line: this month's line only, so the item's usual split (and next month) stay as they are
+      const clean = share === null ? null : cleanShare(share);
+      if ((share !== null && !clean) || !get().grocery.items.some(i => i.id === id)) return;
+      mutateMonth(month, m => {
+        const l = { ...(m.lines[id] || {}) };
+        if (clean) { l.share = clean; delete l.packShares; } else delete l.share; // a pack's own split beats the line's, so the split chosen on the receipt takes the packs too (Undo puts the line back)
+        if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
+      });
+    },
     setGroceryPackShare(month, id, index, share) {
       const clean = share === null ? null : cleanShare(share);
       if ((share !== null && !clean) || !get().grocery.items.some(i => i.id === id)) return;
@@ -619,6 +654,26 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
     restoreGroceryLine(month, id, line) {
       if (!MONTH_RE.test(month) || get().blocked() || !get().grocery.items.some(i => i.id === id)) return; // blocked: sync is loading, so an Undo does not write
       mutateMonth(month, m => { if (line && Object.keys(line).length) m.lines[id] = line; else delete m.lines[id]; });
+    },
+    setGroceryCredit(month, store, cents) {
+      if (cents !== null && (cleanCents(cents) == null || cents <= 0)) return;
+      mutateMonth(month, m => {
+        const credit = { ...(m.credit ?? {}) };
+        if (cents) credit[store] = cents; else delete credit[store];
+        if (Object.keys(credit).length) m.credit = credit; else delete m.credit;
+      });
+    },
+    applyGroceryReceiptMoney(month, key, store, tax, credit) {
+      if (!MONTH_RE.test(month) || get().blocked() || key.length > MAX_RCPT_KEY || store.length > MAX_STORE || [tax, credit].some(c => cleanCents(c) == null)) return false;
+      const have = get().groceryMonths[month];
+      if (have?.rcpts && key in have.rcpts) return false; // already in: a double tap adds nothing
+      let ok = false;
+      mutateMonth(month, m => { ok = addReceiptMoney(m, key, store, tax, credit); });
+      return ok;
+    },
+    undoGroceryReceiptMoney(month, key) {
+      if (!get().groceryMonths[month]?.rcpts?.[key]) return; // gone already (undone, or removed on another device): nothing to take back
+      mutateMonth(month, m => { removeReceiptMoney(m, key); });
     },
     setGroceryTax(month, store, cents) {
       if (cents !== null && (cleanCents(cents) == null || cents <= 0)) return;

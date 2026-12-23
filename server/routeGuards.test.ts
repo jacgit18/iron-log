@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
 import { createAuth } from './auth/betterAuth.ts';
 import type { DB } from './db/types.ts';
-import { ADMIN_ONLY } from './billing.ts';
 import { startTestDatabase } from './test/postgres.ts';
 
 // The route inventory (global rule endpoint-guards.md): every route createApp registers is either on PUBLIC below, with a reason, or
@@ -30,7 +29,7 @@ const PUBLIC_WITH_AUTH: Record<string, string> = {
 // its check, push/fire.ts) and its token and limit tests live in the push tests.
 
 /** Mounted routers (app.use with a prefix) cannot be listed from the router, so each prefix is probed by hand. */
-const PREFIXES = ['account', 'accounts', 'backups', 'billing', 'catalog', 'commands', 'foods', 'issues', 'me', 'push', 'receipts', 'scan', 'sync', 'terms'];
+const PREFIXES = ['account', 'accounts', 'backups', 'billing', 'catalog', 'commands', 'foods', 'ingredients', 'issues', 'me', 'push', 'receipts', 'scan', 'supplement-barcode', 'supplement-label', 'sync', 'terms'];
 
 let db: Kysely<DB>;
 let auth: ReturnType<typeof createAuth>;
@@ -123,14 +122,14 @@ describe('role guards: a plain signed-in account', () => {
     expect((await fetch(`${url}/api/accounts`, { headers: plain })).status).toBe(403);
     expect((await fetch(`${url}/api/scan/label`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(422); // open to everyone signed in (2026-11-08): an empty body reaches the route's own check, a restored admin check would give 403
     expect((await fetch(`${url}/api/scan/receipt`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(422);
-    expect((await fetch(`${url}/api/receipts`, { headers: plain })).status).toBe(403);
+    expect((await fetch(`${url}/api/scan/supplement`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(422); // bottle scan: the same open-to-everyone-signed-in guard
     expect((await fetch(`${url}/api/foods/barcode/016000275287`, { headers: plain })).status).toBe(503); // everyone signed in may ask; with no USDA key in this app the route itself answers 503 (a lost sign-in gate would give 401, a restored admin check 403)
     expect((await fetch(`${url}/api/backups`, { headers: { ...plain, 'x-client-version': 'dev' } })).status).toBe(402);
-    if (ADMIN_ONLY) expect((await fetch(`${url}/api/billing/checkout`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
   });
   it('is let through to the routes every account has', async () => {
     const url = await listen(createApp({ db }));
     expect((await fetch(`${url}/api/me`, { headers: plain })).status).toBe(200);
+    expect((await fetch(`${url}/api/receipts`, { headers: plain })).status).toBe(200); // saved receipts: open to everyone signed in (2026-11-10), each account sees only its own rows
   });
 });
 

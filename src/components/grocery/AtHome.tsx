@@ -9,6 +9,7 @@ import { editSummaryText } from '../../lib/groceryListSummary.js';
 import { ALL_CHIP, chipGroups, chipsOf, haveCount, resolveChip, showChips } from '../../lib/groceryChips.js';
 import { boughtMonthText, homeFilterChips, homeFilterEmpty, homeFilterItems, toBuyText, type HomeFilter } from '../../lib/groceryHomeState.js';
 import { dailyFix } from '../../lib/route.js';
+import { clearSharingIntent, readyResume, resumeModal, wantsSharing } from '../../lib/sharingIntent.js';
 import EmptyTiles from '../EmptyTiles.js';
 import { navigate } from '../useRoute.js';
 import GroceryBar, { NoMatch } from './GroceryBar.js';
@@ -29,7 +30,9 @@ import useIdSet from './useIdSet.js';
 
 export default function AtHome({ g: all, months, nowKey }: { g: GroceryT; months: Record<string, GroceryMonth>; nowKey: string }) {
   const [editing, setEditing] = useState(false);
-  const [sharingOpen, setSharingOpen] = useState(false); // the Sharing panel (groups and who is in them) above the list, reachable without Edit
+  const [sharingOpen, setSharingOpen] = useState(wantsSharing); // the Sharing panel (groups and who is in them) above the list, reachable without Edit; open at once when the receipt sheet sent the person here
+  const resume = useRef(resumeModal()); // the receipt that asked (brief receipt-share): reopened after Done
+  useEffect(() => { clearSharingIntent(); }, []);
   const [sharingSaved, setSharingSaved] = useState(false); // Done in the Sharing panel closed it: say so until it is opened again
   const [openEdit, setEdits, clearEdits] = useIdSet(); // items whose edit form is open; every item starts closed each time Edit is pressed
   const g = useMemo(() => withoutUsed(all, months, editing ? openEdit : undefined), [all, months, editing, openEdit]); // a one-time item that was bought is out of Inventory, but its row stays while it is open in Edit (brief quickadd-one-time-items)
@@ -72,18 +75,19 @@ export default function AtHome({ g: all, months, nowKey }: { g: GroceryT; months
     setFolded(f => (f.size ? unfoldGrown(f, prevCounts.current, counts) : f));
     prevCounts.current = counts;
   }, [countsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- `counts` is rebuilt every render; its text is the real dependency
+  const [haveErr, setHaveErr] = useState<string | null>(null); // Ran out refused: the item already holds the most closed purchases this month
   const setHave = (it: GroceryItem, on: boolean) => {
     const order = listed.flatMap(grp => grp.items.map(i => i.id)); // under Need or Have the ticked row leaves the list: focus the next row here, else the one before, else Edit
     const at = order.indexOf(it.id); const next = order[at + 1] ?? order[at - 1];
     focusAfter.current = filterOn ? (next ? `groc-have-${next}` : 'groc-edit') : `groc-have-${it.id}`;
-    useAppStore.getState().setGroceryHave(nowKey, it.id, on);
+    setHaveErr(useAppStore.getState().setGroceryHave(nowKey, it.id, on) ? null : `${it.n} already has the most purchases kept for one month (20).`);
   }; // a sorted row may move: keep focus on its box
   const railOn = rail && g.items.length > 0;
   const page = (
     <div className={editing ? 'gathome editing' : 'gathome'}>
       <div className="ghomehead gsharehead">
         {editing && <b className="geditbadge">Editing</b>}
-        <p className="note">{editing ? 'Add, rename, move or remove what you buy.' : 'Ticks carry into next month. Untick an item when you run out, and it comes back to Shopping.'}</p>
+        <p className="note">{editing ? 'Add, rename, move or remove what you buy.' : 'Ticks carry into next month. Untick an item when you run out, and it comes back to Shopping. The purchase is kept with its date.'}</p>
         <div className="ghomebtns">
           <button type="button" className="btn sm ghost" id="groc-sharing" aria-pressed={sharingOpen} onClick={() => { setSharingSaved(false); setSharingOpen(v => !v); }}>{sharingOpen ? 'Close sharing groups' : 'Sharing groups'}</button>
           <button type="button" className="btn sm ghost" id="groc-edit" aria-pressed={editing} onClick={() => setEditMode(!editing)}>{editing ? 'Done' : 'Edit'}</button>
@@ -92,9 +96,10 @@ export default function AtHome({ g: all, months, nowKey }: { g: GroceryT; months
       {!hasSharing(g) && !sharingOpen && g.items.length > 0 && (
         <p className="note gshareprompt">Buy groceries with other people? <button type="button" className="btn sm ghost" id="groc-sharing-prompt" onClick={() => setSharingOpen(true)}>Set up sharing</button></p>
       )}
-      {sharingOpen && <SharingGroups g={g} onDone={() => { focusAfter.current = 'groc-sharing'; setSharingOpen(false); setSharingSaved(true); }} />}
+      {sharingOpen && <SharingGroups g={g} onDone={() => { focusAfter.current = 'groc-sharing'; setSharingOpen(false); setSharingSaved(true); const back = resume.current; if (back) { resume.current = null; readyResume(back); navigate('daily/grocery/shopping', 'replace'); } }} />}
       {sharingSaved && !sharingOpen && <p className="note" role="status">Sharing saved.</p>}
       <RemovedNotice scope="grocery" />
+      {haveErr && <p className="note gerr" role="alert">{haveErr}</p>}
       {!g.items.length && !editing && (
         <EmptyTiles heading="Start your grocery list" tiles={[
           { id: 'groc-tile-add', label: 'Add an item', hint: 'Type what you buy and where', onClick: () => { focusAfter.current = 'groc-name'; setEditMode(true); } },

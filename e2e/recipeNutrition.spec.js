@@ -13,12 +13,11 @@ const make = async (page, name, cat, { kcal, p, tags = [] } = {}) => {
   await page.getByLabel('Ingredient 1', { exact: true }).fill('salt');
   for (const t of tags) await page.getByRole('button', { name: `Use ${t}` }).click();
   if (kcal !== undefined || p !== undefined) {
-    await page.getByRole('button', { name: 'Edit nutrition per serving' }).click();
     if (kcal !== undefined) await page.getByLabel('Calories per serving').fill(String(kcal));
     if (p !== undefined) await page.getByLabel('Protein per serving (g)').fill(String(p));
   }
   await page.getByRole('button', { name: 'Save recipe' }).click();
-  await page.getByRole('button', { name: 'Back to recipes' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 };
 const rows = page => page.locator('.rc-list .rc-row b');
 const nutrition = page => page.getByRole('group', { name: 'Nutrition', exact: true });
@@ -30,7 +29,7 @@ test('a badge shows on rows with numbers, and the two chips narrow the list besi
   await make(page, 'Rice', 'Carbs', { kcal: 300, p: 5 });
   await make(page, 'Mystery', 'Protein', { tags: ['Dinner'] });
   const row = name => page.locator('.rc-row', { hasText: name });
-  await expect(row('Chili').locator('.rc-badge')).toHaveText('450 kcal · 35 g protein');
+  await expect(row('Chili').locator('.rc-badge')).toHaveText('450 kcal · P 35 g');
   await expect(row('Mystery').locator('.rc-badge')).toHaveCount(0);
 
   await nutrition(page).getByRole('button', { name: 'High protein' }).click();
@@ -39,9 +38,9 @@ test('a badge shows on rows with numbers, and the two chips narrow the list besi
   await expect(rows(page)).toHaveText(['Chili']);
   await nutrition(page).getByRole('button', { name: 'High protein' }).click();
   await expect(rows(page)).toHaveText(['Chili', 'Rice']);
-  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Carbs' }).click(); // with a category
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Carbs' }); // with a category
   await expect(rows(page)).toHaveText(['Rice']);
-  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'All categories' });
   await page.getByRole('group', { name: 'Tags', exact: true }).getByRole('button', { name: 'Dinner' }).click(); // with a tag
   await expect(rows(page)).toHaveText(['Chili']); // Mystery has the tag but no calories: not matched, no error
   await nutrition(page).getByRole('button', { name: 'Under 500 kcal' }).click();

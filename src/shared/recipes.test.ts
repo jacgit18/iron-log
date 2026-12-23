@@ -77,6 +77,38 @@ describe('serving size', () => {
   });
 });
 
+describe('fromGroc: a food made from the grocery list and not confirmed yet (brief groceries-make-foods)', () => {
+  const food = { id: 'g-i4', n: 'Greek yogurt', cat: 'ready', ing: [], steps: [] };
+  it('keeps a literal true and accepts it as valid', () => {
+    expect(normRecipe({ ...food, fromGroc: true })).toEqual({ ...food, fromGroc: true });
+    expect(validRecipe({ ...food, fromGroc: true })).toBe(true);
+  });
+  it('drops anything but true, and a food saved before it is unchanged', () => {
+    expect(normRecipe(food)).toEqual(food);
+    for (const fromGroc of [false, 'true', 1, 0, null, {}, []]) expect(normRecipe({ ...food, fromGroc })).toEqual(food);
+  });
+  it('survives a second clean (the server cleans what the app saved)', () => {
+    const once = normRecipe({ ...food, fromGroc: true });
+    expect(normRecipe(once)).toEqual(once);
+  });
+});
+
+describe('home: the At home item of a ready-made food (brief ready-made-have-gate)', () => {
+  const food = { id: 'yog', n: 'Greek yogurt', cat: 'ready', ing: [], steps: [] };
+  it('keeps an item id and the not-tracked dash, and accepts them as valid', () => {
+    expect(normRecipe({ ...food, home: 'i4' })).toEqual({ ...food, home: 'i4' });
+    expect(normRecipe({ ...food, home: '-' })).toEqual({ ...food, home: '-' });
+    expect(validRecipe({ ...food, home: 'i4' })).toBe(true);
+  });
+  it('drops an empty, non-string, reserved or too long value, and a food saved before it is unchanged', () => {
+    expect(normRecipe(food)).toEqual(food);
+    for (const home of ['', '  ', 7, null, true, 'x'.repeat(MAX_RECIPE_ID + 1)]) expect(normRecipe({ ...food, home })).toEqual(food);
+  });
+  it('belongs to a ready-made food only', () => {
+    expect(normRecipe({ ...base, home: 'i4' })).toEqual(base);
+  });
+});
+
 describe('validRecipe', () => {
   it('refuses what the app would never send', () => {
     expect(validRecipe({ ...base, cat: 'soup' })).toBe(false);
@@ -102,6 +134,13 @@ describe('swap, skip and Edited', () => {
     expect(normRecipe({ ...base, from: 'c:wbc:chili', edited: true })).toHaveProperty('edited', true);
     expect(normRecipe({ ...base, edited: true })).not.toHaveProperty('edited');
     expect(normRecipe({ ...base, from: 'c:wbc:chili', edited: 'yes' })).not.toHaveProperty('edited');
+  });
+  it('keeps fromMeal as a short string and drops anything else', () => {
+    expect(normRecipe({ ...base, fromMeal: ' m1 ' })).toHaveProperty('fromMeal', 'm1');
+    expect(normRecipe({ ...base, fromMeal: 5 })).not.toHaveProperty('fromMeal');
+    expect(normRecipe({ ...base, fromMeal: '' })).not.toHaveProperty('fromMeal');
+    expect(normRecipe({ ...base, fromMeal: 'x'.repeat(200) })).not.toHaveProperty('fromMeal');
+    expect(validRecipe({ ...base, fromMeal: 'm1' })).toBe(true);
   });
   it('accepts the new fields as clean and still reads a recipe saved before them', () => {
     expect(validRecipe({ ...base, ing: [{ n: 'Beans', sub: 'pinto beans', skip: true }], from: 'c:wbc:chili', edited: true })).toBe(true);
@@ -179,16 +218,20 @@ describe('normRecipeChips', () => {
   });
 });
 
-describe('usual amount and unit name (ready-made foods)', () => {
+describe('usual amount (any recipe) and unit name (ready-made foods)', () => {
   const food = { id: 'egg', n: 'Egg', cat: 'ready', ing: [], steps: [], kcal: 72, p: 6 };
   it('keeps a usual amount, a unit and a plural on a ready-made food and round-trips through validRecipe', () => {
     const r = normRecipe({ ...food, usual: 4, unit: 'loaf', plural: 'loaves' });
     expect(r).toMatchObject({ usual: 4, unit: 'loaf', plural: 'loaves' });
     expect(validRecipe(r)).toBe(true);
   });
-  it('drops them from any other category, and drops bad values', () => {
-    expect(normRecipe({ ...food, cat: 'protein', usual: 4, unit: 'egg' })).not.toHaveProperty('usual');
-    expect(normRecipe({ ...food, cat: 'protein', usual: 4, unit: 'egg' })).not.toHaveProperty('unit');
+  it('keeps a usual amount on any category, drops the unit outside ready-made foods, and drops bad values', () => {
+    const meal = normRecipe({ ...food, cat: 'protein', usual: 1.5, unit: 'egg' });
+    expect(meal).toMatchObject({ usual: 1.5 });
+    expect(meal).not.toHaveProperty('unit');
+    expect(validRecipe(meal)).toBe(true);
+    expect(validRecipe({ ...food, cat: 'protein', usual: 4, unit: 'egg' })).toBe(false); // unit would be dropped
+    expect(normRecipe({ ...food, cat: 'sauces', usual: '2' })).not.toHaveProperty('usual'); // not a number
     const bad = normRecipe({ ...food, usual: 2.3, unit: '4 eggs', plural: 'x' });
     expect(bad).not.toHaveProperty('usual');
     expect(bad).not.toHaveProperty('unit');
@@ -232,5 +275,38 @@ describe('fav (brief recipes-find-type-tabs)', () => {
     expect(normRecipe({ ...base, fav: true })).toMatchObject({ fav: true });
     expect(validRecipe(normRecipe({ ...base, fav: true }))).toBe(true);
     for (const v of [false, 'yes', 1, null]) expect(normRecipe({ ...base, fav: v })).not.toHaveProperty('fav');
+  });
+});
+
+describe('est on a recipe (brief recipe-auto-nutrition)', () => {
+  const base = { id: 'r1', n: 'Stew', cat: 'protein', ing: [{ n: 'Beef' }], steps: [], micro: { zinc: 4 } };
+  it('keeps an object with whole counts and round-trips', () => {
+    expect(normRecipe({ ...base, est: { of: 7, n: 8 } })!.est).toEqual({ of: 7, n: 8 });
+    expect(validRecipe(normRecipe({ ...base, est: { of: 7, n: 8 } }))).toBe(true);
+  });
+  it('drops an unusable mark: counted above could count, fractions, text, too many', () => {
+    for (const est of [{ of: 9, n: 8 }, { of: 1.5, n: 2 }, { of: -1, n: 2 }, { of: '1', n: 2 }, { of: 1, n: 41 }, 7, true, null, [1, 2]]) expect(normRecipe({ ...base, est })!.est).toBeUndefined();
+  });
+});
+
+describe('est without vitamins (brief recipe-auto-nutrition)', () => {
+  it('a Fill that found no vitamins still marks the estimated macros', () => {
+    expect(normRecipe({ id: 'r2', n: 'Stew', cat: 'protein', ing: [], steps: [], kcal: 300, p: 20, est: { of: 1, n: 2 } })!.est).toEqual({ of: 1, n: 2 });
+  });
+});
+
+describe('meal: a food\'s usual meal (brief nutrition-meal-labels-year-repeat)', () => {
+  const base = { id: 'r1', n: 'Oats', cat: 'other', ing: [], steps: [] };
+  it('keeps one of the four meals, and round-trips', () => {
+    for (const meal of ['breakfast', 'lunch', 'dinner', 'snack'] as const) expect(normRecipe({ ...base, meal })).toMatchObject({ meal });
+    expect(validRecipe(normRecipe({ ...base, meal: 'dinner' }))).toBe(true);
+  });
+  it('drops an unknown or non-text meal and leaves the key out, and drops unknown keys', () => {
+    for (const bad of ['brunch', '', 5, null, ['lunch'], 'Lunch']) expect('meal' in normRecipe({ ...base, meal: bad })!).toBe(false);
+    expect('meal' in normRecipe(base)!).toBe(false);
+    expect('later' in normRecipe({ ...base, meal: 'lunch', later: 1 })!).toBe(false);
+  });
+  it('sits beside a Drink label without touching it', () => {
+    expect(normRecipe({ ...base, meal: 'snack', uses: ['drink'] })).toMatchObject({ meal: 'snack', uses: ['drink'] });
   });
 });

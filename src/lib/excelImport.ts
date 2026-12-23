@@ -3,7 +3,7 @@
    settings, but not weekly check-offs, edited programs, saved versions or phase defaults. This turns
    what it does have into the same shape as a parsed JSON data file, so the normal merge can add it. */
 import { EX, PHASES, PH_KEYS, builtinsAreListed } from './data.js';
-import { weekSlots, weekProgram, normWeek, setItemDone, AUTO_NOTE } from './logic.js';
+import { weekSlotsAll, weekProgram, normWeek, setItemDone, AUTO_NOTE, SKIPPED_NOTE } from './logic.js';
 import { MUSCLES, MUSCLE_MAP } from './muscles.js';
 import { WEEK_RE, entryWeek } from './trends.js';
 import { loadXLSX, normalizeData } from './export.js';
@@ -82,7 +82,7 @@ function readSessions(X: XLSX, sessions: Rows, cfg: Cfg) {
     const e: LogEntry = { d: String(d), ph: phaseKey(phase), w: num(w), s: num(s) };
     if (num(hold) != null) e.sec = num(hold); else e.r = num(reps);
     const sets = parseSetDetail(detail); if (sets) e.sets = sets;
-    if (note === AUTO_NOTE) e.auto = true; else if (note) e.n = String(note);
+    if (note === AUTO_NOTE) e.auto = true; else if (note === SKIPPED_NOTE) { e.auto = true; e.n = SKIPPED_NOTE; } else if (note) e.n = String(note);
     if (slot) e.slot = String(slot);
     if (WEEK_RE.test(String(wk))) e.wk = String(wk);
     if (UNSAFE_KEY.has(id)) { skipped++; continue; }
@@ -138,7 +138,7 @@ export async function parseExcelExport(buffer: ArrayBuffer, cfg: Cfg): Promise<E
   const excel = { settings, skipped, newExercises: Object.values(newEx).map(e => e.n) };
   const full = readDataSheets(X, rows);
   if (full) {
-    // A whole-backup workbook: every table is there, so it imports exactly like the JSON data file.
+    // A workbook with the data sheets: the tables it has import like the JSON data file; stretches, supplements, recipes, food log and groceries are not in a workbook, so those stay as they are here.
     const data = normalizeData({ ...full, exportedAt, logs, body });
     return { ...data, excel: { ...excel, complete: true } };
   }
@@ -221,7 +221,7 @@ export function checkOffsFromLogs(cfg: Cfg, programs: Record<string, Program>, l
     const k = entryWeek(e); if (!WEEK_RE.test(k)) return;
     const w = out[k] || (out[k] = normWeek({ prog: weeks[k] && weeks[k].prog }));
     const prog = weekProgram(cfg, programs, { ...(weeks[k] || {}), prog: w.prog }, k);
-    const s = weekSlots(prog, weeks[k] || {}).find(x => x.id === e.slot);
+    const s = weekSlotsAll(prog, weeks[k] || {}).find(x => x.id === e.slot);
     const i = s ? s.items.findIndex(it => it.ex === ex) : -1;
     if (i >= 0) setItemDone(w, s!, i, true);
   }));

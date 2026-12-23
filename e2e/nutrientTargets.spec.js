@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
-import { closeSheet, closeSupplementEditor, openAdd, openNutrition, openSupplementEditor, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, closeSupplementEditor, openAdd, openNutrition, openSupplementEditor, todayCol, openDayTotals } from './nutritionBoardHelpers.js';
 
 // Brief nutrients-without-upper-limit, PR 2 (ADR 108): the five nutrients without an upper limit in the Totals sheet and the supplement form. The sums, the position words and the "never a warning" rule are
 // node tests (nutrientTargetTotals.test.ts); this covers the wiring a node test cannot: the form offering the five, a supplement and a food found by name adding up in a "No upper limit" section, sodium's
@@ -11,7 +11,7 @@ const FOOD = { ok: true, hits: [{ id: 7, name: 'Spinach', kcal: 100, p: 10, c: 5
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('ironlog:session/admin', 'true')); await page.reload(); });
 
 async function addSupplement(page, name, rows) {
-  await page.locator('#suplib-new').click();
+  await page.locator('#suplib-add').click(); await page.locator('#suppadd-full').click();
   await page.locator('#supp-name').fill(name);
   for (const [i, [nutrient, amount, unit]] of rows.entries()) {
     await page.locator('#supp-add-nutrient').click();
@@ -41,21 +41,42 @@ async function setUp(page) {
   await eatSpinach(page);
 }
 
-test('the supplement form offers the five nutrients without an upper limit after the fifteen', async ({ page }) => {
+test('the supplement form groups all 28 nutrients under Vitamins, Minerals and Other', async ({ page }) => {
   await openNutrition(page);
   await openSupplementEditor(page);
-  await page.locator('#suplib-new').click();
+  await page.locator('#suplib-add').click(); await page.locator('#suppadd-full').click();
   await page.locator('#supp-add-nutrient').click();
-  const options = await page.getByLabel('Nutrient 1').locator('option').allTextContents();
-  expect(options).toHaveLength(20);
-  expect(options.slice(15)).toEqual(['Potassium', 'Vitamin B12', 'Vitamin K', 'Fiber', 'Sodium']);
+  const select = page.getByLabel('Nutrient 1');
+  expect(await select.locator('option').count()).toBe(28);
+  expect(await select.locator('optgroup').evaluateAll(gs => gs.map(g => g.label))).toEqual(['Vitamins', 'Minerals', 'Other']);
+  const last = await select.locator('optgroup').last().locator('option').allTextContents();
+  expect(last).toEqual(['Choline', 'Fiber']);
+  // a second row starts on a nutrient the item does not have yet; choosing one it already has (with amounts) says it is listed twice
+  const dupNote = async nutrient => {
+    await page.locator(nutrient).click();
+    expect(await page.getByLabel('Nutrient 2').inputValue()).not.toBe(await page.getByLabel('Nutrient 1').inputValue());
+    await page.getByLabel('Amount 1').fill('5'); await page.getByLabel('Amount 2').fill('5');
+    await page.getByLabel('Nutrient 2').selectOption(await page.getByLabel('Nutrient 1').inputValue());
+    await expect(page.getByText(/is listed twice; only the first is kept/)).toBeVisible();
+  };
+  await dupNote('#supp-add-nutrient');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  // the One-off food form's vitamin and mineral picker offers the same 28, grouped the same way
+  await closeSupplementEditor(page);
+  const sheet = await openAdd(page, 'One-off food');
+  await sheet.getByRole('button', { name: /^Vitamins and minerals/ }).click();
+  await sheet.getByRole('button', { name: '+ Add a nutrient' }).click();
+  const food = sheet.getByLabel('Nutrient 1');
+  expect(await food.locator('option').count()).toBe(28);
+  expect(await food.locator('optgroup').evaluateAll(gs => gs.map(g => g.label))).toEqual(['Vitamins', 'Minerals', 'Other']);
+  await dupNote('button:has-text("+ Add a nutrient")');
 });
 
 test('a supplement and a food add up under No upper limit, in words, with no warning and no over-limit colour', async ({ page }) => {
   await setUp(page);
   const col = todayCol(page);
   await expect(col.locator('.nb-suppwarn')).toHaveCount(0); // 500 mcg of B12 and 3,000 mg of sodium are far above their recommended figures, and neither is a warning
-  await col.getByRole('button', { name: /^Totals for/ }).click();
+  await openDayTotals(col);
   const s = dialog(page);
   await expect(s.getByRole('heading', { name: 'No upper limit' })).toBeVisible();
   await expect(s.locator('#stt-fiber')).toContainText('7.2 g'); // 5 g supplement + 2.2 g food
@@ -73,7 +94,7 @@ test('a supplement and a food add up under No upper limit, in words, with no war
 test('the totals sheet with the new section has no axe violations in either theme at 375 px and does not scroll sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await setUp(page);
-  await todayCol(page).getByRole('button', { name: /^Totals for/ }).click();
+  await openDayTotals(todayCol(page));
   await expect(dialog(page).locator('#stt-sodium')).toBeVisible();
   expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

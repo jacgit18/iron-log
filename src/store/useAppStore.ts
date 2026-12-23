@@ -5,7 +5,7 @@ import { BUILTIN, BLANK, resolveProgram, padLibrary, exInfo, listBuiltinExercise
 import { weekStartOf, ymd, addDays } from '../shared/dates.js';
 import {
   DEFAULT_CFG, normWeek, weekProgKey, weekProgram, ranFor, isFrozen,
-  weekSlots,
+  weekSlots, stampMoves, defaultLogDate,
   normExperiments,
 } from '../lib/logic.js';
 import { makeBatchWriter } from '../lib/saveBatch.js';
@@ -17,6 +17,7 @@ import { mergeGroceryMonth3, mergeStretchWeek3, mergeWeek3 } from '../sync/merge
 import { stable } from '../sync/canon.js';
 import type { ApiDb } from '../sync/apiDb.js';
 import { bodySlice } from './bodySlice.js';
+import { HistoryIncompleteError } from './historyIncomplete.js';
 import { editorSlice } from './editorSlice.js';
 import { exportSlice } from './exportSlice.js';
 import { boardSlice } from './boardSlice.js';
@@ -54,7 +55,6 @@ let unsubWeek: (() => void) | null = null;
 let flagT: ReturnType<typeof setTimeout> | null = null, flagX: ReturnType<typeof setTimeout> | null = null, flagHold: boolean | number = 0;
 let initStarted = false;
 let histPromise: Promise<void> | null = null;
-let histFailed = false; // the last history load lost some weeks to an error
 
 // Outside the Claude host, downloads are a plain blob link.
 const blobSave = {
@@ -206,6 +206,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   modal: null, // {type:'log', slotId, idx} | {type:'detail', exId}
   weekHist: null, // every saved week, loaded on demand for Progress and exports
   historyLoading: false,
+  historyFailed: false,
   dl: undefined, // downloads handle: undefined = not checked yet, null = unavailable
 
   // Muscle map selection; the Progress page clears it when you leave.
@@ -245,10 +246,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   // Callers that arrive while a load is running wait for that same load.
   loadHistory() {
     if (histPromise) return histPromise;
-    set({ historyLoading: true });
+    set({ historyLoading: true, historyFailed: false });
     histPromise = (async () => {
       await dataSourceKnown(); // reading before the data source is known would return local or empty weeks
-      const out: Record<string, any> = {}; histFailed = false;
+      const out: Record<string, any> = {}; let failed = false;
       try {
         if (db) { const snap = await db.collection('weeks').get(); snap.docs.forEach((d: any) => { if (d.exists) out[d.id] = d.data(); }); }
         else {
@@ -257,8 +258,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             if (k && k.startsWith('ironlog:weeks/')) { const v = LS.get(k.slice(8)); if (v) out[k.slice(14)] = v; }
           }
         }
-      } catch { histFailed = true; /* show what loaded */ }
-      set({ weekHist: out, historyLoading: false });
+      } catch { failed = true; /* show what loaded */ }
+      set({ weekHist: out, historyLoading: false, historyFailed: failed });
       get().recordPastWeeks();
     })().finally(() => { histPromise = null; });
     return histPromise;
@@ -279,9 +280,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     Object.entries(upd).forEach(([k, w]) => queue.save('weeks/' + k, w));
     set(s => ({ weekHist: { ...s.weekHist, ...upd } }));
   },
-  // All saved weeks, with the week on screen taken live from state.
+  // All saved weeks, with the week on screen taken live from state. After a failed load it reads once more; if some weeks still
+  // cannot be read it throws HistoryIncompleteError rather than return a partial list (exports, backups, imports and erase would miss weeks).
   async allWeeks() {
-    if (!get().weekHist) await get().loadHistory();
+    if (!get().weekHist || get().historyFailed || get().historyLoading) await get().loadHistory(); // a load in flight is joined, never skipped: it clears historyFailed while weekHist is still partial
+    if (!get().weekHist || get().historyFailed) throw new HistoryIncompleteError();
     return { ...(get().weekHist || {}), [get().weekKey()]: get().week };
   },
 
@@ -353,7 +356,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   mutateWeek(fn) {
     if (get().blocked()) return false;
-    const week = structuredClone(get().week); fn(week);
+    const before = get().week; const week = structuredClone(before); fn(week); stampMoves(before, week, defaultLogDate(get().weekStart)); // dates each card move (week.moveTrail)
     // Write down what the week runs (ADR 022), from the program it shows: so once it is over, later program changes leave it alone.
     week.ran = ranFor(weekProgram(get().cfg, get().programs, week, get().weekKey()), weekProgKey(get().cfg, week, get().weekKey()), week, get().weekKey());
     set({ week }); get().saveWeek(); return true;
@@ -382,7 +385,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   async eraseData(parts) {
     if (get().blocked()) return false;
     if (parts.weeks) {
-      const all = await get().allWeeks();
+      let all: Record<string, Week>;
+      try { all = await get().allWeeks(); }
+      catch (err) {
+        if (!(err instanceof HistoryIncompleteError)) throw err;
+        flag('Couldn’t read all your saved weeks, so nothing was erased. Try again.'); // before anything is deleted, other parts included
+        return false;
+      }
       Object.keys(all).forEach(k => { if (WEEK_RE.test(k)) get().removeDoc('weeks/' + k); });
       set({ week: normWeek(null), weekHist: null, moveNote: null, orderNote: null, uncheckNote: null, skipNote: null, mDay: null });
     }
@@ -611,7 +620,7 @@ useAppStore.subscribe((s, prev) => {
   if (s.ready === prev.ready || !allReady(s.ready) || allReady(prev.ready)) return;
   s.refreshRan();
   if (LS.get(RAN_FLAG(s))) return;
-  void s.loadHistory().then(() => { const st = useAppStore.getState(); if (st.weekHist && !histFailed) LS.set(RAN_FLAG(st), true); });
+  void s.loadHistory().then(() => { const st = useAppStore.getState(); if (st.weekHist && !st.historyFailed) LS.set(RAN_FLAG(st), true); });
 });
 // Saved meals move into Recipes once the data is in AND the recipes list has been read: a list built on an unread one could replace the account's
 // recipes (brief saved-meals-into-recipes). Each saved meal moves once (cfg.diet.mealsMoved); the old list is left alone.

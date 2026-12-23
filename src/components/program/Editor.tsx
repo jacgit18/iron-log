@@ -220,7 +220,7 @@ function ProgramEditor() {
                   {newSec && <div className="sect">{sl.sec || ''}{note && <span className="sectnote">{note}</span>}</div>}
                   <div
                     ref={rowRef(i)}
-                    className={`edrow${drag?.from === i ? ' dragging' : drag ? ' shifting' : ''}`}
+                    className={`edrow${sl.off ? ' off' : ''}${drag?.from === i ? ' dragging' : drag ? ' shifting' : ''}`}
                     style={drag ? { transform: `translateY(${drag.from === i ? drag.dy : shiftOf(drag, i)}px)` } : undefined}
                   >
                     <span className="draghandle" aria-hidden="true" title="Drag to reorder" {...handleProps(i)}>⠿</span>
@@ -229,11 +229,12 @@ function ProgramEditor() {
                       {(() => {
                         // One exercise: its facts share the line with the pills. Two or more (a superset, an either/or): a line each, led by the exercise's name.
                         const lines = sl.items.map((it, n) => ({ it, n, f: itemFacts(it) })).filter(x => multi || x.f.facts || x.f.phase);
-                        const tags = (role || sl.type === 'either' || starts) ? (
+                        const tags = (role || sl.type === 'either' || starts || sl.off) ? (
                           <>
                             {role && <span className={`pill rolepill${role === 'Main lift' ? ' main' : ''}`}>{role}</span>}
                             {sl.type === 'either' && <span className="pill">Either / or</span>}
                             {starts && <span className="pill">{starts}</span>}
+                            {sl.off && <span className="pill offpill">Off the board</span>}
                           </>
                         ) : null;
                         const line = ({ it, f }: (typeof lines)[number]) => (
@@ -248,8 +249,12 @@ function ProgramEditor() {
                       })()}
                     </div>
                     <div className="edbtns">
+                      <label className="edsw">
+                        <input type="checkbox" role="switch" className="edsw-input" checked={!sl.off} aria-label={`Show ${slotSummary(cfg, sl)} on the board`} onChange={() => { if (!st.blocked()) st.toggleEdSlotOff(i); }} />
+                        <span className="edsw-track" aria-hidden="true"><i /></span>
+                      </label>
                       <button type="button" className="btn sm" id={`edit-${sl.id}`} aria-label={`Edit ${slotSummary(cfg, sl)}`} onClick={() => { if (!st.blocked()) st.openModal({ type: 'slot', idx: i }); }}>Edit</button>
-                      <button type="button" className="btn sm" id={`more-${sl.id}`} aria-label={`More actions for ${slotSummary(cfg, sl)}`} aria-haspopup="dialog" onClick={() => { if (!st.blocked()) st.openModal({ type: 'rowmenu', idx: i }); }}>⋯</button>
+                      <button type="button" className="btn sm edmore" id={`more-${sl.id}`} aria-label={`More actions for ${slotSummary(cfg, sl)}`} aria-haspopup="dialog" onClick={() => { if (!st.blocked()) st.openModal({ type: 'rowmenu', idx: i }); }}><Icon name="dots" /></button>
                     </div>
                   </div>
                 </Fragment>

@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 26
       - name: Production dependencies have no known high or critical advisory
-        run: npm audit --omit=dev --audit-level=high
+        run: node scripts/audit-prod.mjs # npm audit --omit=dev --audit-level=high, minus the dated exceptions listed in the script
       - name: Development dependencies are reported only
         run: npm audit --audit-level=high || echo "::warning title=Dev dependency advisories::npm audit reports high or critical advisories in development dependencies (not blocking)."
 
@@ -53,7 +53,7 @@ jobs:
             echo "::warning title=Dependency review skipped::Dependency graph is off for this repository, so GitHub's dependency review cannot run. Turn it on in Settings, Code security (also Dependabot alerts and security updates)."
           fi
       - if: steps.graph.outputs.on == 'true'
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure

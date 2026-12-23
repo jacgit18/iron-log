@@ -1,5 +1,5 @@
-import type { FoodType, PlateMark, Recipe, RecipeCategory, RecipeChips, RecipeIngredient, RecipeUse } from '../types.ts';
-import { cleanGrams, cleanKcal, cleanProtein } from './diet.js';
+import type { FoodType, PlanSlot, PlateMark, Recipe, RecipeCategory, RecipeChips, RecipeEst, RecipeIngredient, RecipeUse } from '../types.ts';
+import { PLAN_SLOTS, cleanGrams, cleanKcal, cleanProtein } from './diet.js';
 import { cleanMicro } from './foodMicro.js';
 import { reservedId } from './grocery.js';
 import { same } from './same.js';
@@ -16,7 +16,7 @@ export const MAX_RECIPE_ID = 60, MAX_RECIPE_NAME = 80, MAX_AMOUNT = 40, MAX_STEP
 
 export const RECIPE_CATEGORIES: readonly RecipeCategory[] = ['protein', 'carbs', 'sides', 'sauces', 'seasonings', 'drinks', 'breakfast', 'dessert', 'ready', 'other'];
 /** How a category reads on a chip and in a pill. */
-export const RECIPE_CATEGORY_LABEL: Record<RecipeCategory, string> = { protein: 'Protein', carbs: 'Carbs', sides: 'Sides', sauces: 'Sauces', seasonings: 'Seasonings', drinks: 'Drinks', breakfast: 'Breakfast', dessert: 'Dessert', ready: 'Ready-made', other: 'Other' };
+export const RECIPE_CATEGORY_LABEL: Record<RecipeCategory, string> = { protein: 'Protein', carbs: 'Carbs', sides: 'Sides', sauces: 'Sauces', seasonings: 'Seasonings', drinks: 'Drinks', breakfast: 'Breakfast', dessert: 'Dessert', ready: 'Food', other: 'Other' };
 
 /** The tags of one recipe, cleaned: spaces collapsed, cut to MAX_TAG, repeats (any case) dropped keeping the first spelling, at most MAX_TAGS_PER_RECIPE. */
 export function normTags(v: unknown): string[] {
@@ -50,6 +50,9 @@ export function cleanUses(v: unknown): RecipeUse[] | null {
   return kept.length === 0 ? null : kept.includes('drink') ? ['drink'] : kept;
 }
 
+/** A usual meal as stored: one of the four meals, or null. */
+export const cleanMeal = (v: unknown): PlanSlot | null => PLAN_SLOTS.find(s => s === v) ?? null;
+
 export const PLATE_MARKS: readonly PlateMark[] = ['protein', 'carb', 'veg'];
 /** The plate marks in `v`: known ones only, once each, in the fixed order. None when nothing usable is left. */
 export function cleanCounts(v: unknown): PlateMark[] | null {
@@ -76,7 +79,7 @@ const cleanCategory = (v: unknown): RecipeCategory => RECIPE_CATEGORIES.find(c =
 export const MAX_UNIT = 20;
 export const UNIT_RE = /^\p{L}[\p{L} '-]*$/u;
 export const isUnit = (s: string): boolean => s.length >= 1 && s.length <= MAX_UNIT && UNIT_RE.test(s);
-/** A usual amount of a ready-made food: 0.5 to 99 in half steps, and not 1 (that is what Ate this opens at anyway). */
+/** A usual amount of any food or recipe (brief nutrition-usual-portion-field; first for ready-made foods only): 0.5 to 99 in half steps, and not 1 (that is what the log control opens at anyway). */
 export const cleanUsual = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 99 && v !== 1 && Math.round(v * 2) === v * 2 ? v : null);
 
 const cleanWhole = (v: unknown, max: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max ? v : null);
@@ -84,6 +87,14 @@ const cleanWhole = (v: unknown, max: number): number | null => (typeof v === 'nu
 /** How many of a linked food's unit a line uses: 0.1 to 100, to two decimals (brief meals-from-foods). */
 export const MIN_Q = 0.1, MAX_Q = 100;
 export const cleanQ = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= MIN_Q && v <= MAX_Q ? Math.round(v * 100) / 100 : null);
+
+/** The estimate mark of a recipe (brief recipe-auto-nutrition): `of` lines counted out of `n` that could count, both whole, 0 <= of <= n <= MAX_INGREDIENTS; null when unusable. */
+export function cleanEst(v: unknown): RecipeEst | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const of = typeof o.of === 'number' && Number.isInteger(o.of) ? o.of : -1, n = typeof o.n === 'number' && Number.isInteger(o.n) ? o.n : -1;
+  return of >= 0 && n >= of && n <= MAX_INGREDIENTS ? { of, n, ...(o.sEst === true ? { sEst: true as const } : {}) } : null;
+}
 
 /** One ingredient line, or null when it has no name. */
 export function normIngredient(x: unknown): RecipeIngredient | null {
@@ -104,20 +115,23 @@ export function normRecipe(x: unknown): Recipe | null {
   const steps = (Array.isArray(o.steps) ? o.steps : []).map(s => str(s, MAX_STEP)).filter(Boolean).slice(0, MAX_STEPS);
   const servings = cleanWhole(o.servings, 99), minutes = cleanWhole(o.minutes, 1440);
   const serving = str(o.serving, MAX_SERVING), servingG = cleanWhole(o.servingG, MAX_SERVING_G); // what one serving is: words and/or grams (brief recipe-serving-size)
-  const note = str(o.note, MAX_NOTE), from = str(o.from, MAX_FROM);
+  const note = str(o.note, MAX_NOTE), from = str(o.from, MAX_FROM), fromMealText = typeof o.fromMeal === 'string' ? o.fromMeal.trim() : '', fromMeal = fromMealText.length <= MAX_RECIPE_ID ? fromMealText : ''; // fromMeal: the saved meal this was moved from (brief saved-meals-removal); an id is dropped, never cut
   const urlText = typeof o.url === 'string' ? o.url.trim() : '', url = urlText.length <= MAX_URL && /^https?:\/\/\S+$/i.test(urlText) ? urlText : ''; // only a web link, cut never (a cut address would not open): a script or file address never becomes a link
   const library = from.startsWith('c:');
-  const ready = cleanCategory(o.cat) === 'ready'; // a usual amount and a unit name belong to a ready-made food only
+  const ready = cleanCategory(o.cat) === 'ready'; // a unit name belongs to a ready-made food only; a usual amount may sit on any recipe
   const uses = cleanUses(o.uses); // any recipe may carry them; unknown labels are dropped
+  const meal = cleanMeal(o.meal); // the usual meal (brief nutrition-meal-labels-year-repeat); an unknown value is dropped
   const counts = cleanCounts(o.counts); // what it covers on a plate, set by the person
   const pairs = cleanPairs(o.pairs, id); // recipes it goes with; ids of recipes that no longer exist are dropped by the app, not here (the server sees one list at a time)
   const type = ready ? cleanType(o.type) : null; // a type belongs to a ready-made food only; an unknown value is dropped (the food stays untyped)
-  const usual = ready ? cleanUsual(o.usual) : null, unitText = ready ? str(o.unit, MAX_UNIT) : '', unit = isUnit(unitText) ? unitText : '';
+  const usual = cleanUsual(o.usual), unitText = ready ? str(o.unit, MAX_UNIT) : '', unit = isUnit(unitText) ? unitText : '';
   const pluralText = unit ? str(o.plural, MAX_UNIT) : '', plural = isUnit(pluralText) ? pluralText : '';
   const tags = normTags(o.tags);
+  const homeText = typeof o.home === 'string' ? o.home.trim() : '', home = homeText && homeText.length <= MAX_RECIPE_ID && (homeText === '-' || !reservedId(homeText)) ? homeText : ''; // the At home item a ready-made food is pinned to, or '-' for Not tracked (brief ready-made-have-gate); an id is dropped, never cut
   const kcal = cleanKcal(o.kcal), p = cleanProtein(o.p), c = cleanGrams(o.c), f = cleanGrams(o.f); // calories, protein, carbs and fat (g) per serving, typed by the person (ADR 086)
-  const micro = cleanMicro(o.micro); // vitamins and minerals per serving, filled by a scan, the ingredient calculator or a meal's roll-up; never typed
-  return { id, n, cat: cleanCategory(o.cat), ...(type ? { type } : {}), ...(uses ? { uses } : {}), ...(pairs ? { pairs } : {}), ...(counts ? { counts } : {}), ...(o.fav === true ? { fav: true as const } : {}), ...(o.own === true ? { own: true as const } : {}), ...(tags.length ? { tags } : {}), ing, steps, ...(servings ? { servings } : {}), ...(serving ? { serving } : {}), ...(servingG ? { servingG } : {}), ...(minutes ? { minutes } : {}), ...(kcal !== null ? { kcal } : {}), ...(p !== null ? { p } : {}), ...(c !== null ? { c } : {}), ...(f !== null ? { f } : {}), ...(micro ? { micro } : {}), ...(note ? { note } : {}), ...(url ? { url } : {}), ...(usual !== null ? { usual } : {}), ...(unit ? { unit } : {}), ...(plural ? { plural } : {}), ...(library ? { from } : {}), ...(library && o.edited === true ? { edited: true as const } : {}) };
+  const micro = cleanMicro(o.micro); // vitamins and minerals per serving, filled by a scan, the ingredient calculator or a meal's roll-up, or the eaten-row sheet's save-to-recipe tick (only when it had none)
+  const est = cleanEst(o.est); // the numbers were estimated from ingredient lines; a Fill may find no vitamins and still estimate the macros, so this does not need `micro` (an entry's mark does)
+  return { id, n, cat: cleanCategory(o.cat), ...(type ? { type } : {}), ...(uses ? { uses } : {}), ...(meal ? { meal } : {}), ...(pairs ? { pairs } : {}), ...(counts ? { counts } : {}), ...(o.fav === true ? { fav: true as const } : {}), ...(o.own === true ? { own: true as const } : {}), ...(tags.length ? { tags } : {}), ...(ready && home ? { home } : {}), ...(o.fromGroc === true ? { fromGroc: true as const } : {}), ing, steps, ...(servings ? { servings } : {}), ...(serving ? { serving } : {}), ...(servingG ? { servingG } : {}), ...(minutes ? { minutes } : {}), ...(kcal !== null ? { kcal } : {}), ...(p !== null ? { p } : {}), ...(c !== null ? { c } : {}), ...(f !== null ? { f } : {}), ...(micro ? { micro } : {}), ...(est ? { est } : {}), ...(note ? { note } : {}), ...(url ? { url } : {}), ...(usual !== null ? { usual } : {}), ...(unit ? { unit } : {}), ...(plural ? { plural } : {}), ...(fromMeal ? { fromMeal } : {}), ...(library ? { from } : {}), ...(library && o.edited === true ? { edited: true as const } : {}) };
 }
 
 /** Whether `v` is a recipe exactly as the app writes one (the API refuses anything else). */

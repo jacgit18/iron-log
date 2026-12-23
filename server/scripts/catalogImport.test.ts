@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DB } from '../db/types.ts';
 import { startTestDatabase } from '../test/postgres.ts';
-import { FEDB_EQUIPMENT, FEDB_MUSCLES, fetchDsld, importCatalog, mapDsld, mapFedb, type CatalogRow, type DsldHit } from './catalogImport.ts';
+import { dsldAliases, FEDB_EQUIPMENT, FEDB_MUSCLES, fetchDsld, importCatalog, mapDsld, mapFedb, type CatalogRow, type DsldHit } from './catalogImport.ts';
 
 // A few rows shaped like free-exercise-db's exercises.json.
 const ex = (id: string, over: Record<string, unknown> = {}) => ({
@@ -130,7 +130,21 @@ describe('mapDsld', () => {
       hit('40', 'Creatine Monohydrate', 'NOW Sports', 'Capsule'), hit('7', 'Creatine Monohydrate', 'Other Brand', 'Powder'),
     ]);
     expect(rows.map(r => r.id)).toEqual(['c:dsld:12', 'c:dsld:40', 'c:dsld:7']);
-    expect(skipped).toEqual(['1 more labels of a product already listed (same name, brand and form)']);
+    expect(skipped).toEqual(['1 more labels of a product already listed (same name, brand, form and label year)']);
+  });
+  it('keeps both label years of one product, with each one\'s year and UPC and no amounts', () => {
+    const hit = (id: string, entryDate: string, upcSku: string, extra: Record<string, unknown> = {}) =>
+      ({ _id: id, _source: { fullName: 'Mega Men', brandName: 'Nature Made', physicalState: { langualCodeDescription: 'Tablet' }, entryDate, upcSku, ...extra } }) as DsldHit;
+    const { rows, skipped } = mapDsld([
+      hit('300', '2020-05-01', '031604026505', { allIngredients: [{ name: 'Zinc' }] }), hit('20', '2016-02-03', '031604026499'),
+      hit('21', '2016-09-09', '031604000000'), hit('9', 'n/a', ''),
+    ]);
+    expect(rows.map(r => [r.id, r.data])).toEqual([
+      ['c:dsld:300', { form: 'Tablet', entryYear: 2020, upc: '031604026505' }],
+      ['c:dsld:20', { form: 'Tablet', entryYear: 2016, upc: '031604026499' }],
+      ['c:dsld:9', { form: 'Tablet' }],
+    ]);
+    expect(skipped).toEqual(['1 more labels of a product already listed (same name, brand, form and label year)']);
   });
   it('keeps id, name, brand and form only, and skips what it cannot use', () => {
     const hit = (id: unknown, src: Record<string, unknown>) => ({ _id: id, _source: src }) as DsldHit;
@@ -167,6 +181,20 @@ describe('importCatalog', () => {
     expect(await all()).toEqual(before);
   });
 
+  it('leaves the stored nutrition alone: unchanged rows are reported unchanged, and a changed row keeps its numbers (ADR 134)', async () => {
+    const list = rows('A', 'B');
+    await run(list);
+    const nutrition = { kcal: 300, p: 10, c: 40, f: 9, servings: 4, of: 3, n: 4, hash: 'abc', v: 1 };
+    await db.updateTable('catalog_items').set({ nutrition: JSON.stringify(nutrition) }).where('id', '=', 'c:fedb:A').execute();
+    expect(await run(list)).toMatchObject({ added: [], changed: [], retired: [], unchanged: 2 });
+    const renamed = [{ ...list[0]!, name: 'Renamed' }, list[1]!];
+    expect(await run(renamed)).toMatchObject({ changed: ['c:fedb:A'], unchanged: 1 });
+    const [a, b] = await all();
+    expect(a!.name).toBe('Renamed');
+    expect(a!.nutrition).toEqual(nutrition);
+    expect(b!.nutrition).toBeNull();
+  });
+
   it('a dry run reports what it would do and writes nothing', async () => {
     expect(await run(rows('A', 'B'), false)).toMatchObject({ applied: false, added: ['c:fedb:A', 'c:fedb:B'] });
     expect(await all()).toEqual([]);
@@ -177,6 +205,20 @@ describe('importCatalog', () => {
     expect(await run(changed, false)).toMatchObject({ changed: ['c:fedb:A'], retired: ['c:fedb:E'] });
     expect(await all()).toEqual(before);
   });
+
+  it('updates more than one batch of changed rows, keeps quotes and a missing brand, and logs progress', async () => {
+    const ids = Array.from({ length: 1100 }, (_, n) => `R${n}`);
+    const list = rows(...ids);
+    await run(list);
+    const edited = list.map((r, n) => ({ ...r, name: n === 7 ? `Bob's "Squat"` : `${r.name} v2`, brand: n % 2 ? null : 'Acme' }));
+    const lines: string[] = [];
+    const result = await importCatalog(db, { source: 'fedb', license: 'Unlicense', rows: edited, apply: true, log: m => lines.push(m) });
+    expect(result.changed).toHaveLength(1100);
+    const after = new Map((await all()).map(r => [r.id, r]));
+    expect(after.get('c:fedb:R7')).toMatchObject({ name: `Bob's "Squat"`, brand: null });
+    expect(after.get('c:fedb:R1000')).toMatchObject({ name: `${list[1000]!.name} v2`, brand: 'Acme' });
+    expect(lines.at(-1)).toBe('catalog:import: 1100 of 1100 changed rows written');
+  }, 60_000);
 
   it('updates a changed row in place: same id, new name and data', async () => {
     await run(rows('A'));
@@ -209,5 +251,14 @@ describe('importCatalog', () => {
     await run(rows('B'), true, true);
     expect((await all()).find(r => r.id === 'c:dsld:1')!.retired_at).toBeNull();
     await expect(run([{ ...rows('C')[0]!, id: 'c:dsld:2' }])).rejects.toThrow(/not a c:fedb: id/);
+  });
+});
+
+describe('dsldAliases', () => {
+  it('points every label at the row the import keeps for it (same name, brand, form and label year: the lowest id)', () => {
+    const hit = (id: string, entryDate: string) => ({ _id: id, _source: { fullName: 'Mega Men', brandName: 'Nature Made', physicalState: { langualCodeDescription: 'Tablet' }, entryDate } }) as DsldHit;
+    const a = dsldAliases([hit('300', '2020-05-01'), hit('20', '2016-02-03'), hit('21', '2016-09-09'), hit('301', '2020-06-01'), { _id: 'x', _source: {} } as DsldHit]);
+    expect([...a]).toEqual([['300', 'c:dsld:300'], ['20', 'c:dsld:20'], ['21', 'c:dsld:20'], ['301', 'c:dsld:300']]);
+    expect(mapDsld([hit('300', '2020-05-01'), hit('301', '2020-06-01')]).rows.map(r => r.id)).toEqual(['c:dsld:300']); // the same keys mapDsld keeps
   });
 });

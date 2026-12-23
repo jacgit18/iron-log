@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { normDietCfg, normDietEntries } from '../../src/shared/diet.ts';
-import { normSupplementItem } from '../../src/shared/listItems.ts';
+import { normConfig } from '../../src/shared/config.ts';
+import { normWeek } from '../../src/shared/week.ts';
+import { normStretchItem, normSupplementItem } from '../../src/shared/listItems.ts';
 import { normRecipes } from '../../src/shared/recipes.ts';
 import { BUILTIN_EXERCISES } from './builtinExercises.ts';
 import { SEED_EXERCISE_IDS } from './seedPersona.ts';
 import { PERSONAS, personaAuthId, personaById, personaEmail } from './personas.ts';
-import { buildPersonaRows, DIET_TARGETS } from './seedPlan.ts';
+import { BUILTIN_PROGRAMS } from './builtinPrograms.ts';
+import { buildPersonaRows, cardsByExercise, DIET_TARGETS } from './seedPlan.ts';
 
 const TODAY = new Date('2026-10-27T12:00:00Z');
+// The card ids of program A as the app sees them (a slot's own id, else `A-d<day>s<slot>`, as `slotsFor` in src/lib/data.ts).
+const REAL_SLOT_IDS = new Set(BUILTIN_PROGRAMS.A.days.flatMap((day, di) => day.slots.map((sl, si) => (typeof sl.id === 'string' && sl.id ? sl.id : `A-d${di + 1}s${si + 1}`))));
 const EXERCISES = ['latpd', 'chestpress', 'zercher', 'hipthrust', 'dip', 'legext'];
 
 describe('QA personas', () => {
@@ -37,7 +42,8 @@ describe('QA personas', () => {
       expect(rows.groceryItems).toHaveLength(p.data.groceryItems);
       expect(rows.programs).toBe(p.data.programs);
       expect(rows.erased).toBe(p.data.erased === true);
-      expect(rows.recipes).toHaveLength((p.data.recipes ?? 0) + (p.data.vitamins ? 1 : 0)); // the vitamin persona adds one ready-made food
+      expect(rows.recipes).toHaveLength((p.data.recipes ?? 0) + (p.data.vitamins ? 1 : 0) + (p.data.noFatRecipe ? 1 : 0)); // the vitamin persona adds one ready-made food, the no-fat flag one recipe
+      expect(rows.stretches).toHaveLength(p.data.watchLinks ? 20 : 0); // the 19 default stretches and Hamstring stretch (scripts/qaStretchSeed.test.ts holds the copy to the defaults)
     }
   });
 
@@ -69,9 +75,42 @@ describe('QA personas', () => {
       expect(l.weightLb).toBeGreaterThanOrEqual(0);
       expect(l.weightLb).toBeLessThan(5000);
       expect(l.d <= '2026-10-27').toBe(true);
-      expect(new Date(`${l.wk}T00:00:00Z`).getUTCDay()).toBe(1);
+      expect(new Date(`${l.wk}T00:00:00Z`).getUTCDay()).toBe(0); // weeks run Sunday to Saturday
     }
+    for (const b of rows.body) expect(new Date(`${b.wk}T00:00:00Z`).getUTCDay()).toBe(0);
     expect(new Set(rows.body.map(b => b.wk)).size).toBe(rows.body.length);
+  });
+
+  it('seeds one past week per Sunday that has log entries, with the logged cards ticked', () => {
+    const rows = buildPersonaRows(personaById('three-year-veteran')!, EXERCISES, TODAY);
+    const logWeeks = new Set(rows.logs.map(l => l.wk));
+    const cards = cardsByExercise();
+    const thisWk = new Date(TODAY.getTime() - TODAY.getUTCDay() * 86_400_000).toISOString().slice(0, 10);
+    expect(rows.weeks.length).toBe(new Set([...logWeeks].filter(w => w < thisWk && [...rows.logs].some(l => l.wk === w && cards[l.exerciseId]))).size);
+    expect(rows.weeks.length).toBeGreaterThan(0);
+    expect(new Set(rows.weeks.map(w => w.weekStart)).size).toBe(rows.weeks.length);
+    for (const w of rows.weeks) {
+      expect(new Date(`${w.weekStart}T00:00:00Z`).getUTCDay()).toBe(0);
+      expect(logWeeks.has(w.weekStart)).toBe(true);
+      expect(w.weekStart < thisWk).toBe(true);
+      const done = Object.keys((w.data as { done: object }).done);
+      expect(done.length).toBeGreaterThan(0);
+      for (const k of done) expect(REAL_SLOT_IDS.has(k.split('#')[0]!), `${k} is not a card of program A`).toBe(true);
+      // Exactly the cards of the exercises logged that week (the exercises with a card in program A).
+      const logged = new Set(rows.logs.filter(l => l.wk === w.weekStart && cards[l.exerciseId]).map(l => cards[l.exerciseId]!.id));
+      expect(new Set(done.map(k => k.split('#')[0]))).toEqual(logged);
+      // A superset or either/or card is ticked item by item unless every item of a superset was logged.
+      for (const id of done.filter(k => !k.includes('#'))) {
+        const type = Object.values(cards).find(c => c.id === id)!;
+        expect(type.type === 'either').toBe(false);
+        if (type.type === 'superset') expect(new Set(rows.logs.filter(l => l.wk === w.weekStart && cards[l.exerciseId]?.id === id).map(l => cards[l.exerciseId]!.idx)).size).toBe(type.n);
+      }
+      expect((w.data as { ran?: { prog: string } }).ran?.prog).toBe('A'); // the app writes no record back on first load
+      expect(normWeek(w.data)).toEqual(w.data);
+    }
+    expect(rows.weeks.some(w => Object.keys((w.data as { done: object }).done).some(k => k.includes('#')))).toBe(true); // the per-item path is exercised
+    expect(buildPersonaRows(personaById('three-year-veteran')!, EXERCISES, TODAY).weeks).toEqual(rows.weeks);
+    expect(buildPersonaRows(PERSONAS.find(p => p.data.logEntries === 0)!, EXERCISES, TODAY).weeks).toEqual([]);
   });
 
   it('puts the grocery-at-cap persona on the catalogue cap and the shopper under it', () => {
@@ -87,7 +126,9 @@ describe('QA personas', () => {
         const r = buildPersonaRows(p, all, TODAY);
         if (!p.data.programs) { expect(r.config?.ex).toBeUndefined(); continue; }
         expect(Object.keys(r.config!.ex!)).toEqual(all);
-        expect(r.config!.ex!['latpd']).toEqual({ n: BUILTIN_EXERCISES['latpd']!.n, eq: 'cable' });
+        const { url, ...rest } = r.config!.ex!['latpd']!; // the collector's first exercise also carries a video link (watchLinks)
+        expect(rest).toEqual({ n: BUILTIN_EXERCISES['latpd']!.n, eq: 'cable' });
+        expect(url !== undefined).toBe(p.data.watchLinks === true);
       }
     });
 
@@ -108,9 +149,9 @@ describe('QA personas', () => {
     const rowsOf = (id: string) => buildPersonaRows(personaById(id)!, EXERCISES, TODAY);
     const sumOn = (rows: ReturnType<typeof rowsOf>, d: string, k: 'kcal' | 'p') => rows.dietEntries.filter(e => e.data.d === d).reduce((a, e) => a + e.data[k], 0);
 
-    it('has the six diet accounts, and 18 in all', () => {
-      expect(PERSONAS.filter(p => p.group === 'Diet').map(p => p.id)).toEqual(['diet-on-target', 'diet-over-target', 'diet-fresh', 'meal-planner', 'vitamin-tracker', 'recipe-collector']);
-      expect(PERSONAS).toHaveLength(18);
+    it('has the eight diet accounts, and 20 in all', () => {
+      expect(PERSONAS.filter(p => p.group === 'Diet').map(p => p.id)).toEqual(['diet-on-target', 'diet-over-target', 'diet-fresh', 'meal-planner', 'recipes-full', 'vitamin-tracker', 'supplement-stack', 'recipe-collector']);
+      expect(PERSONAS).toHaveLength(20);
     });
 
     it('puts the on-target account at about 60% of its calories today, with 14 days logged and targets set', () => {
@@ -133,16 +174,50 @@ describe('QA personas', () => {
       expect(r.recipes).toHaveLength(0);
     });
 
-    it('gives the planner 4 saved meals, 4 recipes and a 7-day plan that points at them, with portions', () => {
+    it('gives the planner 4 saved meals, 5 recipes (the fifth with no fat figure, unplanned) and a 7-day plan that points at them, with portions', () => {
       const r = rowsOf('meal-planner');
       const diet = r.config!.diet as { meals: { id: string }[]; plan: Record<string, { k: string; id: string; x?: number }[]> };
       expect(diet.meals).toHaveLength(4);
-      expect(r.recipes).toHaveLength(4);
+      expect(r.recipes).toHaveLength(5);
+      const noFat = r.recipes.filter(x => x.data.f === undefined);
+      expect(noFat.map(x => x.data.n)).toEqual(['Black bean rice']);
+      expect(noFat[0]!.data.kcal).toBeGreaterThan(0);
       expect(Object.keys(diet.plan)).toHaveLength(7);
       const mealIds = new Set(diet.meals.map(m => m.id)), recipeIds = new Set(r.recipes.map(x => x.clientId));
       const items = Object.values(diet.plan).flat();
       for (const it of items) expect(it.k === 'm' ? mealIds : recipeIds).toContain(it.id);
       expect(items.some(it => it.x === 1.5)).toBe(true);
+      expect(items.some(it => it.id === noFat[0]!.clientId)).toBe(false); // the tester plans it (S-191)
+      // S-280 relies on this: Baked salmon is the only recipe planned on a single day.
+      const days = (n: string) => Object.values(diet.plan).filter(d => d.some(it => it.k === 'r' && it.id === r.recipes.find(x => x.data.n === n)!.clientId)).length;
+      expect(days('Baked salmon')).toBe(1);
+      expect(days('Egg and spinach scramble')).toBe(2);
+    });
+
+    it('gives the collector three video links: the first recipe, the first exercise and one stretch', () => {
+      const r = rowsOf('recipe-collector');
+      expect(r.recipes[0]!.data.url).toMatch(/^https:\/\//);
+      expect(r.recipes.slice(1).every(x => x.data.url === undefined)).toBe(true);
+      expect(r.stretches).toHaveLength(20); // the app's 19 default stretches plus Hamstring stretch: one row alone would replace the default routine
+      const own = r.stretches.at(-1)!;
+      expect([own.data.n, own.data.tier]).toEqual(['Hamstring stretch', 'primary']);
+      expect(own.data.url).toMatch(/^https:\/\//);
+      const withUrl = Object.entries(r.config!.ex!).filter(([, v]) => v.url);
+      expect(withUrl).toHaveLength(1);
+      expect(withUrl[0]![0]).toBe(EXERCISES[0]); // the first exercise passed in; in the real seed that is the first card of Program A, Day 1 (Sled push → lateral pull)
+    });
+
+    it('keeps the seeded links, the stretch and the no-fat recipe through the app\'s own cleaners, so a link the app would drop fails here and not in QA', () => {
+      const r = rowsOf('recipe-collector');
+      expect(normRecipes(r.recipes.map(x => x.data))[0]!.url).toBe(r.recipes[0]!.data.url);
+      const own = normStretchItem(r.stretches.at(-1)!.data);
+      expect(own).toMatchObject({ n: 'Hamstring stretch', url: r.stretches.at(-1)!.data.url });
+      expect(r.stretches.every(x => normStretchItem(x.data) !== null)).toBe(true);
+      const ex = normConfig(r.config).ex as Record<string, { url?: string }>;
+      expect(ex[EXERCISES[0]!]!.url).toBe(r.config!.ex![EXERCISES[0]!]!.url);
+      const noFat = normRecipes(rowsOf('meal-planner').recipes.map(x => x.data)).find(x => x.n === 'Black bean rice');
+      expect(noFat).toBeDefined();
+      expect(noFat!.f).toBeUndefined();
     });
 
     it('gives the collector 30 recipes with nutrition and 30 grocery items', () => {
@@ -176,6 +251,21 @@ describe('QA personas', () => {
   });
 });
 
+describe('the supplement stack persona (active ingredients and split times)', () => {
+  const rows = buildPersonaRows(personaById('supplement-stack')!, EXERCISES, TODAY);
+  it('has fish oil at Morning and Night with omega-3, EPA and DHA rows, and a multivitamin with none', () => {
+    const fish = rows.supplements.filter(x => x.data.n === 'Fish oil');
+    expect(fish.map(x => x.data.slot)).toEqual(['morning', 'night']);
+    expect(fish[0]!.data.ingredients!.map(i => i.name)).toEqual(['Omega-3', 'EPA', 'DHA']);
+    expect(rows.supplements.find(x => x.data.n === 'Multivitamin')!.data.ingredients).toBeUndefined();
+  });
+  it('sets a cap on omega-3 and a target on EPA, and ticks both fish oil entries today', () => {
+    expect(rows.config?.ingredientLimits).toEqual({ 'omega-3': { kind: 'cap', amount: 1500, unit: 'mg' }, epa: { kind: 'target', amount: 500, unit: 'mg' } });
+    const today = rows.supplementDays.find(d => d.day === '2026-10-27')!;
+    expect(Object.keys(today.taken).filter(k => k.includes('fish'))).toHaveLength(2);
+  });
+});
+
 describe('the vitamin tracker persona (QA data for the vitamin and mineral features)', () => {
   const p = personaById('vitamin-tracker')!;
   const rows = buildPersonaRows(p, EXERCISES, TODAY);
@@ -202,7 +292,7 @@ describe('the vitamin tracker persona (QA data for the vitamin and mineral featu
   });
   it('sets no birth year or sex, and no other persona carries vitamin data', () => {
     expect(rows.config && 'profile' in rows.config).toBe(false);
-    for (const q of PERSONAS.filter(x => x.id !== p.id)) {
+    for (const q of PERSONAS.filter(x => x.id !== p.id && x.id !== 'supplement-stack')) {
       const r = buildPersonaRows(q, EXERCISES, TODAY);
       expect(r.supplements, q.id).toEqual([]);
       expect(r.dietEntries.some(e => e.data.micro), q.id).toBe(false);

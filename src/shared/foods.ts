@@ -20,6 +20,11 @@ export function cleanQuery(v: unknown): string | null {
   return q.length >= MIN_QUERY && q.length <= MAX_QUERY ? q : null;
 }
 
+/** A search term made safe to send to USDA FoodData Central, whose search answers HTTP 400 for a query with any of / " ^ { } [ ] + or an unbalanced parenthesis ("80/20 ground beef"; probed against the QA key 2026-11-19). Each becomes a space, parentheses always (a balanced pair is accepted, but dropping both loses nothing for a search). Other punctuation (% & : ; ' , ? # ! | ~ = - * $ @ < >) was accepted and is kept. Only the text sent changes; callers keep the original term for ranking, matching and cache keys. */
+export function usdaQuery(term: string): string {
+  return term.replace(/[/"^{}[\]()+]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
@@ -42,8 +47,8 @@ function amounts(list: unknown): Map<string, number> {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** The foods in a USDA search answer that have calories and protein, at most `MAX_RESULTS`, in the source's order. Anything unreadable is skipped, never thrown. */
-export function parseFoods(json: unknown): FoodHit[] {
+/** The foods in a USDA search answer that have calories and protein, at most `max` (`MAX_RESULTS` unless a caller that orders them itself asks for more), in the source's order. Anything unreadable is skipped, never thrown. */
+export function parseFoods(json: unknown, max: number = MAX_RESULTS): FoodHit[] {
   const foods = obj(json)?.foods;
   if (!Array.isArray(foods)) return [];
   const out: FoodHit[] = [];
@@ -63,7 +68,7 @@ export function parseFoods(json: unknown): FoodHit[] {
     const size = num(o.servingSize);
     const serving = size !== null && size > 0 && size <= MAX_GRAMS && (unit === 'g' || unit === 'grm') ? round1(size) : undefined;
     out.push({ id, name: name.slice(0, 80), ...(brand ? { brand: brand.slice(0, 60) } : {}), kcal: Math.round(kcal), p: round1(p), ...(c !== undefined ? { c: round1(c) } : {}), ...(f !== undefined ? { f: round1(f) } : {}), ...(serving !== undefined ? { serving } : {}), ...withMicro(usdaMicro(a)) });
-    if (out.length >= MAX_RESULTS) break;
+    if (out.length >= max) break;
   }
   return out;
 }

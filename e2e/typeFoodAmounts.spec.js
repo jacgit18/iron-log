@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
-import { closeSheet, openAdd, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, editEaten, openAdd, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 import { startFood } from './recipesNav.js';
 
 // Brief type-food-amounts: typing vitamin and mineral amounts on a food (open to everyone since 2026-11-09). The row-to-amount rules (unit conversion, cap, duplicates, the calorie-change
@@ -27,6 +27,7 @@ test.describe('admin session', () => {
     await expect(disc).toHaveAttribute('aria-expanded', 'false'); // closed as it opens
     await disc.click();
     await sheet.getByRole('button', { name: '+ Add a nutrient' }).click();
+    await sheet.getByLabel('Nutrient 1').selectOption({ label: 'Calcium' }); // a new row starts on the first nutrient of the picker (Thiamin)
     await sheet.getByLabel('Amount 1').fill('180');
     await sheet.getByRole('button', { name: '+ Add a nutrient' }).click();
     await sheet.getByLabel('Nutrient 2').selectOption({ label: 'Vitamin B12' });
@@ -84,14 +85,13 @@ test.describe('admin session', () => {
     await add.getByRole('button', { name: 'Add', exact: true }).click();
     await closeSheet(page);
     const [e] = await stored(page);
-    await todayCol(page).getByRole('button', { name: /^Edit/ }).first().click();
+    await editEaten(page);
     await expect(page.getByLabel('Amount 1')).toHaveValue('100');
     await page.getByLabel('Amount 1').fill('150');
     await page.getByRole('button', { name: 'Save' }).click();
     expect((await stored(page))[0].micro).toEqual({ calcium: 150, iron: 2 });
-    await todayCol(page).getByRole('button', { name: /^Edit/ }).first().click();
-    await page.getByRole('button', { name: 'Remove Calcium row' }).click();
-    await page.getByRole('button', { name: 'Remove Iron row' }).click();
+    await editEaten(page);
+    for (const n of ['Calcium', 'Iron']) { const rm = page.getByRole('button', { name: `Remove ${n} row` }); await rm.click(); await rm.click(); } // two taps: arm, then confirm
     await page.getByRole('button', { name: 'Save' }).click();
     expect('micro' in (await stored(page))[0]).toBe(false);
     expect(e.id).toBe((await stored(page))[0].id);
@@ -137,6 +137,7 @@ test('a person who is not an admin can type amounts like everyone (released 2026
   await fillOneOff(sheet);
   await sheet.getByRole('button', { name: /Vitamins and minerals \(optional\)/ }).click();
   await sheet.getByRole('button', { name: '+ Add a nutrient' }).click();
+  await sheet.getByLabel('Nutrient 1').selectOption({ label: 'Calcium' }); // a new row starts on the first nutrient of the picker (Thiamin)
   await sheet.getByLabel('Amount 1').fill('180');
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await closeSheet(page);

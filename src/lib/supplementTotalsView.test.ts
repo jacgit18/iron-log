@@ -70,3 +70,54 @@ describe('fmtAmount', () => {
     expect(fmtAmount(2.3333)).toBe('2.33');
   });
 });
+
+// Brief supplement-more-nutrients, PR 2: the eight added nutrients ride the generic totals code. Limit nutrients are rows with a status; the five targets never warn.
+describe('the eight added nutrients', () => {
+  const added: SupplementItem = { id: 'a', n: 'Blend', slot: 'morning', nutrients: [
+    { key: 'manganese', amount: 15, unit: 'mg' }, { key: 'thiamin', amount: 12, unit: 'mg' }, { key: 'choline', amount: 500, unit: 'mg' }, { key: 'biotin', amount: 5, unit: 'mg' },
+  ] };
+  const taken = { [day]: { a: true as const } };
+  it('puts choline and manganese in the limit rows, with the limit, status and scope note of their tables', () => {
+    const v = totalsView([added], taken, day, 'taken');
+    expect(v.rows.map(r => r.key)).toEqual(['choline', 'manganese']);
+    expect(v.rows[0]).toMatchObject({ figure: '500 mg', limitText: 'Limit 3,500 mg', status: 'under' });
+    expect(v.rows[1]).toMatchObject({ figure: '15 mg', limitText: 'Limit 11 mg', status: 'over', statusText: 'Over the limit by 4 mg' });
+    expect(v.rows[1]!.scopeNote).toContain('counts both');
+  });
+  it('puts thiamin and biotin under no upper limit, never over, and converts a biotin row in mg to mcg', () => {
+    const v = totalsView([added], taken, day, 'taken');
+    expect(v.targets.map(t => t.key)).toEqual(['biotin', 'thiamin']);
+    expect(v.targets[0]).toMatchObject({ figure: '5,000 mcg', statusText: '16,667% of the recommended amount' });
+    expect(v.targets[1]).toMatchObject({ figure: '12 mg', statusText: 'Above the recommended range' });
+    expect(v.targets.every(t => t.scopeNote.startsWith('There is no upper limit'))).toBe(true);
+  });
+  it('warns about the limit nutrient only', () => {
+    const w = limitWarning([added], taken, day);
+    expect(w).toContain('Manganese');
+    expect(w).not.toMatch(/Thiamin|Biotin|Choline/);
+  });
+});
+
+describe('estimated share in the Totals row (brief recipe-auto-nutrition)', () => {
+  const bowl = (est?: true) => ({ id: 'e', d: day, n: 'Oat bowl', kcal: 300, p: 10, micro: { manganese: 2.6 }, ...(est ? { est } : {}) });
+  const other = { id: 'f', d: day, n: 'Rice', kcal: 200, p: 4, micro: { manganese: 6 } };
+  it('says how much of the food figure is estimated, and the share of the limit', () => {
+    const r = totalsView([], {}, day, 'taken', [bowl(true), other]).rows[0]!;
+    expect(r.foodLine).toBe('Supplements 0 mg, food 8.6 mg (2.6 mg of it estimated from recipes).');
+    expect(r.estShare).toBe(24); // 2.6 of the 11 mg limit
+  });
+  it('reads as today with no marked entry', () => {
+    const r = totalsView([], {}, day, 'taken', [bowl(), other]).rows[0]!;
+    expect(r.foodLine).toBe('Supplements 0 mg, food 8.6 mg.');
+    expect(r.estShare).toBe(0);
+  });
+  it('says it on a nutrient with no upper limit too', () => {
+    const t = totalsView([], {}, day, 'taken', [{ ...bowl(true), micro: { potassium: 400 } }]).targets[0]!;
+    expect(t.foodLine).toBe('Supplements 0 mg, food 400 mg (400 mg of it estimated from recipes).');
+  });
+  it('does not shade food that the limit does not count (magnesium counts supplements only)', () => {
+    const r = totalsView([], {}, day, 'taken', [{ ...bowl(true), micro: { magnesium: 100 } }]).rows[0]!;
+    expect(r.estShare).toBe(0);
+    expect(r.foodLine).toContain('(100 mg of it estimated from recipes) is not added');
+  });
+});

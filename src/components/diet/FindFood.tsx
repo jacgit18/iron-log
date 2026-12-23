@@ -1,33 +1,41 @@
 import { useState } from 'react';
-import { entryFromFood, entryText } from '../../lib/dietLog.js';
-import { findFoods, scaleFood, type Food } from '../../lib/foodMacros.js';
+import { entryText, hasMacros } from '../../lib/dietLog.js';
+import { logFoodAtUsual, logFoodGrams, logRecipeAtUsual } from '../../lib/logAtUsual.js';
+import type { Say } from '../../lib/eatenStep.js';
+import { findFoods } from '../../lib/foodMacros.js';
+import { stampMeal } from '../../lib/stampMeal.js';
 import { foodTypeOf } from '../../lib/foodType.js';
 import { FOOD_TYPE_LABEL } from '../../shared/recipes.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import type { PlanSlot } from '../../types.ts';
 import FoodSearch, { type FoodFill, type ScanResume } from './FoodSearch.js';
 import './Diet.css';
 
-// "Find a food" (brief diet-auto-macros): type a name, see what you logged before and your own recipes with their numbers, pick one, set a portion, add it. Nothing is stored for this; it reads the log and the recipes.
+// "Find a food" (brief diet-auto-macros): type a name, see what you logged before and your own recipes with their numbers, pick one. A pick logs at once at the usual portion on today or an earlier day (brief nutrition-log-first-portion-row); a day ahead opens the portion sheet (brief log-or-plan-control), and a food with no recipe behind it is log only. Nothing is stored for this; it reads the log and the recipes.
 // The same words also go to the USDA food search (brief diet-food-lookup) so one box finds both; a USDA pick fills the Quick add form below, like the Look up nutrition box.
-export default function FindFood({ day, onAdded, onFood, reopen, resume }: { day: string; onAdded: (text: string) => void; onFood: (fill: FoodFill) => void; reopen?: (r: ScanResume) => void; resume?: ScanResume }) {
+export default function FindFood({ day, today, slot, onFood, onMsg, reopen, resume }: { day: string; today: string; slot?: PlanSlot; onFood: (fill: FoodFill) => void; onMsg: Say; reopen?: (r: ScanResume) => void; resume?: ScanResume }) {
   const diet = useAppStore(s => s.diet);
   const recipes = useAppStore(s => s.recipes);
   const [q, setQ] = useState('');
-  const [picked, setPicked] = useState<Food | null>(null);
-  const [portion, setPortion] = useState(1);
-  const [err, setErr] = useState('');
-  const found = picked ? [] : findFoods(diet, recipes, q);
-  const nums = picked ? scaleFood(picked, portion) : null;
-  const add = () => {
-    if (!nums) { setErr('Those numbers are out of range.'); return; }
-    const r = useAppStore.getState().addDietEntry(entryFromFood(day, nums));
-    if (r.error) { setErr(r.error); return; }
-    setErr(''); onAdded(`Added ${portion === 1 ? '1 portion' : `${portion} portions`} of ${nums.n}.`); setPicked(null); setQ(''); setPortion(1);
+  const found = findFoods(diet, recipes, q);
+  const st = () => useAppStore.getState();
+  // Today or an earlier day: one tap logs at the usual portion (brief nutrition-log-first-portion-row), the sheet stays open and the status line says what was logged with Undo. A day ahead opens the portion sheet, which plans.
+  const pick = (f: (typeof found)[number], rec: (typeof recipes)[number] | undefined) => {
+    if (day > today || (rec && !hasMacros(rec))) { st().openModal(rec ? { type: 'portion', id: rec.id, day } : { type: 'portion', food: f, day }); return; }
+    const m = rec ? logRecipeAtUsual(stampMeal(st(), slot), rec, day, today) : logFoodAtUsual(stampMeal(st(), slot), f, day, today);
+    if (m.ok) onMsg(m.text, m.undo); else onMsg(m.error);
+  };
+  // A database food (or a scanned product) at the grams chosen: Log it logs it on a day that can be logged; Use still opens the One-off form to edit it first.
+  const logGrams = (f: FoodFill, grams: number): boolean => { // true when it was logged: the pick and the box clear only then, so a refusal keeps the grams to change
+    const m = logFoodGrams(stampMeal(st(), slot), f, grams, day, today);
+    if (!m.ok) { onMsg(m.error); return false; }
+    setQ(''); onMsg(m.text, m.undo);
+    return true;
   };
   return (
     <div className="dt-find">
       <label className="field" htmlFor="dt-find-q">Search your past meals and recipes
-        <input id="dt-find-q" type="search" value={q} maxLength={80} autoComplete="off" onChange={e => { setQ(e.target.value); setPicked(null); setErr(''); }} />
+        <input id="dt-find-q" type="search" autoFocus={Boolean(resume && !resume.hit && !resume.label)} value={q} maxLength={80} autoComplete="off" onChange={e => setQ(e.target.value)} />
       </label>
       {found.length > 0 && (
         <ul className="dt-recents" aria-label="Matches">
@@ -36,28 +44,14 @@ export default function FindFood({ day, onAdded, onFood, reopen, resume }: { day
             const type = rec ? foodTypeOf(rec) : null;
             return (
               <li key={f.n}>
-                <button type="button" className="btn sm" id={`dt-find-${f.from ?? f.n}`} onClick={() => { setPicked(f); setPortion(1); }}>{f.n}{rec ? ` (${type ? FOOD_TYPE_LABEL[type] : 'recipe'})` : ''} · {entryText(f)}</button>
-                {rec && <button type="button" className="btn sm" aria-describedby={`dt-find-${rec.id}`} onClick={() => useAppStore.getState().openModal({ type: 'portion', id: rec.id, day })}>Log</button>}
+                <button type="button" className="btn sm" id={`dt-find-${f.from ?? f.n}`} onClick={() => pick(f, rec)}>{f.n}{rec ? ` (${type ? FOOD_TYPE_LABEL[type] : 'recipe'})` : ''} · {entryText(f)}</button>
               </li>
             );
           })}
         </ul>
       )}
-      {q.trim() !== '' && !picked && found.length === 0 && <p className="note">Nothing in your meals or recipes matches.</p>}
-      {picked && (
-        <div>
-          <p className="note">{picked.n}: {nums ? entryText(nums) : 'out of range'}</p>
-          <div className="dt-ate">
-            <button type="button" className="btn sm" disabled={portion <= 0.5} onClick={() => setPortion(s => Math.max(0.5, s - 0.5))}>Less</button>
-            <span role="status">{portion} {portion === 1 ? 'portion' : 'portions'}</span>
-            <button type="button" className="btn sm" disabled={portion >= 10} onClick={() => setPortion(s => Math.min(10, s + 0.5))}>More</button>
-            <button type="button" className="btn primary" onClick={add}>Add</button>
-            <button type="button" className="btn sm" onClick={() => setPicked(null)}>Cancel</button>
-          </div>
-        </div>
-      )}
-      {!picked && <FoodSearch text={q} onUse={f => { setQ(''); onFood(f); }} {...(reopen ? { reopen } : {})} {...(resume ? { resume } : {})} />}
-      {err && <p className="note" role="alert">{err}</p>}
+      {q.trim() !== '' && found.length === 0 && <p className="note">Nothing in your meals or recipes matches.</p>}
+      <FoodSearch text={q} onUse={f => { setQ(''); onFood(f); }} {...(day <= today ? { onLog: logGrams } : {})} {...(reopen ? { reopen } : {})} {...(resume ? { resume } : {})} />
     </div>
   );
 }

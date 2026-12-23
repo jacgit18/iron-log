@@ -50,31 +50,16 @@
   font-size: var(--fs-sm);
   color: var(--muted);
 }
-.wb-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-4) var(--sp-12);
-  margin: var(--sp-4) 0 var(--sp-8);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-.wb-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-inline-end: var(--sp-4);
-  border-radius: 2px;
-}
-.wb-legend .kcal, .wb-meter.kcal i {
+.wb-meter.kcal i {
   background: var(--wb-kcal);
 }
-.wb-legend .prot, .wb-meter.prot i {
+.wb-meter.prot i {
   background: var(--wb-prot);
 }
-.wb-legend .fat, .wb-meter.fat i {
+.wb-meter.fat i {
   background: var(--wb-fat);
 }
-.wb-legend .over, .wb-meter.over i {
+.wb-meter.over i {
   background: var(--wb-over);
 }
 .wb-bars {
@@ -103,9 +88,6 @@
   display: block;
   height: 100%;
 }
-.wb-meter.part i {
-  background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--surface) 3px 5px);
-}
 .wb-fatnote {
   margin: 0;
   font-size: var(--fs-sm);
@@ -133,6 +115,34 @@
   font-size: var(--fs-sm);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.wb-slothd .wb-over {
+  font-style: normal;
+  color: var(--warn-ink);
+}
+.wb-planned {
+  margin-left: var(--sp-6);
+  padding: 0 var(--sp-6);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.wb-stock {
+  margin-left: var(--sp-6);
+  padding: 0 var(--sp-6);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.wb-stock.have {
+  border-color: var(--wb-ok);
+  color: var(--wb-ok);
 }
 .wb-plate {
   display: flex;

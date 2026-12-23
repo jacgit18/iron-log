@@ -1,5 +1,7 @@
 import { dietPosition } from '../../src/shared/diet.ts';
+import { normWeek } from '../../src/shared/week.ts';
 import { BUILTIN_EXERCISES } from './builtinExercises.ts';
+import { BUILTIN_PROGRAMS } from './builtinPrograms.ts';
 import type { Persona } from './personas.ts';
 
 /* ---------- What the seed script writes for one persona, as plain rows ----------
@@ -7,20 +9,26 @@ import type { Persona } from './personas.ts';
    The same persona and the same day always give the same rows (a seeded generator), so a re-run puts back exactly what was there. */
 
 export interface SeedLog { clientId: string; exerciseId: string; d: string; wk: string; phase: string; weightLb: number; setsCount: number; reps: number }
+export interface SeedWeek { weekStart: string; data: ReturnType<typeof normWeek> }
 export interface SeedBody { wk: string; d: string; weightLb: number }
 export interface SeedGrocery { clientId: string; position: number; data: { id: string; n: string; store: string; qty: number; cents: number | null; every: boolean; out: boolean } }
 export interface SeedDiet { clientId: string; position: number; data: { id: string; d: string; n: string; kcal: number; p: number; c: number; f: number; t: number; micro?: Record<string, number> } }
-export interface SeedSupplement { clientId: string; position: number; data: { id: string; n: string; slot: 'morning' | 'noon' | 'night'; dose?: string; serving?: { units: number; form: string }; nutrients?: { key: string; amount: number; unit: string }[]; portion?: number } }
+export interface SeedSupplement { clientId: string; position: number; data: { id: string; n: string; slot: 'morning' | 'noon' | 'night'; dose?: string; serving?: { units: number; form: string }; nutrients?: { key: string; amount: number; unit: string }[]; ingredients?: { name: string; amount: number; unit: string }[]; portion?: number } }
 export interface SeedSupplementDay { day: string; taken: Record<string, true> }
-export interface SeedRecipe { clientId: string; position: number; data: { id: string; n: string; cat: string; ing: { n: string; amt: string }[]; steps: string[]; servings: number; minutes: number; kcal: number; p: number; c: number; f: number; pairs?: string[]; counts?: string[]; micro?: Record<string, number> } }
+export interface SeedRecipe { clientId: string; position: number; data: { id: string; n: string; cat: string; ing: { n: string; amt: string }[]; steps: string[]; servings: number; minutes: number; kcal: number; p: number; c: number; f?: number; url?: string; pairs?: string[]; counts?: string[]; micro?: Record<string, number> } }
+export interface SeedStretch { clientId: string; position: number; data: { id: string; n: string; group: string; tier: 'primary' | 'secondary' | ''; url?: string; note?: string } }
 export interface PersonaRows {
+  /** Stretches in the Stretches tab and the Stretch library (list 'stretch'). */
+  stretches: SeedStretch[];
   dietEntries: SeedDiet[];
   supplements: SeedSupplement[];
   supplementDays: SeedSupplementDay[];
   recipes: SeedRecipe[];
   /** The config row's document, or null when the account has no settings. */
-  config: { diet?: Record<string, unknown>; ex?: Record<string, { n: string; eq?: string }> } | null;
+  config: { diet?: Record<string, unknown>; ex?: Record<string, { n: string; eq?: string; url?: string }>; ingredientLimits?: Record<string, { kind: 'target' | 'cap'; amount: number; unit: string }> } | null;
   logs: SeedLog[];
+  /** Past weeks (the `weeks` table behind Weekly history), one per Sunday-start week that has log entries. */
+  weeks: SeedWeek[];
   body: SeedBody[];
   groceryItems: SeedGrocery[];
   groceryStores: { clientId: string; position: number; data: { id: string; n: string } }[];
@@ -64,11 +72,45 @@ function rng(seed: number) {
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
-/** The Monday of the week holding `d` (weeks start Monday in the app's `wk`). */
-const monday = (d: Date) => addDays(d, -((d.getUTCDay() + 6) % 7));
+/** The Sunday of the week holding `d`: the app's weeks run Sunday to Saturday (`weekStartOf`, src/shared/dates.ts) and `wk` is stored as that Sunday. */
+const sunday = (d: Date) => addDays(d, -d.getUTCDay());
+
+/** Program A's card for each exercise (the first card holding it): its id, kind and how many items it has, and the exercise's item number. A slot's own `id` wins (the built-in days start with a sled card, `A-sled1`, so the slot at index 1 is `A-d1s1`); only a slot with no id is numbered `A-d<day>s<slot>`, as `slotsFor` (src/lib/data.ts) does. */
+export function cardsByExercise(): Record<string, { id: string; type: unknown; idx: number; n: number }> {
+  const out: Record<string, { id: string; type: unknown; idx: number; n: number }> = {};
+  BUILTIN_PROGRAMS.A.days.forEach((day, di) => day.slots.forEach((sl, si) => sl.items.forEach((it, idx) => {
+    out[it.ex] ??= { id: typeof sl.id === 'string' && sl.id ? sl.id : `A-d${di + 1}s${si + 1}`, type: sl.type, idx, n: sl.items.length };
+  })));
+  return out;
+}
+
+/** One saved week per past week with log entries, with what was logged that week ticked (current week left to the app). A single card is ticked whole; a superset or either/or card is ticked per item (`<id>#<item>`, as the app stores it), and a superset with every item logged as the whole card. Each week also records the program it ran (`ran`, ADR 022) so the app does not write one back on first load. */
+function buildWeeks(logs: SeedLog[], today: Date): SeedWeek[] {
+  const thisWk = iso(sunday(today));
+  const cards = cardsByExercise();
+  const byWeek = new Map<string, Map<string, { c: (typeof cards)[string]; items: Set<number> }>>();
+  for (const l of logs) {
+    const c = cards[l.exerciseId];
+    if (l.wk >= thisWk || !c) continue;
+    let week = byWeek.get(l.wk);
+    if (!week) byWeek.set(l.wk, week = new Map());
+    let hit = week.get(c.id);
+    if (!hit) week.set(c.id, hit = { c, items: new Set() });
+    hit.items.add(c.idx);
+  }
+  return [...byWeek].sort(([x], [y]) => (x < y ? -1 : 1)).map(([weekStart, week]) => {
+    const done: Record<string, true> = {};
+    for (const { c, items } of week.values()) {
+      if (c.type === 'superset' ? items.size === c.n : c.type !== 'either') done[c.id] = true;
+      else for (const i of [...items].sort((x, y) => x - y)) done[`${c.id}#${i}`] = true;
+    }
+    return { weekStart, data: normWeek({ prog: 'A', done, ran: { prog: 'A', program: BUILTIN_PROGRAMS.A } }) };
+  });
+}
 
 export function buildPersonaRows(persona: Persona, exerciseIds: readonly string[], today: Date): PersonaRows {
   const rand = rng(hash(persona.id));
+  // `today` is read by its UTC date, so a caller that means a calendar day passes noon UTC of it (`seedToday`, `localSeedDay` in seedDay.ts); the result then does not depend on the machine's time zone.
   const t = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
   const spec = persona.data;
   const logs: SeedLog[] = [];
@@ -85,7 +127,7 @@ export function buildPersonaRows(persona: Persona, exerciseIds: readonly string[
       const ex = exerciseIds[Math.floor(rand() * exerciseIds.length)]!;
       logs.push({
         clientId: `qa-${persona.id}-${String(logs.length + 1).padStart(5, '0')}`,
-        exerciseId: ex, d: iso(d), wk: iso(monday(d)), phase: PHASES[Math.floor(rand() * PHASES.length)]!,
+        exerciseId: ex, d: iso(d), wk: iso(sunday(d)), phase: PHASES[Math.floor(rand() * PHASES.length)]!,
         weightLb: 10 + Math.round(rand() * 40) * 5, setsCount: 2 + Math.floor(rand() * 4), reps: 6 + Math.floor(rand() * 10),
       });
       const last = logs[logs.length - 1]!;
@@ -95,12 +137,12 @@ export function buildPersonaRows(persona: Persona, exerciseIds: readonly string[
     // Two strength sessions in a row (3 and 1 days back) at the same weight, every set at the full 4 x 6: the app then suggests going up.
     if (ready) for (const back of [3, 1]) {
       const d = addDays(t, -back);
-      logs.push({ clientId: `qa-${persona.id}-${String(logs.length + 1).padStart(5, '0')}`, exerciseId: ready, d: iso(d), wk: iso(monday(d)), phase: 'strength', weightLb: 100, setsCount: 4, reps: 6 });
+      logs.push({ clientId: `qa-${persona.id}-${String(logs.length + 1).padStart(5, '0')}`, exerciseId: ready, d: iso(d), wk: iso(sunday(d)), phase: 'strength', weightLb: 100, setsCount: 4, reps: 6 });
     }
   }
   const body: SeedBody[] = [];
   for (let w = 0; w < spec.bodyWeeks; w++) {
-    const d = addDays(monday(t), -7 * w);
+    const d = addDays(sunday(t), -7 * w);
     body.push({ wk: iso(d), d: iso(d), weightLb: Math.round((180 - w * 0.05 + (rand() - 0.5) * 3) * 10) / 10 });
   }
   const groceryStores = spec.groceryItems > 0 ? STORES.map((n, position) => ({ clientId: n, position, data: { id: n, n } })) : [];
@@ -114,7 +156,7 @@ export function buildPersonaRows(persona: Persona, exerciseIds: readonly string[
   const dietEntries = buildDiet(persona, t);
   const recipes = buildRecipes(persona);
   const { supplements, supplementDays } = buildVitamins(persona, t);
-  return { logs, body, groceryItems, groceryStores, groceryGroups, dietEntries, supplements, supplementDays, recipes, config: buildConfig(persona, t, recipes, exerciseIds), programs: spec.programs, erased: spec.erased === true };
+  return { logs, weeks: buildWeeks(logs, t), body, groceryItems, groceryStores, groceryGroups, dietEntries, supplements, supplementDays, recipes, stretches: buildStretches(persona), config: buildConfig(persona, t, recipes, exerciseIds), programs: spec.programs, erased: spec.erased === true };
 }
 
 /** The diet log: `pastDays` full days, then today up to its share of the targets (the first foods in order, or every food scaled up when over). */
@@ -173,12 +215,67 @@ const VITAMIN_FOODS: Readonly<Record<string, Record<string, number>>> = {
 /** The ready-made food of the vitamin persona: a Recipes card that carries amounts per serving (the same figures as the label-scan spec). */
 const VITAMIN_READY_MADE = { n: 'Fortified cereal', kcal: 120, p: 3, c: 26, f: 1, micro: { iron: 4.5, vitaminD: 2, calcium: 130, zinc: 1.2 } };
 
+/* ---------- The 'supplement-stack' persona (QA data for active ingredients, split times and the merged Manage list) ----------
+   Kept apart from 'vitamin-tracker' so the walked vitamin scenarios keep their numbers. Fish oil is two entries, Morning and Night, one capsule pair each (omega-3 1,000 mg, EPA 300 mg, DHA 200 mg per serving);
+   the cap is 1,500 mg omega-3 and the target 500 mg EPA. Today both fish oil entries are ticked (omega-3 2,000 mg, over its cap), creatine and caffeine are scheduled but unticked, and a multivitamin has no ingredient rows. */
+const STACK_SUPPLEMENTS: readonly SeedSupplement['data'][] = [
+  { id: 'fish-am', n: 'Fish oil', slot: 'morning', serving: { units: 2, form: 'Softgel' }, nutrients: [{ key: 'vitaminD', amount: 10, unit: 'mcg' }], ingredients: [{ name: 'Omega-3', amount: 1000, unit: 'mg' }, { name: 'EPA', amount: 300, unit: 'mg' }, { name: 'DHA', amount: 200, unit: 'mg' }] },
+  { id: 'fish-pm', n: 'Fish oil', slot: 'night', serving: { units: 2, form: 'Softgel' }, nutrients: [{ key: 'vitaminD', amount: 10, unit: 'mcg' }], ingredients: [{ name: 'Omega-3', amount: 1000, unit: 'mg' }, { name: 'EPA', amount: 300, unit: 'mg' }, { name: 'DHA', amount: 200, unit: 'mg' }] },
+  { id: 'creatine', n: 'Creatine monohydrate', slot: 'noon', serving: { units: 1, form: 'Scoop' }, ingredients: [{ name: 'Creatine', amount: 5, unit: 'g' }] },
+  { id: 'caffeine', n: 'Caffeine capsule', slot: 'morning', serving: { units: 1, form: 'Capsule' }, ingredients: [{ name: 'Caffeine', amount: 200, unit: 'mg' }] },
+  { id: 'multi', n: 'Multivitamin', slot: 'morning', nutrients: [{ key: 'zinc', amount: 11, unit: 'mg' }] },
+];
+const STACK_TICKS: readonly (readonly [number, readonly string[]])[] = [
+  [0, ['fish-am', 'fish-pm', 'multi']],
+  [1, ['fish-am', 'creatine', 'caffeine', 'multi']],
+  [2, ['fish-am', 'fish-pm']],
+];
+const STACK_LIMITS = { 'omega-3': { kind: 'cap' as const, amount: 1500, unit: 'mg' }, epa: { kind: 'target' as const, amount: 500, unit: 'mg' } };
+
 function buildVitamins(persona: Persona, today: Date): { supplements: SeedSupplement[]; supplementDays: SeedSupplementDay[] } {
-  if (!persona.data.vitamins) return { supplements: [], supplementDays: [] };
+  if (!persona.data.vitamins && !persona.data.supplementStack) return { supplements: [], supplementDays: [] };
   const id = (k: string) => `qa-${persona.id}-${k}`;
-  const supplements = VITAMIN_SUPPLEMENTS.map((s, position): SeedSupplement => ({ clientId: id(s.id), position, data: { ...s, id: id(s.id) } }));
-  const supplementDays = VITAMIN_TICKS.map(([back, ids]) => ({ day: iso(addDays(today, -back)), taken: Object.fromEntries(ids.map(k => [id(k), true as const])) }));
+  const [items, ticks] = persona.data.supplementStack ? [STACK_SUPPLEMENTS, STACK_TICKS] : [VITAMIN_SUPPLEMENTS, VITAMIN_TICKS];
+  const supplements = items.map((s, position): SeedSupplement => ({ clientId: id(s.id), position, data: { ...s, id: id(s.id) } }));
+  const supplementDays = ticks.map(([back, ids]) => ({ day: iso(addDays(today, -back)), taken: Object.fromEntries(ids.map(k => [id(k), true as const])) }));
   return { supplements, supplementDays };
+}
+
+/** Brief qa-unblock: a recipe with calories, protein and carbs but no fat figure (S-191, the Fat bar's "n of m foods have it" line). It is not planned: the tester plans it. */
+const noFatId = (persona: Persona) => `qa-${persona.id}-nofat`;
+const NO_FAT_RECIPE = { n: 'Black bean rice', ing: ['Black beans', 'Rice', 'Salsa'], kcal: 420, p: 16, c: 78 };
+/** Brief qa-unblock: the video links of the 'recipe-collector' persona (S-265, the Watch link on a recipe, a Board card, Stretches and the Stretch library). The ids are placeholders: tapping one opens a YouTube error page, and S-265 says so. */
+const WATCH_URL = { recipe: 'https://www.youtube.com/watch?v=qa-watch-recipe', exercise: 'https://www.youtube.com/watch?v=qa-watch-exercise', stretch: 'https://www.youtube.com/watch?v=qa-watch-stretch' };
+
+/** The app's default stretch routine (`DEFAULT_STRETCHES` in src/lib/stretches.ts, copied because server/ may import only src/shared, ADR 015; scripts/qaStretchSeed.test.ts fails when the two differ). An account with no stretch rows shows
+ *  the defaults, but an account with one row shows only that row, so a persona given a stretch of its own must be given the defaults too. */
+const DEFAULT_STRETCH_ROWS: SeedStretch['data'][] = [
+  { id: "scarecrow", n: "Scarecrow", group: "Bands", tier: "primary", url: "https://youtu.be/qzNQ3_TQHDs" },
+  { id: "v-raise", n: "V Raise", group: "Bands", tier: "primary", url: "https://youtu.be/5WBdE0TSoUQ", note: "Cross" },
+  { id: "spinal-twist", n: "Supine Spinal Twist", group: "Back", tier: "primary", url: "https://www.youtube.com/watch?v=mNdJti7ZwKI" },
+  { id: "reverse-plank", n: "Reverse Plank", group: "Back", tier: "primary", url: "https://youtu.be/mwaEHn2mZsE" },
+  { id: "crab-position", n: "Crab Position", group: "Back", tier: "primary", url: "https://youtu.be/2AWWezRz3cI", note: "Flow into it from the reverse plank" },
+  { id: "hip-switch-90", n: "90/90 Hip Switch", group: "Back", tier: "primary", url: "https://www.youtube.com/watch?v=qq_Z7sAmVrA" },
+  { id: "sky-squat-reach", n: "Sky Squat Reach", group: "Squatting", tier: "primary", url: "https://www.youtube.com/watch?v=Zv1wILGzeec", note: "Or Deep Squat Band Single Arm Reach, or BJJ Hip Switch to Extension" },
+  { id: "bjj-roll-up", n: "BJJ Roll Up", group: "Squatting", tier: "primary" },
+  { id: "duck-walk", n: "Duck Walk", group: "Squatting", tier: "primary" },
+  { id: "wall-angels", n: "Wall Angels", group: "Standing", tier: "primary", url: "https://youtu.be/ywYi4rBhRBQ" },
+  { id: "shoulder-arm-circles", n: "Shoulder and Arm Circles", group: "Standing", tier: "primary" },
+  { id: "up-kicks-leg-swings", n: "Up Kicks or Leg Swings", group: "Standing", tier: "primary" },
+  { id: "superman-roll", n: "Grounded Superman Roll", group: "On stomach", tier: "secondary" },
+  { id: "scorpion", n: "Scorpion Stretch", group: "On stomach", tier: "secondary", url: "https://youtu.be/uNDfgnWN2G0", note: "Be on the side of your face" },
+  { id: "prayer-stretch", n: "Elevated Prayer Stretch", group: "Squatting", tier: "secondary", url: "https://youtu.be/c7cnNg6rBes", note: "On a bench or cube" },
+  { id: "twisted-arms", n: "Twisted Arms", group: "Standing", tier: "secondary" },
+  { id: "twisted-leg-reach", n: "Twisted Leg Reach", group: "Standing", tier: "secondary" },
+  { id: "deep-squat-band-reach", n: "Deep Squat Band Single Arm Reach", group: "Squatting", tier: "", url: "https://youtu.be/qQCc_zulZpg" },
+  { id: "bjj-hip-switch-ext", n: "BJJ Hip Switch to Extension", group: "Squatting", tier: "" },
+];
+
+function buildStretches(persona: Persona): SeedStretch[] {
+  if (!persona.data.watchLinks) return [];
+  const id = `qa-${persona.id}-stretch-1`;
+  const all: SeedStretch['data'][] = [...DEFAULT_STRETCH_ROWS, { id, n: 'Hamstring stretch', group: 'Legs', tier: 'primary', url: WATCH_URL.stretch }];
+  return all.map((data, position) => ({ clientId: data.id, position, data }));
 }
 
 function buildRecipes(persona: Persona): SeedRecipe[] {
@@ -195,6 +292,11 @@ function buildRecipes(persona: Persona): SeedRecipe[] {
       steps: ['Prep the ingredients.', 'Cook until done.', 'Serve warm.'], servings, minutes: 10 + Math.floor(rand() * 12) * 5,
       kcal: 250 + Math.floor(rand() * 40) * 10, p: 12 + Math.floor(rand() * 30), c: 20 + Math.floor(rand() * 50), f: 5 + Math.floor(rand() * 25),
     } });
+  }
+  if (persona.data.watchLinks && out[0]) out[0].data.url = WATCH_URL.recipe;
+  if (persona.data.noFatRecipe) {
+    const id = noFatId(persona);
+    out.push({ clientId: id, position: out.length, data: { id, n: NO_FAT_RECIPE.n, cat: 'protein', ing: NO_FAT_RECIPE.ing.map(n => ({ n, amt: '1 cup' })), steps: ['Prep the ingredients.', 'Cook until done.', 'Serve warm.'], servings: 2, minutes: 25, kcal: NO_FAT_RECIPE.kcal, p: NO_FAT_RECIPE.p, c: NO_FAT_RECIPE.c } });
   }
   if (persona.data.vitamins) {
     const r = VITAMIN_READY_MADE; const rid = `qa-${persona.id}-ready`;
@@ -228,18 +330,21 @@ function buildConfig(persona: Persona, today: Date, recipes: SeedRecipe[], exerc
   }));
   if (meals.length) diet.meals = meals;
   const plan: Record<string, unknown[]> = {};
+  const pool = recipes.filter(x => x.clientId !== noFatId(persona)); // the no-fat recipe is left unplanned for the tester to plan (S-191)
   for (let day = 0; day < (spec.planDays ?? 0); day++) {
     const items: unknown[] = [];
     if (meals.length) items.push({ k: 'm', id: meals[day % meals.length]!.id });
-    const r = recipes[day % Math.max(1, recipes.length)];
+    const r = pool[day % Math.max(1, pool.length)];
     if (r) items.push({ k: 'r', id: r.clientId, ...(day % 3 === 1 ? { x: 1.5 } : day % 3 === 2 ? { x: 2 } : {}) });
     plan[iso(addDays(today, day))] = items;
   }
   if (Object.keys(plan).length) diet.plan = plan;
-  const ex: Record<string, { n: string; eq?: string }> = {};
+  const ex: Record<string, { n: string; eq?: string; url?: string }> = {};
   if (spec.programs) for (const id of exerciseIds) { const b = BUILTIN_EXERCISES[id]; if (b) ex[id] = b.eq ? { n: b.n, eq: b.eq } : { n: b.n }; }
+  if (spec.watchLinks && exerciseIds[0] && ex[exerciseIds[0]]) ex[exerciseIds[0]]!.url = WATCH_URL.exercise; // the first exercise of Program A, Day 1: its Board card shows the Watch link
   const config: NonNullable<PersonaRows['config']> = {};
   if (Object.keys(ex).length) config.ex = ex;
   if (Object.keys(diet).length) config.diet = diet;
+  if (spec.supplementStack) config.ingredientLimits = STACK_LIMITS;
   return Object.keys(config).length ? config : null;
 }
