@@ -182,8 +182,8 @@ export async function fetchDsld({ fetchJson, sleep = async () => {}, log = () =>
   return [...out.values()];
 }
 
-/** Maps DSLD products to catalog rows: name, brand and form only (ADR 029: no ingredients, no amounts). */
-export function mapDsld(hits: DsldHit[]): Mapped {
+/** One row per readable DSLD label, before labels of one product are merged (name, brand, form, label year; ADR 029, amended: no ingredients, no amounts). */
+function dsldRows(hits: DsldHit[]): { rows: CatalogRow[]; skipped: string[] } {
   const rows: CatalogRow[] = []; const skipped: string[] = []; const seen = new Set<string>();
   for (const h of hits) {
     const id = String(h?._id ?? '');
@@ -196,18 +196,44 @@ export function mapDsld(hits: DsldHit[]): Mapped {
     const brand = str(src.brandName);
     const state = src.physicalState && typeof src.physicalState === 'object' ? (src.physicalState as Record<string, unknown>) : {};
     const form = str(state.langualCodeDescription);
-    rows.push({ id: `c:dsld:${id}`, kind: 'supplement', name, brand: brand && brand.length <= 300 ? brand : null, data: form && form.length <= 100 ? { form } : {} });
+    const year = Number(String(src.entryDate ?? '').slice(0, 4)), upc = str(src.upcSku);
+    const data: CatalogData = {};
+    if (form && form.length <= 100) data.form = form;
+    if (Number.isInteger(year) && year >= 1990 && year <= 2100) data.entryYear = year;
+    if (upc && upc.length <= 40) data.upc = upc;
+    rows.push({ id: `c:dsld:${id}`, kind: 'supplement', name, brand: brand && brand.length <= 300 ? brand : null, data });
   }
-  // DSLD keeps one label per version, size and UPC, so the same product shows many times (121,959 labels, 93,851 products on
-  // 2026-10-11). To a user they are one thing: keep one row per name, brand and form (any case), the lowest DSLD id, which stays the
-  // same from one import to the next while that label is on the market.
-  const keyOf = (r: CatalogRow) => `${r.name.toLowerCase()}\u0000${(r.brand ?? '').toLowerCase()}\u0000${r.data.form ?? ''}`;
-  const numId = (r: CatalogRow) => Number(r.id.slice('c:dsld:'.length));
+  return { rows, skipped };
+}
+
+// DSLD keeps one label per version, size and UPC, so the same product shows many times (121,959 labels, 93,851 products on
+// 2026-10-11). Versions of one label are one thing to a user: keep one row per name, brand, form and label year (any case), the lowest
+// DSLD id, which stays the same from one import to the next while that label is on the market. The year is in the key so that an old
+// and a new label of one product (different amounts) both list (brief supplement-add-redesign).
+const keyOf = (r: CatalogRow) => `${r.name.toLowerCase()}\u0000${(r.brand ?? '').toLowerCase()}\u0000${r.data.form ?? ''}\u0000${r.data.entryYear ?? ''}`;
+const numId = (r: CatalogRow) => Number(r.id.slice('c:dsld:'.length));
+
+/** The row kept for each key: the lowest DSLD id. */
+function keptByKey(rows: CatalogRow[]): Map<string, CatalogRow> {
   const best = new Map<string, CatalogRow>();
   for (const r of rows) { const k = keyOf(r); const cur = best.get(k); if (!cur || numId(r) < numId(cur)) best.set(k, r); }
+  return best;
+}
+
+/** Maps DSLD products to catalog rows: name, brand, form, label year and UPC (ADR 029, amended: no ingredients, no amounts). */
+export function mapDsld(hits: DsldHit[]): Mapped {
+  const { rows, skipped } = dsldRows(hits);
+  const best = keptByKey(rows);
   const merged = rows.length - best.size;
-  if (merged) skipped.push(`${merged} more labels of a product already listed (same name, brand and form)`);
+  if (merged) skipped.push(`${merged} more labels of a product already listed (same name, brand, form and label year)`);
   return { rows: rows.filter(r => best.get(keyOf(r)) === r), unmapped: {}, skipped };
+}
+
+/** For every readable DSLD label, the catalog id of the row kept for it (its own id when it is the one kept). The UPC crawler (supplementUpcImport.ts) points each label's UPC at that row. */
+export function dsldAliases(hits: DsldHit[]): Map<string, string> {
+  const { rows } = dsldRows(hits);
+  const best = keptByKey(rows);
+  return new Map(rows.map(r => [r.id.slice('c:dsld:'.length), best.get(keyOf(r))!.id]));
 }
 
 export interface ImportOptions {
@@ -217,6 +243,8 @@ export interface ImportOptions {
   apply: boolean;
   /** Let one run retire more than a fifth of the source's live rows (a shrunken or broken download otherwise stops here). */
   allowMassRetire?: boolean;
+  /** Progress lines while writing; a big import is otherwise silent for as long as the writes take. */
+  log?(msg: string): void;
 }
 
 export interface ImportResult {
@@ -233,7 +261,7 @@ export interface ImportResult {
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) =>
   x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
 
-export async function importCatalog(db: Kysely<DB>, { source, license, rows, apply, allowMassRetire = false }: ImportOptions): Promise<ImportResult> {
+export async function importCatalog(db: Kysely<DB>, { source, license, rows, apply, allowMassRetire = false, log = () => {} }: ImportOptions): Promise<ImportResult> {
   if (!rows.length) throw new Error(`catalog:import ${source}: the new list is empty; refusing to retire every row`);
   const prefix = `c:${source}:`;
   const bad = rows.find(r => !r.id.startsWith(prefix));
@@ -262,15 +290,21 @@ export async function importCatalog(db: Kysely<DB>, { source, license, rows, app
     }
 
     if (apply) {
+      log(`catalog:import: writing ${added.length} new, ${changed.length} changed, ${retired.length} retired`);
       for (let i = 0; i < added.length; i += 200) {
         await trx.insertInto('catalog_items')
           .values(added.slice(i, i + 200).map(r => ({ id: r.id, kind: r.kind, source, license, name: r.name, brand: r.brand, data: JSON.stringify(r.data) })))
           .execute();
       }
-      for (const r of changed) {
-        await trx.updateTable('catalog_items')
-          .set({ kind: r.kind, license, name: r.name, brand: r.brand, data: JSON.stringify(r.data), retired_at: null, updated_at: sql`now()` })
-          .where('id', '=', r.id).execute();
+      // Updates in batches of one statement each (500 rows, 2,500 parameters): one round trip per row took hours against a remote database.
+      for (let i = 0; i < changed.length; i += 500) {
+        const values = changed.slice(i, i + 500).map(r => sql`(${r.id}::text, ${r.kind}::text, ${r.name}::text, ${r.brand}::text, ${JSON.stringify(r.data)}::jsonb)`);
+        await sql`
+          update catalog_items as c
+          set kind = v.kind, license = ${license}, name = v.name, brand = v.brand, data = v.data, retired_at = null, updated_at = now()
+          from (values ${sql.join(values)}) as v(id, kind, name, brand, data)
+          where c.id = v.id`.execute(trx);
+        if ((i / 500) % 20 === 19 || i + 500 >= changed.length) log(`catalog:import: ${Math.min(i + 500, changed.length)} of ${changed.length} changed rows written`);
       }
       // In chunks: a supplement re-import can retire thousands, and one statement takes at most 65,535 parameters.
       for (let i = 0; i < retired.length; i += 1000) {

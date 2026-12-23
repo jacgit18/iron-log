@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DIET_PER_DAY, MAX_PLAN_ITEMS, MAX_MEALS, MAX_MEAL_ITEMS, cleanGrams, cleanHour, dietPosition, cleanKcal, cleanProtein, normDietCfg, targetError, normDietEntries, normDietEntry, validDietEntry } from './diet.js';
+import { PLAN_SLOTS, MAX_DIET_PER_DAY, MAX_DAY_ITEMS, MAX_DAY_STORED, MAX_PLAN_AHEAD, MAX_HANDY, MAX_REPEATS, isDrinkItem, normHintSkips, normHintsOff, normRepeatSkips, normRepeats, plannedCount, MAX_MEALS, MAX_MEAL_ITEMS, cleanGrams, cleanHour, dietPosition, cleanKcal, cleanProtein, normDietCfg, targetError, normDietEntries, normDietEntry, validDietEntry } from './diet.js';
 import { normRecipe } from './recipes.js';
 import { normConfig } from './config.js';
 import { validateSaveListItem } from './commands.js';
@@ -16,6 +16,20 @@ describe('normDietEntry', () => {
     ['zero calories', { ...ok, kcal: 0 }], ['too many calories', { ...ok, kcal: 10000 }], ['negative protein', { ...ok, p: -1 }], ['text calories', { ...ok, kcal: '200' }],
     ['not an object', 'rice'],
   ])('refuses %s', (_w, v) => { expect(normDietEntry(v)).toBeNull(); });
+  it('keeps the portion count x within 0.5 to 99 (two decimals) and drops anything else; an entry without it stays without it', () => {
+    expect(normDietEntry({ ...ok, x: 1.5 })).toEqual({ ...ok, x: 1.5 });
+    expect(normDietEntry({ ...ok, x: 0.5 })).toMatchObject({ x: 0.5 });
+    expect(normDietEntry({ ...ok, x: 99 })).toMatchObject({ x: 99 });
+    for (const bad of [0.49, 0, -1, 100, NaN, '2', null]) expect(normDietEntry({ ...ok, x: bad })).toEqual(ok);
+    expect('x' in normDietEntry(ok)!).toBe(false);
+  });
+  it('keeps the meal s when it is one of the four, drops anything else, and an entry without it stays without it (it also round-trips as the app writes it)', () => {
+    for (const s of PLAN_SLOTS) expect(normDietEntry({ ...ok, s })).toEqual({ ...ok, s });
+    for (const bad of ['brunch', '', 'Lunch', 1, null, true, ['lunch']]) expect(normDietEntry({ ...ok, s: bad })).toEqual(ok);
+    expect('s' in normDietEntry(ok)!).toBe(false);
+    expect(validDietEntry({ ...ok, s: 'dinner' })).toBe(true);
+    expect(validDietEntry({ ...ok, s: 'brunch' })).toBe(false);
+  });
   it('allows zero protein', () => { expect(normDietEntry({ ...ok, p: 0 })).toMatchObject({ p: 0 }); });
   it('keeps optional carbs and fat, one decimal, and leaves an unusable one out (the entry is still good)', () => {
     expect(normDietEntry({ ...ok, c: 44.26, f: 0 })).toEqual({ ...ok, c: 44.3, f: 0 });
@@ -173,19 +187,147 @@ describe('the plan in cfg.diet', () => {
     expect(r!.plan!['2026-10-30']).toEqual([{ k: 'r', id: 'a' }, { k: 'r', id: 'b' }, { k: 'r', id: 'c' }, { k: 'r', id: 'd', x: 2.5 }, { k: 'm', id: 'e' }]);
   });
   it('drops bad dates, empty days, repeats and items past the cap', () => {
-    const many = Array.from({ length: MAX_PLAN_ITEMS + 3 }, (_, i) => ({ k: 'r', id: `r${i}` }));
+    const many = Array.from({ length: MAX_DAY_STORED + 3 }, (_, i) => ({ k: 'r', id: `r${i}` }));
     const r = normDietCfg({ plan: { 'nope': [{ k: 'r', id: 'a' }], '2026-13-45': [{ k: 'r', id: 'a' }], '2026-10-30': many, '2026-10-31': [], '2026-11-01': [{ k: 'r', id: 'a' }, { k: 'r', id: 'a' }] } });
     expect(Object.keys(r!.plan!)).toEqual(['2026-10-30', '2026-11-01']);
-    expect(r!.plan!['2026-10-30']).toHaveLength(MAX_PLAN_ITEMS);
+    expect(r!.plan!['2026-10-30']).toHaveLength(MAX_DAY_STORED); // the cleaner holds only the storage bound (the available list plus room for ticked snacks and drinks)
     expect(r!.plan!['2026-11-01']).toEqual([{ k: 'r', id: 'a' }]);
   });
   it('applies the window only when given today', () => {
-    const plan = { '2026-10-29': [{ k: 'r', id: 'a' }], '2026-10-30': [{ k: 'r', id: 'a' }], '2026-11-12': [{ k: 'r', id: 'a' }], '2026-11-13': [{ k: 'r', id: 'a' }] };
+    const plan = { '2026-10-29': [{ k: 'r', id: 'a' }], '2026-10-30': [{ k: 'r', id: 'a' }], '2027-10-29': [{ k: 'r', id: 'a' }], '2027-10-30': [{ k: 'r', id: 'a' }] };
     expect(Object.keys(normDietCfg({ plan })!.plan!)).toHaveLength(4);
-    expect(Object.keys(normDietCfg({ plan }, today)!.plan!)).toEqual(['2026-10-30', '2026-11-12']);
+    expect(Object.keys(normDietCfg({ plan }, today)!.plan!)).toEqual(['2026-10-30', '2027-10-29']);
   });
   it('is undefined when nothing usable is left, and survives normConfig', () => {
     expect(normDietCfg({ plan: { '2026-10-30': [{ k: 'q' }] } })).toBeUndefined();
     expect(normConfig({ diet: { plan: { '2026-10-30': [{ k: 'm', id: 'm1' }] } } }).diet).toEqual({ plan: { '2026-10-30': [{ k: 'm', id: 'm1' }] } });
+  });
+});
+
+describe('est on an entry (brief recipe-auto-nutrition)', () => {
+  const withMicro = { ...ok, micro: { manganese: 1.2 } };
+  it('keeps the mark with vitamins and minerals, and round-trips', () => {
+    expect(normDietEntry({ ...withMicro, est: true })).toEqual({ ...withMicro, est: true });
+    expect(validDietEntry({ ...withMicro, est: true })).toBe(true);
+  });
+  it('drops it without vitamins, or when it is not exactly true', () => {
+    expect(normDietEntry({ ...ok, est: true })).toEqual(ok);
+    expect(normDietEntry({ ...withMicro, est: 'yes' })).toEqual(withMicro);
+  });
+});
+
+describe('repeats and repeatSkips in cfg.diet (brief nutrition-meal-labels-year-repeat)', () => {
+  const rep = { rid: 'a', k: 'r', id: 'oats', days: [1, 3], from: '2026-10-30' };
+  it('keeps a clean repeat and round-trips it through normDietCfg', () => {
+    expect(normRepeats([rep])).toEqual([rep]);
+    const cfg = { repeats: [{ ...rep, x: 2, s: 'breakfast' }], repeatSkips: { '2026-11-02': ['a'] } };
+    expect(normDietCfg(cfg, '2026-10-30')).toEqual(cfg);
+    expect(normDietCfg(normDietCfg(cfg, '2026-10-30'), '2026-10-30')).toEqual(cfg);
+    expect(normDietCfg({ repeats: [], repeatSkips: {} })).toBeUndefined();
+  });
+  it('drops unknown keys, an unknown meal, a portion of 1 or one out of range, and a saved meal\'s portion', () => {
+    expect(normRepeats([{ ...rep, junk: 1, s: 'brunch', x: 1 }])).toEqual([rep]);
+    expect(normRepeats([{ ...rep, x: 11 }, { ...rep, rid: 'b', x: 2.5 }, { ...rep, rid: 'c', k: 'm', x: 2 }])).toEqual([rep, { ...rep, rid: 'b', x: 2.5 }, { ...rep, rid: 'c', k: 'm' }]);
+  });
+  it('refuses a repeat with no usable weekday, id, name, kind or start day, and a repeated name', () => {
+    const bad = [{ ...rep, days: [] }, { ...rep, days: [7, -1, 'x'] }, { ...rep, days: 'all' }, { ...rep, id: '' }, { ...rep, rid: '' }, { ...rep, k: 'x' }, { ...rep, from: 'nope' }, { ...rep, from: '2026-13-40' }, 5, null, 'a'];
+    expect(normRepeats(bad)).toEqual([]);
+    expect(normRepeats([rep, { ...rep, id: 'other' }])).toEqual([rep]);
+  });
+  it('sorts the weekdays, keeps each once and drops other values', () => {
+    expect(normRepeats([{ ...rep, days: [5, 1, 1, 9, 0, 'x', 2.5] }])[0]!.days).toEqual([0, 1, 5]);
+  });
+  it('keeps at most MAX_REPEATS (12)', () => {
+    expect(MAX_REPEATS).toBe(12);
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...rep, rid: `r${i}` }));
+    expect(normRepeats(many)).toHaveLength(12);
+  });
+  it('keeps p (planned) only when exactly true and never on a handy item (brief nutrition-planned-available-tray)', () => {
+    expect(normRepeats([{ ...rep, p: true }])).toEqual([{ ...rep, p: true }]);
+    expect(normRepeats([{ ...rep, p: 'yes' }, { ...rep, rid: 'b', p: false }, { ...rep, rid: 'c', p: 1 }])).toEqual([rep, { ...rep, rid: 'b' }, { ...rep, rid: 'c' }]);
+    expect(normRepeats([{ ...rep, h: true, p: true }])).toEqual([{ ...rep, h: true }]);
+    const cfg = { repeats: [{ ...rep, p: true }] };
+    expect(normDietCfg(normDietCfg(cfg, '2026-10-30'), '2026-10-30')).toEqual(cfg);
+  });
+  it('loads a repeat stored before p existed as not planned', () => {
+    expect(normRepeats([rep])[0]).not.toHaveProperty('p');
+  });
+  it('keeps h only when exactly true, and counts handy items apart from repeats (24 and 12)', () => {
+    expect(normRepeats([{ ...rep, h: true }])).toEqual([{ ...rep, h: true }]);
+    expect(normRepeats([{ ...rep, h: 'yes' }, { ...rep, rid: 'b', h: false }, { ...rep, rid: 'c', h: 1 }])).toEqual([rep, { ...rep, rid: 'b' }, { ...rep, rid: 'c' }]);
+    expect(MAX_HANDY).toBe(24);
+    const mixed = [...Array.from({ length: 30 }, (_, i) => ({ ...rep, rid: `h${i}`, h: true })), ...Array.from({ length: 15 }, (_, i) => ({ ...rep, rid: `r${i}` }))];
+    const out = normRepeats(mixed);
+    expect(out.filter(r => r.h)).toHaveLength(24);
+    expect(out.filter(r => !r.h)).toHaveLength(12);
+    const cfg = { repeats: [{ ...rep, h: true, s: 'lunch' }] };
+    expect(normDietCfg(normDietCfg(cfg, '2026-10-30'), '2026-10-30')).toEqual(cfg);
+  });
+  it('cleans skips: real dates, text ids once each, no empty day; with today the window applies', () => {
+    const raw = { '2026-11-02': ['a', 'a', 'b', '', 5], nope: ['a'], '2026-11-03': [], '2026-10-01': ['a'], '2028-01-01': ['a'] };
+    expect(normRepeatSkips(raw)).toEqual({ '2026-10-01': ['a'], '2026-11-02': ['a', 'b'], '2028-01-01': ['a'] });
+    expect(normRepeatSkips(raw, '2026-10-30')).toEqual({ '2026-11-02': ['a', 'b'] });
+    expect(normRepeatSkips('x')).toEqual({});
+    expect(normRepeatSkips([['a']])).toEqual({});
+  });
+  it('keeps keys the build does not know beside them (ADR 122)', () => {
+    expect(normDietCfg({ repeats: [rep], later: { a: 1 } })).toEqual({ repeats: [rep], later: { a: 1 } });
+  });
+});
+
+describe('the 52-week window', () => {
+  it('is 364 days, and the plan cleaner keeps a day that far ahead and drops the next', () => {
+    expect(MAX_PLAN_AHEAD).toBe(364);
+    const last = '2027-10-29', past = '2027-10-30'; // today is 2026-10-30
+    const plan = { [last]: [{ k: 'r', id: 'a' }], [past]: [{ k: 'r', id: 'a' }] };
+    expect(Object.keys(normDietCfg({ plan }, '2026-10-30')!.plan!)).toEqual([last]);
+  });
+});
+
+describe('drinks outside the planned count', () => {
+  const items = [{ k: 'r' as const, id: 'tea' }, { k: 'r' as const, id: 'rice' }, { k: 'm' as const, id: 'tea' }];
+  const drinks: ReadonlySet<string> = new Set(['tea']);
+  it('a drink item is a recipe whose id is in the set', () => {
+    expect(isDrinkItem(items[0]!, drinks)).toBe(true);
+    expect(isDrinkItem(items[2]!, drinks)).toBe(false); // a saved meal is never a drink
+    expect(isDrinkItem(items[0]!, undefined)).toBe(false);
+  });
+  it('leaves drinks out of plannedCount when given, and counts only items marked planned', () => {
+    const marked = items.map(i => ({ ...i, p: true as const }));
+    expect(plannedCount(marked, undefined, drinks)).toBe(2);
+    expect(plannedCount(marked, undefined)).toBe(3);
+    expect(plannedCount(items, undefined)).toBe(0); // stored before the marker: available, not planned
+  });
+  it('keeps the planned marker through the cleaner, only when exactly true', () => {
+    const r = normDietCfg({ plan: { '2026-10-30': [{ k: 'r', id: 'a', p: true }, { k: 'r', id: 'b', p: 'yes' }, { k: 'r', id: 'c', p: false }] } });
+    expect(r!.plan!['2026-10-30']).toEqual([{ k: 'r', id: 'a', p: true }, { k: 'r', id: 'b' }, { k: 'r', id: 'c' }]);
+  });
+  it('keeps up to the storage bound a day and drops the next', () => {
+    const day = Array.from({ length: MAX_DAY_STORED + 1 }, (_, i) => ({ k: 'r', id: `r${i}`, ...(i < 9 ? { p: true } : {}) }));
+    expect(normDietCfg({ plan: { '2026-10-30': day } })!.plan!['2026-10-30']).toHaveLength(MAX_DAY_STORED);
+  });
+});
+
+describe('PLAN_SLOTS', () => {
+  it('is the meal order everywhere (board sections and the Add food, Move to and log pickers): Dinner above Snack', () => {
+    expect(PLAN_SLOTS).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
+  });
+});
+
+describe('hintsOff and hintSkips in cfg.diet (brief nutrition-plate-hints-per-meal)', () => {
+  it('keeps known meals once each in meal order and drops the rest', () => {
+    expect(normHintsOff(['dinner', 'breakfast', 'dinner', 'brunch', 3])).toEqual(['breakfast', 'dinner']);
+    expect(normHintsOff('breakfast')).toEqual([]);
+  });
+  it('keeps real days in the window and drops past days, bad days and empty lists', () => {
+    const v = { '2026-11-02': ['lunch', 'breakfast'], '2026-10-01': ['lunch'], nope: ['lunch'], '2026-11-03': [] };
+    expect(normHintSkips(v, '2026-10-30')).toEqual({ '2026-11-02': ['breakfast', 'lunch'] });
+    expect(normHintSkips([], '2026-10-30')).toEqual({});
+  });
+  it('round-trips through normDietCfg and is undefined when empty', () => {
+    const cfg = { hintsOff: ['breakfast'], hintSkips: { '2026-11-02': ['lunch'] } };
+    expect(normDietCfg(cfg, '2026-10-30')).toEqual(cfg);
+    expect(normDietCfg({ hintsOff: [], hintSkips: {} })).toBeUndefined();
+    expect(normDietCfg({ hintsOff: ['brunch'] })).toBeUndefined();
   });
 });

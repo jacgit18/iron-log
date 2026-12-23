@@ -4,7 +4,7 @@ import { openAdd, openNutrition } from './nutritionBoardHelpers.js';
 
 // Ready-made foods and the recipe-first day screen (brief recipe-first-diet-log). The cleaner, the day limits and the logging rules are node tests
 // (recipes.test.ts, recipeDraft.test.ts, dietLog.test.ts); this covers the wiring a unit test cannot: the real form and list, the address and Back, the
-// detail without ingredients, Ate this on a chosen day, the lookup filling the form (route stubbed), and the folded One-off food form.
+// detail without ingredients, the log control on a chosen day, the lookup filling the form (route stubbed), and the folded One-off food form.
 const diet = page => page.getByRole('dialog'); // the add sheet of the Nutrition board (brief nutrition-board)
 const eaten = page => page.locator('.nb-col.today .nb-eat');
 const openRecipes = async page => { await page.click('#tab-daily'); await page.click('#daily-recipes'); };
@@ -33,14 +33,16 @@ test('a ready-made food needs a name and numbers, lists under its chip, and its 
   await page.getByRole('button', { name: 'Save food' }).click();
   await expect(page.getByRole('alert')).toContainText('Calories per serving');
   await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click(); // edited: Cancel asks first
   await make(page);
   await expect(page.getByRole('heading', { name: /Frozen lasagna/ })).toBeVisible();
-  await expect(page.getByText('Per portion: 420 kcal · 22 g protein · 48 g carbs · 15 g fat')).toBeVisible();
+  await expect(page.locator('.rc-strip').getByText('420 kcal', { exact: true })).toBeVisible();
+  await expect(page.locator('.rc-strip').getByText('P 22 · C 48 · F 15 g per serving')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ingredients' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Steps' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /missing to Shopping/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to recipes' }).click();
-  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Ready-made' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Food' });
   await expect(page.locator('.rc-row', { hasText: /Frozen lasagna/ })).toBeVisible();
   await page.getByRole('button', { name: 'Can make' }).click(); // nothing is missing from a food with no ingredients, but it is not "can make"
   await expect(page.locator('.rc-row', { hasText: /Frozen lasagna/ })).toHaveCount(0);
@@ -50,18 +52,21 @@ test('a ready-made food needs a name and numbers, lists under its chip, and its 
   await expect(page.locator('.rc-row', { hasText: /Frozen lasagna/ })).toBeVisible();
 });
 
-test('Ate this logs a ready-made food as a snapshot, to today or to a chosen day, and refuses a future day', async ({ page }) => {
+test('The log control logs a ready-made food as a snapshot, to today or to a chosen day, and offers a future day as a plan', async ({ page }) => {
   await make(page);
-  await page.getByRole('button', { name: 'Ate this' }).click();
-  await expect(page.getByText('Logged 1 portion of Frozen lasagna to today.')).toBeVisible();
+  await page.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(page.getByText('Logged Frozen lasagna, 1 portion, for today.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Added' })).toBeDisabled(); // a second tap cannot log twice
+  await page.getByRole('button', { name: 'Plan…' }).click(); // the portion sheet, for a chosen day
+  const dlg = page.getByRole('dialog');
   const yesterday = await page.evaluate(() => { const d = new Date(Date.now() - 86400000); return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); });
   const tomorrow = await page.evaluate(() => { const d = new Date(Date.now() + 86400000); return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); });
-  await page.getByLabel('Day').fill(tomorrow);
-  await page.getByRole('button', { name: 'Ate this' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Pick today or an earlier day.');
-  await page.getByLabel('Day').fill(yesterday);
-  await page.getByRole('button', { name: 'Ate this' }).click();
-  await expect(page.getByText(`Logged 1 portion of Frozen lasagna to ${yesterday}.`)).toBeVisible();
+  await expect(dlg.getByLabel('Day')).toHaveValue(tomorrow);
+  await expect(dlg.getByText('Which meal?')).toBeVisible();
+  await dlg.getByLabel('Day').fill(yesterday);
+  await dlg.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(dlg.getByText(new RegExp(`Logged .+: 1 portion to ${yesterday}\\.`))).toBeVisible();
+  await dlg.getByRole('button', { name: 'Done' }).click();
   await openDiet(page);
   await expect(eaten(page)).toHaveCount(1); // today's column only; yesterday's is in the other day's column
   await expect(eaten(page)).toContainText('Frozen lasagna');
@@ -80,7 +85,8 @@ test('the food lookup in the ready-made form fills the numbers, still editable',
   await expect(page.getByLabel('Protein per serving (g)')).toHaveValue('6.6');
   await page.getByLabel('Calories per serving').fill('185');
   await page.getByRole('button', { name: 'Save food' }).click();
-  await expect(page.getByText('Per portion: 185 kcal · 6.6 g protein')).toBeVisible();
+  await expect(page.locator('.rc-strip').getByText('185 kcal', { exact: true })).toBeVisible();
+  await expect(page.locator('.rc-strip').getByText('P 6.6 · C ')).toBeVisible();
 });
 
 test('the add sheet has no separate lookup box, the One-off food form is open, and a Find food pick fills it', async ({ page }) => {
@@ -108,14 +114,15 @@ test('Enter in the lookup box does not save the form, and the Ready-made filter 
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Oats, rolled · 379 kcal per 100 g' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Ready-made' }).click();
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
-  await expect(page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Ready-made' })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Food' });
+  await page.locator('#recipes-sec-library').click(); // the buttons carry counts now, so they are found by id
+  await expect(page.locator('#recipes-library-signin')).toBeVisible(); // signed out: the library box is the sign-in line, and the dropped filter is checked back on Mine
+  await page.locator('#recipes-sec-meals').click();
+  await expect(page.getByLabel('Category', { exact: true })).toHaveValue('');
 });
 
-test('the normal recipe form does not offer Ready-made as a category', async ({ page }) => {
+test('the normal recipe form does not offer Food as a category', async ({ page }) => {
   await openRecipes(page);
   await startRecipe(page);
-  await expect(page.getByLabel('Category').locator('option', { hasText: 'Ready-made' })).toHaveCount(0);
+  await expect(page.getByLabel('Category').locator('option', { hasText: 'Food' })).toHaveCount(0);
 });

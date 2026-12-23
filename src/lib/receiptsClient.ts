@@ -1,12 +1,14 @@
 import { signIn } from '../sync/devUser.js';
 import type { Receipt } from '../shared/receipt.js';
 import { money } from './grocery.js';
+import { paidAfterRewards } from './groceryReceipt.js';
 
 // Saved receipt photos, app side (brief receipt-save-photo): the opt-in save after Apply, the list, the note, the photo and the delete. The photo goes up in a
 // separate call after Apply and only when the box was ticked; every failure comes back as a plain reason, never a throw. The pure parts (what is sent, how a
 // row reads, how the list is grouped, the words) are unit-tested; the calls are covered by e2e/receiptSave.spec.js.
 
-export interface SavedReceipt { id: string; savedAt: string; month: string; receiptDate: string | null; store: string; totalCents: number | null; note: string; sizeBytes: number }
+export interface SavedReceipt { id: string; savedAt: string; month: string; receiptDate: string | null; store: string; totalCents: number | null; note: string; sizeBytes: number; status: 'to_log' | 'logged' }
+export type ReceiptStatus = SavedReceipt['status'];
 export interface SavedList { receipts: SavedReceipt[]; count: number; bytes: number; maxReceipts: number; maxBytes: number }
 /** What the person reviewed at Apply, as the server stores it next to the photo. */
 export interface KeepMeta { month: string; store: string; receiptDate: string | null; totalCents: number | null }
@@ -15,9 +17,10 @@ export const MAX_NOTE = 200;
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
-/** The fields the server keeps with the photo: the month on screen and the values the person reviewed. A date or total the scan could not read is left blank. */
+/** The fields the server keeps with the photo: the month on screen and the values the person reviewed. A date or total the scan could not read is left blank. The saved total (and the CSV export) is the amount charged, `paidCents`, falling back to the printed total. */
 export function keepMeta(receipt: Receipt, mk: string): KeepMeta {
-  return { month: mk, store: (receipt.store ?? '').slice(0, 60), receiptDate: isDay(receipt.date) ? receipt.date : null, totalCents: Number.isInteger(receipt.totalCents) && receipt.totalCents! >= 0 ? receipt.totalCents! : null };
+  const total = paidAfterRewards(receipt) ?? receipt.paidCents ?? receipt.totalCents; // You paid: the total less the rewards on the sheet; else the amount charged when the receipt shows it, else the printed total
+  return { month: mk, store: (receipt.store ?? '').slice(0, 60), receiptDate: isDay(receipt.date) ? receipt.date : null, totalCents: Number.isInteger(total) && total! >= 0 ? total! : null };
 }
 
 /** The notice under Scan receipt when Apply worked and the photo did not save. `Try again` is offered for every reason except a full account. */
@@ -63,8 +66,8 @@ async function call(path: string, init: RequestInit & { json?: unknown } = {}): 
 }
 
 /** Keep one photo (the base64 JPEG that was scanned) with what the person reviewed. */
-export async function saveReceipt(image: string, meta: KeepMeta): Promise<{ ok: true; receipt: SavedReceipt } | SaveFailure> {
-  const res = await call('', { method: 'POST', json: { image, month: meta.month, store: meta.store, receiptDate: meta.receiptDate, totalCents: meta.totalCents } });
+export async function saveReceipt(image: string, meta: KeepMeta, status: ReceiptStatus = 'logged'): Promise<{ ok: true; receipt: SavedReceipt } | SaveFailure> {
+  const res = await call('', { method: 'POST', json: { image, month: meta.month, store: meta.store, receiptDate: meta.receiptDate, totalCents: meta.totalCents, status } });
   if (!res) return { ok: false, reason: 'offline' };
   if (res.status === 409) return { ok: false, reason: 'cap' };
   if (res.status === 429) return { ok: false, reason: 'limit' };
@@ -86,15 +89,43 @@ export async function saveNote(id: string, note: string): Promise<{ ok: true; re
   try { return { ok: true, receipt: ((await res.json()) as { receipt: SavedReceipt }).receipt }; } catch { return { ok: false, reason: 'unavailable' }; }
 }
 
+/** What may change on a saved receipt after it is saved (the server's `cleanPatch`). `ifStatus` makes it a no-op, answered `taken`, when another device already moved the receipt on. */
+export interface ReceiptChange { status?: ReceiptStatus; ifStatus?: ReceiptStatus; store?: string; receiptDate?: string | null; totalCents?: number | null; month?: string }
+export type ChangeFailure = { ok: false; reason: 'offline' | 'unavailable' | 'taken' | 'gone' };
+
+/** Change a To log receipt on Apply (status, store, date, total, month) or put it back on Undo. Never a second upload. */
+export async function updateReceipt(id: string, change: ReceiptChange): Promise<{ ok: true; receipt: SavedReceipt } | ChangeFailure> {
+  const res = await call(`/${id}`, { method: 'PATCH', json: change });
+  if (!res) return { ok: false, reason: 'offline' };
+  if (res.status === 409) return { ok: false, reason: 'taken' };
+  if (res.status === 404) return { ok: false, reason: 'gone' };
+  if (!res.ok) return { ok: false, reason: 'unavailable' };
+  try { return { ok: true, receipt: ((await res.json()) as { receipt: SavedReceipt }).receipt }; } catch { return { ok: false, reason: 'unavailable' }; }
+}
+
 export async function removeReceipt(id: string): Promise<{ ok: true } | { ok: false; reason: 'offline' | 'unavailable' }> {
   const res = await call(`/${id}`, { method: 'DELETE' });
   if (!res) return { ok: false, reason: 'offline' };
   return res.ok || res.status === 404 ? { ok: true } : { ok: false, reason: 'unavailable' }; // already gone is the same as deleted
 }
 
-/** The saved JPEG, or null when it could not be loaded. */
-export async function fetchPhoto(id: string): Promise<Blob | null> {
+/** How long to wait before a refused call may be tried again: the server's Retry-After seconds, at least 1 and at most 60, 5 when it sent none. */
+export const retryWaitMs = (header: string | null): number => { const n = Number(header); return (Number.isFinite(n) && n > 0 ? Math.min(60, Math.max(1, Math.ceil(n))) : 5) * 1000; };
+
+/** One try at the saved JPEG, with why it failed: `limit` (429) carries how long to wait, so a caller can show a placeholder and retry once, not again and again. */
+export async function fetchPhotoOnce(id: string): Promise<{ ok: true; blob: Blob } | { ok: false; reason: 'limit'; waitMs: number } | { ok: false; reason: 'failed' }> {
   const res = await call(`/${id}/photo`);
-  if (!res || !res.ok) return null;
-  try { return await res.blob(); } catch { return null; }
+  if (res?.status === 429) return { ok: false, reason: 'limit', waitMs: retryWaitMs(res.headers.get('Retry-After')) };
+  if (!res || !res.ok) return { ok: false, reason: 'failed' };
+  try { return { ok: true, blob: await res.blob() }; } catch { return { ok: false, reason: 'failed' }; }
+}
+
+/** The saved JPEG, or null when it could not be loaded. `patient` (Download all, which asks for every photo in a row) waits out the per-minute limit and tries again, up to 5 times, instead of giving up on that photo. */
+export async function fetchPhoto(id: string, patient = false): Promise<Blob | null> {
+  for (let tries = 0; ; tries++) {
+    const res = await call(`/${id}/photo`);
+    if (res?.status === 429 && patient && tries < 5) { await new Promise(done => setTimeout(done, retryWaitMs(res.headers.get('Retry-After')))); continue; }
+    if (!res || !res.ok) return null;
+    try { return await res.blob(); } catch { return null; }
+  }
 }

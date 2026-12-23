@@ -3,6 +3,7 @@ import { BUILTIN, exInfo } from './data.js';
 import { weekStartOf, ymd, parseDate, addDays } from '../shared/dates.js';
 import { weekProgKey, weekProgram, weekSlots, tally, currentLayout, DAYS, isUniform, normWeek } from './logic.js';
 import { M_KEYS, tagsOf } from './muscles.js';
+import { isSkipMark } from './skipMark.js';
 import { nameCmp } from './sort.js';
 
 export const WEEK_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,7 +20,7 @@ export const WEEK_GOAL_DAYS = 6;
 export function weekSummary(cfg: Cfg, programs: Record<string, Program>, key: string, w: Week) {
   const start = parseDate(key);
   const pk = weekProgKey(cfg, w, key);
-  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = weekSlots(prog, w, key);
+  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = weekSlots(prog, w, key); // Board-facing: an off card is not a day's to-do, so it never blocks a complete day
   const cols = currentLayout({ ...w, moved: w.moved || {} }, slots);
   const tallies = DAYS.map(d => tally(cols[d], w));
   const days = tallies.map(t => (t.full ? 2 : t.done > 0 ? 1 : 0));
@@ -29,11 +30,17 @@ export function weekSummary(cfg: Cfg, programs: Record<string, Program>, key: st
 
 // The record behind Progress's "This week" tile: the real current week's, whichever week the Board is showing. The Board's own record
 // is only used while it is on the current week; on another week the saved weeks (`hist`, loaded on demand) hold it, and a current week
-// nobody has opened yet reads as untouched. Null while the saved weeks are still loading and the Board is on another week.
-export function currentWeekRecord(shownKey: string, shownWeek: Week, hist: Record<string, Week> | null, currentKey: string): Week | null {
+// nobody has opened yet reads as untouched. Null while the saved weeks are still loading, or when they failed to load (the current week
+// may be the one missing, so 0 would be a guess), and the Board is on another week.
+export function currentWeekRecord(shownKey: string, shownWeek: Week, hist: Record<string, Week> | null, currentKey: string, failed: boolean): Week | null {
   if (shownKey === currentKey) return shownWeek;
-  if (!hist) return null;
+  if (!hist || failed) return null;
   return hist[currentKey] ?? normWeek(null);
+}
+
+// What the "This week" tile says under its dash while it has no record: still loading, or the load failed (not a guess of zero).
+export function thisWeekPlaceholder(failed: boolean): string {
+  return failed ? 'Couldn\u2019t load this week' : 'Loading this week\u2026';
 }
 
 // Week keys for the charts: up to `max` weeks ending this week, starting no earlier than the first logged week (min `min` columns).
@@ -46,7 +53,7 @@ export function trendWeeks(logs: Logs, max: number, min: number) {
 }
 export function setsByWeek(logs: Logs, keys: string[]) {
   const out: Record<string, { sets: number; sessions: number }> = {}; keys.forEach(k => { out[k] = { sets: 0, sessions: 0 }; });
-  Object.values(logs).forEach(L => L.forEach(e => { const r = out[entryWeek(e)]; if (r) { r.sets += setsOf(e); r.sessions++; } }));
+  Object.values(logs).forEach(L => L.forEach(e => { const r = out[entryWeek(e)]; if (r && !isSkipMark(e)) { r.sets += setsOf(e); r.sessions++; } }));
   return out;
 }
 export function muscleWeeks(cfg: Cfg, logs: Logs, keys: string[]) {

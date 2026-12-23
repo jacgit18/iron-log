@@ -28,6 +28,7 @@ export default function RowMenuSheet({ idx }: { idx: number }) {
         {DAYS.map(d => <button key={d} type="button" className={`btn mvs-chip mvs-day${d === edDay ? ' on' : ''}`} aria-pressed={d === edDay} aria-label={`Day ${d}`} onClick={() => { if (d === edDay) st.closeModal(); else act(() => st.moveEdSlotToDay(idx, d))(); }}>{d}</button>)}
       </div>
       <div className="rowmenu">
+        <button type="button" className="btn rowmenu-item" onClick={act(() => st.toggleEdSlotOff(idx))}>{slot.off ? 'Turn on' : 'Turn off'}</button>
         <button type="button" className="btn rowmenu-item" onClick={() => st.openModal({ type: 'moveprog', idx })}>Move to another program…</button>
         <ArmedButton className="btn danger rowmenu-item" aria-label={`Remove ${name}`} label="Remove" armedLabel="Tap again to remove" onConfirm={act(() => st.removeEdSlot(idx))} />
       </div>

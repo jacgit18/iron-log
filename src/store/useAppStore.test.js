@@ -121,7 +121,7 @@ describe('checking off on the board', () => {
     st().checkCard('A-d3s1', true);
     st().skipCard('A-d3s1');
     expect(st().week.done['A-d3s1']).toBeUndefined();
-    expect(st().logs.hack).toEqual([]);
+    expect(st().logs.hack).toMatchObject([{ n: 'Skipped', auto: true, slot: 'A-d3s1' }]); // the planned entry becomes a Skipped one
     st().undoSkip();
     expect(st().week.skipped['A-d3s1']).toBeUndefined();
     expect(st().week.done['A-d3s1']).toBe(true);
@@ -159,6 +159,8 @@ describe('checking off on the board', () => {
     exIds.forEach(id => expect(st().logs[id]?.length, id).toBe(1));
     expect(st().logs.facepull).toBeUndefined();
     st().skipCard('A-d3s1');
+    expect(st().logs.hack).toMatchObject([{ n: 'Skipped', auto: true }]); // no numbers, just the skip
+    st().skipCard('A-d3s1'); // un-skip
     expect(st().logs.hack).toEqual([]);
   });
 });
@@ -508,17 +510,66 @@ describe('day dates', () => {
   });
   it('a check-off dates its board, and unchecking removes the date', () => {
     const cards = () => currentLayout(st().week, st().activeSlots())[3];
-    expect(dayDate(cards(), st().logs, st().weekKey())).toBeNull();
+    expect(dayDate(cards(), st().logs, st().weekKey(), st().week)).toBeNull();
     st().checkCard('A-d3s1', true);
-    expect(dayDate(cards(), st().logs, st().weekKey())).toBe(defaultLogDate(st().weekStart));
+    expect(dayDate(cards(), st().logs, st().weekKey(), st().week)).toBe(defaultLogDate(st().weekStart));
     st().checkCard('A-d3s1', false);
-    expect(dayDate(cards(), st().logs, st().weekKey())).toBeNull();
+    expect(dayDate(cards(), st().logs, st().weekKey(), st().week)).toBeNull();
+  });
+  it('a card ticked on another day and moved in does not take over the day’s date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const was = st().weekStart; useAppStore.setState({ weekStart: new Date(2026, 10, 8) }); // the week of Sun 8 Nov
+    try {
+      vi.setSystemTime(new Date('2026-11-10T20:00:00')); st().checkCard('A-d2s1', true);
+      vi.setSystemTime(new Date('2026-11-11T09:00:00')); st().moveSlot('A-d2s1', 3); st().checkCard('A-d3s1', true);
+      const col3 = currentLayout(st().week, st().activeSlots())[3];
+      expect(dayDate(col3, st().logs, st().weekKey(), st().week)).toBe('2026-11-11');
+    } finally { vi.useRealTimers(); useAppStore.setState({ weekStart: was }); }
+  });
+  it('a skipped card moved into a day with nothing ticked does not date it', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const was = st().weekStart; useAppStore.setState({ weekStart: new Date(2026, 10, 8) });
+    try {
+      vi.setSystemTime(new Date('2026-11-12T09:00:00'));
+      st().skipCards(['A-d2s1']); // writes an auto 'skipped' entry dated today
+      st().moveSlot('A-d2s1', 5);
+      const col5 = currentLayout(st().week, st().activeSlots())[5];
+      expect(col5.some(c => c.id === 'A-d2s1')).toBe(true);
+      expect(dayDate(col5, st().logs, st().weekKey(), st().week)).toBeNull();
+    } finally { vi.useRealTimers(); useAppStore.setState({ weekStart: was }); }
+  });
+  it('a card ticked on Day 2 and moved to a day with nothing else done does not date that day, and moving it back dates Day 2 again, from what was ticked at home', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const was = st().weekStart; useAppStore.setState({ weekStart: new Date(2026, 10, 8) });
+    try {
+      vi.setSystemTime(new Date('2026-11-10T20:00:00')); st().checkCard('A-d2s1', true);
+      vi.setSystemTime(new Date('2026-11-12T09:00:00')); st().moveSlot('A-d2s1', 7);
+      const cols = () => currentLayout(st().week, st().activeSlots());
+      expect(cols()[7].some(c => c.id === 'A-d2s1')).toBe(true);
+      expect(dayDate(cols()[7], st().logs, st().weekKey(), st().week)).toBeNull();
+      expect(st().week.moveTrail).toEqual({ 'A-d2s1': [{ on: '2026-11-12', day: 7 }] });
+      vi.setSystemTime(new Date('2026-11-13T09:00:00')); st().moveSlot('A-d2s1', 2);
+      expect(st().week.moveTrail).toEqual({ 'A-d2s1': [{ on: '2026-11-12', day: 7 }, { on: '2026-11-13', day: 0 }] });
+      expect(dayDate(cols()[2], st().logs, st().weekKey(), st().week)).toBe('2026-11-10'); // ticked at home on the 10th, before it left
+    } finally { vi.useRealTimers(); useAppStore.setState({ weekStart: was }); }
+  });
+  it('swapping days leaves a moved card\'s trail alone: the move is a program day, the swap only reorders the columns', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const was = st().weekStart; useAppStore.setState({ weekStart: new Date(2026, 10, 8) });
+    try {
+      vi.setSystemTime(new Date('2026-11-10T20:00:00')); st().checkCard('A-d2s1', true);
+      vi.setSystemTime(new Date('2026-11-12T09:00:00')); st().moveSlot('A-d2s1', 7);
+      const trail = structuredClone(st().week.moveTrail);
+      vi.setSystemTime(new Date('2026-11-13T09:00:00')); st().swapDays(3, 1);
+      expect(st().week.moved).toEqual({ 'A-d2s1': 7 });
+      expect(st().week.moveTrail).toEqual(trail);
+    } finally { vi.useRealTimers(); useAppStore.setState({ weekStart: was }); }
   });
   it('the date stays with the workout when days are swapped', () => {
     st().checkCard('A-d6s1', true);
     st().swapDays(6, 1);
     const col7 = currentLayout(st().week, st().activeSlots())[7];
-    expect(dayDate(col7, st().logs, st().weekKey())).toBe(defaultLogDate(st().weekStart));
+    expect(dayDate(col7, st().logs, st().weekKey(), st().week)).toBe(defaultLogDate(st().weekStart));
   });
 });
 
@@ -558,9 +609,11 @@ describe('experiment board', () => {
 
   it('adds, edits and deletes entries, and saves them', () => {
     const e = add('hack', 'hyp', 'try light');
-    expect(e).toMatchObject({ ex: 'hack', ph: 'hyp', note: 'try light' });
+    expect(e).toMatchObject({ ex: 'hack', ph: 'hyp', note: '' }); // the note belongs to the exercise, not the idea
+    expect(st().cfg.ex.hack.note).toBe('try light');
     expect(saved('experiments/main').items).toHaveLength(1);
     st().saveExperiment({ id: e.id, ex: 'hack', ph: 'strength', note: '' });
+    expect(st().cfg.ex.hack?.note).toBeUndefined(); // emptying the field clears the exercise's note
     expect(st().experiments).toEqual([{ id: e.id, ex: 'hack', ph: 'strength', note: '' }]);
     st().deleteExperiment(e.id);
     expect(st().experiments).toEqual([]);
@@ -718,15 +771,20 @@ describe('exercise details, default phase and adding to a day', () => {
     expect(exInfo(st().cfg, 'hack').eq).toBeFalsy();
     expect(st().saveExerciseDetails('hack', { url: 'nope', eq: '', ph: '' })).toMatch(/https/);
   });
-  it('an exercise default phase applies to every card, but a slot default or a week pick still wins', () => {
+  it('each card of an exercise keeps its own program phase (and reps) whatever the exercise default is; a slot default or a week pick still wins', () => {
     const sl = st().activeSlots(); const a = sl.find(s => s.id === 'A-d1s6'); const b = sl.find(s => s.id === 'A-d4s5'); // chest press: strength, then hypertrophy
     st().saveExerciseDetails('chestpress', { url: '', eq: '', ph: 'iso' });
-    expect(phaseOf(st().cfg, st().week, a, 0)).toBe('iso');
-    expect(phaseOf(st().cfg, st().week, b, 1)).toBe('iso');
+    expect(phaseOf(st().cfg, st().week, a, 0)).toBe('strength');
+    expect(phaseOf(st().cfg, st().week, b, 1)).toBe('hyp');
     st().setPhase('A-d1s6', 0, 'exp');
     expect(phaseOf(st().cfg, st().week, a, 0)).toBe('exp');
-    st().saveExerciseDetails('chestpress', { url: '', eq: '', ph: '' });
-    expect(phaseOf(st().cfg, st().week, b, 1)).toBe('hyp');
+    useAppStore.setState({ cfg: { ...st().cfg, phDef: { 'A-d4s5:1': 'exp' } } });
+    expect(phaseOf(st().cfg, st().week, b, 1)).toBe('exp');
+  });
+  it('the exercise default phase fills a card that has no phase of its own', () => {
+    st().saveExerciseDetails('chestpress', { url: '', eq: '', ph: 'iso' });
+    const card = { id: 'X-none', items: [{ ex: 'chestpress', ph: null }] };
+    expect(phaseOf(st().cfg, st().week, card, 0)).toBe('iso');
   });
   it('adds an exercise or a new one to one day of this week only', () => {
     expect(st().addExerciseToDay(2, { ex: 'facepull', ph: 'hyp', note: 'light' })).toBeNull();
@@ -851,20 +909,33 @@ describe('video link from the log sheet', () => {
 });
 
 describe('bug check fixes', () => {
-  it('"default everywhere" from the log beats a slot default saved earlier', () => {
-    useAppStore.setState({ cfg: { ...st().cfg, phDef: { 'A-d1s6:0': 'strength' } } });
+  it('"default everywhere" from the log leaves a slot default on a card with its own program phase, and the picked phase shows this week', () => {
+    useAppStore.setState({ cfg: { ...st().cfg, phDef: { 'A-d1s6:0': 'exp' } } });
     const entry = { d: '2026-10-01', ph: 'hyp', w: 35, s: 4, r: 15 };
     st().submitLog('A-d1s6', 0, { entry, ph: 'hyp', makeExDefault: true });
     const s6 = st().activeSlots().find(s => s.id === 'A-d1s6');
-    expect(phaseOf(st().cfg, st().week, s6, 0)).toBe('hyp');
+    expect(st().cfg.phDef['A-d1s6:0']).toBe('exp');
+    expect(st().cfg.exPh.chestpress).toBe('hyp');
+    expect(phaseOf(st().cfg, st().week, s6, 0)).toBe('hyp'); // the phase picked for this log stays this week; the slot default is untouched
   });
-  it('"default everywhere" also beats a phase picked for another day of the same week', () => {
+  it('"default everywhere" keeps the phase you just picked on a card whose program phase differs', () => {
+    const entry = { d: '2026-10-01', ph: 'hyp', w: 35, s: 4, r: 15 };
+    st().submitLog('A-d1s6', 0, { entry, ph: 'hyp', makeExDefault: true }); // chest press card A-d1s6 is Strength in the program
+    const s6 = st().activeSlots().find(s => s.id === 'A-d1s6');
+    expect(st().cfg.exPh.chestpress).toBe('hyp');
+    expect(phaseOf(st().cfg, st().week, s6, 0)).toBe('hyp'); // not snapped back to Strength
+    expect(st().logs.chestpress.at(-1).ph).toBe('hyp');
+  });
+  it('"default everywhere" does not drop a phase picked for another card of the exercise that has its own phase', () => {
     const slots = st().activeSlots(); const seen = {}; let pair = null;
     slots.forEach(sl => sl.items.forEach((x, i) => { if (seen[x.ex] && seen[x.ex][0].id !== sl.id && !pair) pair = [seen[x.ex], [sl, i]]; (seen[x.ex] = seen[x.ex] || [sl, i]); }));
     const [[a, ai], [b, bi]] = pair;
     st().mutateWeek(w => { w.ph[`${b.id}:${bi}`] = 'strength'; });
     st().submitLog(a.id, ai, { entry: { d: '2026-10-01', ph: 'hyp', w: 35, s: 4, r: 15 }, ph: 'hyp', makeExDefault: true });
-    expect(phaseOf(st().cfg, st().week, st().activeSlots().find(x => x.id === b.id), bi)).toBe('hyp');
+    const card = st().activeSlots().find(x => x.id === b.id);
+    expect(card.items[bi].ph).toBeTruthy();
+    expect(st().week.ph[`${b.id}:${bi}`]).toBe('strength');
+    expect(phaseOf(st().cfg, st().week, card, bi)).toBe('strength'); // its own pick stays
   });
   it('a 1RM does not set the target; a weight you log does, for the same exercise and phase on other days', async () => {
     const { targetOf, planRows } = await import('../lib/logic.js');
@@ -903,22 +974,37 @@ describe('bug check fixes', () => {
     await p;
     expect(st().weekHist['2026-01-04']).toBeTruthy();
   });
+  it('a failed history load sets historyFailed and the next good load clears it', async () => {
+    useAppStore.setState({ weekHist: null, historyFailed: false });
+    mem['ironlog:weeks/2026-01-04'] = JSON.stringify({ done: { x: true } });
+    const spy = vi.spyOn(localStorage, 'key').mockImplementation(() => { throw new Error('read failed'); });
+    try {
+      await st().loadHistory();
+      expect(st().historyFailed).toBe(true);
+      expect(st().historyLoading).toBe(false);
+    } finally { spy.mockRestore(); }
+    await st().loadHistory();
+    expect(st().historyFailed).toBe(false);
+    expect(st().weekHist['2026-01-04']).toBeTruthy();
+  });
   it('ticking both default boxes keeps the slot default', () => {
     const entry = { d: '2026-10-01', ph: 'hyp', w: 35, s: 4, r: 15 };
     st().submitLog('A-d1s6', 0, { entry, ph: 'hyp', makeDefault: true, makeExDefault: true });
     expect(st().cfg.phDef['A-d1s6:0']).toBe('hyp');
     expect(st().cfg.exPh.chestpress).toBe('hyp');
   });
-  it('the Details default phase also replaces slot defaults for that exercise', () => {
-    useAppStore.setState({ cfg: { ...st().cfg, phDef: { 'A-d1s6:0': 'strength' } } });
+  it('the Details default phase leaves a slot default on a card with its own phase', () => {
+    useAppStore.setState({ cfg: { ...st().cfg, phDef: { 'A-d1s6:0': 'exp' } } });
     st().saveExerciseDetails('chestpress', { url: '', eq: '', ph: 'iso' });
     const s6 = st().activeSlots().find(s => s.id === 'A-d1s6');
-    expect(phaseOf(st().cfg, st().week, s6, 0)).toBe('iso');
+    expect(st().cfg.phDef['A-d1s6:0']).toBe('exp');
+    expect(phaseOf(st().cfg, st().week, s6, 0)).toBe('exp');
   });
-  it('"default everywhere" on a one-week card shows the new default', () => {
+  it('"default everywhere" on a one-week card shows the phase picked in the log sheet', () => {
     st().addExerciseToDay(2, { ex: 'chestpress', ph: 'hyp' });
     const card = st().activeSlots().find(s => s.added);
     st().submitLog(card.id, 0, { entry: { d: '2026-10-01', ph: 'strength', w: 35, s: 4, r: 6 }, ph: 'strength', makeExDefault: true });
+    expect(st().cfg.exPh.chestpress).toBe('strength');
     expect(phaseOf(st().cfg, st().week, st().slotById(card.id), 0)).toBe('strength');
   });
   it('built-in Canoe Stretch and Desk Bands are normal cards that log, in their Home section', () => {

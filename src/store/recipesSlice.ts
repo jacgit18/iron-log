@@ -1,10 +1,15 @@
 import { newRecipeId, recipeError, recipeFromCatalog, withEditedMark } from '../lib/recipeDraft.js';
 import { linkError, settleMeals } from '../lib/mealRollup.js';
+import { fieldsOf, sameFields, withFields } from '../lib/recipeFill.js';
 import { addPair, dropPairsTo, existingPairMeal, mealFromPair, mealPairError, pairError, removePair } from '../lib/recipePairs.js';
-import { removeTag, renameTag, tagLimitError } from '../lib/recipeTags.js';
+import { removeTag, renameTag, restoreTag, tagLimitError } from '../lib/recipeTags.js';
+import { withUsual } from '../lib/usualPortion.js';
+import { GROCERY_FOODS_ON, planFoodForItem } from '../lib/foodFromItem.js';
+import { confirmed, isFoodReferenced, sweepFoods, untouchedFood, withFoodType } from '../lib/newFromGroceries.js';
+import { cleanMicro } from '../shared/foodMicro.js';
 import { missingParts, pantryStatus, suggestionPins } from '../lib/recipePantry.js';
 import { MAX_RECIPES, normRecipe, normRecipes, normTags } from '../shared/recipes.js';
-import type { CatalogItem, Recipe, RecipeIngredient } from '../types.ts';
+import type { CatalogItem, FoodType, GroceryItem, Recipe, RecipeIngredient } from '../types.ts';
 import type { RecipesSlice, StoreGet, StoreSet } from './types.ts';
 
 // Your recipes (ADR 084): one document, recipes/main, saved like every other (synced when syncing is on, in this browser otherwise). A
@@ -18,6 +23,48 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
 
   saveRecipes() { get().saveDoc(MAIN, { items: get().recipes }); },
 
+  // One serving's amounts onto a recipe with none (the Edit sheet's "also save to the recipe" tick, brief portion-scaled-micros): nothing else changes, and a recipe that has amounts is never overwritten.
+  setRecipeMicro(id, micro) {
+    const r = get().recipes.find(x => x.id === id);
+    if (!r) return 'That food is gone.';
+    if (r.micro && Object.keys(r.micro).length) return 'That recipe already has amounts.';
+    const m = cleanMicro(micro);
+    if (!m) return 'No amounts to save.';
+    set({ recipes: get().recipes.map(x => (x.id === id ? { ...x, micro: m } : x)) });
+    get().saveRecipes();
+    return null;
+  },
+
+  // A Fill's numbers (brief recipe-auto-nutrition): kcal, protein, carbs, fat, vitamins, servings and the estimate mark in one save. Like the usual portion, it is not recipe content, so no edited mark; meals built from this recipe follow its numbers. Undo puts the old fields back while the recipe still holds the filled ones.
+  fillRecipeNumbers(id, fields) {
+    const list = get().recipes, cur = list.find(r => r.id === id);
+    if (!cur) return 'That recipe is gone.';
+    const next = normRecipe(withFields(cur, fields));
+    if (!next) return 'Those numbers can’t be saved.';
+    const before = fieldsOf(cur), after = fieldsOf(next);
+    set({ recipes: settleMeals(list.map(r => (r.id === id ? next : r))) });
+    get().saveRecipes();
+    return {
+      undo: () => {
+        const now = get().recipes.find(r => r.id === id);
+        if (get().blocked() || !now || !sameFields(fieldsOf(now), after)) return false;
+        const back = normRecipe(withFields(now, before));
+        if (!back) return false;
+        set({ recipes: settleMeals(get().recipes.map(r => (r.id === id ? back : r))) });
+        get().saveRecipes();
+        return true;
+      },
+    };
+  },
+
+  // The usual portion alone (brief nutrition-usual-portion): no edited mark, no meal re-settling, nothing else on the recipe changes. An error text, or null.
+  setRecipeUsual(id, usual) {
+    if (!get().recipes.some(r => r.id === id)) return 'That food is gone.';
+    set({ recipes: get().recipes.map(r => (r.id === id ? withUsual(r, usual) : r)) });
+    get().saveRecipes();
+    return null;
+  },
+
   saveRecipe(d) {
     const list = get().recipes;
     const others = d.id ? list.filter(r => r.id !== d.id) : list;
@@ -27,12 +74,13 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     const limit = tagLimitError(others, normTags(d.tags));
     if (limit) return limit;
     for (const i of d.ing) { const loop = i.rid && i.q !== undefined ? linkError(list, d.id, i.rid) : null; if (loop) return loop; } // a meal inside a meal: no loop, three levels at most
-    const kept = d.id ? list.find(r => r.id === d.id) : undefined; // the star belongs to the recipe, not to the form
-    const made = normRecipe({ ...d, ...(kept?.fav && d.fav === undefined ? { fav: true } : {}), id, n: clean(d.n) });
+    const kept = d.id ? list.find(r => r.id === d.id) : undefined; // the star and the saved-meal mark belong to the recipe, not to the form
+    const made = normRecipe({ ...d, ...(kept?.fav && d.fav === undefined ? { fav: true } : {}), ...(kept?.home && d.home === undefined ? { home: kept.home } : {}), ...(kept?.fromGroc && d.fromGroc === undefined ? { fromGroc: true as const } : {}), ...(kept?.fromMeal && d.fromMeal === undefined ? { fromMeal: kept.fromMeal } : {}), id, n: clean(d.n) });
     if (!made) return 'That recipe can’t be saved.';
     const item = withEditedMark(d.id ? list.find(r => r.id === d.id) : undefined, made);
     set({ recipes: settleMeals(d.id ? list.map(r => (r.id === d.id ? item : r)) : [...list, item]) }); // meals built from this one follow its numbers and name
     get().saveRecipes();
+    if (item.meal && kept?.meal !== item.meal) get().followFoodMeal(item.id, item.meal); // a new usual meal reaches every day the food is planned on (owner, 2026-11-18)
     return null;
   },
 
@@ -41,6 +89,72 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     if (!list.some(r => r.id === id)) return;
     set({ recipes: list.map(r => { if (r.id !== id) return r; const { fav: _f, ...rest } = r; return r.fav ? rest : { ...rest, fav: true as const }; }) });
     get().saveRecipes();
+  },
+
+  setRecipeHome(id, home) {
+    const list = get().recipes;
+    const r = list.find(x => x.id === id);
+    if (!r || r.cat !== 'ready') return;
+    if (home && home !== '-' && !get().grocery.items.some(i => i.id === home)) return; // never store a pin to an item that is not there (a read would ignore it anyway)
+    const { home: _h, ...rest } = r;
+    const next = normRecipe(home ? { ...rest, home } : rest);
+    if (!next) return;
+    set({ recipes: list.map(x => (x.id === id ? next : x)) });
+    get().saveRecipes();
+  },
+
+  foodForNewItem(item) {
+    if (!GROCERY_FOODS_ON || !get().recipesLoaded) return; // a write built on an unread list could replace the account's
+    const list = get().recipes, plan = planFoodForItem(item, list);
+    if (plan.kind === 'make') {
+      const food = normRecipe(plan.food);
+      if (!food) return;
+      set({ recipes: [...list, food] });
+      get().saveRecipes();
+    } else if (plan.kind === 'link') {
+      const f = list.find(r => r.id === plan.id);
+      if (f && f.cat === 'ready' && !f.home) get().setRecipeHome(f.id, item.id);
+    }
+  },
+
+  foodOfRemovedItem(item, undoAdd) {
+    if (!get().recipesLoaded) return [];
+    const list = get().recipes, pinned = list.filter(r => r.cat === 'ready' && r.home === item.id);
+    if (!pinned.length) return [];
+    const st = get(), refs = { entries: st.diet, diet: st.cfg.diet, recipes: list };
+    const drop = new Set(undoAdd ? pinned.filter(r => untouchedFood(r, item, isFoodReferenced(r.id, refs))).map(r => r.id) : []);
+    const unpin = new Set(pinned.filter(r => !drop.has(r.id)).map(r => r.id));
+    set({ recipes: list.filter(r => !drop.has(r.id)).map(r => { if (!unpin.has(r.id)) return r; const { home: _h, ...rest } = r; return rest; }) });
+    get().saveRecipes();
+    return [...unpin];
+  },
+
+  repinFoods(ids, itemId) {
+    for (const id of ids) { const r = get().recipes.find(x => x.id === id); if (r && !r.home) get().setRecipeHome(id, itemId); }
+  },
+
+  setGroceryFoodType(id, type: FoodType) {
+    const r = get().recipes.find(x => x.id === id);
+    if (!r || r.cat !== 'ready') return;
+    set({ recipes: get().recipes.map(x => (x.id === id ? withFoodType(x, type) : x)) });
+    get().saveRecipes();
+  },
+
+  confirmGroceryFoods(ids) {
+    const list = get().recipes, next = confirmed(list, ids);
+    const n = list.filter((r, i) => r.fromGroc && !next[i]!.fromGroc).length;
+    if (!n) return 0;
+    set({ recipes: next });
+    get().saveRecipes();
+    return n;
+  },
+
+  makeFoodsFromItems(only) {
+    if (!get().recipesLoaded) return { made: 0, waiting: 0 };
+    const s = sweepFoods(get().grocery.items, get().recipes, only ? new Set(only) : undefined);
+    const make = s.make.map(normRecipe).filter((r): r is Recipe => !!r);
+    if (make.length) { set({ recipes: [...get().recipes, ...make] }); get().saveRecipes(); }
+    return { made: make.length, waiting: s.waiting };
   },
 
   copyCatalogRecipe(item: CatalogItem, servings?: number) {
@@ -72,6 +186,12 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     const r = removeTag(get().recipes, tag);
     if (r.changed) { set({ recipes: r.list }); get().saveRecipes(); }
     return r.changed;
+  },
+
+  restoreTag(before, tag) {
+    const r = restoreTag(get().recipes, before, tag);
+    if (r.changed) { set({ recipes: r.list }); get().saveRecipes(); }
+    return { restored: r.changed, skipped: r.skipped };
   },
 
   setRecipeChips(chips) {
@@ -131,8 +251,10 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     const before = new Map(list.map(r => [r.id, r])), moved = after.filter(r => before.get(r.id) !== r); // the meals the delete changed: Undo gives them back as they were
     set({ recipes: after });
     get().saveRecipes();
+    const repeats = get().dropRepeatsFor(id); // its repeats go with it (brief nutrition-meal-labels-year-repeat); Undo gives them back
     get().noteRemoved('recipes', gone.n, () => {
       if (get().blocked() || get().recipes.some(r => r.id === id)) return false;
+      get().restoreRepeats(repeats);
       const back = new Map(moved.filter(m => get().recipes.find(r => r.id === m.id) === m).map(m => [m.id, before.get(m.id)!])); // only a meal not edited since
       const l = get().recipes.map(r => back.get(r.id) ?? r); l.splice(Math.min(i, l.length), 0, gone); set({ recipes: normRecipes(l) }); get().saveRecipes(); return true;
     });

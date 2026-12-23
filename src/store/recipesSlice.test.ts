@@ -23,6 +23,14 @@ describe('saveRecipe', () => {
     expect(st().recipes).toHaveLength(1);
     expect(st().recipes[0]).toMatchObject({ id, n: 'Better chili' });
   });
+  it('keeps the saved-meal mark when a moved meal is edited, and gives a new recipe none', () => {
+    expect(st().saveRecipe({ ...draft, fromMeal: 'm1' })).toBeNull();
+    const id = st().recipes[0]!.id;
+    expect(st().saveRecipe({ ...draft, id, n: 'Better chili' })).toBeNull(); // the form does not pass the mark
+    expect(st().recipes[0]).toMatchObject({ id, n: 'Better chili', fromMeal: 'm1' });
+    expect(st().saveRecipe({ ...draft, n: 'Second chili' })).toBeNull();
+    expect(st().recipes[1]).not.toHaveProperty('fromMeal');
+  });
   it('refuses a recipe with no name or no ingredient and changes nothing', () => {
     expect(st().saveRecipe({ ...draft, n: ' ' })).toBe('Give the recipe a name.');
     expect(st().saveRecipe({ ...draft, ing: [] })).toBe('Add at least one ingredient.');
@@ -135,9 +143,9 @@ describe('acceptSuggestions', () => {
     const id_ = (n: string) => st().grocery.items.find(i => i.n === n)!.id;
     const pb = { id: id_('Peanut butter') }, gp = { id: id_('Roasted garlic powder') };
     st().saveRecipe({ n: 'Sauce', cat: 'sauces', ing: [{ n: 'butter' }, { n: 'garlic' }, { n: 'rice' }, { n: 'water' }, { n: 'butter', skip: true }], steps: [] });
-    const id = st().recipes[0]!.id;
+    const id = st().recipes.find(r => !r.fromGroc)!.id;
     expect(st().acceptSuggestions(id, monthKey(new Date()))).toBe(2);
-    expect(st().recipes[0]!.ing.map(i => i.home ?? null)).toEqual([pb.id, gp.id, null, null, null]);
+    expect(st().recipes.find(r => !r.fromGroc)!.ing.map(i => i.home ?? null)).toEqual([pb.id, gp.id, null, null, null]);
     expect(st().acceptSuggestions(id, monthKey(new Date()))).toBe(0);
     expect(st().acceptSuggestions('gone', monthKey(new Date()))).toBe(0);
   });
@@ -149,7 +157,7 @@ describe('addMissingToGrocery', () => {
     st().addGroceryItem({ n: 'Garlic', store: '', qty: '1', price: '', every: false });
     const garlic = st().grocery.items[0]!;
     st().saveRecipe({ n: 'Dressing', cat: 'sauces', ing: [{ n: 'garlic' }, { n: 'parsley' }, { n: 'fresh parsley' }], steps: [] });
-    const id = st().recipes[0]!.id;
+    const id = st().recipes.find(r => !r.fromGroc)!.id;
     expect(st().addMissingToGrocery(id, monthKey(new Date()))).toEqual({ added: 1, already: 1, refused: null });
     expect(st().grocery.items.map(i => i.n).sort()).toEqual(['Garlic', 'parsley']);
     st().setGroceryHave(monthKey(new Date()), garlic.id, true);
@@ -163,7 +171,7 @@ describe('addMissingToGrocery with a full list', () => {
     const { normGrocery } = await import('../lib/grocery.js');
     useAppStore.setState({ grocery: normGrocery({ stores: [], items: Array.from({ length: MAX_ITEMS }, (_, i) => ({ id: `i${i}`, n: `Item ${i}`, store: '', qty: 1, cents: null, every: false, out: false })) }) });
     st().saveRecipe({ n: 'Dip', cat: 'sauces', ing: [{ n: 'saffron' }], steps: [] });
-    const r = st().addMissingToGrocery(st().recipes[0]!.id, monthKey(new Date()));
+    const r = st().addMissingToGrocery(st().recipes.find(r => !r.fromGroc)!.id, monthKey(new Date()));
     expect(r).toMatchObject({ added: 0, already: 0 });
     expect(r.refused).toBeTruthy();
   });
@@ -261,6 +269,15 @@ describe('recipe tags', () => {
     expect(st().recipes).toHaveLength(4);
     expect(st().removeTag('weeknight')).toBe(0);
   });
+  it('restores a deleted tag from the list as it was, and saves it', async () => {
+    const get = await tagged();
+    const before = st().recipes;
+    expect(st().removeTag('weeknight')).toBe(2);
+    expect(st().restoreTag(before, 'weeknight')).toEqual({ restored: 2, skipped: 0 });
+    expect(get('Chili').tags).toEqual(['weeknight', 'Meal prep']); // each recipe's own spelling and order
+    expect(get('Tacos').tags).toEqual(['Weeknight']);
+    expect(st().restoreTag(before, 'weeknight')).toEqual({ restored: 0, skipped: 0 }); // already back
+  });
 });
 
 describe('setRecipeChips', () => {
@@ -337,5 +354,95 @@ describe('toggleRecipeFav (brief recipes-find-type-tabs)', () => {
     st().toggleRecipeFav(st().recipes[0]!.id);
     expect(st().recipes[0]!.fav).toBe(true);
     expect(st().recipes[0]!.edited).toBeUndefined();
+  });
+});
+
+describe('setRecipeUsual', () => {
+  it('sets, replaces and clears the usual portion and changes nothing else on the recipe', () => {
+    st().saveRecipe(draft);
+    const before = st().recipes[0]!;
+    expect(st().setRecipeUsual(before.id, 2)).toBeNull();
+    expect(st().recipes[0]).toEqual({ ...before, usual: 2 });
+    expect(st().setRecipeUsual(before.id, 1.5)).toBeNull();
+    expect(st().recipes[0]!.usual).toBe(1.5);
+    expect(st().setRecipeUsual(before.id, undefined)).toBeNull();
+    expect(st().recipes[0]).toEqual(before);
+  });
+  it('says so when the recipe is gone', () => {
+    expect(st().setRecipeUsual('nope', 2)).toBe('That food is gone.');
+  });
+});
+
+describe('Library estimates through the store (brief library-recipe-nutrition)', () => {
+  const est: CatalogItem = { id: 'c:wbc:e1', name: 'Pancakes', data: { recipe: { cat: 'breakfast', ing: ['2 cups flour', '1 egg'], steps: ['Mix.'], servings: 4, kcal: 300, p: 9, c: 40, f: 10, est: { of: 1, n: 2, sEst: true } } } };
+  it('copies with the numbers and the mark, a later catalog change touches no copy, and a servings change rescales an untouched copy while a typed number clears the mark', () => {
+    expect(st().copyCatalogRecipe(est)).toBeNull();
+    const copy = st().recipes[0]!;
+    expect(copy).toMatchObject({ kcal: 300, p: 9, est: { of: 1, n: 2, sEst: true } });
+    const form = (over: object) => { const { est: _e, ...rest } = st().recipes[0]!; return { ...rest, ...over }; };
+    expect(st().saveRecipe(form({ servings: 8 }))).toBeNull();
+    expect(st().recipes[0]).toMatchObject({ servings: 8, kcal: 150, p: 4.5, est: { of: 1, n: 2 } });
+    expect(st().recipes[0]!.est).not.toHaveProperty('sEst');
+    expect(st().saveRecipe(form({ kcal: 999 }))).toBeNull();
+    expect(st().recipes[0]!.est).toBeUndefined();
+  });
+});
+
+describe('fillRecipeNumbers (brief recipe-auto-nutrition)', () => {
+  const fields = { kcal: 300, p: 12, micro: { iron: 2 }, servings: 4, est: { of: 3, n: 4 } };
+  const made = (extra = {}) => { st().saveRecipe({ ...draft, ...extra }); return st().recipes[0]!.id; };
+  it('writes numbers, servings and the estimate mark in one save, with no edited mark', () => {
+    const id = made({ servings: 2 });
+    const r = st().fillRecipeNumbers(id, fields);
+    expect(typeof r).toBe('object');
+    expect(st().recipes[0]).toMatchObject({ kcal: 300, p: 12, micro: { iron: 2 }, servings: 4, est: { of: 3, n: 4 } });
+    expect(st().recipes[0]!.edited).toBeUndefined();
+  });
+  it('Undo puts back the old numbers, servings and mark, and refuses once the recipe changed since', () => {
+    const id = made({ kcal: 100, servings: 2 });
+    const r = st().fillRecipeNumbers(id, fields) as { undo: () => boolean };
+    expect(r.undo()).toBe(true);
+    expect(st().recipes[0]).toMatchObject({ kcal: 100, servings: 2 });
+    expect(st().recipes[0]!.micro).toBeUndefined(); expect(st().recipes[0]!.est).toBeUndefined();
+    const r2 = st().fillRecipeNumbers(id, fields) as { undo: () => boolean };
+    st().saveRecipe({ ...draft, id, kcal: 350, p: 12, micro: { iron: 2 }, servings: 4 }); // a hand edit after the fill
+    expect(r2.undo()).toBe(false);
+    expect(st().recipes[0]).toMatchObject({ kcal: 350 });
+  });
+  it('Undo still works when the vitamin keys came back in another order (review finding 9)', () => {
+    const id = made({ servings: 2 });
+    const r = st().fillRecipeNumbers(id, { ...fields, micro: { iron: 2, zinc: 1 } }) as { undo: () => boolean };
+    useAppStore.setState({ recipes: st().recipes.map(x => (x.id === id ? { ...x, micro: { zinc: 1, iron: 2 } } : x)) }); // the same values, the other order
+    expect(r.undo()).toBe(true);
+    expect(st().recipes[0]!.micro).toBeUndefined();
+  });
+  it('says so when the recipe is gone', () => {
+    expect(st().fillRecipeNumbers('nope', fields)).toBe('That recipe is gone.');
+  });
+});
+
+describe('setRecipeHome (brief ready-made-have-gate)', () => {
+  const food = { n: 'Greek yogurt', cat: 'ready' as const, ing: [], steps: [], kcal: 120, p: 15 };
+  it('pins a ready-made food to an item or to Not tracked, clears it, and an edit keeps it', () => {
+    expect(st().saveRecipe(food)).toBeNull();
+    const id = st().recipes[0]!.id;
+    st().setRecipeHome(id, 'item-1');
+    expect(st().recipes[0]).not.toHaveProperty('home'); // no such item on Groceries: nothing is stored
+    useAppStore.setState({ grocery: { stores: ['Anywhere'], items: [{ id: 'item-1', n: 'Greek yogurt', store: 'Anywhere', qty: 1, cents: null, every: false, out: false }] } });
+    st().setRecipeHome(id, 'item-1');
+    expect(st().recipes[0]!.home).toBe('item-1');
+    expect(st().saveRecipe({ ...food, id, n: 'Skyr' })).toBeNull();
+    expect(st().recipes[0]).toMatchObject({ n: 'Skyr', home: 'item-1' });
+    st().setRecipeHome(id, '-');
+    expect(st().recipes[0]!.home).toBe('-');
+    st().setRecipeHome(id, null);
+    expect(st().recipes[0]).not.toHaveProperty('home');
+    st().setRecipeHome('nope', 'item-1'); // an unknown id changes nothing
+    expect(st().recipes).toHaveLength(1);
+  });
+  it('does not pin a recipe that is not a ready-made food', () => {
+    st().saveRecipe(draft);
+    st().setRecipeHome(st().recipes[0]!.id, 'item-1');
+    expect(st().recipes[0]).not.toHaveProperty('home');
   });
 });

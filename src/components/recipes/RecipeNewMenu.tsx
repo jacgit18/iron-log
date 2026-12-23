@@ -1,27 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../Icon.js';
+import { useDismiss } from '../useDismiss.js';
 
-export type NewChoice = 'scan' | 'meal' | 'recipe' | 'library' | 'food';
-// One + New button for every way to add (brief recipes-find-type-tabs): a disclosure of plain buttons, closed again by a choice, Escape or a tap outside.
-// "Add a food by hand" is the old New ready-made food button: the brief lists four entries, and without it a food with no barcode and no label photo could not be typed in.
+export type NewChoice = 'recipe' | 'food';
+// One + New button for every way to add (briefs recipes-find-type-tabs, recipes-list-compact: the Library is the other tab; one way into a food, R4 of the button review: two rows): a disclosure of plain buttons, closed again by a choice, Escape or a tap outside.
+// "Add a food" opens the food form, which has the scan buttons (barcode, label photo, choose photo) and the lookup box: one way in, not a separate scan entry.
 const CHOICES: { key: NewChoice; label: string; hint: string }[] = [
-  { key: 'scan', label: 'Scan a food', hint: 'Barcode or label, fills a ready-made food' },
-  { key: 'meal', label: 'Build a meal', hint: 'Ingredients and steps' },
-  { key: 'recipe', label: 'Write a recipe', hint: 'Your own, ingredient by ingredient' },
-  { key: 'library', label: 'Browse the Library', hint: 'Copy a ready recipe into Mine' },
-  { key: 'food', label: 'Add a food by hand', hint: 'A packaged food and its numbers' },
+  { key: 'recipe', label: 'Recipe or meal', hint: 'Ingredients and steps' },
+  { key: 'food', label: 'Add a food', hint: 'Type it, or scan a barcode or a label photo. Nothing is saved until you save' },
 ];
 
 export default function RecipeNewMenu({ onChoose }: { onChoose: (c: NewChoice) => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus(); } };
-    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
-  }, [open]);
+  useDismiss(open, box, () => setOpen(false), { returnFocus: () => box.current?.querySelector('button')?.focus() });
   return (
     <div className="rc-new" ref={box}>
       <button type="button" className="btn" id="recipes-new" aria-expanded={open} aria-controls="recipes-new-list" onClick={() => setOpen(!open)}><Icon name="plus" /> New</button>

@@ -123,7 +123,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
           ))}
         </div>
         <div className="setbtns">
-          <button type="button" className="btn sm" onClick={() => setRows(rs => [...rs, { ...(rs[rs.length - 1] || { w: '', r: '' }), tw: false, tr: false }])}>+ Set</button>
+          <button type="button" className="btn sm" onClick={() => setRows(rs => [...rs, { ...(rs[rs.length - 1] || { w: '', r: '' }), tw: false, tr: false }])}>Add set</button>
           <button type="button" className="btn sm ghost" onClick={() => setRows(rs => (rs.length > 1 ? rs.slice(0, -1) : rs))}>− Set</button>
           <span className="note">Change set 1 and the sets below follow, until you edit them.</span>
         </div>
@@ -143,7 +143,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
         <span className="note">How much the suggested weight goes up by. Saved for {ex.n} on every day and every week.</span>
       </StepField>
       {!s.experiment && <label className="inline"><input type="checkbox" checked={makeDefault} onChange={e => setMakeDefault(e.target.checked)} /> Make this phase the default for this slot</label>}
-      <label className="inline"><input type="checkbox" checked={makeExDefault} onChange={e => setMakeExDefault(e.target.checked)} /> Make this phase the default for {ex.n} everywhere</label>
+      <label className="inline"><input type="checkbox" checked={makeExDefault} onChange={e => setMakeExDefault(e.target.checked)} /> Make this phase the default for {ex.n} on cards with no phase of their own</label>
       <label className="inline"><input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} /> {isPaired(s) ? 'Check off this exercise' : 'Check off the card'}</label>
       <div className="actions">
         {last && (

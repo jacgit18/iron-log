@@ -22,6 +22,9 @@ import { expectedUserGate } from './expectedUser.ts';
 import { issueRecorder } from './issues.ts';
 import { barcodeRoutes } from './foodBarcode.ts';
 import { foodRoutes, type FoodDeps } from './foodSearch.ts';
+import { ingredientRoutes, type IngredientDeps } from './ingredients.ts';
+import { supplementBarcodeRoutes } from './supplementBarcode.ts';
+import { supplementLabelRoutes, type SupplementLabelDeps } from './supplementLabel.ts';
 import { receiptsRoutes } from './receipts.ts';
 import { scanRoutes, type ScanDeps } from './scan.ts';
 import { accountsRoutes } from './accountsRoutes.ts';
@@ -77,8 +80,12 @@ export interface AppDeps {
   billing?: { api: StripeApi; config: BillingConfig };
   /** Food search (brief diet-food-lookup): the USDA key and, in tests, a stand-in for fetch. Unset key: the route answers 503. */
   foods?: FoodDeps;
+  /** Supplement label amounts (brief supplement-label-amounts): in tests, a stand-in for fetch. No key: NIH's label database is open. */
+  supplementLabel?: SupplementLabelDeps;
   /** Label photo scan (brief label-photo-scan): the Anthropic key, model and daily ceiling. Unset key: the route answers 503. Admin only. */
   scan?: ScanDeps;
+  /** Fill nutrition's ingredient resolver (brief recipe-auto-nutrition): the Anthropic and USDA keys, model and daily ceiling. Unset keys: the route answers 503. */
+  ingredients?: IngredientDeps;
   /** The most accounts that may exist (SIGNUP_CAP), shown on the admin accounts screen; unset means no cap. */
   signupCap?: number;
   /** Opens the sealed emails the admin accounts screen masks (ADR 046); unset in development, where they are stored in the clear. */
@@ -113,8 +120,12 @@ const LIMITS = {
   accounts: { max: 60, windowMs: 60_000 } as Limit,
   // Food search: a person typing, one request per pause. The daily allowance is in foodSearch.ts.
   foods: { max: 20, windowMs: 60_000 } as Limit,
+  // Supplement label amounts: one lookup when a catalog supplement is picked or Fill from label is pressed; the daily allowance is in supplementLabel.ts.
+  supplementLabel: { max: 20, windowMs: 60_000 } as Limit,
   // Label scan: a person photographing a label now and then, each call costs money; the daily ceiling is in scan.ts.
   scan: { max: 10, windowMs: 60_000 } as Limit,
+  // Fill nutrition (brief recipe-auto-nutrition): a person pressing Fill now and then, each uncached fill costs two model calls; the per-person and server daily caps are in ingredients.ts.
+  ingredients: { max: 5, windowMs: 60_000 } as Limit,
   // Saved receipt photos (brief receipt-save-photo): a person keeping a photo, reading the list, opening one; a loop is what this stops.
   receipts: { max: 30, windowMs: 60_000 } as Limit,
   // Server backup history (ADR 066): the app uploads once a day and reads the list in Settings; a loop is what this stops.
@@ -128,7 +139,7 @@ const DB_HEALTH_TTL_MS = 5_000;
 /** The path Express matches for `app.use('/api/commands/import-legacy')`: a prefix on a segment boundary, any letter case. */
 const IMPORT_LEGACY_PATH = /^\/api\/commands\/import-legacy(\/|$)/i;
 /** Label and receipt scan take a photo (hundreds of kB as base64), so they also skip the 100 kb parser; its own parser (2 MB for a label, 5 MB for a receipt) runs after sign-in, the admin check and the per-user limit (scan.ts). */
-const SCAN_PHOTO_PATH = /^\/api\/scan\/(label|receipt)(\/|$)/i;
+const SCAN_PHOTO_PATH = /^\/api\/scan\/(label|receipt|supplement)(\/|$)/i;
 /** Keeping a receipt photo (POST /api/receipts, up to 1 MB as base64) also skips the 100 kb parser; the route's own 2 MB one runs after sign-in, the admin check and the per-user limit (receipts.ts). Other methods and paths keep the small one. */
 const RECEIPT_SAVE_PATH = /^\/api\/receipts\/?$/i;
 
@@ -152,7 +163,7 @@ async function purgeCodesFor(auth: Auth, email: string): Promise<void> {
 }
 
 // The app is built here and listened on in index.ts, so tests can start it on a free port.
-export function createApp({ db, staticDir, minClientVersion = null, auth, admins, allowedOrigins, canonicalOrigin, trustProxy, authLimits = AUTH_LIMITS, limits: limitOverrides, push, billing, foods, scan, appLabel, signupCap, pii }: AppDeps = {}) {
+export function createApp({ db, staticDir, minClientVersion = null, auth, admins, allowedOrigins, canonicalOrigin, trustProxy, authLimits = AUTH_LIMITS, limits: limitOverrides, push, billing, foods, supplementLabel, scan, ingredients, appLabel, signupCap, pii }: AppDeps = {}) {
   const limits = { ...LIMITS, ...limitOverrides };
   const app = express();
   const recordIssue = db ? issueRecorder(db) : undefined;
@@ -250,10 +261,16 @@ export function createApp({ db, staticDir, minClientVersion = null, auth, admins
   // Barcode lookup (brief barcode-scan): for everyone who is signed in (no AI, no per-use cost), mounted before the /api/foods prefix it sits under; same per-user limit as typed search.
   if (db) app.use('/api/foods/barcode', rateLimit(limits.foods, undefined, byUser), barcodeRoutes(foods));
   if (db) app.use('/api/foods', rateLimit(limits.foods, undefined, byUser), foodRoutes(foods));
+  // One catalog supplement's label amounts from NIH DSLD (brief supplement-label-amounts): everyone signed in, free API, per-user limit and daily cap in supplementLabel.ts.
+  if (db) app.use('/api/supplement-label', rateLimit(limits.supplementLabel, undefined, byUser), supplementLabelRoutes(supplementLabel));
+  // A scanned supplement UPC to the product's name and brand (brief supplement-barcode-search): NIH cannot search by UPC. Everyone signed in, same USDA and Open Food Facts settings as the food barcode, own daily cap in supplementBarcode.ts.
+  if (db) app.use('/api/supplement-barcode', rateLimit(limits.foods, undefined, byUser), supplementBarcodeRoutes({ ...foods, db }));
   // Label and receipt photo scan (briefs label-photo-scan, receipt-scan): everyone signed in (owner, 2026-11-08), per-user limit and daily caps in scan.ts; each route has its own body parser (2 MB label, 5 MB receipt, scan.ts), after sign-in.
   if (db) app.use('/api/scan', rateLimit(limits.scan, undefined, byUser), scanRoutes(scan));
-  // Saved receipt photos (brief receipt-save-photo): admin-only, per-user limit; the 2 MB body parser is on the POST route only, after sign-in (receipts.ts).
-  if (db) app.use('/api/receipts', requireAdmin, rateLimit(limits.receipts, undefined, byUser), receiptsRoutes({ db }));
+  // Fill nutrition (brief recipe-auto-nutrition, ADR 133): everyone signed in, per-user limit, 5 model-backed fills a person and 200 a server a day (ingredients.ts); the app-wide 100 kb parser has already read the body.
+  if (db) app.use('/api/ingredients', rateLimit(limits.ingredients, undefined, byUser), ingredientRoutes(db, ingredients));
+  // Saved receipt photos (brief receipt-save-photo): everyone signed in (owner, 2026-11-10), per-user limit, 200 receipts and 60 MB per account; the 2 MB body parser is on the POST route only, after sign-in (receipts.ts).
+  if (db) app.use('/api/receipts', rateLimit(limits.receipts, undefined, byUser), receiptsRoutes({ db }));
   if (db) app.use('/api/accounts', requireAdmin, rateLimit(limits.accounts, undefined, byUser), accountsRoutes({ db, pii, signupCap, deleteCustomer: billing ? id => billing.api.deleteCustomer(id) : undefined, purgeCodes: auth ? email => purgeCodesFor(auth, email) : undefined }));
   if (db) app.use('/api/issues', requireAdmin, rateLimit(limits.issues, undefined, byUser), issuesRoutes({ db }));
   // Web Push (ADR 044): released to every signed-in account 2026-10-19; the per-user limit below is the cost guard.

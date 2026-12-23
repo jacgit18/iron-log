@@ -1,17 +1,19 @@
 import type { PhaseKey } from '../../types.ts';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { withoutSkipMarks } from '../../lib/skipMark.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import EmptyState from '../EmptyState.jsx';
 import Icon from '../Icon.jsx';
 import { useToday } from '../../store/useToday.js';
-import { PHASES, DAY_COUNT, exInfo } from '../../lib/data.js';
-import { weekStartOf, ymd, parseDate, addDays, fmtShort } from '../../shared/dates.js';
+import { PHASES, exInfo } from '../../lib/data.js';
+import { fmtShort } from '../../shared/dates.js';
 import { newestFirst } from '../../lib/exerciseOrder.js';
 import { DEFAULT_LIFT_SORT, LIFT_SORTS, sortLiftIds } from '../../lib/liftSort.js';
 import { useSortChoice } from '../useSortChoice.js';
 import SortControl from '../SortControl.jsx';
 import { describe, stallOf, backoffOf } from '../../lib/logic.js';
-import { WEEK_RE, WEEK_GOAL_DAYS, weekSummary } from '../../lib/trends.js';
-import { avgPerTrainingDay } from '../../lib/freqGoal.js';
+import { WEEK_GOAL_DAYS } from '../../lib/trends.js';
+import { historyRows } from '../../lib/historyRows.js';
 import FreqGoals from './FreqGoals.jsx';
 import GoalsPanel from './GoalsPanel.jsx';
 import Trends from './Trends.jsx';
@@ -30,35 +32,32 @@ import './Progress.css';
 
 function History({ weeks: maxWeeks = 12, more }: { weeks?: number; more?: () => void }) {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs);
-  const weekHist = useAppStore(s => s.weekHist); const loading = useAppStore(s => s.historyLoading);
+  const weekHist = useAppStore(s => s.weekHist); const loading = useAppStore(s => s.historyLoading); const failed = useAppStore(s => s.historyFailed);
   const week = useAppStore(s => s.week); const wk = useAppStore(s => s.weekKey());
   const today = useToday(s => s.today);
   if (!weekHist && loading) return <section className="panel"><h2>Weekly history</h2><p>Loading…</p></section>;
 
-  const weeks = { ...(weekHist || {}), [wk]: week }; // live view of the shown week
-  const thisSun = ymd(weekStartOf(today));
-  const active = Object.keys(weeks).filter(k => WEEK_RE.test(k) && k <= thisSun && weekSummary(cfg, programs, k, weeks[k]).ex > 0).sort();
-  const keys = [];
-  if (active.length) { let d = parseDate(thisSun); const first = parseDate(active[0]); while (d >= first && keys.length < maxWeeks) { keys.push(ymd(d)); d = addDays(d, -7); } }
-  else keys.push(thisSun);
-  const rows = keys.map(k => weekSummary(cfg, programs, k, weeks[k] || { done: {}, moved: {} }));
-  const past = rows.filter(r => r.key !== thisSun);
-  const met = past.filter(r => r.full >= WEEK_GOAL_DAYS).length;
-  const perDay = avgPerTrainingDay(past);
-  const mean = past.length ? (past.reduce((a, r) => a + r.full, 0) / past.length).toFixed(1) : null;
+  const { rows, summary, note } = historyRows(cfg, programs, weekHist, week, wk, today, maxWeeks, failed);
 
   return (
     <section className="panel hist-panel">
       <div className="inline spread">
         <h2>Weekly history</h2>
-        {mean && <span className="note">Goal {WEEK_GOAL_DAYS} days a week · met in {met} of {past.length} past week{past.length > 1 ? 's' : ''} · average {mean} days{perDay != null && <> · {perDay.toFixed(1)} exercises per training day</>}</span>}
+        {summary && <span className="note">Goal {WEEK_GOAL_DAYS} days a week · met in {summary.met} of {summary.pastCount} past week{summary.pastCount > 1 ? 's' : ''} · average {summary.mean} days{summary.perDay != null && <> · {summary.perDay.toFixed(1)} exercises per training day</>}</span>}
       </div>
+      {note && <p className="note">{note}</p>}
       <div className="weeks">
-        {rows.map(r => (
+        {rows.map(r => r.unread ? (
+          <div className="wkrow unread" key={r.key}>
+            <span className="wkdate">{fmtShort(r.start)}{r.isNow && <> <small>this week</small></>}</span>
+            <span aria-hidden="true" />
+            <span className="wkread" role="img" aria-label={r.label}><span aria-hidden="true">–</span> not read</span>
+          </div>
+        ) : (
           <div className="wkrow" key={r.key}>
-            <span className="wkdate">{fmtShort(r.start)}{r.key === thisSun && <> <small>this week</small></>}</span>
+            <span className="wkdate">{fmtShort(r.start)}{r.isNow && <> <small>this week</small></>}</span>
             <span className="pill">{r.pk}</span>
-            <span className="cells" role="img" aria-label={`${r.full} of ${DAY_COUNT} days complete: ${r.days.map((x, i) => `day ${i + 1} ${x === 2 ? 'complete' : x === 1 ? 'partly done' : 'not started'}`).join(', ')}`}>
+            <span className="cells" role="img" aria-label={r.label}>
               {r.days.map((x, i) => <i key={i} className={`c${x}`} />)}
             </span>
             <span className="wknum"><b>{r.full}</b>/{WEEK_GOAL_DAYS} days{r.full >= WEEK_GOAL_DAYS ? ' · goal met' : ''} · {r.ex}/{r.total}</span>
@@ -72,7 +71,8 @@ function History({ weeks: maxWeeks = 12, more }: { weeks?: number; more?: () => 
 }
 
 export function LiftList({ byMuscle = false }: { byMuscle?: boolean }) {
-  const cfg = useAppStore(s => s.cfg); const logs = useAppStore(s => s.logs);
+  const cfg = useAppStore(s => s.cfg); const allLogs = useAppStore(s => s.logs);
+  const logs = useMemo(() => withoutSkipMarks(allLogs), [allLogs]); // a skipped exercise is not a session: its Skipped entry stays out of Last, Sessions and the list
   const openModal = useAppStore(s => s.openModal);
   const body = useAppStore(s => s.body);
   const today = useToday(s => s.today);
@@ -82,8 +82,8 @@ export function LiftList({ byMuscle = false }: { byMuscle?: boolean }) {
   const needsAttention = (id: string) => phasesOf(id).some(p => backoffOf(cfg, logs, { ex: id }, p) || stallOf(cfg, logs, id, p));
   const kept = useFiltered(Object.keys(logs)); // the muscle picked on the map, when the list sits under it (Progress on one page)
   const ids = sortLiftIds(newestFirst(byMuscle ? kept : Object.keys(logs), logs, nameOf), sort, nameOf, needsAttention); // only the Stalled first sort calls needsAttention, once per lift
-  if (!ids.length && byMuscle && Object.keys(logs).length) return <div className="empty">Nothing logged for this muscle yet.</div>;
-  if (!ids.length) return <div className="empty">No sessions logged yet. Tap <b>Log</b> on any exercise card to record weight, sets and reps.</div>;
+  if (!ids.length && byMuscle && Object.keys(logs).length) return <EmptyState>Nothing logged for this muscle yet.</EmptyState>;
+  if (!ids.length) return <EmptyState>No sessions logged yet. Tap <b>Log</b> on any exercise card to record weight, sets and reps.</EmptyState>;
   return (
     <>
       {ids.length > 1 && <div className="inline"><SortControl options={LIFT_SORTS} value={sort} onChange={setSort} /></div>}
@@ -122,7 +122,7 @@ export function LiftList({ byMuscle = false }: { byMuscle?: boolean }) {
 // The summary cards, or one tile when there is nothing to chart. Subscribes here so the hub on a phone does not re-render on every logged set.
 function Overview() {
   const logs = useAppStore(s => s.logs); const bodyCount = useAppStore(s => s.body.length);
-  return hasProgressData(logs, bodyCount) ? <Trends /> : <div className="empty">Nothing to chart yet. Log a lift on the Board and your weeks, charts and bests fill this page.</div>;
+  return hasProgressData(logs, bodyCount) ? <Trends /> : <EmptyState>Nothing to chart yet. Log a lift on the Board and your weeks, charts and bests fill this page.</EmptyState>;
 }
 
 function ProgressMain() {

@@ -69,6 +69,7 @@ export interface CatalogItems {
   kind: string;
   license: string;
   name: string;
+  nutrition: Json | null;
   retired_at: Timestamp | null;
   source: string;
   updated_at: Generated<Timestamp>;
@@ -99,6 +100,12 @@ export interface GroceryMonths {
   updated_at: Generated<Timestamp>;
   user_id: Int8;
   version: Generated<number>;
+}
+
+export interface IngredientMatches {
+  created_at: Generated<Timestamp>;
+  key: string;
+  result: Json;
 }
 
 export interface Issues {
@@ -204,6 +211,7 @@ export interface Receipts {
   receipt_date: string | null;
   saved_at: Generated<Timestamp>;
   size_bytes: number;
+  status: Generated<string>;
   store: Generated<string>;
   total_cents: number | null;
   user_id: Int8;
@@ -265,6 +273,12 @@ export interface SupplementDays {
   water: Generated<Json>;
 }
 
+export interface SupplementUpcs {
+  catalog_id: string;
+  imported_at: Generated<Timestamp>;
+  upc: string;
+}
+
 export interface Users {
   auth_user_id: string;
   change_seq: Generated<Int8>;
@@ -302,6 +316,7 @@ export interface DB {
   catalog_items: CatalogItems;
   config: Config;
   grocery_months: GroceryMonths;
+  ingredient_matches: IngredientMatches;
   issues: Issues;
   library_items: LibraryItems;
   list_items: ListItems;
@@ -314,6 +329,7 @@ export interface DB {
   stretch_weeks: StretchWeeks;
   stripe_events: StripeEvents;
   supplement_days: SupplementDays;
+  supplement_upcs: SupplementUpcs;
   users: Users;
   weeks: Weeks;
 }

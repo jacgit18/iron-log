@@ -27,13 +27,16 @@ test.describe('as an admin', () => {
     await page.route('**/api/foods/barcode/*', route => { asked.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CHEERIOS) }); });
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await expect(page.getByRole('heading', { name: 'Scan barcode' })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'The camera is not available' })).toBeVisible();
     await page.getByLabel('Barcode photo').setInputFiles(photo);
     await expect(page.getByRole('heading', { name: 'Scan barcode' })).toHaveCount(0); // found: the sheet closes
     expect(asked).toEqual(['/api/foods/barcode/00016000275287']); // the 12-digit UPC-A went as 14 digits
-    await expect(page.getByText('Cheerios Cereal (General Mills) · 380 kcal per 100 g')).toBeVisible();
+    await expect(page.locator('.fnc-name')).toHaveText('Cheerios Cereal'); // the name is its own big line; the brand and kcal sit under it
+    await expect(page.locator('.fnc-brand')).toHaveText('General Mills');
+    await expect(page.locator('.fnc-kcal')).toHaveText('380 kcal per 100 g');
+    await expect(page.locator('.fnc-badge')).toBeVisible(); // a scan from the search box carries the Scanned tick too
     await expect(page.getByLabel('Grams')).toHaveValue('28'); // the product’s own serving
     await page.getByRole('button', { name: 'Use', exact: true }).click();
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Cheerios Cereal');
@@ -46,7 +49,7 @@ test.describe('as an admin', () => {
     await answer(page, 404, { ok: false, error: 'no product has that barcode', why: 'not-found' });
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await page.getByLabel('Barcode photo').setInputFiles(photo);
     await expect(page.getByRole('status').filter({ hasText: 'not in USDA or Open Food Facts' })).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
@@ -63,7 +66,7 @@ test.describe('as an admin', () => {
     await answer(page, 200, { ok: true, hit: { id: 4099100063851, name: 'Woven Whole Wheat Crackers', brand: 'Aldi', kcal: 429, p: 7.1, c: 71.4, f: 14.3, serving: 28, source: 'off' } });
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await page.getByLabel('Barcode photo').setInputFiles(photo);
     await expect(page.getByText('Data from Open Food Facts. Crowd-sourced: check the numbers against the label.')).toBeVisible();
     await page.getByRole('button', { name: 'Use', exact: true }).click();
@@ -71,9 +74,9 @@ test.describe('as an admin', () => {
     await expect(page.getByText('Data from Open Food Facts')).toHaveCount(0);
 
     await answer(page, 200, CHEERIOS);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await page.getByLabel('Barcode photo').setInputFiles(photo);
-    await expect(page.getByText('Cheerios Cereal (General Mills)')).toBeVisible();
+    await expect(page.locator('.fnc-name')).toHaveText('Cheerios Cereal');
     await expect(page.getByText('Data from Open Food Facts')).toHaveCount(0);
   });
 
@@ -82,7 +85,7 @@ test.describe('as an admin', () => {
     await answer(page, 404, { ok: false, error: 'no product has that barcode', why: 'not-found' });
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await page.getByLabel('Barcode photo').setInputFiles(photo);
     await expect(page.getByRole('status').filter({ hasText: 'not in USDA or Open Food Facts' })).toBeVisible();
     const chooser = page.waitForEvent('filechooser');
@@ -96,7 +99,7 @@ test.describe('as an admin', () => {
     await asAdmin(page); await withReader(page, []); await noCamera(page);
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await page.getByLabel('Barcode photo').setInputFiles(photo);
     await expect(page.getByRole('status').filter({ hasText: 'Could not read a barcode' })).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
@@ -105,7 +108,7 @@ test.describe('as an admin', () => {
     await page.addInitScript(() => { delete window.BarcodeDetector; });
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'cannot read barcodes' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Photo instead' })).toHaveCount(0);
   });
@@ -114,11 +117,11 @@ test.describe('as an admin', () => {
     await asAdmin(page); await withReader(page, []); await noCamera(page);
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await expect(page.getByRole('heading', { name: 'Scan barcode' })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Scan barcode' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'New ready-made food' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New food' })).toBeVisible();
   });
 
   test('a live camera finds the code by itself, and the camera is let go when the sheet closes', async ({ page }) => {
@@ -138,10 +141,10 @@ test.describe('as an admin', () => {
     await answer(page, 200, CHEERIOS);
     await page.reload();
     await openForm(page);
-    await page.getByRole('button', { name: 'Scan barcode' }).click();
+    await page.getByRole('button', { name: 'Scan to fill form' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Point the camera at the barcode' })).toBeVisible();
     await page.evaluate(() => { window.__codes = [{ rawValue: '016000275287', format: 'upc_a' }]; }); // the reader now "sees" a barcode
-    await expect(page.getByText('Cheerios Cereal (General Mills)')).toBeVisible();
+    await expect(page.locator('.fnc-name')).toHaveText('Cheerios Cereal');
     await expect(page.getByRole('heading', { name: 'Scan barcode' })).toHaveCount(0);
     expect(await page.evaluate(() => window.__stopped)).toBeGreaterThan(0); // closing the sheet stopped the camera
   });
@@ -152,7 +155,7 @@ test('a signed-in account that is not an admin can scan a barcode, and its miss 
   await answer(page, 404, { ok: false, error: 'no product has that barcode', why: 'not-found' });
   await page.reload();
   await openForm(page);
-  await page.getByRole('button', { name: 'Scan barcode' }).click();
+  await page.getByRole('button', { name: 'Scan to fill form' }).click();
   await page.getByLabel('Barcode photo').setInputFiles(photo);
   await expect(page.getByRole('status').filter({ hasText: 'not in USDA or Open Food Facts' })).toBeVisible(); // the lookup went through for a non-admin
   await expect(page.locator('#bc-label')).toHaveCount(1); // Photo the label is the AI scan, open to everyone
