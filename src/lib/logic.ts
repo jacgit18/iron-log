@@ -1,5 +1,6 @@
 import { applySplits } from './boardSplit.js';
 import { SKIPPED_NOTE, isSkipMark } from './skipMark.js';
+import { onBoard } from './turnOff.js';
 import { PHASES, PH_KEYS, exInfo, DAY_COUNT, slotsFor } from './data.js';
 import { nowStamp, validStep } from '../shared/validate.js';
 import { weekStartOf, ymd, parseDate, addDays } from '../shared/dates.js';
@@ -44,7 +45,8 @@ export const onlyElsewhere = (slots: { id: string }[], w: WeekIn) => !slots.some
 // The record for week `key` that runs `prog` (key `pk`): its cards that have started by then, each with its id written down. A card an
 // earlier record had that this week ticked, skipped or moved stays in it after it leaves the program, so the week still counts it.
 export function ranFor(prog: Program, pk: ProgKey, w: WeekIn, key: string): WeekRan {
-  const days = prog.days.map((d, di) => ({ ...d, slots: d.slots.map((s, si) => ({ ...s, id: s.id || `${pk}-d${di + 1}s${si + 1}` })).filter(s => !s.from || s.from <= key) }));
+  // A card switched off after this week touched it stays counted in the week's record (history keeps its sets); an untouched off card stays off.
+  const days = prog.days.map((d, di) => ({ ...d, slots: d.slots.map((s, si) => { const c = { ...s, id: s.id || `${pk}-d${di + 1}s${si + 1}` }; if (c.off && touched(c, w)) delete c.off; return c; }).filter(s => !s.from || s.from <= key) }));
   const ids = new Set(days.flatMap(d => d.slots.map(s => s.id)));
   if (w.ran && w.ran.prog === pk) w.ran.program.days.forEach((d, di) => d.slots.forEach(s => { if (!ids.has(s.id) && touched(s, w) && days[di]) days[di].slots.push(s); }));
   const program: Program = { ...structuredClone({ ...prog, days }), key: pk };
@@ -349,7 +351,10 @@ export function normExperiments(list: unknown) {
 export const extraSlots = (w: WeekIn): Slot[] => (w.extra || []).map(x => ({ id: x.id, day: x.day, type: 'single', sec: x.add ? 'Added' : 'To try', experiment: true, ...(x.add ? { added: true } : {}), items: [{ ex: x.ex, ph: x.ph }], ...(x.note ? { note: x.note } : {}) }));
 // The week's cards: the program's, then the experiment cards added to this week.
 // The cards of week `key` (its Sunday, YYYY-MM-DD): a card whose `from` is later has not started yet. Without `key`, every card.
-export const weekSlots = (prog: Program, w: WeekIn, key?: string) => { const nw = normWeek(w); return [...applySplits(slotsFor(prog).filter(s => !key || !s.from || s.from <= key), nw.split), ...extraSlots(nw)]; };
+// Board-facing: cards switched off in the Program tab are left out (lib/turnOff.ts), so the Board, its counts and the day-finished check never see them.
+export const weekSlots = (prog: Program, w: WeekIn, key?: string) => onBoard(weekSlotsAll(prog, w, key));
+// History-facing: every card of the week, switched off or not (export, trends, muscles, Excel import), so a logged set for an off card is never lost.
+export const weekSlotsAll = (prog: Program, w: WeekIn, key?: string) => { const nw = normWeek(w); return [...applySplits(slotsFor(prog).filter(s => !key || !s.from || s.from <= key), nw.split), ...extraSlots(nw)]; };
 
 // Same exercise already on the target day, the day before, or the day after (skipped cards don't count).
 // Back-to-back follows the planner's rule: Home and either/or cards never clash, and neither does an exercise on

@@ -20,7 +20,7 @@ export const WEEK_GOAL_DAYS = 6;
 export function weekSummary(cfg: Cfg, programs: Record<string, Program>, key: string, w: Week) {
   const start = parseDate(key);
   const pk = weekProgKey(cfg, w, key);
-  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = weekSlots(prog, w, key);
+  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = weekSlots(prog, w, key); // Board-facing: an off card is not a day's to-do, so it never blocks a complete day
   const cols = currentLayout({ ...w, moved: w.moved || {} }, slots);
   const tallies = DAYS.map(d => tally(cols[d], w));
   const days = tallies.map(t => (t.full ? 2 : t.done > 0 ? 1 : 0));

@@ -4,7 +4,7 @@ import { PHASES, PH_KEYS, BUILTIN, exInfo, withAllDays, DAY_COUNT } from './data
 import { shownNote } from './exerciseNote.js';
 import { ymd } from '../shared/dates.js';
 import type { DayDraft, Cfg, DataFile, LogEntry, Logs, PhaseKey, Program, Snapshot, Week } from '../types.ts';
-import { weekSlots, weekProgram, defaultPhase, normExperiments, setsOfEntry, setVal, rxOf, isItemDone, isItemSkipped, isSkipped, normWeek, colOf, progName, AUTO_NOTE } from './logic.js';
+import { weekSlotsAll, weekProgram, defaultPhase, normExperiments, setsOfEntry, setVal, rxOf, isItemDone, isItemSkipped, isSkipped, normWeek, colOf, progName, AUTO_NOTE } from './logic.js';
 
 type XLSX = typeof import('xlsx');
 type Row = (string | number | boolean | null | undefined)[];
@@ -150,7 +150,7 @@ function addDataSheets(X: XLSX, wb: ReturnType<XLSX['utils']['book_new']>, S: Sn
 export function buildWeekWorkbook(X: XLSX, S: Snapshot, key: string, w: Week) {
   const { cfg, programs } = S; const wb = X.utils.book_new();
   const r = weekSummary(cfg, programs, key, w);
-  const slots = weekSlots(weekProgram(cfg, programs, w, key), w, key);
+  const slots = weekSlotsAll(weekProgram(cfg, programs, w, key), w, key);
   const n = sessionRows(S, e => entryWeek(e) === key);
   X.utils.book_append_sheet(wb, sheet(X, [
     ['Week of', key], ['Program', r.pk], ['Days complete', `${r.full} of ${DAY_COUNT}`], ['Exercises done', `${r.ex} of ${r.total}`], ['Skipped', r.skipped], ['Sessions logged', n.length - 1],

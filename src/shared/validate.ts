@@ -148,6 +148,7 @@ function normSlot(s: unknown, id: string): ProgramSlot | null {
   if (SLOT_TYPES.includes(s.type)) out.type = s.type;
   const note = text(s.note, LIMITS.program.note); if (note) out.note = note;
   if (validDate(s.from)) out.from = s.from;
+  if (s.off === true) out.off = true;
   out.items = items;
   return out as ProgramSlot;
 }
