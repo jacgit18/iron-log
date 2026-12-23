@@ -242,6 +242,8 @@ export interface EditorSlice {
   /** The card the Program editor last removed, so its Undo notice can put it back where it was. */
   edRemoved: EdRemoved | null;
   removeEdSlot(i: number): void;
+  /** Switches the open day's card at `i` off the Board (or back on); the card and its history stay. */
+  toggleEdSlotOff(i: number): void;
   undoRemoveEdSlot(): void;
   dismissEdRemoved(): void;
   /** The card the Program editor last moved to another day, so its notice can offer Undo. */

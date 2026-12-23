@@ -87,6 +87,7 @@ export function splitSuperset(slot: ProgramSlot, k: number, newId: string): Supe
   if (slot.sec) moved.sec = plain(slot.sec);
   if (slot.tier) moved.tier = slot.tier;
   if (slot.from) moved.from = slot.from;
+  if (slot.off) moved.off = true;
   return { rest, moved };
 }
 

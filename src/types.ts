@@ -58,6 +58,8 @@ export interface ProgramSlot {
   /** The week (its Sunday, YYYY-MM-DD) this card starts in. Weeks before it leave the card out, so adding a card never
    *  reopens a finished day or an earlier week. Absent: every week (built-in cards, and cards from before this field). */
   from?: string;
+  /** Switched off in the Program tab: the card stays in the program and its history but is not on the Board or in its counts. Absent: on. */
+  off?: true;
   items: ProgramItem[];
 }
 
