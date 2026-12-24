@@ -58,7 +58,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       // A superset's per-exercise ticks fold into the card's own tick when its last half is ticked: that is not an uncheck.
       const stillDone = (k: string) => !!after[k] || (k.includes('#') && !!after[k.split('#')[0]]);
       const unticked = Object.entries(done).some(([k, was]) => was && !stillDone(k));
-      get().suggestOrder(slots, before);
+      get().suggestOrder(slots);
       if (get().weekKey() === ymd(weekStartOf(new Date()))) trackNudge(before, get().week, slots); // only this week's days are worth a nudge
       if (removeLogged && unticked) {
         const text = `Unchecked${label ? ' ' + label : ''}${gone ? ` · removed ${gone} logged ${gone === 1 ? 'entry' : 'entries'}` : ''}.`;
@@ -69,7 +69,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
   },
   // A check-off change (tick or skip) no longer raises a Back-to-back suggestion. One already on screen and not yet applied
   // still follows the board: redone for its day, or dropped once that day is not finished or nothing helps any more.
-  suggestOrder(slots, _before) { // eslint-disable-line no-unused-vars
+  suggestOrder(slots) {
     const { cfg, week } = get(); const wk = get().weekKey();
     if (!injuryPreventionOn(cfg)) return;
     const a = currentLayout(week, slots);

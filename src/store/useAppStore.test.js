@@ -1361,6 +1361,7 @@ describe('a suggestion after a day is finished', () => {
     st().undoOrder();
     expect(st().week.moved).toEqual({ 'A-d1s1': 5, 'A-d3s5': 3 });
   });
+  // Guard: passes with or without the no-finish change (it seeds a note by hand); it keeps the note actions working.
   it('Put back is refused once that card was moved again', () => {
     st().checkDay(2, true); raise(2); st().applyOrder();
     st().mutateWeek(w => { w.moved['A-d3s5'] = 6; });
@@ -1385,6 +1386,7 @@ describe('a suggestion after a day is finished', () => {
     expect(st().orderNote).toBeNull();
     expect(tally(day2(), st().week).full).toBe(false); // the day's box stays unticked
   });
+  // Guard: passes with or without the no-finish change (it seeds a note by hand); it keeps the note actions working.
   it('ticking a Home card on a finished day raises nothing new', () => {
     st().checkDay(2, true); raise(2); st().dismissOrder();
     useAppStore.setState({ orderSkip: [] });
@@ -1438,6 +1440,7 @@ describe('a suggestion after a day is finished', () => {
     expect(st().undoOrder()).toBe(false);
     expect(st().week.order).toEqual([2, 1, 3, 4, 5, 6, 7]);
   });
+  // Guard: passes with or without the no-finish change (it seeds a note by hand); it keeps the note actions working.
   it('Dismiss clears the suggestion, and finishing the day again raises none', () => {
     st().checkDay(2, true); raise(2);
     st().dismissOrder();
@@ -1477,6 +1480,7 @@ describe('a suggestion after a day is finished', () => {
     st().setWeekProg('B');
     expect(st().orderNote).toBeNull();
   });
+  // Guard: passes with or without the no-finish change (it seeds a note by hand); it keeps the note actions working.
   it('a swap, a rest day or a card move clears it', () => {
     st().checkDay(2, true); raise(2); st().swapDays(5, 1);
     expect(st().orderNote).toBeNull();

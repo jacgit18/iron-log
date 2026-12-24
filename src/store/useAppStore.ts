@@ -202,7 +202,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   skipNote: null, // after a card is skipped: {week, slotId, text, done: [keys the skip cleared]}
   moveNote: null, // heads-up after a move puts the same exercise on the same or a neighboring day
   swapFlash: null,
-  orderNote: null, // after a day is finished: {kind, week, doneCol, prev, next, lines, applied}; prev/next are {order, rest} for kind 'order', {slot, moved} for kind 'card'
+  orderNote: null, // a day-order suggestion (no longer raised when a day is finished; only an existing note is kept up to date): {kind, week, doneCol, prev, next, lines, applied}; prev/next are {order, rest} for kind 'order', {slot, moved} for kind 'card'
   orderSkip: [], // 'week:column' suggestions dismissed this session
   modal: null, // {type:'log', slotId, idx} | {type:'detail', exId}
   weekHist: null, // every saved week, loaded on demand for Progress and exports

@@ -164,7 +164,7 @@ export interface ProgramSlice {
 export interface BoardSlice {
   mutateChecks(fn: (w: Week) => void, opts?: { removeLogged?: boolean; label?: string }): boolean;
 
-  suggestOrder(slots: FlatSlot[], before: Week): void;
+  suggestOrder(slots: FlatSlot[]): void;
   canUndoOrder(): boolean;
   applyOrder(): boolean;
   undoOrder(): boolean;
