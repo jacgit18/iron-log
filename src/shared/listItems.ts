@@ -3,6 +3,7 @@ import { normPortion } from '../lib/supplementPortion.js';
 import type { Experiment, Stretch, StretchExperiment, SupplementIngredient, SupplementItem, SupplementNutrient, SupplementServing, SupplementSlot } from '../types.ts';
 import { MAX_NUTRIENT_ROWS, NUTRIENT_KEYS, NUTRIENT_UNITS } from './nutrientKeys.js';
 import { MAX_INGREDIENT_AMOUNT, MAX_INGREDIENT_ROWS, ingredientKey, ingredientName } from './supplementIngredients.js';
+import { stepFields } from './stretchSteps.js';
 import { goodUrl, str } from './stretchWeek.js';
 
 /* ---------- One item of a small list: a stretch, a stretch experiment ----------
@@ -21,7 +22,7 @@ export const isCatalogId = (id: unknown): id is string => typeof id === 'string'
 export function normStretchItem(x: any): Stretch | null {
   if (!x || typeof x !== 'object' || !str(x.id, 60) || !str(x.n, 80)) return null;
   const catalogId = isCatalogId(x.catalogId) ? x.catalogId : null;
-  return { id: x.id, n: str(x.n, 80), group: str(x.group, 40) || DEFAULT_GROUP, tier: x.tier === 'primary' || x.tier === 'secondary' ? x.tier : '', ...urlOf(x), ...noteOf(x), ...(catalogId ? { catalogId } : {}) };
+  return { id: x.id, n: str(x.n, 80), group: str(x.group, 40) || DEFAULT_GROUP, tier: x.tier === 'primary' || x.tier === 'secondary' ? x.tier : '', ...urlOf(x), ...noteOf(x), ...(catalogId ? { catalogId } : {}), ...stepFields(x.steps, x.step) };
 }
 
 export function normStretchExperimentItem(x: any): StretchExperiment | null {

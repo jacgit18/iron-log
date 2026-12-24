@@ -1,0 +1,64 @@
+@layer base, components;
+@layer components {
+/* The progression marker under a stretch with steps (ADR 154). */
+.stepmark {
+  margin-left: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-8);
+}
+.stepmark .stepline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-8);
+  flex: 1 1 100%;
+}
+.stepmark .steppill {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-10);
+  border-radius: var(--r-pill);
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.stepmark .stepbar {
+  flex: 1 1 100%;
+  height: 4px;
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  overflow: hidden;
+}
+.stepmark .stepbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+}
+.stepmark .stepline .btn[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
+.stepmark .stepall {
+  min-height: 44px;
+}
+.stepmark .steplist {
+  flex: 1 1 100%;
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--fs-md);
+  color: var(--muted);
+}
+.stepmark .steplist li {
+  padding: var(--sp-4) 0;
+}
+.stepmark .steplist li.cur {
+  color: var(--ink);
+  font-weight: 700;
+  border-left: 3px solid var(--accent-fill);
+  padding-left: var(--sp-8);
+  margin-left: calc(var(--sp-8) * -1);
+}
+}

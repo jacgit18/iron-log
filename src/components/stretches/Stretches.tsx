@@ -18,6 +18,7 @@ import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
 import WatchLink from '../WatchLink.jsx';
 import WeekDayCard from '../WeekDayCard.js';
+import StepMarker from './StepMarker.jsx';
 import WarmUp from './WarmUp.jsx';
 import StretchFirstRun from './StretchFirstRun.jsx';
 import './Stretches.css';
@@ -29,7 +30,7 @@ function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'c
   return url ? <WatchLink url={url} name={n} size={size} /> : null;
 }
 
-function Row({ d, s, id, n, url, note, extra, removing }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean }) {
+function Row({ d, s, id, n, url, note, extra, removing, steps }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'> }) {
   const week = useAppStore(x => x.strWeek);
   const done = isStretchDone(week, d, id);
   return (
@@ -42,6 +43,7 @@ function Row({ d, s, id, n, url, note, extra, removing }: { d: number; s: AppSta
         {extra}
       </div>
       {note && <div className="note">{note}</div>}
+      {steps?.steps && <StepMarker item={{ id, n, ...steps }} d={d} onMove={dir => s.moveStretchStep(id, dir)} />}
     </div>
   );
 }
@@ -59,7 +61,7 @@ function GroupCard({ d, name, items, tier }: { d: number; name: string; items: S
         <span className="tag">{name}</span>
         <span className="count" aria-hidden="true">{ids.filter((id) => isStretchDone(week, d, id)).length}/{ids.length}</span>
       </div>
-      {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} />)}
+      {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} />)}
     </article>
   );
 }
