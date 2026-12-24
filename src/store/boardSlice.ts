@@ -3,7 +3,7 @@ import { exInfo } from '../lib/data.js';
 import { applySplits, joinMoveState } from '../lib/boardSplit.js';
 import { applyWeekPatch, splitWeekState } from '../lib/programMove.js';
 import { weekStartOf, ymd } from '../shared/dates.js';
-import { DAYS, autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLogDate, injuryPreventionOn, isFinished, isPaired, isSkipped, itemKey2, moveClashes, planFix, setCardDone, setItemDone, setItemSkipped, moveRestDates, orderOf, restDatesOf, restTookOf, restsOf } from '../lib/logic.js';
+import { autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLogDate, injuryPreventionOn, isFinished, isPaired, isSkipped, itemKey2, moveClashes, planFix, setCardDone, setItemDone, setItemSkipped, moveRestDates, orderOf, restDatesOf, restTookOf, restsOf } from '../lib/logic.js';
 import type { FlatSlot, Logs, SplitCard, Week } from '../types.ts';
 import type { BoardSlice, Flag, OrderNote, OrderState, StoreGet, StoreSet } from './types.ts';
 
@@ -67,12 +67,12 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       return true;
     }, false);
   },
-  // A check-off change (tick or skip) that finished a column suggests a fix for the days ahead (planFix): moving the
-  // rest day, one card, or the day order. A change that un-finishes that column drops one not yet applied.
-  suggestOrder(slots, before) {
+  // A check-off change (tick or skip) no longer raises a Back-to-back suggestion. One already on screen and not yet applied
+  // still follows the board: redone for its day, or dropped once that day is not finished or nothing helps any more.
+  suggestOrder(slots, _before) { // eslint-disable-line no-unused-vars
     const { cfg, week } = get(); const wk = get().weekKey();
     if (!injuryPreventionOn(cfg)) return;
-    const a = currentLayout(week, slots), b = currentLayout(before, slots);
+    const a = currentLayout(week, slots);
     // One not yet applied follows the board: redone for its day (a tick may have started a day it would move), or
     // dropped once that day isn't finished or nothing helps any more.
     const n = get().orderNote;
@@ -81,10 +81,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       const fresh = plan && noteFor(plan, week, slots, wk, n.doneCol);
       if (!fresh) set({ orderNote: null }); else if (!sameNote(fresh, n)) set({ orderNote: fresh });
     }
-    const doneCol = DAYS.find(c => isFinished(a[c], week) && !isFinished(b[c], before));
-    if (doneCol == null || get().orderSkip.includes(`${wk}:${doneCol}`)) return;
-    const plan = planFix(cfg, week, slots, doneCol);
-    if (plan) set({ orderNote: noteFor(plan, week, slots, wk, doneCol) });
+    // Finishing a day raises no new suggestion (owner, 2026-12-23): a note is only ever kept up to date or dropped here, never created.
   },
   canUndoOrder() {
     const n = get().orderNote;
