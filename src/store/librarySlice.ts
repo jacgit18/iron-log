@@ -5,6 +5,7 @@ import { exIdsInUse, usageOf } from '../lib/exerciseLibrary.js';
 import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, slotsFor, VIDEO_ERR, warmupOf } from '../lib/data.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { MUSCLE_MAP } from '../lib/muscles.js';
+import { normWarmDays } from '../shared/config.js';
 import { validRm, validStep } from '../shared/validate.js';
 import type { Cfg, LibraryItem, PhaseKey, Program } from '../types.ts';
 import type { Flag, LibrarySlice, StoreGet, StoreSet } from './types.ts';
@@ -255,6 +256,15 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
   addWarmup(n, rx) {
     const name = String(n || '').trim().slice(0, 60); if (!name) return false;
     return get().mutateCfg(c => { c.warmup = [...warmupOf(c), { id: `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, n: name, rx: String(rx || '').trim().slice(0, 40) }]; });
+  },
+  updateWarmup(id, patch) {
+    const cur = warmupOf(get().cfg).find(x => x.id === id); if (!cur) return false;
+    const next = { ...cur };
+    if (patch.n !== undefined) { const n = String(patch.n).trim().slice(0, 60); if (!n) return false; next.n = n; }
+    if (patch.rx !== undefined) next.rx = String(patch.rx).trim().slice(0, 40);
+    if ('days' in patch) { const days = normWarmDays(patch.days); if (days) next.days = days; else delete next.days; }
+    if (next.n === cur.n && next.rx === cur.rx && JSON.stringify(next.days) === JSON.stringify(cur.days)) return false;
+    return get().mutateCfg(c => { c.warmup = warmupOf(c).map(x => (x.id === id ? next : x)); });
   },
   removeWarmup(id, d) {
     const L = warmupOf(get().cfg); const i = L.findIndex(x => x.id === id); if (i < 0) return;

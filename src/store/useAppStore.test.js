@@ -179,21 +179,38 @@ describe('muscle tags', () => {
 });
 
 describe('warm-up list', () => {
-  it('starts with Shadow box only, and items can be added and removed', () => {
-    expect(warmupOf(st().cfg).map(x => x.id)).toEqual(['shadow']);
+  it('starts empty (a new account has no warm-up of anyone else\'s), and items can be added and removed', () => {
+    expect(warmupOf(st().cfg)).toEqual([]);
     expect(st().addWarmup('  ', '')).toBe(false);
+    expect(st().addWarmup('Shadow box', 'as you feel')).toBe(true);
     expect(st().addWarmup(' Band pull-aparts ', '2 × 15')).toBe(true);
     const [a, b] = warmupOf(st().cfg);
     expect(b).toMatchObject({ n: 'Band pull-aparts', rx: '2 × 15' });
+    expect(a.days).toBeUndefined(); // new items are on every day
     st().removeWarmup(a.id);
     expect(warmupOf(st().cfg).map(x => x.n)).toEqual(['Band pull-aparts']);
     st().removeWarmup(b.id);
     expect(warmupOf(st().cfg)).toEqual([]); // an emptied list stays empty
   });
+  it('an item can be renamed and moved to chosen days; its id (so its ticks) stays', () => {
+    st().addWarmup('Shadow box', 'as you feel');
+    const [a] = warmupOf(st().cfg);
+    expect(st().updateWarmup(a.id, { n: '  Jump rope ', rx: '3 min' })).toBe(true);
+    expect(warmupOf(st().cfg)[0]).toMatchObject({ id: a.id, n: 'Jump rope', rx: '3 min' });
+    expect(st().updateWarmup(a.id, { n: '   ' })).toBe(false); // an empty name is refused
+    expect(st().updateWarmup(a.id, { n: 'Jump rope' })).toBe(false); // nothing changed
+    expect(st().updateWarmup(a.id, { days: [3, 1, 1, 9] })).toBe(true);
+    expect(warmupOf(st().cfg)[0].days).toEqual([1, 3]);
+    expect(saved('config/main').warmup[0].days).toEqual([1, 3]);
+    expect(st().updateWarmup(a.id, { days: undefined })).toBe(true); // back to every day
+    expect(warmupOf(st().cfg)[0]).not.toHaveProperty('days');
+    expect(st().updateWarmup('nope', { n: 'x' })).toBe(false);
+  });
   it('Undo puts a removed item back in its place', () => {
-    st().addWarmup('Band pull-aparts', '2 × 15'); st().addWarmup('Jumping jacks', '');
+    st().addWarmup('Jumping jacks', ''); st().addWarmup('Band pull-aparts', '2 × 15');
+    st().updateWarmup(warmupOf(st().cfg)[1].id, { days: [1, 4] });
     const before = warmupOf(st().cfg);
-    st().removeWarmup(before[1].id, 2);
+    st().removeWarmup(before[1].id, 2); // the days come back with it
     expect(st().removed).toMatchObject({ scope: 'warmup:2', text: 'Band pull-aparts from the warm-up' });
     st().undoRemoved();
     expect(warmupOf(st().cfg)).toEqual(before);
