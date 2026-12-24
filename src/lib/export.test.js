@@ -134,3 +134,12 @@ describe('a data file with bad shapes', () => {
     expect(Object.getPrototypeOf(parseDataFile(text).logs)).toBe(Object.prototype);
   });
 });
+
+describe('stretch progression steps in a data file', () => {
+  it('round-trip through export and import, and an old stretch stays as it was', () => {
+    const steps = ['One', 'Two', 'Three'];
+    const items = [{ id: 'pistol', n: 'Pistol', group: 'Squatting', tier: 'primary', steps, step: 2 }, { id: 'old', n: 'Old', group: 'Other', tier: '' }];
+    const d = parseDataFile(JSON.stringify(buildDataFile({ ...snapshot(), stretches: items, stretchExps: [], stretchWeeks: {} }, {})));
+    expect(d.stretches.items).toEqual(items);
+  });
+});

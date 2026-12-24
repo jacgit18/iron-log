@@ -5,6 +5,7 @@ import { SLOTS, newSupplementId, sameSupplement } from '../lib/supplements.js';
 import { ingredientsOf, isCatalogId, normSupplementItem, nutrientsOf } from '../shared/listItems.js';
 import { MAX_INGREDIENT_LIMITS, checkLimit, ingredientKey, ingredientName } from '../shared/supplementIngredients.js';
 import { normPortion } from '../lib/supplementPortion.js';
+import { movedStep, stepFields, stepInfo, stepsError } from '../shared/stretchSteps.js';
 import { planTimes } from '../lib/supplementTimes.js';
 import type { StretchTier, SupplementItem, SupplementSlot } from '../types.ts';
 import type { Flag, StoreGet, StoreSet, WellnessSlice } from './types.ts';
@@ -54,6 +55,11 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
 
   /* Check-offs. `day` is 0-6 within the viewed week (Sunday first). */
   setStretchDone(day, id, on) { get().mutateStrWeek(w => { if (on) w.done[doneKey(day, id)] = true; else delete w.done[doneKey(day, id)]; }); },
+  moveStretchStep(id, dir) {
+    const cur = get().stretches.find(x => x.id === id); const info = cur && stepInfo(cur); if (!cur || !info) return;
+    const to = movedStep(cur, dir); if (to === info.step) return;
+    get().mutateStretches(x => { const i = x.items.findIndex(y => y.id === id); if (i >= 0) { const { step: _s, ...rest } = x.items[i]; x.items[i] = { ...rest, ...stepFields(rest.steps, to) }; } });
+  },
   setStretchesDone(day, ids, on) { get().mutateStrWeek(w => ids.forEach(id => { if (on) w.done[doneKey(day, id)] = true; else delete w.done[doneKey(day, id)]; })); },
 
   // Skip (or un-skip) a whole day. Its ticks are kept, so undoing the skip brings them back.
@@ -74,12 +80,13 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     if (!n) return 'Give the stretch a name.';
     const url = (d.url || '').trim();
     if (!isVideoUrl(url)) return VIDEO_ERR;
+    const stepErr = d.steps ? stepsError(d.steps) : null; if (stepErr) return stepErr;
     const same = get().stretches.find(x => x.n.toLowerCase() === n.toLowerCase() && x.id !== d.id);
     if (same) return 'Another stretch already has that name.';
     const tier = (d.tier === 'primary' || d.tier === 'secondary' ? d.tier : '') as StretchTier;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
     get().mutateStretches(x => {
-      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}) };
+      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}), ...stepFields(d.steps === undefined ? cur?.steps : d.steps, cur?.step) };
       const i = x.items.findIndex(y => y.id === item.id);
       if (i >= 0) x.items[i] = item; else x.items.push(item);
     });

@@ -350,3 +350,40 @@ describe('backup file', () => {
     expect(d.supplements.water['2026-10-04']).toEqual([12]);
   });
 });
+
+describe('progression steps on a stretch', () => {
+  const FIVE = ['Box Elevated Lowering', 'Box Elevated Raising', 'Hand-on-wall', 'TRX Assisted', 'Barbell'];
+  it('saves steps, rejects one line, and keeps the current step when other fields change', () => {
+    expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: ['only one'] })).toMatch(/at least 2/);
+    expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: FIVE })).toBeNull();
+    const id = st().stretches.find(x => x.n === 'Pistol Squat Program').id;
+    st().moveStretchStep(id, 1); st().moveStretchStep(id, 1);
+    expect(st().stretches.find(x => x.id === id).step).toBe(3);
+    expect(st().saveStretch({ id, n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', note: 'x', steps: FIVE })).toBeNull();
+    expect(st().stretches.find(x => x.id === id)).toMatchObject({ step: 3, steps: FIVE });
+    expect(st().saveStretch({ id, n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', note: 'y' })).toBeNull(); // steps left out: kept
+    expect(st().stretches.find(x => x.id === id).steps).toEqual(FIVE);
+  });
+  it('moves one step at a time, stops at both ends, saves it and clamps when the list gets shorter', () => {
+    st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: FIVE });
+    const id = st().stretches.find(x => x.n === 'Pistol Squat Program').id;
+    st().moveStretchStep(id, -1);
+    expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('step');
+    for (let i = 0; i < 9; i++) st().moveStretchStep(id, 1);
+    expect(st().stretches.find(x => x.id === id).step).toBe(5);
+    expect(saved('stretches/main').items.find(i => i.id === id).step).toBe(5);
+    st().moveStretchStep(id, -1); st().moveStretchStep(id, -1); st().moveStretchStep(id, -1); st().moveStretchStep(id, -1);
+    expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('step');
+    st().moveStretchStep(id, 1); st().moveStretchStep(id, 1); st().moveStretchStep(id, 1); st().moveStretchStep(id, 1);
+    st().saveStretch({ id, n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: FIVE.slice(0, 3) });
+    expect(st().stretches.find(x => x.id === id).step).toBe(3);
+    st().saveStretch({ id, n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: [] }); // clearing the box: back to an ordinary stretch
+    expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('steps');
+    expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('step');
+  });
+  it('does nothing for a stretch without steps', () => {
+    const before = JSON.stringify(st().stretches);
+    st().moveStretchStep('scarecrow', 1);
+    expect(JSON.stringify(st().stretches)).toBe(before);
+  });
+});
