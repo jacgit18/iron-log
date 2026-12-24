@@ -1,7 +1,9 @@
 import type { DietEntry, Grocery, GroceryItem, GroceryMonth, PlanItem, Recipe } from '../types.ts';
 import { isEaten, type Resolved } from './dietPlan.js';
 import { carryOver, haveOf, usedOneTime } from './grocery.js';
-import { matchHome, pantryStatus } from './recipePantry.js';
+import { foodItem, NOT_TRACKED, pantryStatus } from './recipePantry.js';
+
+export { foodItem, NOT_TRACKED };
 
 /* ---------- At home mark on Nutrition board cards (brief grocery-stock-flag, ADR 140) ----------
    Pure read of the Groceries Inventory tick: nothing is stored, nothing is counted. A recipe with ingredient lines uses `pantryStatus` (the same
@@ -10,8 +12,6 @@ import { matchHome, pantryStatus } from './recipePantry.js';
 /** The board's and Foods' word for a food you do not have (owner 2026-11-21): the Inventory screen keeps "On Shopping" (`homeStateText`). */
 export const NEED_TEXT = 'Need';
 export const HAVE_TEXT = 'Have';
-/** `Recipe.home` value for "Not tracked". */
-export const NOT_TRACKED = '-';
 const stateText = (have: boolean): string => (have ? HAVE_TEXT : NEED_TEXT);
 
 export interface CardStock { kind: 'have' | 'shopping' | 'partial'; text: string }
@@ -37,14 +37,6 @@ export function stockContext(day: string, today: string, g: Grocery, months: Rec
   const items = hidden.size ? g.items.filter(i => !hidden.has(i.id)) : g.items;
   if (!items.length) return null;
   return { g: items === g.items ? g : { ...g, items }, month: monthWithCarry(g, months, today.slice(0, 7)), recipes };
-}
-
-/** The At home item a food with no ingredient lines stands for: its pin first (a pin to an item that is gone is ignored, and `'-'` is Not tracked, so
- *  no item), else its own name. Null when none. */
-export function foodItem(recipe: Pick<Recipe, 'n' | 'home'>, items: readonly GroceryItem[]): GroceryItem | null {
-  if (recipe.home === NOT_TRACKED) return null;
-  if (recipe.home) { const pinned = items.find(i => i.id === recipe.home); if (pinned) return pinned; }
-  return matchHome({ n: recipe.n }, items as GroceryItem[]);
 }
 
 /** What the At home item picker shows as chosen: the pin when it is Not tracked or still an item, else '' (matched by name; a pin to a deleted item counts as none). */
