@@ -51,15 +51,17 @@ function Row({ d, s, id, n, url, note, extra, removing, steps }: { d: number; s:
 function GroupCard({ d, name, items, tier }: { d: number; name: string; items: Stretch[]; tier: StretchTier }) {
   const s = useAppStore.getState();
   const week = useAppStore(x => x.strWeek);
-  const ids = items.map((i) => i.id); const all = ids.every((id) => isStretchDone(week, d, id));
+  const ids = items.map((i) => i.id); const all = ids.every((id) => isStretchDone(week, d, id)); const nDone = ids.filter(id => isStretchDone(week, d, id)).length;
   // Swipe right ticks the whole group, either way puts a done group back: the group checkbox's own action. No skip: that is per day.
   const sw = useSwipeCard({ state: all ? 'done' : 'open', canDone: true, canSkip: false, act: a => s.setStretchesDone(d, ids, a === 'done') });
   return (
     <article className={`card${all ? ' done' : ''}${sw.className}`} aria-label={`${name}, ${tier}`} {...sw.data} style={sw.style} {...sw.props}>
       <div className="row1 grphead">
-        <input type="checkbox" className="chk" id={`sgrp-${d}-${tier}-${name}`} checked={all} aria-label={`Mark all of ${name} done`} onChange={e => s.setStretchesDone(d, ids, e.target.checked)} />
         <span className="tag">{name}</span>
-        <span className="count" aria-hidden="true">{ids.filter((id) => isStretchDone(week, d, id)).length}/{ids.length}</span>
+        {/* The count is also the group's tick-all button (no second tick box beside the name): pressed when every stretch in it is done. */}
+        <button type="button" className="btn sm ghost grpall" id={`sgrp-${d}-${tier}-${name}`} aria-pressed={all} aria-label={`${nDone}/${ids.length}, mark all of ${name} done`} onClick={() => s.setStretchesDone(d, ids, !all)}>
+          <span className="count" aria-hidden="true">{nDone}/{ids.length}</span>
+        </button>
       </div>
       {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} />)}
     </article>
