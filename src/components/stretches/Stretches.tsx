@@ -180,7 +180,7 @@ export default function Stretches() {
               <RemovedNotice scope={`sday:${wk}:${d}`} />
               {drawn && items.length > 0 && <WarmUp d={d} />}
               {!drawn ? null : t.skipped ? <p className="note">Skipped. It doesn’t count for or against this week.</p> : <>
-              {!groupsOf(items, 'primary', d).length && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + Add stretch.</p>}
+              {!groupsOf(items, 'primary', d).length && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + New stretch.</p>}
               {groupsOf(items, 'primary', d).map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="primary" />)}
               {extras.length > 0 && (
                 <article className="card">

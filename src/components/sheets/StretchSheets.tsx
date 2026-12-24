@@ -25,9 +25,9 @@ export function StretchSheet({ id, fromExp }: { id?: string | null; fromExp?: st
   const exp = useAppStore.getState().stretchExps.find(x => x.id === fromExp);
   const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || 'Standing', how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
   // The steps are rows, one per step. Each row has a key that survives moves and removals, so the current step follows its row (brief stretch-step-rows).
-  const [rows, setRows] = useState<StepRow[]>(() => stepsToRows(cur?.steps));
-  const [curKey, setCurKey] = useState<number | null>(() => (rows.length ? rows[clampStep(cur?.step, rows.length) - 1].key : null));
-  const [curNum, setCurNum] = useState(() => clampStep(cur?.step, Math.max(rows.length, 1)));
+  const [rows, setRows] = useState<StepRow[]>(() => stepsToRows((cur ?? exp)?.steps));
+  const [curKey, setCurKey] = useState<number | null>(() => (rows.length ? rows[clampStep((cur ?? exp)?.step, rows.length) - 1].key : null));
+  const [curNum, setCurNum] = useState(() => clampStep((cur ?? exp)?.step, Math.max(rows.length, 1)));
   const focusReq = useRef<{ key: number | null; f: string } | null>(null);
   useEffect(() => { // after a move, add or remove the focus stays on what you used (or its neighbour)
     const focus = focusReq.current; focusReq.current = null;

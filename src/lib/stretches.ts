@@ -54,20 +54,26 @@ export const SHORT_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 /** "Mon, Wed, Fri" for a Pick days stretch; null for any other. */
 export const stretchDaysLabel = (s: Pick<Stretch, 'tier' | 'days'>) => (howOften(s) === 'days' ? s.days!.map(d => SHORT_DAY_NAMES[d]).join(', ') : null);
 
-/** Library only (tier '') is retired: those stretches move to Stretches to try, tagged. A name already on the try list (or already a stretch on the board) is not added twice; an id that clashes gets a new one. Nothing else changes. */
+/** Library only (tier '') is retired: those stretches move to Stretches to try, tagged, and lose nothing: link, note, group, steps (with the current step) and catalog id come along.
+ *  A name already on the try list or the board is not added twice: the one that is there keeps its own values and takes the link, note and steps it lacks. An id that clashes gets a new one. */
 export function moveLibraryOnly(items: Stretch[], experiments: StretchExperiment[]): { items: Stretch[]; experiments: StretchExperiment[] } {
   if (!items.some(i => i.tier === '')) return { items, experiments };
-  const kept = items.filter(i => i.tier !== ''); const out = [...experiments];
-  const names = new Set([...kept, ...out].map(x => x.n.toLowerCase())); const ids = new Set(out.map(x => x.id));
+  const kept = items.filter(i => i.tier !== '').map(i => ({ ...i })); const out = experiments.map(e => ({ ...e }));
+  const byName = new Map<string, Stretch | StretchExperiment>([...kept, ...out].map(x => [x.n.toLowerCase(), x])); const ids = new Set(out.map(x => x.id));
+  const fill = (to: Stretch | StretchExperiment, from: Stretch) => {
+    if (!to.url && from.url) to.url = from.url;
+    if (!to.note && from.note) to.note = from.note;
+    if (!to.steps && from.steps) { to.steps = from.steps; if (from.step) to.step = from.step; }
+  };
   items.filter(i => i.tier === '').forEach(i => {
-    if (names.has(i.n.toLowerCase())) return;
+    const there = byName.get(i.n.toLowerCase());
+    if (there) { fill(there, i); return; }
     let id = i.id, k = 2; while (ids.has(id)) id = `${i.id}-${k++}`.slice(0, 60);
-    names.add(i.n.toLowerCase()); ids.add(id);
-    out.push({ id, n: i.n, ...(i.url ? { url: i.url } : {}), ...(i.note ? { note: i.note } : {}), ...(i.group && i.group !== DEFAULT_GROUP ? { group: i.group } : {}), fromLibrary: true });
+    const e: StretchExperiment = { id, n: i.n, ...(i.url ? { url: i.url } : {}), ...(i.note ? { note: i.note } : {}), ...(i.group && i.group !== DEFAULT_GROUP ? { group: i.group } : {}), fromLibrary: true, ...(i.catalogId ? { catalogId: i.catalogId } : {}), ...(i.steps ? { steps: i.steps, ...(i.step ? { step: i.step } : {}) } : {}) };
+    byName.set(i.n.toLowerCase(), e); ids.add(id); out.push(e);
   });
   return { items: kept, experiments: out };
 }
-
 
 // Whatever was saved, cleaned: bad rows dropped, ids unique. A doc that was never saved is the default routine.
 export function normStretches(d: any): { items: Stretch[]; experiments: StretchExperiment[] } {

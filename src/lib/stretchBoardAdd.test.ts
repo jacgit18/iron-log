@@ -83,6 +83,26 @@ describe('Library only is retired: the move to Stretches to try', () => {
     expect(d.experiments.find(e => e.id === 'lib1-2')?.n).toBe('LIB1');
     expect(d.experiments).toHaveLength(3); // LIB2 matched "lib2" already on the list
   });
+  it('loses nothing: steps, current step and catalog id come along with the link and note', () => {
+    const steps = [{ n: 'Step one', url: 'https://youtu.be/a' }, { n: 'Step two' }];
+    const d = moveLibraryOnly([S('lib1', '', { url: 'https://youtu.be/x', note: 'n', steps, step: 2, catalogId: 'c:stretch:one' } as Partial<Stretch>)], []);
+    expect(d.experiments).toEqual([{ id: 'lib1', n: 'LIB1', url: 'https://youtu.be/x', note: 'n', fromLibrary: true, group: 'G', catalogId: 'c:stretch:one', steps, step: 2 }]);
+  });
+  it('on a name match it merges: the stretch already there keeps its values and takes the link, note and steps it lacks', () => {
+    const steps = [{ n: 'A' }, { n: 'B' }];
+    const lib = S('lib1', '', { url: 'https://youtu.be/lib', note: 'from library', steps, step: 2 } as Partial<Stretch>);
+    const onTry = moveLibraryOnly([lib], [{ id: 'e1', n: 'lib1', note: 'mine' }]);
+    expect(onTry.experiments).toEqual([{ id: 'e1', n: 'lib1', note: 'mine', url: 'https://youtu.be/lib', steps, step: 2 }]);
+    const onBoard = moveLibraryOnly([lib, S('lib1b', 'primary', { n: 'Lib1', url: 'https://youtu.be/own' })], []);
+    expect(onBoard.experiments).toEqual([]);
+    expect(onBoard.items).toHaveLength(1);
+    expect(onBoard.items[0]).toMatchObject({ url: 'https://youtu.be/own', note: 'from library', steps, step: 2 });
+  });
+  it('a stretch that arrives with steps keeps them through cleaning', async () => {
+    const { normStretchExperimentItem } = await import('../shared/listItems.js');
+    const e = normStretchExperimentItem({ id: 'a', n: 'A', catalogId: 'c:stretch:one', steps: [{ n: 'One' }, { n: 'Two' }], step: 2 });
+    expect(e).toMatchObject({ catalogId: 'c:stretch:one', steps: [{ n: 'One' }, { n: 'Two' }], step: 2 });
+  });
   it('a doc with nothing to move is returned as it is', () => {
     const items = [S('a', 'primary')];
     expect(moveLibraryOnly(items, [])).toEqual({ items, experiments: [] });

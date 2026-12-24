@@ -35,7 +35,7 @@ export function normStretchItem(x: any): Stretch | null {
 
 export function normStretchExperimentItem(x: any): StretchExperiment | null {
   if (!x || typeof x !== 'object' || !str(x.id, 60) || !str(x.n, 80)) return null;
-  return { id: x.id, n: str(x.n, 80), ...urlOf(x), ...noteOf(x), ...(str(x.group, 40) ? { group: str(x.group, 40) } : {}), ...(x.fromLibrary === true ? { fromLibrary: true as const } : {}) };
+  return { id: x.id, n: str(x.n, 80), ...urlOf(x), ...noteOf(x), ...(str(x.group, 40) ? { group: str(x.group, 40) } : {}), ...(x.fromLibrary === true ? { fromLibrary: true as const } : {}), ...(isCatalogId(x.catalogId) ? { catalogId: x.catalogId } : {}), ...stepFields(x.steps, x.step) };
 }
 
 // An exercise to try: an Experiment list entry.

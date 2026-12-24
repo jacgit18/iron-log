@@ -85,21 +85,30 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     const same = get().stretches.find(x => x.n.toLowerCase() === n.toLowerCase() && x.id !== d.id);
     if (same) return 'Another stretch already has that name.';
     const tier = (d.tier === 'secondary' ? 'secondary' : 'primary') as StretchTier; // Library only is retired: anything else is every day
-    const days = tier === 'primary' ? normStretchDays(d.days) : undefined;
-    if (tier === 'primary' && d.days !== undefined && !d.days.length) return 'Pick at least one day.';
+    const days = tier === 'primary' ? normStretchDays(d.days) : undefined; // none or all seven is every day (no list)
+    if (tier === 'primary' && d.days !== undefined) {
+      if (d.days.some(x => !Number.isInteger(x) || x < 0 || x > 6)) return 'Days must be Sunday to Saturday.';
+      if (!d.days.length) return 'Pick at least one day.';
+    }
     const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from a Stretches to try card: it leaves that list
     const expAt = exp ? get().stretchExps.indexOf(exp) : -1;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
-    get().mutateStretches(x => {
-      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
+    let sid = '';
+    if (!get().mutateStretches(x => {
+      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat || (exp?.catalogId && !x.items.some(y => y.catalogId === exp.catalogId)) ? { catalogId: cur?.catalogId || cat?.id || exp!.catalogId } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
+      sid = item.id;
       const i = x.items.findIndex(y => y.id === item.id);
       if (i >= 0) x.items[i] = item; else x.items.push(item);
       if (exp) x.experiments = x.experiments.filter(y => y.id !== exp.id);
-    });
+    })) return null;
     set({ modal: null }); flag('Stretch saved');
-    if (exp) {
-      const sid = get().stretches.find(y => y.n.toLowerCase() === n.toLowerCase())?.id;
-      get().noteRemoved('stretchexps', `${exp.n} from Stretches to try`, () => !get().stretchExps.some(y => y.id === exp.id) && get().mutateStretches(x => { x.items = x.items.filter(y => y.id !== sid); x.experiments.splice(Math.min(expAt, x.experiments.length), 0, exp); }));
+    if (exp) { // Undo takes the stretch off the board again, with the ticks it got in the week on screen, and puts the card back
+      const wk = get().weekKey();
+      get().noteRemoved('stretchexps', `${exp.n} from Stretches to try`, () => {
+        if (get().stretchExps.some(y => y.id === exp.id) || !get().mutateStretches(x => { x.items = x.items.filter(y => y.id !== sid); x.experiments.splice(Math.min(expAt, x.experiments.length), 0, exp); })) return false;
+        if (get().weekKey() === wk) get().mutateStrWeek(w => { w.done = withoutStretch(w, sid).done; });
+        return true;
+      });
     }
     return null;
   },

@@ -144,6 +144,30 @@ describe('stretches', () => {
     expect(st().stretchExps).toEqual([e]);
     expect(st().stretches).toHaveLength(before);
   });
+  it('Undo after saving from a try card also takes back the ticks the new stretch got in the week on screen', () => {
+    expect(st().saveStretchExp({ n: 'Frog Stretch' })).toBeNull();
+    const e = st().stretchExps[0];
+    expect(st().saveStretch({ n: 'Frog Stretch', tier: 'primary', fromExp: e.id })).toBeNull();
+    const id = st().stretches.at(-1).id;
+    st().setStretchDone(2, id, true);
+    expect(Object.keys(st().strWeek.done).some(k => k.slice(2) === id)).toBe(true);
+    st().undoRemoved();
+    expect(st().stretchExps).toEqual([e]);
+    expect(Object.keys(st().strWeek.done).some(k => k.slice(2) === id)).toBe(false);
+  });
+  it('a card with steps and a catalog id keeps them when it is added to the board', () => {
+    const steps = [{ n: 'One' }, { n: 'Two', url: 'https://youtu.be/b' }];
+    useAppStore.setState({ stretchExps: [{ id: 'lib1', n: 'Frog Stretch', fromLibrary: true, catalogId: 'c:stretch:one', steps, step: 2 }] });
+    expect(st().saveStretch({ n: 'Frog Stretch', tier: 'primary', fromExp: 'lib1', steps, step: 2 })).toBeNull();
+    expect(st().stretches.at(-1)).toMatchObject({ n: 'Frog Stretch', catalogId: 'c:stretch:one', steps, step: 2 });
+  });
+  it('days that are not Sunday to Saturday are refused with a message; all seven is every day', () => {
+    expect(st().saveStretch({ n: 'Bad Days', tier: 'primary', days: [9] })).toBe('Days must be Sunday to Saturday.');
+    expect(st().saveStretch({ n: 'Bad Days', tier: 'primary', days: [1.5, 2] })).toBe('Days must be Sunday to Saturday.');
+    expect(st().stretches.some(i => i.n === 'Bad Days')).toBe(false);
+    expect(st().saveStretch({ n: 'Every Day', tier: 'primary', days: [6, 5, 4, 3, 2, 1, 0] })).toBeNull();
+    expect('days' in st().stretches.find(i => i.n === 'Every Day')).toBe(false);
+  });
   it('a refused save from a try card leaves the card on the list', () => {
     expect(st().saveStretchExp({ n: 'Frog Stretch' })).toBeNull();
     const e = st().stretchExps[0];
