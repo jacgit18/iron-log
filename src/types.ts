@@ -29,8 +29,6 @@ export interface LogEntry {
   wk?: string;
   id?: string;
   auto?: true;
-  /** The exercise's progression step when this was logged (its name, up to 60 characters); the log stays one history per exercise (brief exercise-progression-steps). */
-  ps?: string;
   updatedAt?: string;
 }
 

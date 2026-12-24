@@ -764,13 +764,4 @@ describe('progression steps on an exercise (brief exercise-progression-steps)', 
     expect(st().saveSlot(newCard({ items: [{ ex: 'arnold', ph: 'strength', w: 30, prog: [] }] }))).toBeNull(); // emptied: cleared
     expect(st().cfg.ex.arnold?.prog).toBeUndefined();
   });
-  it('a typed log entry notes the step, one history, and an exercise with no steps notes none', () => {
-    const slot = day1()[0]; const ex = slot.items[0].ex;
-    st().saveExerciseDetails(ex, { prog: PULL, progAt: 2 });
-    expect(st().addEntry(slot.id, 0, { d: '2026-09-22', w: 50, s: 3, r: 8, slot: slot.id, wk: '2026-09-20' })).toBe(true);
-    expect(st().logs[ex].at(-1)).toMatchObject({ w: 50, ps: 'Negative pull-up' });
-    st().saveExerciseDetails(ex, { prog: null });
-    st().addEntry(slot.id, 0, { d: '2026-09-23', w: 55, s: 3, r: 8, slot: slot.id, wk: '2026-09-20' });
-    expect(st().logs[ex].at(-1)).not.toHaveProperty('ps');
-  });
 });

@@ -210,12 +210,3 @@ describe('updatedAt', () => {
   });
   it('schema version starts at 1', () => { expect(SCHEMA_VERSION).toBe(1); });
 });
-
-describe('normEntry keeps the progression step name', () => {
-  it('keeps a step name up to 60 characters and drops a non-string', () => {
-    expect(normEntry({ d: '2026-09-22', ps: 'Negative pull-up' }).ps).toBe('Negative pull-up');
-    expect(normEntry({ d: '2026-09-22', ps: 'x'.repeat(80) }).ps).toHaveLength(60);
-    expect(normEntry({ d: '2026-09-22', ps: 5 })).not.toHaveProperty('ps');
-    expect(normEntry({ d: '2026-09-22', ps: '' })).not.toHaveProperty('ps');
-  });
-});

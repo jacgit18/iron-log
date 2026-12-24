@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { blankRow, clampStep, progFields, progInfo, progStepName, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepsError, stepsToRows } from './stretchSteps.js';
+import { blankRow, clampStep, progFields, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepsError, stepsToRows } from './stretchSteps.js';
 
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const FIVE = NAMES.map(n => ({ n }));
@@ -214,12 +214,5 @@ describe('progression steps on an exercise (brief exercise-progression-steps)', 
     expect(progFields(PULL, 99)).toEqual({ prog: PULL, progAt: 5 });
     expect(progFields([{ n: 'only' }], 1)).toEqual({});
     expect(progFields(undefined, 4)).toEqual({});
-  });
-  it('progInfo and progStepName read the current step, and are nothing for an exercise without steps', () => {
-    expect(progStepName({ prog: PULL })).toBe('Dead hang');
-    expect(progStepName({ prog: PULL, progAt: 4 })).toBe('Band-assisted pull-up');
-    expect(progInfo({ prog: PULL, progAt: 2 })).toMatchObject({ step: 2, total: 5, first: false, last: false });
-    expect(progStepName({})).toBeUndefined();
-    expect(progStepName(null)).toBeUndefined();
   });
 });

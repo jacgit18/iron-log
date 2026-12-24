@@ -55,16 +55,11 @@ export const movedStep = (item: Pick<Stretch, 'steps' | 'step'>, dir: number) =>
 
 /* ---------- Progression steps of one exercise (brief exercise-progression-steps) ----------
    The same steps, stored on the exercise as `prog` and `progAt` (`ExerciseInfo.step` is the weight step in lb). */
-type ProgInfo = { prog?: unknown; progAt?: unknown };
 /** The `prog` and `progAt` to store on an exercise: `{}` for none, `{prog}` on step 1, `{prog, progAt}` past it. */
 export function progFields(steps: unknown, at: unknown): { prog?: StretchStep[]; progAt?: number } {
   const f = stepFields(steps, at);
   return f.steps ? { prog: f.steps, ...(f.step ? { progAt: f.step } : {}) } : {};
 }
-/** The exercise's current step (name, link, place), or null for an exercise with no steps. */
-export const progInfo = (info: ProgInfo | undefined | null): StepInfo | null => (info ? stepInfo({ steps: info.prog as StretchStep[] | undefined, step: info.progAt as number | undefined }) : null);
-/** The name noted on a log entry for an exercise on a step: the current step's name, or undefined. */
-export const progStepName = (info: ProgInfo | undefined | null): string | undefined => progInfo(info)?.name;
 
 /* ---------- The editor's rows: one per step, a name field and a link field (brief stretch-step-rows) ---------- */
 

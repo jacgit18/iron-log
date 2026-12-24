@@ -16,7 +16,7 @@ export const LIMITS = {
   reps: { max: 1000 },
   hold: { max: 86400 },         // seconds
   sets: { max: 200 },
-  text: { note: 500, id: 100, slot: 80, step: 60 },
+  text: { note: 500, id: 100, slot: 80 },
   program: { slots: 40, items: 12, title: 60, sub: 100, label: 40, rx: 60, note: 200, name: 100 },
 } as const;
 
@@ -90,7 +90,6 @@ export function normEntry(e: unknown): LogEntry | null {
   if (validDate(e.wk)) out.wk = e.wk;
   const id = text(e.id, LIMITS.text.id); if (id) out.id = id;
   if (e.auto === true) out.auto = true;
-  const ps = text(e.ps, LIMITS.text.step); if (ps) out.ps = ps;
   const at = stampOf(e); if (at) out.updatedAt = at;
   return out;
 }
