@@ -150,3 +150,33 @@ describe('cardStock: a ready-made food\'s pin beats its name (brief ready-made-h
     expect(foodMarks(list, TODAY, grocery(), months()).size).toBe(0);
   });
 });
+
+describe('cardStock: a meal built from a Goes with pair reads each part\'s own At home item', () => {
+  const cereal = { ...rec('c', 'Cereal'), cat: 'ready', home: 'i1' } as unknown as Recipe;
+  const milk = { ...rec('m', 'Milk'), cat: 'ready' } as unknown as Recipe;
+  const meal = { id: 'meal', n: 'Cereal with Milk', cat: 'other', servings: 1, ing: [{ n: 'Cereal', rid: 'c', q: 1 }, { n: 'Milk', rid: 'm', q: 1 }], steps: [] } as unknown as Recipe;
+  const recipes = [cereal, milk, meal];
+  it('a part pinned to an item with another name counts as at home', () => {
+    const g = grocery(gi('i1', 'Cheerios'), gi('i2', 'Milk'));
+    expect(mark(card(meal), g, months({ i1: { have: true }, i2: { have: true } }), { recipes })).toEqual({ kind: 'have', text: 'Have' });
+  });
+  it('ticking only the pinned part is one of two', () => {
+    const g = grocery(gi('i1', 'Cheerios'), gi('i2', 'Milk'));
+    expect(mark(card(meal), g, months({ i1: { have: true } }), { recipes })?.text).toBe('1 of 2 at home');
+  });
+  it('a part pinned to an item that is gone falls back to its name', () => {
+    const g = grocery(gi('i2', 'Milk'));
+    expect(mark(card(meal), g, months({ i2: { have: true } }), { recipes })?.text).toBe('1 of 2 at home');
+  });
+  it('a part pinned to Not tracked still counts through its name inside a meal', () => {
+    const untracked = { ...cereal, home: '-' } as Recipe;
+    const m2 = { ...meal, ing: [{ n: 'Cereal', rid: 'c', q: 1 }] } as unknown as Recipe;
+    const g = grocery(gi('i1', 'Cheerios'), gi('i3', 'Cereal'));
+    expect(mark(card(m2), g, months({ i3: { have: true } }), { recipes: [untracked, m2] })).toEqual({ kind: 'have', text: 'Have' });
+  });
+  it('a pin on the ingredient line itself beats the food\'s pin', () => {
+    const m2 = { ...meal, ing: [{ n: 'Cereal', rid: 'c', q: 1, home: 'i4' }] } as unknown as Recipe;
+    const g = grocery(gi('i1', 'Cheerios'), gi('i4', 'Granola'));
+    expect(mark(card(m2), g, months({ i1: { have: true } }), { recipes: [cereal, m2] })).toEqual({ kind: 'shopping', text: 'Need' });
+  });
+});
