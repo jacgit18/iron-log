@@ -25,6 +25,7 @@ function columns({ exerciseId, entry }: LogSessionInput) {
     sets: entry.sets ? JSON.stringify(entry.sets) : null,
     note: entry.n ?? null,
     slot: entry.slot ?? null,
+    step_name: entry.stepName ?? null,
     wk: entry.wk ?? null,
     auto: false,
     client_updated_at: entry.updatedAt ?? null,

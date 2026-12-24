@@ -27,6 +27,8 @@ export interface LogEntry {
   n?: string;
   slot?: string;
   wk?: string;
+  /** The exercise's current progression step name when the entry was written (ADR 158); none on older entries and on exercises without steps. */
+  stepName?: string;
   id?: string;
   auto?: true;
   updatedAt?: string;

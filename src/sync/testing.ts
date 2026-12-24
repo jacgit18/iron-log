@@ -85,7 +85,7 @@ export function fakeServer() {
     };
     const entryRow = (): Stored => {
       const e = input.entry;
-      return { client_id: env.clientId, exercise_id: input.exerciseId, d: e.d, phase: e.ph ?? null, weight_lb: e.w == null ? null : e.w.toFixed(4), sets_count: e.s ?? null, reps: e.r == null ? null : e.r.toFixed(2), hold_sec: null, sets: null, note: e.n ?? null, slot: e.slot ?? null, wk: e.wk ?? null, auto: !!e.auto, client_updated_at: null };
+      return { client_id: env.clientId, exercise_id: input.exerciseId, d: e.d, phase: e.ph ?? null, weight_lb: e.w == null ? null : e.w.toFixed(4), sets_count: e.s ?? null, reps: e.r == null ? null : e.r.toFixed(2), hold_sec: null, sets: null, note: e.n ?? null, slot: e.slot ?? null, step_name: e.stepName ?? null, wk: e.wk ?? null, auto: !!e.auto, client_updated_at: null };
     };
     switch (name) {
       case 'log-session': case 'tick-card': return put('log_entries', env.clientId, entryRow(), env.baseVersion, { restoreOk: true });

@@ -29,6 +29,7 @@ export function canonEntry(e: LogEntry) {
     n: e.n || undefined,
     slot: e.slot || undefined,
     wk: e.wk || undefined,
+    stepName: e.stepName || undefined,
     auto: e.auto ? true : undefined,
   };
 }

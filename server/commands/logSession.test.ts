@@ -33,6 +33,25 @@ async function post(body: unknown, user = 'owner') {
 
 const create = (clientId = 'c1', e: object = entry) => post({ clientId, baseVersion: null, input: { exerciseId: 'squat', entry: e } });
 
+describe('log-session step name', () => {
+  it('stores the step name, returns it on a retry, keeps it through an edit and clears it when the edit has none', async () => {
+    const made = await create('s1', { ...entry, stepName: 'Negative pull-up' });
+    expect(made.status).toBe(201);
+    expect(made.body.rows[0].step_name).toBe('Negative pull-up');
+    const retry = await create('s1', { ...entry, stepName: 'Pull-up' });
+    expect(retry.body.rows[0].step_name).toBe('Negative pull-up'); // a retry returns the row it made
+    const edited = await post({ clientId: 's1', baseVersion: 1, input: { exerciseId: 'squat', entry: { ...entry, stepName: 'Pull-up' } } });
+    expect(edited.body.rows[0]).toMatchObject({ version: 2, step_name: 'Pull-up' });
+    const cleared = await post({ clientId: 's1', baseVersion: 2, input: { exerciseId: 'squat', entry } });
+    expect(cleared.body.rows[0].step_name).toBeNull();
+  });
+  it('an entry from an older app (no step name) is stored with null, and a blank or over-long name never reaches the column', async () => {
+    expect((await create('o1')).body.rows[0].step_name).toBeNull();
+    expect((await create('o2', { ...entry, stepName: '   ' })).body.rows[0].step_name).toBeNull();
+    expect((await create('o3', { ...entry, stepName: 'y'.repeat(200) })).body.rows[0].step_name).toHaveLength(60);
+  });
+});
+
 describe('log-session create', () => {
   it('saves one row and bumps the user cursor', async () => {
     const res = await create();

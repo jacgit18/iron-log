@@ -29,6 +29,7 @@ function columns({ exerciseId, entry }: TickCardInput) {
     sets: entry.sets ? JSON.stringify(entry.sets) : null,
     note: entry.n ?? null,
     slot: entry.slot!,
+    step_name: entry.stepName ?? null,
     wk: entry.wk!,
     auto: true,
     client_updated_at: entry.updatedAt ?? null,
