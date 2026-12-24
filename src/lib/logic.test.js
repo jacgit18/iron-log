@@ -261,6 +261,20 @@ describe('weights per phase for the 1RM table', () => {
   });
 });
 
+describe('a log notes the exercise\'s progression step', () => {
+  const slots = slotsFor(BUILTIN.A);
+  const withProg = (at) => ({ ...cfg(), ex: { ...(cfg().ex || {}), hack: { ...(cfg().ex || {}).hack, prog: [{ n: 'Box squat' }, { n: 'Hack squat' }, { n: 'Pause hack squat' }], ...(at > 1 ? { progAt: at } : {}) } } });
+  const run = (c) => autoLogs(c, {}, slots, normWeek({}), normWeek({ done: { 'A-d3s1': true } }), '2026-09-20', '2026-09-22');
+  it('a check-off carries the step name, one history under the exercise', () => {
+    const out = run(withProg(2));
+    expect(Object.keys(out)).toEqual(['hack']);
+    expect(out.hack[0].ps).toBe('Hack squat');
+  });
+  it('an exercise with no steps logs as before', () => {
+    expect(run(cfg()).hack[0]).not.toHaveProperty('ps');
+  });
+});
+
 describe('check-offs log the planned numbers', () => {
   const slots = slotsFor(BUILTIN.A);
   const run = (logs, before, after) => autoLogs(cfg(), logs, slots, normWeek(before), normWeek(after), '2026-09-20', '2026-09-22');

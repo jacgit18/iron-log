@@ -29,6 +29,8 @@ export interface LogEntry {
   wk?: string;
   id?: string;
   auto?: true;
+  /** The exercise's progression step when this was logged (its name, up to 60 characters); the log stays one history per exercise (brief exercise-progression-steps). */
+  ps?: string;
   updatedAt?: string;
 }
 
@@ -106,6 +108,10 @@ export interface ExerciseInfo {
   step?: number;
   /** One note for the exercise, shown on every card, idea and sheet with it (up to 200 characters; brief exercise-notes-persist). */
   note?: string;
+  /** Progression steps of the exercise (2 to 12, easiest first; brief exercise-progression-steps). Not `step`, which is the weight step in lb. */
+  prog?: StretchStep[];
+  /** The current progression step (1-based), stored only past step 1. */
+  progAt?: number;
 }
 
 export interface WarmupItem {

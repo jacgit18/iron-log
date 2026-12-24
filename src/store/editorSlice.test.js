@@ -734,3 +734,43 @@ describe('a new card’s start week', () => {
     expect(out[1]).not.toHaveProperty('from');
   });
 });
+
+describe('progression steps on an exercise (brief exercise-progression-steps)', () => {
+  const PULL = [{ n: 'Dead hang' }, { n: 'Negative pull-up' }, { n: 'Pull-up', url: 'https://youtu.be/abc123' }];
+  it('saveExerciseDetails stores the steps and the place, keeps the weight step, and clears them with null', () => {
+    st().saveExerciseDetails('hack', { step: 10 });
+    expect(st().saveExerciseDetails('hack', { prog: PULL, progAt: 2 })).toBeNull();
+    expect(st().cfg.ex.hack).toMatchObject({ step: 10, prog: PULL, progAt: 2 });
+    expect(st().saveExerciseDetails('hack', { url: '' })).toBeNull(); // left out: stays as saved
+    expect(st().cfg.ex.hack).toMatchObject({ prog: PULL, progAt: 2 });
+    st().saveExerciseDetails('hack', { prog: null });
+    expect(st().cfg.ex.hack.prog).toBeUndefined(); expect(st().cfg.ex.hack.progAt).toBeUndefined(); expect(st().cfg.ex.hack.step).toBe(10);
+  });
+  it('refuses a bad list and writes nothing', () => {
+    expect(st().saveExerciseDetails('hack', { prog: [{ n: 'only one' }] })).toMatch(/at least 2 steps/);
+    expect(st().saveExerciseDetails('hack', { prog: [{ n: 'a' }, { n: 'b', url: 'ftp://x' }] })).toMatch(/Step 2/);
+    expect(st().cfg.ex.hack?.prog).toBeUndefined();
+  });
+  it('a new library exercise keeps its steps', () => {
+    expect(st().createLibraryExercise({ name: 'Pull-up Progression', url: '', prog: PULL })).toBeNull();
+    const id = Object.keys(st().cfg.ex).find(k => st().cfg.ex[k].n === 'Pull-up Progression');
+    expect(st().cfg.ex[id].prog).toEqual(PULL);
+  });
+  it('saveSlot writes an item\'s steps onto its exercise, only when they changed', () => {
+    expect(st().saveSlot(newCard({ items: [{ ex: 'arnold', ph: 'strength', w: 30, prog: PULL, progAt: 3 }] }))).toBeNull();
+    expect(st().cfg.ex.arnold).toMatchObject({ prog: PULL, progAt: 3 });
+    expect(st().saveSlot(newCard({ items: [{ ex: 'arnold', ph: 'strength', w: 30 }] }))).toBeNull(); // left out: kept
+    expect(st().cfg.ex.arnold.prog).toEqual(PULL);
+    expect(st().saveSlot(newCard({ items: [{ ex: 'arnold', ph: 'strength', w: 30, prog: [] }] }))).toBeNull(); // emptied: cleared
+    expect(st().cfg.ex.arnold?.prog).toBeUndefined();
+  });
+  it('a typed log entry notes the step, one history, and an exercise with no steps notes none', () => {
+    const slot = day1()[0]; const ex = slot.items[0].ex;
+    st().saveExerciseDetails(ex, { prog: PULL, progAt: 2 });
+    expect(st().addEntry(slot.id, 0, { d: '2026-09-22', w: 50, s: 3, r: 8, slot: slot.id, wk: '2026-09-20' })).toBe(true);
+    expect(st().logs[ex].at(-1)).toMatchObject({ w: 50, ps: 'Negative pull-up' });
+    st().saveExerciseDetails(ex, { prog: null });
+    st().addEntry(slot.id, 0, { d: '2026-09-23', w: 55, s: 3, r: 8, slot: slot.id, wk: '2026-09-20' });
+    expect(st().logs[ex].at(-1)).not.toHaveProperty('ps');
+  });
+});

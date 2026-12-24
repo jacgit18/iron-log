@@ -27,8 +27,8 @@ export type PhaseChoice = PhaseKey | '' | null;
 /** The Experiment sheet and the board's add-to-day sheet (which has no id). */
 export interface ExperimentForm extends ExerciseChoice, ExerciseExtras { id?: string; ph: PhaseChoice; note?: string }
 /** The exercise details sheet. Fields left out stay as they were. `tags: null` means back to the default tags. */
-export interface ExerciseDetailsForm { name?: string; url?: string; eq?: EquipmentId | ''; step?: number | null; ph?: PhaseChoice; rm?: string | number | null; tags?: MuscleTags | null }
-export interface SlotFormItem extends ExerciseChoice, ExerciseExtras { ph: PhaseChoice; w: number | null; bw?: boolean; rx?: string; note?: string }
+export interface ExerciseDetailsForm { name?: string; url?: string; eq?: EquipmentId | ''; step?: number | null; ph?: PhaseChoice; rm?: string | number | null; tags?: MuscleTags | null; /** Progression steps (2 to 12) and the current one; `null` clears them, left out keeps them. */ prog?: StretchStep[] | null; progAt?: number | null }
+export interface SlotFormItem extends ExerciseChoice, ExerciseExtras { ph: PhaseChoice; w: number | null; bw?: boolean; rx?: string; note?: string; /** The exercise's progression steps and current one as the form shows them; left out keeps what the exercise has. */ prog?: StretchStep[]; progAt?: number }
 /** The card (slot) editor. `target` aims it at a program and day when it was opened from the board. */
 export interface SlotForm {
   id: string | null; sec: string; tier: string; type: SlotType; note: string; day: number; idx: number | null;

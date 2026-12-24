@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { blankRow, clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepsError, stepsToRows } from './stretchSteps.js';
+import { blankRow, clampStep, progFields, progInfo, progStepName, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepsError, stepsToRows } from './stretchSteps.js';
 
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const FIVE = NAMES.map(n => ({ n }));
@@ -203,5 +203,23 @@ describe('a stretch with steps (sync, import and the API all clean it with normS
   });
   it('leaves an old stretch exactly as it was', () => {
     expect(normStretchItem(base)).toEqual({ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary' });
+  });
+});
+
+describe('progression steps on an exercise (brief exercise-progression-steps)', () => {
+  const PULL = ['Dead hang', 'Scapular pull-up', 'Negative pull-up', 'Band-assisted pull-up', 'Pull-up'].map(n => ({ n }));
+  it('progFields stores prog on step 1, adds progAt past it, and nothing for fewer than two steps', () => {
+    expect(progFields(PULL, 1)).toEqual({ prog: PULL });
+    expect(progFields(PULL, 3)).toEqual({ prog: PULL, progAt: 3 });
+    expect(progFields(PULL, 99)).toEqual({ prog: PULL, progAt: 5 });
+    expect(progFields([{ n: 'only' }], 1)).toEqual({});
+    expect(progFields(undefined, 4)).toEqual({});
+  });
+  it('progInfo and progStepName read the current step, and are nothing for an exercise without steps', () => {
+    expect(progStepName({ prog: PULL })).toBe('Dead hang');
+    expect(progStepName({ prog: PULL, progAt: 4 })).toBe('Band-assisted pull-up');
+    expect(progInfo({ prog: PULL, progAt: 2 })).toMatchObject({ step: 2, total: 5, first: false, last: false });
+    expect(progStepName({})).toBeUndefined();
+    expect(progStepName(null)).toBeUndefined();
   });
 });

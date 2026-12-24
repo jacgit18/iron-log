@@ -1,5 +1,6 @@
 import { catalogPickError, catalogSnapshot } from '../lib/catalogExercise.js';
 import { clearDone, dayAt, progName } from '../lib/logic.js';
+import { progFields, stepsError } from '../shared/stretchSteps.js';
 import { eqNameError, newEqId } from '../lib/equipment.js';
 import { exIdsInUse, usageOf } from '../lib/exerciseLibrary.js';
 import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, slotsFor, VIDEO_ERR, warmupOf } from '../lib/data.js';
@@ -142,9 +143,11 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
       if (!name) return 'Give the exercise a name.';
       const other = findExId(get().cfg, name); if (other && other !== exId) return 'Another exercise already has that name.';
     }
+    const prog = d.prog === undefined ? undefined : progFields(d.prog ?? [], d.progAt);
+    if (d.prog && d.prog.length) { const bad = stepsError(d.prog); if (bad) return bad; }
     get().mutateCfg(c => {
       // Fields left out stay as they were.
-      setOverride(c, exId, { ...(url !== undefined ? { url } : {}), ...(d.eq !== undefined ? { eq: d.eq || '' } : {}), ...(d.step !== undefined ? { step: validStep(d.step) ? d.step : null } : {}) });
+      setOverride(c, exId, { ...(url !== undefined ? { url } : {}), ...(d.eq !== undefined ? { eq: d.eq || '' } : {}), ...(d.step !== undefined ? { step: validStep(d.step) ? d.step : null } : {}), ...(prog ? { prog: prog.prog ?? null, progAt: prog.progAt ?? null } : {}) });
       if (custom && name) c.ex[exId] = { ...c.ex[exId], n: name };
       const ph = d.ph;
       if (ph !== undefined && ph !== ((c.exPh || {})[exId] || '')) setExerciseDefault(c, exId, ph, get().programs, get().library);

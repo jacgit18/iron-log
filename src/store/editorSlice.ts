@@ -5,6 +5,7 @@ import { noteToSave } from '../lib/exerciseNote.js';
 import { setOverride } from './librarySlice.js';
 import { buildStarter, starterById } from '../lib/starterPrograms.js';
 import { progName, dayAt, DAYS, colOf, currentLayout, isFinished } from '../lib/logic.js';
+import { progFields, stepsError } from '../shared/stretchSteps.js';
 import { addDays, weekStartOf, ymd } from '../shared/dates.js';
 import type { PhaseChoice, Flag, StoreGet, StoreSet, EditorSlice } from './types.ts';
 import type { ExerciseInfo, MuscleTags, LibraryItem, Program, ProgramItem, ProgramSlot, PhaseKey, ProgKey } from '../types.ts';
@@ -328,6 +329,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     for (const it of d.items) {
       if (!it.ex || (it.ex === '__new' && !it.nn)) return 'Choose an exercise, or type a name for the new one.';
       if (!isVideoUrl(it.nu)) return VIDEO_ERR;
+      if (it.prog && it.prog.length) { const bad = stepsError(it.prog); if (bad) return bad; }
       if (it.cat) { const err = catalogPickError(get().cfg, it.cat, exIdsInUse(get(), get().cfg)); if (err) return err; }
     }
     // Two items of one card that would add different exercises under one name (a typed new one and a catalog pick, or two catalog
@@ -355,6 +357,9 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     // Each item's Note field is its exercise's note. Judged against what was shown before this save, so two fields for one exercise cannot undo each other.
     const noteWrites = d.items.map((it: any, n: number) => [items[n]!.ex, noteToSave(get().cfg, items[n]!.ex, it.note)] as const).filter((w): w is readonly [string, string] => w[1] != null);
     if (noteWrites.length) get().mutateCfg(c => { noteWrites.forEach(([ex, note]) => setOverride(c, ex, { note })); });
+    // An item's progression steps are its exercise's (brief exercise-progression-steps): written only when they differ from what the exercise has.
+    const progWrites = d.items.map((it: any, n: number) => { const ex = items[n]!.ex; const next = progFields(it.prog ?? [], it.progAt); const had = progFields(exInfo(get().cfg, ex).prog, exInfo(get().cfg, ex).progAt); return it.prog === undefined || JSON.stringify(next) === JSON.stringify(had) ? null : ([ex, next] as const); }).filter((w): w is readonly [string, ReturnType<typeof progFields>] => !!w);
+    if (progWrites.length) get().mutateCfg(c => { progWrites.forEach(([ex, p]) => setOverride(c, ex, { prog: p.prog ?? null, progAt: p.progAt ?? null })); });
     const k = d.target ? d.target.key : get().edKey(); const edDay = d.target ? d.target.day : get().edDay;
     const newSlotId = (n: number) => `${k.startsWith('L:') ? 'N' : k}-x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}${days.length > 1 ? n : ''}`;
     const ids = days.map((_, n) => (n ? newSlotId(n) : d.id || newSlotId(0))); // each day's card, known now so a promotion's Undo can find them
