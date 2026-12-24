@@ -11,11 +11,8 @@ export function exerciseStepInfo(cfg: ProgramCfg, exId: string): StepInfo | null
   return stepInfo({ steps: ex.prog, step: ex.progAt });
 }
 
-/** "Step 2 of 5": the caption of the Board line and of the card menu's row. */
+/** "Step 2 of 5": the caption of the Board line and of the card menu's row (the line adds " · <name>", the name in bold). */
 export const stepCaption = (i: Pick<StepInfo, 'step' | 'total'>) => `Step ${i.step} of ${i.total}`;
-
-/** The muted line under the exercise name: "Step 2 of 5 · Box pistol". */
-export const stepLineText = (i: Pick<StepInfo, 'step' | 'total' | 'name'>) => `${stepCaption(i)} · ${i.name}`;
 
 /** The step to store after moving `dir` (-1 back, 1 forward), or null when the exercise has no steps or is already at that end. */
 export function exerciseStepMove(cfg: ProgramCfg, exId: string, dir: number): number | null {

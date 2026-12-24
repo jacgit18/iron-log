@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { exerciseStepInfo, exerciseStepMove, stepCaption, stepLineText } from './exerciseStep.js';
+import { exerciseStepInfo, exerciseStepMove, stepCaption } from './exerciseStep.js';
 import type { ProgramCfg } from '../types.ts';
 
 const PISTOL = ['Assisted squat', 'Box pistol', 'Shrimp squat', 'Assisted pistol', 'Pistol squat'].map(n => ({ n }));
@@ -14,13 +14,14 @@ describe('the Board step line', () => {
   it('step 1 is the default when progAt is not stored', () => {
     const i = exerciseStepInfo(cfg({ pistol: { n: 'Pistol squat', prog: PISTOL } }), 'pistol')!;
     expect(i.step).toBe(1);
-    expect(stepLineText(i)).toBe('Step 1 of 5 · Assisted squat');
+    expect(stepCaption(i)).toBe('Step 1 of 5');
+    expect(i.name).toBe('Assisted squat');
   });
 
   it('shows the stored step and its name', () => {
     const i = exerciseStepInfo(cfg({ pistol: { n: 'Pistol squat', prog: PISTOL, progAt: 2 } }), 'pistol')!;
     expect(stepCaption(i)).toBe('Step 2 of 5');
-    expect(stepLineText(i)).toBe('Step 2 of 5 · Box pistol');
+    expect(i.name).toBe('Box pistol');
   });
 
   it('a saved step past the end or below the start clamps to a valid one', () => {
