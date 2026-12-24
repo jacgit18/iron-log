@@ -318,12 +318,6 @@ export function orderAfterUntick(week: WeekIn, n: number): number[] | null {
 export const restTookOf = (w: WeekIn | null | undefined): Record<string, number> => restTookIn(w?.restTook, restsOf(w));
 // Rest dates by rest column (the one string older files kept is the first rest day's date).
 export const restDatesOf = (w: WeekIn | null | undefined): Record<string, string> => restDatesIn(w?.restOn, restsOf(w));
-// The dates when the rest days move from `from` to `to` (same count in order: the first rest keeps the first date), by new column.
-export function moveRestDates<T = string>(dates: Record<string, T>, from: number[], to: number[]): Record<string, T> {
-  const out: Record<string, T> = {};
-  from.forEach((c, i) => { if (dates[c] && to[i] != null) out[to[i]] = dates[c]; });
-  return out;
-}
 // The latest date a rest may carry: today in this week, the last day of a week that is over, the first day of one still to come.
 export function restDateCap(weekStart: Date) { const today = ymd(new Date()); const start = ymd(weekStart), end = ymd(addDays(weekStart, 6)); return today < start ? start : today > end ? end : today; }
 // A rest on column c gets that day's own date, or the latest allowed date when the day has not come yet.
@@ -357,7 +351,7 @@ export const weekSlots = (prog: Program, w: WeekIn, key?: string) => onBoard(wee
 export const weekSlotsAll = (prog: Program, w: WeekIn, key?: string) => { const nw = normWeek(w); return [...applySplits(slotsFor(prog).filter(s => !key || !s.from || s.from <= key), nw.split), ...extraSlots(nw)]; };
 
 // Same exercise already on the target day, the day before, or the day after (skipped cards don't count).
-// Back-to-back follows the planner's rule: Home and either/or cards never clash, and neither does an exercise on
+// Back-to-back rule: Home and either/or cards never clash, and neither does an exercise on
 // every other workout day (the sled). The same exercise twice on one day always warns.
 export function moveClashes(cfg: Cfg, week: WeekIn, slots: Slot[], s: Slot, day: number): string[] {
   const cols = currentLayout(week, slots); const out: string[] = [];
@@ -399,10 +393,10 @@ export function altDay(cfg: Cfg, week: WeekIn, slots: Slot[], s: Slot, day: numb
   return null;
 }
 
-/* ---------- A new day order after a day is finished ----------
+/* ---------- What counts as a back-to-back clash ----------
    A clash is the same exercise on two neighboring columns. An exercise on every workout day is left out:
    no order can split it, and so are Home cards (daily habits) and either/or cards (you pick whichever is free).
-   planOrder only suggests; the store writes week.order and week.rest on Apply. */
+   Only the heads-up on a card move uses this now (moveClashes). */
 export const countsForClash = (s: Slot) => s.sec !== 'Home' && s.type !== 'either';
 const exOfCol = (list: Slot[], w: WeekIn, skip: Set<string>) => new Set(list.filter(s => !isSkipped(s, w) && countsForClash(s)).flatMap(s => s.items.map(it => it.ex)).filter(ex => !skip.has(ex)));
 // An exercise trained on 3 or more days of the week with fewer than 4 sets a session is light and frequent, so it is left out of clashes too:
@@ -425,139 +419,6 @@ const dailyOf = (cols: Cols, w: WeekIn, cfg?: Cfg): Set<string> => {
   const every = days.length < 2 ? new Set<string>() : new Set([...days[0]].filter(ex => days.every(x => x.has(ex))));
   return new Set([...every, ...lightOf(cfg, cols, w)]);
 };
-const pairClash = (cols: Cols, w: WeekIn, skip: Set<string>, a: number, b: number) => { const x = exOfCol(cols[b] || [], w, skip); return [...exOfCol(cols[a] || [], w, skip)].filter(ex => x.has(ex)); };
-const countFrom = (cols: Cols, w: WeekIn, skip: Set<string>, from: number) => DAYS.filter(c => c >= from && c < DAY_COUNT).reduce((n, c) => n + pairClash(cols, w, skip, c, c + 1).length, 0);
-export const dailyExercises = (week: WeekIn, slots: Slot[], cfg?: Cfg) => { const cols = currentLayout(week, slots); return [...dailyOf(cols, week, cfg)]; };
-export const dayClash = (week: WeekIn, slots: Slot[], a: number, b: number, cfg?: Cfg) => { const cols = currentLayout(week, slots); return pairClash(cols, week, dailyOf(cols, week, cfg), a, b); };
-export const clashCount = (week: WeekIn, slots: Slot[], from: number, cfg?: Cfg) => { const cols = currentLayout(week, slots); return countFrom(cols, week, dailyOf(cols, week, cfg), from); };
-
-// Every distinct arrangement of `items` (repeats allowed), the given order first.
-function arrangements<T>(items: T[]): T[][] {
-  const out: T[][] = []; const used = items.map(() => false); const cur: T[] = [];
-  (function go() {
-    if (cur.length === items.length) { out.push([...cur]); return; }
-    const tried = new Set<T>();
-    items.forEach((it, i) => { if (used[i] || tried.has(it)) return; tried.add(it); used[i] = true; cur.push(it); go(); cur.pop(); used[i] = false; });
-  })();
-  return out;
-}
-
-// Columns after doneCol a suggestion may change: rest columns, and workout columns with cards and nothing checked.
-// An empty day stays put: it is where a rest day goes, so moving it could leave a rest day no room on the board.
-const movableCols = (week: WeekIn, cols: Cols, doneCol: number) => DAYS.filter(c => c > doneCol && (dayAt(week, c) == null || (cols[c].length > 0 && !cols[c].some(s => s.items.some((_, i) => isItemDone(s, i, week))))));
-const listOf = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
-// What clashes now, one line per neighboring pair from the finished column on.
-const clashLines = (cfg: Cfg, cols: Cols, week: WeekIn, skip: Set<string>, doneCol: number): string[] => DAYS.filter(c => c >= doneCol && c < DAY_COUNT).flatMap(c => {
-  const shared = pairClash(cols, week, skip, c, c + 1); if (!shared.length) return [];
-  return [`${listOf(shared.map(ex => exInfo(cfg, ex).n))} ${shared.length > 1 ? 'are' : 'is'} on Day ${c} and Day ${c + 1}.`];
-});
-const lexLess = (a: number[], b: number[]) => { const k = a.findIndex((v, i) => v !== b[i]); return k >= 0 && a[k] < b[k]; };
-const outcomeOf = (before: number, after: number) => (after ? `leaves ${after} back-to-back repeat${after > 1 ? 's' : ''} instead of ${before}.` : 'fixes it.');
-
-// After column doneCol is finished: the order of the later, unstarted columns (rest days included) with the fewest
-// back-to-back repeats. Moving a rest day comes first: if that alone (workouts in the same order) cuts the repeats,
-// it is the suggestion. Otherwise workouts may be reordered too. Ties go to the one that reorders the fewest
-// workouts, then changes the fewest columns.
-// Returns null unless it has fewer repeats than now; otherwise { order, rest, before, after, lines }.
-type OrderPlan = { order: number[]; rest: number[]; before: number; after: number; lines: string[]; restOnly: boolean };
-function searchOrder(cfg: Cfg, week: WeekIn, slots: Slot[], doneCol: number): OrderPlan | null {
-  const cols = currentLayout(week, slots); const skip = dailyOf(cols, week, cfg);
-  const rest = restsOf(week); const order = orderOf(week);
-  const before = countFrom(cols, week, skip, doneCol);
-  if (!before) return null;
-  const R = 'R'; const items: (number | 'R')[] = DAYS.map(c => (rest.includes(c) ? R : dayAt(week, c) as number));
-  // An empty day stays put: it is where a rest day goes, so moving it could leave a rest day no room on the board.
-  const movable = movableCols(week, cols, doneCol);
-  if (movable.length < 2) return null;
-  const hidden = order.slice(DAY_COUNT - rest.length);
-  const seq = items.filter((x): x is number => x !== R); const at = (d: number) => seq.indexOf(d);
-  type Cand = { key: number[]; next: (number | 'R')[]; cand: Week };
-  let best = null as Cand | null, bestRest = null as Cand | null;
-  const better = (key: number[], b: Cand | null) => { const k = b ? key.findIndex((v, i) => v !== b.key[i]) : -1; return !b || (k >= 0 && key[k] < b.key[k]); };
-  for (const arr of arrangements(movable.map(c => items[c - 1]))) {
-    const next = [...items]; movable.forEach((c, i) => { next[c - 1] = arr[i]; });
-    const cand: Week = { ...({ prog: null, done: {}, skipped: {}, moved: {}, ph: {}, warm: {} } as Week), ...week, rest: DAYS.filter(c => next[c - 1] === R), order: [...next.filter((x): x is number => x !== R), ...hidden] };
-    const ws = next.filter(x => x !== R); let inv = 0;
-    for (let i = 0; i < ws.length; i++) for (let j = i + 1; j < ws.length; j++) if (at(ws[i]) > at(ws[j])) inv++;
-    const key = [countFrom(currentLayout(cand, slots), cand, skip, doneCol), inv, next.filter((x, i) => x !== items[i]).length];
-    if (better(key, best)) best = { key, next, cand };
-    if (inv === 0 && better(key, bestRest)) bestRest = { key, next, cand };
-  }
-  if (!best) return null;
-  const restOnly = !!(bestRest && bestRest.key[0] < before);
-  if (restOnly) best = bestRest as Cand;
-  const after = best.key[0];
-  if (after >= before) return null;
-  // Words: what clashes now, and what the new order changes.
-  const lines = clashLines(cfg, cols, week, skip, doneCol);
-  const changed = DAYS.filter(c => best.next[c - 1] !== items[c - 1]);
-  const empty = (x: number) => !cols[colOf(week, x)].length;
-  const label = (x: number | 'R') => (x === R ? 'Rest' : empty(x) ? 'empty day' : `Day ${colOf(week, x)}'s workout`);
-  const the = (x: number | 'R') => (x === R ? 'your rest day' : empty(x) ? 'the empty day' : `Day ${colOf(week, x)}'s workout`);
-  // Say it plainly when it is one swap of two workouts, or one day moved with the ones between shifting along.
-  let what = changed.length === 2 && !changed.some(c => items[c - 1] === R || best.next[c - 1] === R) ? `Swapping Day ${changed[0]} and Day ${changed[1]}` : null;
-  const from = [...DAYS.filter(c => items[c - 1] === R), ...DAYS.filter(c => items[c - 1] !== R)].map(c => c - 1); // a rest day first
-  for (const p of from) for (let q = 0; !what && q < DAY_COUNT; q++) {
-    const m = [...items]; const [x] = m.splice(p, 1); m.splice(q, 0, x);
-    if (p !== q && m.every((v, i) => v === best.next[i])) what = `Moving ${the(x)} from Day ${p + 1} to Day ${q + 1}`;
-  }
-  const outcome = outcomeOf(before, after);
-  const first = changed[0], last = changed[changed.length - 1];
-  lines.push(what ? `${what} ${outcome}` : `New order for Days ${first} to ${last}: ${DAYS.filter(c => c >= first && c <= last).map(c => label(best.next[c - 1])).join(', ')}. That ${outcome}`);
-  return { order: best.cand.order!, rest: best.cand.rest!, before, after, lines, restOnly };
-}
-export function planOrder(cfg: Cfg, week: WeekIn, slots: Slot[], doneCol: number) {
-  const plan = searchOrder(cfg, week, slots, doneCol); if (!plan) return null;
-  const { restOnly: _restOnly, ...out } = plan; // eslint-disable-line no-unused-vars
-  return out;
-}
-
-
-// After column doneCol is finished: the one card move with the fewest back-to-back repeats. The card sits in a
-// movable workout column and counts for clashes; it goes to another movable workout column that doesn't already have
-// one of its exercises. The day it leaves keeps a card that counts toward finishing, and the move must not change
-// which exercises are on every workout day (that would hide a repeat rather than fix it).
-// Ties go to the target nearest the card, then the later day, then the first card on the board.
-// Returns null unless it has fewer repeats than now; otherwise { slot, from, to, pd, before, after, lines }.
-export function planCard(cfg: Cfg, week: WeekIn, slots: Slot[], doneCol: number) {
-  const cols = currentLayout(week, slots); const skip = dailyOf(cols, week, cfg);
-  const before = countFrom(cols, week, skip, doneCol);
-  if (!before) return null;
-  const open = movableCols(week, cols, doneCol).filter(c => dayAt(week, c) != null);
-  const exs = (list: Slot[]) => new Set(list.filter(o => !isSkipped(o, week) && countsForClash(o)).flatMap(o => o.items.map(it => it.ex)));
-  const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(x => b.has(x));
-  let best = null as { key: number[]; s: Slot; from: number; to: number } | null;
-  open.forEach(from => cols[from].forEach(s => {
-    if (!countsForClash(s) || isSkipped(s, week)) return;
-    if (!cols[from].some(o => o !== s && countsForFinish(o))) return;
-    open.forEach(to => {
-      if (to === from) return;
-      const there = exs(cols[to]); if (s.items.some(it => there.has(it.ex))) return;
-      const next = { ...cols, [from]: cols[from].filter(o => o !== s), [to]: [...cols[to], s] };
-      if (!sameSet(dailyOf(next, week, cfg), skip)) return;
-      const key = [countFrom(next, week, skip, doneCol), Math.abs(to - from), -to];
-      if (!best || lexLess(key, best.key)) best = { key, s, from, to };
-    });
-  }));
-  if (!best || best.key[0] >= before) return null;
-  const { s, from, to } = best; const after = best.key[0];
-  const names = s.items.map(it => exInfo(cfg, it.ex).n);
-  const what = s.type === 'superset' ? `the ${names.join(' + ')} superset` : names[0];
-  const lines = [...clashLines(cfg, cols, week, skip, doneCol), `Moving ${what} from Day ${from} to Day ${to} ${outcomeOf(before, after)}`];
-  return { slot: s.id, from, to, pd: dayAt(week, to), before, after, lines };
-}
-
-// What to suggest when a day is finished, smallest change first: moving the rest day (if that alone cuts the
-// repeats), then one card, then a new day order, which wins only when it leaves fewer repeats than the card move.
-// Returns null, { kind: 'order', order, rest, before, after, lines } or { kind: 'card', slot, from, to, pd, before, after, lines }.
-export function planFix(cfg: Cfg, week: WeekIn, slots: Slot[], doneCol: number) {
-  const order = searchOrder(cfg, week, slots, doneCol);
-  const asOrder = () => { const { restOnly: _restOnly, ...o } = order!; return { kind: 'order' as const, ...o }; }; // eslint-disable-line no-unused-vars
-  if (order && order.restOnly) return asOrder();
-  const card = planCard(cfg, week, slots, doneCol);
-  if (card && (!order || card.after <= order.after)) return { kind: 'card', ...card };
-  return order ? asOrder() : null;
-}
 
 /* ---------- Yesterday's leftovers ---------- */
 export const todayCol = (date: Date) => date.getDay() + 1; // the week runs Sunday (column 1) to Saturday (column 7)

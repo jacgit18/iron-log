@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
-export const PROTECTED = ['src/lib/planOrder.test.js', 'src/lib/logic.test.js', 'src/store/useAppStore.test.js'];
+export const PROTECTED = ['src/lib/logic.test.js', 'src/store/useAppStore.test.js'];
 // Tests that read other source files by path (as text) instead of importing them, so vitest's import graph never links a change to them. Always run,
 // like PROTECTED; they are fast. server/legal.test.ts pins the privacy policy to the code (push payload fields, retention, deletion paths): PR #457 changed
 // the Cloud Tasks payload, the local check skipped this test, and main went red. The three QA scenario tests are here too: the scenarios load by a computed

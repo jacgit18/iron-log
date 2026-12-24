@@ -5,7 +5,7 @@ import {
   DEFAULT_CFG, programFor, round, rxOf, lastSession, progressionOf, stallOf, backoffOf, targetOf, summarizeSets, setsOfEntry, describe as describeEntry,
   isDone, isItemDone, setCardDone, setItemDone, tally, normWeek, defaultLogDate, currentLayout, moveClashes,
   programWeights, bestByPhase, autoLogs, stampMoves, DAYS, shownDay, programDay, dayTitle, restBlocked, overflowSlots, isOrder, orderOf, posOf, colOf, dayAt, altDay, dayDate, todayCol, leftovers, moveTargets, weekSlots, normExperiments,
-  dayClash, clashCount, dailyExercises, planOrder, countsForClash, countsForFinish, isFinished, planCard, planFix,
+  countsForClash, countsForFinish, isFinished,
 } from './logic.js';
 
 const cfg = (over = {}) => ({ ...structuredClone(DEFAULT_CFG), ...over });
@@ -666,132 +666,14 @@ describe('experiment note length', () => {
   });
 });
 
-describe('planOrder: a new day order after a day is finished', () => {
-  // Each card trains one named exercise; `sq` is the one that repeats.
+describe('countsForClash: what a back-to-back clash ignores', () => {
   const sl = (id, day, ex) => ({ id, day, type: 'single', items: [{ ex }] });
-  const c = cfg({ ex: { sq: { n: 'Squat' }, b: { n: 'Bench' }, r: { n: 'Row' }, p: { n: 'Press' }, k: { n: 'Curl' }, l: { n: 'Lunge' } } });
-  const done = (...ids) => Object.fromEntries(ids.map(id => [id, true]));
-  // Workouts 1-6 in program order; Squat on Days 2 and 3; Day 7 empty.
-  const six = [sl('a', 1, 'b'), sl('b', 2, 'sq'), sl('c', 3, 'sq'), sl('d', 4, 'r'), sl('e', 5, 'p'), sl('f', 6, 'k')];
-
-  it('dayClash lists the exercises two columns share, leaving out skipped cards and rest columns', () => {
-    const w = normWeek({ moved: {} });
-    expect(dayClash(w, six, 2, 3)).toEqual(['sq']);
-    expect(dayClash(w, six, 3, 4)).toEqual([]);
-    expect(dayClash(normWeek({ moved: {}, skipped: { c: true } }), six, 2, 3)).toEqual([]);
-    expect(dayClash(normWeek({ moved: {}, rest: [3] }), six, 2, 3)).toEqual([]);
-  });
-  it('dayClash matches an exercise inside a superset', () => {
-    const slots = [sl('a', 1, 'b'), { id: 'ss', day: 2, type: 'superset', items: [{ ex: 'r' }, { ex: 'b' }] }, sl('c', 3, 'k')];
-    expect(dayClash(normWeek({ moved: {} }), slots, 1, 2)).toEqual(['b']);
-  });
-  it('names several shared exercises in a list and never moves an empty day', () => {
-    const slots = [sl('a', 1, 'b'), sl('a2', 1, 'r'), sl('a3', 1, 'p'), sl('b', 2, 'b'), sl('b2', 2, 'r'), sl('b3', 2, 'p'), sl('c', 3, 'k'), sl('d', 4, 'l'), sl('e', 5, 'sq'), sl('f', 6, 'sq')];
-    const plan = planOrder(c, normWeek({ moved: {}, done: done('a', 'a2', 'a3') }), slots, 1);
-    expect(plan.lines[0]).toBe('Bench, Row and Press are on Day 1 and Day 2.');
-    expect(plan.order[6]).toBe(7); // the empty Day 7 stays last, where a rest day can go
-  });
-  it('ignores an exercise that is on every workout day, since no order can split it', () => {
-    const slots = [...six, ...[1, 2, 3, 4, 5, 6].map(d => sl(`g${d}`, d, 'l'))];
-    const w = normWeek({ moved: {} });
-    expect(dailyExercises(w, slots)).toEqual(['l']);
-    expect(dayClash(w, slots, 1, 2)).toEqual([]);
-    expect(clashCount(w, slots, 1)).toBe(1); // only the Squat pair
-  });
   it('leaves out Home cards and either/or cards', () => {
     const home = { ...sl('h3', 3, 'b'), sec: 'Home' };
     const either = { id: 'e3', day: 3, type: 'either', items: [{ ex: 'b' }, { ex: 'r' }] };
     expect(countsForClash(home)).toBe(false);
     expect(countsForClash(either)).toBe(false);
-    expect(countsForClash(six[0])).toBe(true);
-    const w = normWeek({ moved: {} });
-    expect(dayClash(w, [...six, { ...sl('h4', 4, 'r'), sec: 'Home' }, { ...sl('h5', 5, 'r'), sec: 'Home' }], 4, 5)).toEqual([]);
-    expect(dayClash(w, [...six, { id: 'e1', day: 4, type: 'either', items: [{ ex: 'p' }, { ex: 'k' }] }], 4, 5)).toEqual([]);
-  });
-  it('clashCount counts neighboring pairs from a column on', () => {
-    const w = normWeek({ moved: {} });
-    expect(clashCount(w, six, 1)).toBe(1);
-    expect(clashCount(w, six, 3)).toBe(0); // the Day 2-3 pair is behind column 3
-  });
-
-  it('finishing Day 2 moves the next Squat day later, by the nearest swap', () => {
-    const w = normWeek({ moved: {}, done: done('a', 'b') });
-    const plan = planOrder(c, w, six, 2);
-    expect(plan.order).toEqual([1, 2, 4, 3, 5, 6, 7]);
-    expect(plan.rest).toEqual([]);
-    expect(plan.before).toBe(1);
-    expect(plan.after).toBe(0);
-    expect(plan.lines.join(' ')).toBe('Squat is on Day 2 and Day 3. Swapping Day 3 and Day 4 fixes it.');
-  });
-  it('returns null when nothing ahead clashes', () => {
-    const spread = [sl('a', 1, 'b'), sl('b', 2, 'sq'), sl('c', 3, 'r'), sl('d', 4, 'sq'), sl('e', 5, 'p')];
-    expect(planOrder(c, normWeek({ moved: {}, done: done('a') }), spread, 1)).toBeNull();
-  });
-  it('returns null when the clash is with a day you have started', () => {
-    const w = normWeek({ moved: {}, done: done('a', 'b', 'c') }); // Day 3 is started (here, finished too)
-    expect(planOrder(c, w, six, 2)).toBeNull();
-  });
-  it('never moves the finished day, earlier days or a day with a check-off', () => {
-    // Squat on Days 1-5 and Day 6 started: only columns 2-5 and 7 can move.
-    const slots = [1, 2, 3, 4, 5].map(d => sl(`s${d}`, d, 'sq')).concat([sl('f', 6, 'k'), sl('f2', 6, 'r'), sl('h', 7, 'b')]);
-    const w = normWeek({ moved: {}, done: done('s1', 'f') });
-    const plan = planOrder(c, w, slots, 1);
-    expect(plan.order[0]).toBe(1);
-    expect(plan.order[5]).toBe(6);
-  });
-  it('can only reduce a clash it cannot fix, and says how many are left', () => {
-    // Squat on Days 1-5, others on 6 and 7: after the finished Day 1, columns 3, 5 and 7 hold three Squats apart;
-    // the fourth touches two neighbors wherever it goes.
-    const slots = [1, 2, 3, 4, 5].map(d => sl(`s${d}`, d, 'sq')).concat([sl('f', 6, 'k'), sl('h', 7, 'b')]);
-    const plan = planOrder(c, normWeek({ moved: {}, done: done('s1') }), slots, 1);
-    expect(plan.before).toBe(4);
-    expect(plan.after).toBe(2);
-    expect(plan.lines.join(' ')).toMatch(/That leaves 2 back-to-back repeats instead of 4\.$/);
-    const one = [1, 2, 3].map(d => sl(`s${d}`, d, 'sq')).concat([sl('f', 4, 'k'), sl('h', 5, 'b'), sl('i', 6, 'r'), sl('j', 7, 'p')]);
-    const sw = planOrder(c, normWeek({ moved: {}, done: done('s1', 's2') }), one, 2); // Days 1-2 are behind; only the 2-3 pair counts
-    expect(sw.after).toBe(0);
-  });
-
-  it('moves the rest day between two Squat days rather than reordering workouts', () => {
-    // Rest on column 6: columns show workouts 1-5, rest, 6. Squat on workouts 3 and 4 (columns 3 and 4).
-    const slots = [sl('a', 1, 'b'), sl('b2', 2, 'r'), sl('c', 3, 'sq'), sl('d', 4, 'sq'), sl('e', 5, 'p'), sl('f', 6, 'k')];
-    const w = normWeek({ moved: {}, rest: [6], restOn: '2026-10-05', done: done('a', 'b2', 'c') });
-    const plan = planOrder(c, w, slots, 3);
-    expect(plan.rest).toEqual([4]);
-    expect(plan.order).toEqual([1, 2, 3, 4, 5, 6, 7]); // the workouts keep their order and shift one day later
-    expect(plan.lines.join(' ')).toBe('Squat is on Day 3 and Day 4. Moving your rest day from Day 6 to Day 4 fixes it.');
-  });
-  it('moves the rest day first when that alone cuts the repeats, even if a reorder would fix more', () => {
-    // Columns: 1 b+sq, 2 sq+r, 3 r, 4 p, 5 k, rest on 6, 7 l. Finished Day 1: Squat on 1-2 and Row on 2-3.
-    const slots = [sl('a', 1, 'b'), sl('a2', 1, 'sq'), sl('b2', 2, 'sq'), sl('b3', 2, 'r'), sl('c', 3, 'r'), sl('d', 4, 'p'), sl('e', 5, 'k'), sl('f', 6, 'l')];
-    const plan = planOrder(c, normWeek({ moved: {}, rest: [6], done: done('a', 'a2') }), slots, 1);
-    expect(plan.rest).toEqual([3]); // Day 2 or Day 3 both split one pair; Day 3 moves fewer days
-    expect(plan.order).toEqual([1, 2, 3, 4, 5, 6, 7]); // no workout reordered
-    expect(plan.lines.at(-1)).toBe('Moving your rest day from Day 6 to Day 3 leaves 1 back-to-back repeat instead of 2.');
-  });
-  it('describes a rest day trading places with a neighbor as a rest day move', () => {
-    const slots = [sl('a', 1, 'b'), sl('b2', 2, 'sq'), sl('c', 3, 'sq'), sl('e', 5, 'k'), sl('f', 6, 'l')];
-    const plan = planOrder(c, normWeek({ moved: {}, rest: [4], done: done('a', 'b2') }), slots, 2);
-    expect(plan.lines.at(-1)).toBe('Moving your rest day from Day 4 to Day 3 fixes it.');
-  });
-  it('keeps an earlier rest day where it is, and keeps the hidden workout off the board', () => {
-    // Rest on column 2: columns show workouts 1, rest, 2-6; workout 7 is hidden.
-    const slots = [sl('a', 1, 'b'), sl('b2', 2, 'r'), sl('c', 3, 'sq'), sl('d', 4, 'sq'), sl('e', 5, 'p'), sl('f', 6, 'k')];
-    const w = normWeek({ moved: {}, rest: [2], done: done('a', 'b2') }); // finished column 3 (workout 2)
-    const plan = planOrder(c, w, slots, 3);
-    expect(plan.rest).toEqual([2]);
-    expect(plan.order[6]).toBe(7);
-    expect(plan.after).toBe(0);
-  });
-  it('works on top of a swapped order, and a moved card travels with its workout', () => {
-    // Order swaps workouts 4 and 5; the Squat card from Day 1 was moved onto workout 3.
-    const slots = [sl('a', 1, 'b'), sl('x', 1, 'sq'), sl('b2', 2, 'r'), sl('c', 3, 'p'), sl('d', 4, 'k'), sl('e', 5, 'sq'), sl('f', 6, 'l')];
-    const w = normWeek({ moved: { x: 3 }, order: [1, 2, 3, 5, 4, 6, 7], done: done('a', 'b2', 'c', 'x') });
-    // Column 3 (workout 3, now holding Squat) is finished; column 4 shows workout 5 with Squat.
-    const plan = planOrder(c, w, slots, 3);
-    expect(plan.order.slice(0, 3)).toEqual([1, 2, 3]);
-    expect(plan.order[3]).not.toBe(5);
-    expect(plan.after).toBe(0);
+    expect(countsForClash(sl('a', 1, 'b'))).toBe(true);
   });
 });
 
@@ -819,13 +701,6 @@ describe('moving cards follows the planner\'s clash rule', () => {
     expect(lines.some(l => l.includes('already on Day 3'))).toBe(true);
     expect(lines.some(l => l.includes('Day 4') && l.includes('back-to-back'))).toBe(true); // only 2 days after the move: not light and frequent
     expect(moveClashes(c, w, [s, o, p, x], s, 5)).toEqual([]); // 3, 4, 5 after the move: still 3 days, light
-  });
-  it('the order suggestion leaves out a light, frequent exercise too, but not the same one at 4 sets', () => {
-    const w = normWeek(null);
-    const at = (id, day, sets) => ({ id, day, type: 'single', items: [{ ex: 'grip', ph: 'hyp', rx: `${sets} × 12` }] });
-    const x = sl('x', 5, 'b');
-    expect(planOrder(c, w, [at('a', 1, 3), at('b', 2, 3), at('c', 3, 3), x], 1)).toBeNull(); // 3 days in a row, 3 sets: nothing to fix
-    expect(planOrder(c, w, [at('a', 1, 4), at('b', 2, 4), at('c', 3, 4), x], 1)).not.toBeNull(); // same days at 4 sets: still suggested
   });
   it('Home and either/or cards give no back-to-back warning, either moving or sitting next door', () => {
     const w = normWeek(null);
@@ -872,82 +747,6 @@ describe('isFinished: a day is done when its workout is, Home and Optional cards
   it('a day of only Home or Optional cards, or no cards, is never finished', () => {
     expect(isFinished([day[0], day[4]], w({ sled: true, grip: true }))).toBe(false);
     expect(isFinished([], w({}))).toBe(false);
-  });
-});
-
-describe('planCard and planFix: moving one card when a day is finished', () => {
-  const sl = (id, day, ex, more = {}) => ({ id, day, type: 'single', items: [{ ex }], ...more });
-  const c = cfg({ ex: { sq: { n: 'Squat' }, b: { n: 'Bench' }, r: { n: 'Row' }, p: { n: 'Press' }, k: { n: 'Curl' }, l: { n: 'Lunge' } } });
-  const done = (...ids) => Object.fromEntries(ids.map(id => [id, true]));
-  // Two cards a day, Squat on Days 2 and 3 only, Day 7 empty.
-  const two = [sl('a', 1, 'b'), sl('a2', 1, 'l'), sl('b', 2, 'sq'), sl('b2', 2, 'r'), sl('c', 3, 'sq'), sl('c2', 3, 'p'),
-    sl('d', 4, 'k'), sl('d2', 4, 'b'), sl('e', 5, 'r'), sl('e2', 5, 'l'), sl('f', 6, 'p'), sl('f2', 6, 'k')];
-  const fin2 = (more = {}) => normWeek({ moved: {}, done: done('a', 'a2', 'b', 'b2'), ...more });
-
-  it('moves the clashing card to the nearest day that fixes it', () => {
-    const plan = planCard(c, fin2(), two, 2);
-    expect(plan).toMatchObject({ slot: 'c', from: 3, to: 4, pd: 4, before: 1, after: 0 });
-    expect(plan.lines.join(' ')).toBe('Squat is on Day 2 and Day 3. Moving Squat from Day 3 to Day 4 fixes it.');
-  });
-  it('never targets a started day or the rest column, and stores the program day', () => {
-    // Rest on column 5: columns 1-4 show workouts 1-4, then rest, then workouts 5 and 6. Day 4 is started.
-    const plan = planCard(c, fin2({ rest: [5], done: done('a', 'a2', 'b', 'b2', 'd') }), two, 2);
-    expect(plan).toMatchObject({ slot: 'c', from: 3, to: 6, pd: 5 });
-  });
-  it('never targets an empty day, or a day that already has that exercise', () => {
-    // Squat on Days 2, 3 and 5. Day 7 (empty) and Day 5 (Squat twice that day) would score clash-free; neither is allowed.
-    const slots = [sl('a', 1, 'b'), sl('b', 2, 'sq'), sl('c', 3, 'sq'), sl('c2', 3, 'p'), sl('d', 4, 'k'), sl('e', 5, 'sq'), sl('e2', 5, 'r'), sl('f', 6, 'l')];
-    expect(planCard(c, normWeek({ moved: {}, done: done('a', 'b') }), slots, 2)).toBeNull();
-  });
-  it('moves a superset whole, and names it', () => {
-    const slots = two.map(s => (s.id === 'c' ? { id: 'c', day: 3, type: 'superset', items: [{ ex: 'sq' }, { ex: 'r' }] } : s));
-    const plan = planCard(c, fin2(), slots, 2);
-    expect(plan.slot).toBe('c');
-    expect(plan.lines.at(-1)).toBe('Moving the Squat + Row superset from Day 3 to Day 4 leaves 1 back-to-back repeat instead of 2.'); // Row is on Day 5 too
-    expect(currentLayout({ ...fin2(), moved: { c: plan.pd } }, slots)[plan.to].map(s => s.id)).toContain('c');
-  });
-  it('never empties the day a card leaves', () => {
-    const lone = two.filter(s => s.id !== 'c2'); // Squat is alone on Day 3
-    expect(planCard(c, fin2(), lone, 2)).toBeNull();
-    const withHome = [...lone, sl('h3', 3, 'grip', { sec: 'Home' })]; // a Home card left behind doesn't count
-    expect(planCard(c, fin2(), withHome, 2)).toBeNull();
-  });
-  it('ignores Home and either/or cards, which never clash, and never moves them', () => {
-    const slots = [...two.filter(s => s.id !== 'c'), sl('h', 3, 'sq', { sec: 'Home' }), { id: 'x', day: 3, type: 'either', items: [{ ex: 'sq' }, { ex: 'k' }] }];
-    expect(planCard(c, fin2(), slots, 2)).toBeNull(); // nothing to fix
-  });
-  it('returns null when no single card fixes or reduces it', () => {
-    const slots = [...two, sl('c3', 3, 'sq')]; // two Squat cards on Day 3: moving one leaves the other
-    expect(planCard(c, fin2(), slots, 2)).toBeNull();
-  });
-  it('leaves the week it was given alone', () => {
-    const w = fin2(); const copy = structuredClone(w);
-    planCard(c, w, two, 2); planFix(c, w, two, 2);
-    expect(w).toEqual(copy);
-  });
-
-  it('planFix: a card move beats a day reorder that fixes no more', () => {
-    const fix = planFix(c, fin2(), two, 2);
-    expect(planOrder(c, fin2(), two, 2).after).toBe(0); // a reorder would fix it too
-    expect(fix).toMatchObject({ kind: 'card', slot: 'c', to: 4, after: 0 });
-  });
-  it('planFix: moving the rest day still comes first', () => {
-    const fix = planFix(c, fin2({ rest: [6] }), two, 2);
-    expect(fix.kind).toBe('order');
-    expect(fix.rest).toEqual([3]);
-    expect(fix.order).toEqual([1, 2, 3, 4, 5, 6, 7]);
-  });
-  it('planFix: a reorder wins only when it leaves fewer repeats', () => {
-    // Squat twice on Day 3 (next to Day 2) and Press on Days 3 and 4: one card fixes one pair, a reorder fixes both.
-    const slots = [sl('a', 1, 'b'), sl('b', 2, 'sq'), sl('c', 3, 'sq'), sl('c2', 3, 'sq'), sl('c3', 3, 'p'), sl('d', 4, 'p'), sl('d2', 4, 'k'), sl('e', 5, 'r'), sl('f', 6, 'l')];
-    const w = normWeek({ moved: {}, done: done('a', 'b') });
-    expect(planCard(c, w, slots, 2).after).toBe(1);
-    const fix = planFix(c, w, slots, 2);
-    expect(fix.kind).toBe('order');
-    expect(fix.after).toBe(0);
-  });
-  it('planFix: null when nothing helps', () => {
-    expect(planFix(c, fin2({ done: done('a', 'a2', 'b', 'b2', 'c') }), two, 2)).toBeNull(); // Day 3 is started
   });
 });
 

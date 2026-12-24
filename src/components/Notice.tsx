@@ -5,7 +5,7 @@ import './Notice.css';
 /* One notice with its buttons: the text, then the actions in a row.
    Four kinds, each with one meaning:
      undo        something just happened and can be taken back (unchecked, skipped, removed, applied)
-     suggestion  the app proposes a change and waits for yes or no (none raised now; the Back-to-back day order is only kept for a note already on screen)
+     suggestion  the app proposes a change and waits for yes or no
      warning     something you did has a catch (the move Heads-up)
      info        a plain fact
    Buttons: the main action is a short verb, a revert is always "Undo", and closing is always "Dismiss" (quiet, last).

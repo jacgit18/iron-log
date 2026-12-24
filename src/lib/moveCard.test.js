@@ -1,5 +1,5 @@
 // Unit cases for the manual move heads-up (moveClashes) and its "Move to Day N instead" (altDay).
-// The property tests for suggested card moves are in planOrder.test.js; the store round trip in useAppStore.test.js.
+// The store round trip is in useAppStore.test.js.
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CFG, DAYS, moveClashes, altDay } from './logic.js';
 

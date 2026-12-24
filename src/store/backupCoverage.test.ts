@@ -54,7 +54,7 @@ beforeAll(async () => {
   const s = st();
   Object.assign(pristine, structuredClone({ cfg: s.cfg, logs: {}, week: s.week, weekHist: {}, body: [], library: [], experiments: [], recipes: [], diet: [], stretches: [], stretchExps: [], strWeek: s.strWeek, supp: normSupplements(null), grocery: { stores: [], items: [] }, groceryMonths: {}, programs: s.programs }));
 });
-beforeEach(() => { clearStorage(); useAppStore.setState({ ...structuredClone(pristine), modal: null, importDraft: null, importBusy: false, importError: '', importCount: 0, saveFlag: '', uncheckNote: null, orderNote: null, moveNote: null }); });
+beforeEach(() => { clearStorage(); useAppStore.setState({ ...structuredClone(pristine), modal: null, importDraft: null, importBusy: false, importError: '', importCount: 0, saveFlag: '', uncheckNote: null, moveNote: null }); });
 
 const exportData = async () => JSON.parse((await st().buildExportFile('data')).data);
 const withoutTime = ({ exportedAt: _t, ...rest }: any) => rest;
