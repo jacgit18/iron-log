@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-364', feature: 'Stretch progression steps', title: 'One step is refused, a shorter list keeps the step in range, and clearing the box ends the progression', persona: 'superset-builder', brief: 'stretches-board-consistency', edge: true,
+  id: 'S-366', feature: 'Stretch progression steps', title: 'One step is refused, a shorter list keeps the step in range, and clearing the box ends the progression', persona: 'superset-builder', brief: 'stretches-board-consistency', edge: true,
   steps: [
     'Edit a stretch that has five steps and is on Step 5. Replace the steps with one line and press Save.',
     'Replace them with three lines and Save. Look at the stretch on the Stretches board.',
