@@ -112,6 +112,8 @@ export interface WarmupItem {
   id: string;
   n: string;
   rx: string;
+  /** The days of the week it shows on (0 = Sunday to 6 = Saturday, sorted); absent means every day. Never empty and never all seven. */
+  days?: number[];
 }
 
 /** The slice of the settings document that the program/exercise helpers read. */

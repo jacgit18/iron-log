@@ -66,6 +66,12 @@ export interface ConfigDoc extends Partial<Cfg> {
 const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'rest', 'warmup', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
 const progKey = (v: unknown) => v === 'A' || v === 'B';
 const MAX_WARMUP = 50;
+/** The days a warm-up item shows on, cleaned: whole numbers 0 to 6, sorted, no repeats. Nothing usable, or all seven days, means "every day" and the field is left out. */
+export function normWarmDays(v: unknown): number[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const days = [...new Set(v.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+  return days.length && days.length < 7 ? days : undefined;
+}
 
 export function normConfigDoc(c: unknown): ConfigDoc | null {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
@@ -85,7 +91,10 @@ export function normConfigDoc(c: unknown): ConfigDoc | null {
       if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id || x.id.length > LIMITS.text.id || seen.has(x.id)) return;
       if (typeof x.n !== 'string' || !x.n.trim() || typeof x.rx !== 'string') return;
       seen.add(x.id);
-      items.push({ id: x.id, n: x.n.trim().slice(0, LIMITS.program.name), rx: x.rx.slice(0, LIMITS.program.rx) });
+      const item: WarmupItem = { id: x.id, n: x.n.trim().slice(0, LIMITS.program.name), rx: x.rx.slice(0, LIMITS.program.rx) };
+      const days = normWarmDays(x.days);
+      if (days) item.days = days;
+      items.push(item);
     });
     if (Array.isArray(out.warmup)) out.warmup = items;
     else delete out.warmup;

@@ -1,5 +1,5 @@
 
-import type { DayDraft, EquipmentKey, ExerciseInfo, FlatSlot, PhaseKey, Program, ProgramCfg, ProgramDraft, ProgramItem, SlotDraft } from '../types.ts';
+import type { DayDraft, EquipmentKey, ExerciseInfo, FlatSlot, PhaseKey, Program, ProgramCfg, ProgramDraft, ProgramItem, SlotDraft, WarmupItem } from '../types.ts';
 
 /* ---------- Program data ---------- */
 export const PHASES: Record<PhaseKey, { label: string; rx: string; pct: number }> = {
@@ -244,8 +244,8 @@ const PROGRAM_B: ProgramDraft = {
     ] },
   ],
 };
-export const WARMUP = [{ id: 'shadow', n: 'Shadow box', rx: 'as you feel' }];
-// The warm-up list is editable: cfg.warmup replaces the default once the user changes it.
+// A new account's warm-up is empty (owner, 2026-12-23): everyone builds their own. cfg.warmup holds the list once it has been touched.
+export const WARMUP: WarmupItem[] = [];
 export const warmupOf = (cfg: ProgramCfg) => (Array.isArray(cfg.warmup) ? cfg.warmup : WARMUP);
 
 PROGRAM_A.key = 'A'; PROGRAM_B.key = 'B';
