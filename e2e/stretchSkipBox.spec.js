@@ -45,7 +45,7 @@ test('a group header has its name and its count, the count is the tick-all butto
   const head = col.locator('.grphead').first();
   await expect(head.locator('.count')).toHaveText(/\d+\/\d+/);
   await expect(head.locator('input')).toHaveCount(0); // a group is not a second tick box beside the name
-  const grp = head.getByRole('button', { name: /^\d+\/\d+, mark all of .* done$/ });
+  const grp = head.getByRole('button', { name: /^\d+\/\d+ of .* done$/ });
   expect((await grp.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await expect(grp).toHaveAttribute('aria-pressed', 'false');
   await grp.click();
@@ -78,4 +78,21 @@ test('the Stretches tab has no accessibility violations with a day skipped', asy
   await page.locator('.col.sel .colhead .restchk input').check();
   const r = await new AxeBuilder({ page }).analyze();
   expect(r.violations).toEqual([]);
+});
+
+test('the group count button: Space ticks it, it does not overlap the first stretch row, and axe is clean with a group ticked (desktop)', async ({ page }) => {
+  await open(page, 1280, 900);
+  const col = page.locator('.strroot .col').first();
+  const grp = col.locator('.grphead .grpall').first();
+  const first = col.locator('.card').first().locator('.strrow').first();
+  const g = await grp.boundingBox(); const r = await first.boundingBox();
+  expect(g.y + g.height, 'the count button ends above the first row').toBeLessThanOrEqual(r.y + 1);
+  await grp.focus();
+  await page.keyboard.press('Space');
+  await expect(grp).toHaveAttribute('aria-pressed', 'true');
+  const res = await new AxeBuilder({ page }).analyze();
+  expect(res.violations).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const dark = await new AxeBuilder({ page }).analyze();
+  expect(dark.violations).toEqual([]);
 });
