@@ -1861,8 +1861,8 @@ input[type=checkbox]:not(.chk),input[type=radio] {
   margin: -10px 0 -10px -10px;
   vertical-align: -14px;
 }
-/* Video links: 44px tall hit area without changing the line */
-.exname a {
+/* Video links: 44px tall hit area without changing the line (the round play button has its own, in WatchLink.css) */
+.exname a:not(.watch-icon) {
   display: inline-block;
   padding: 14px var(--sp-6);
   margin: -14px 0;

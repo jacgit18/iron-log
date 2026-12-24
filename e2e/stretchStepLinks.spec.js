@@ -27,7 +27,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     const line = marker(page).locator('.stepline');
     await expect(line.locator('a.watch')).toHaveCount(0); // step 2 has no link: none
     await page.locator('.col.sel').getByRole('button', { name: /Next step/ }).click();
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     const play = line.locator('a.watch');
     await expect(play).toHaveAttribute('href', WALL);
     await expect(play).toHaveAttribute('aria-label', 'Watch on YouTube: step 3, Hand-on-wall pistol squat (opens in a new tab)');
@@ -45,10 +45,27 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
   });
 }
 
+// The stretch's own video link and a step's link are the same round button: same size, and the row's and the step's end at the same right edge as the Back and Next buttons' column (layout A).
+for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
+  test(`${name}: the stretch's play button and a step's play button are the same size, and every video link on the Stretches board is an icon`, async ({ page }) => {
+    await seed(page, linked, 3);
+    await open(page, width);
+    const row = page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' });
+    const own = await row.locator('.exname a.watch-icon').boundingBox();
+    const step = await marker(page).locator('.stepline a.watch-icon').boundingBox();
+    expect(Math.round(own.width)).toBe(Math.round(step.width));
+    expect(Math.round(own.height)).toBe(Math.round(step.height));
+    const next = await marker(page).getByRole('button', { name: /^Next step/ }).boundingBox();
+    expect(Math.abs((next.x + next.width) - (own.x + own.width)), "the row's play button and Next end on the same line").toBeLessThanOrEqual(1);
+    expect(step.x + step.width).toBeLessThanOrEqual(next.x + 1); // the step's play button sits just left of Back and Next on the same line
+    await expect(page.locator('.col.sel a.watch-compact, .col.sel a.watch-large')).toHaveCount(0);
+  });
+}
+
 test('steps stored as plain strings (before step links) still show, with no play button', async ({ page }) => {
   await seed(page, NAMES, 2);
   await open(page);
-  await expect(marker(page).locator('.steppill')).toHaveText('Step 2 of 5 · Box Elevated Raising pistol squat');
+  await expect(marker(page).locator('.stepcap')).toHaveText('Step 2 of 5 · Box Elevated Raising pistol squat');
   await expect(marker(page).locator('a.watch')).toHaveCount(0);
 });
 
@@ -79,7 +96,7 @@ test('the editor shows each step\'s link in its own box and saves it', async ({ 
   await expect(dlg).toHaveCount(0);
   await page.click('#tab-board');
   await page.getByText('Stretches', { exact: true }).first().click();
-  await expect(marker(page).locator('.steppill')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat'); // the step did not move
+  await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat'); // the step did not move
   await expect(marker(page).locator('.stepline a.watch')).toHaveAttribute('href', WALL);
   await marker(page).getByRole('button', { name: /All steps/ }).click();
   await expect(marker(page).locator('ol li').nth(1).locator('a.watch')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=raise');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normConfigDoc, normWarmDays } from '../shared/config.js';
-import { toggleWarmDay, warmDaysLabel, warmDaysOf, warmOnDay } from './stretches.js';
+import { toggleWarmDay, warmDaysLabel, warmDaysOf, warmKey, warmOnDay, warmShownDone } from './stretches.js';
+import type { StretchWeek } from '../types.ts';
 import { WARMUP, warmupOf } from './data.js';
 
 const item = (days?: number[]) => ({ id: 'w1', n: 'Shadow box', rx: 'as you feel', ...(days ? { days } : {}) });
@@ -34,5 +35,20 @@ describe('warm-up days', () => {
     expect(normWarmDays('mon')).toBeUndefined();
     const doc = normConfigDoc({ warmup: [{ id: 'a', n: ' Jump rope ', rx: '', days: [3, 1] }, { id: 'b', n: 'Shadow box', rx: 'x', days: [] }] });
     expect(doc?.warmup).toEqual([{ id: 'a', n: 'Jump rope', rx: '', days: [1, 3] }, { id: 'b', n: 'Shadow box', rx: 'x' }]);
+  });
+});
+
+describe('a skipped day shows its warm-up done', () => {
+  const week = (done: Record<string, true>, skipped: Record<string, true> = {}): StretchWeek => ({ done, skipped, extra: [] }) as StretchWeek;
+  it('shows the stored tick on a day that is not skipped', () => {
+    const w = week({ [`1:${warmKey('a')}`]: true });
+    expect(warmShownDone(w, 1, 'a')).toBe(true);
+    expect(warmShownDone(w, 1, 'b')).toBe(false);
+    expect(warmShownDone(w, 2, 'a')).toBe(false);
+  });
+  it('shows every item done on a skipped day, and only that day', () => {
+    const w = week({}, { 1: true });
+    expect(warmShownDone(w, 1, 'a')).toBe(true);
+    expect(warmShownDone(w, 2, 'a')).toBe(false);
   });
 });

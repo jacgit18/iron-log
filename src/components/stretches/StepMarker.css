@@ -1,77 +1,146 @@
 @layer base, components;
 @layer components {
-/* The progression marker under a stretch with steps (ADR 154). */
+/* The progression marker under a stretch with steps, layout A (ADR 154, amended): caption, the step's name with its play button and round Back and Next, a segmented track, All steps. */
 .stepmark {
+  position: relative;
   margin-left: 28px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-4) var(--sp-8);
+  flex-direction: column;
+}
+.stepmark .stepcap {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .stepmark .stepline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-4) var(--sp-8);
-  flex: 1 1 100%;
-}
-.stepmark .steppill {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: var(--sp-4) var(--sp-10);
-  border-radius: var(--r-pill);
-  background: var(--sunk);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-.stepmark .stepbar {
-  flex: 1 1 100%;
-  height: 4px;
-  border-radius: var(--r-sm);
-  background: var(--sunk);
-  overflow: hidden;
-}
-.stepmark .stepbar i {
-  display: block;
-  height: 100%;
-  background: var(--accent-fill);
-}
-.stepmark .stepline .btn[aria-disabled="true"] {
-  opacity: .5;
-  cursor: default;
-}
-.stepmark .stepall {
+  justify-content: space-between;
+  gap: 0 var(--sp-4);
   min-height: 44px;
 }
-.stepmark .steplist {
-  flex: 1 1 100%;
-  margin: 0;
-  padding-left: 20px;
-  font-size: var(--fs-md);
-  color: var(--muted);
+/* The play button and the round Back and Next stay together; in a narrow day column they drop under the name, right-aligned. */
+.stepmark .stepctl {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-left: auto;
+  margin-right: calc(var(--sp-8) * -1);
+  /* the row's own play button hangs 8px past the content edge: Next ends on the same line */
 }
-.stepmark .steplist li {
-  padding: var(--sp-4) 0;
-}
-.stepmark .steplist li.cur {
-  color: var(--ink);
+.stepmark .stepname {
+  flex: 1 1 9rem;
+  min-width: 0;
+  font-size: var(--fs-lg);
   font-weight: 700;
-  border-left: 3px solid var(--accent-fill);
-  padding-left: var(--sp-8);
-  margin-left: calc(var(--sp-8) * -1);
+  overflow-wrap: anywhere;
 }
-/* A step's own video link (ADR 154, amended): the round play button beside the current step and on each line of All steps that has one. */
-.stepmark .stepline .watch-icon,
-.stepmark .steplist .watch-icon {
+/* The play button sits in the same right-hand column as the stretch row's own: the row's negative margin is cancelled here so the three buttons line up. */
+.stepmark .stepline .watch-icon {
   margin: 0;
   flex: none;
+}
+.stepmark .stepnav {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  cursor: pointer;
+}
+.stepmark .stepnav[aria-disabled="true"] {
+  opacity: .35;
+  cursor: default;
+}
+.stepmark .steptrack {
+  display: flex;
+  gap: var(--sp-4);
+}
+.stepmark .steptrack i {
+  flex: 1 1 0;
+  height: 5px;
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+}
+.stepmark .steptrack i.dn {
+  background: var(--muted);
+}
+.stepmark .steptrack i.cur {
+  background: var(--accent-fill);
+}
+.stepmark .stepall {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.stepmark .steplist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .stepmark .steplist li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--sp-8);
   min-height: 44px;
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-md);
+  font-size: var(--fs-md);
+  color: var(--muted);
+}
+.stepmark .steplist li.cur {
+  background: var(--sunk);
+  color: var(--ink);
+  font-weight: 700;
+}
+.stepmark .steplist .stepnum {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+.stepmark .steplist li.dn .stepnum {
+  background: var(--muted);
+  border-color: var(--muted);
+  color: var(--surface);
+}
+.stepmark .steplist li.cur .stepnum {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
+}
+.stepmark .steplist .steptx {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.stepmark .steplist .watch-icon {
+  margin: 0;
+  flex: none;
 }
 }

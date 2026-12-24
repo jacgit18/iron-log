@@ -48,7 +48,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     await dlg.getByRole('button', { name: 'Save' }).click();
     await expect(dlg).toHaveCount(0);
     const mark = await board(page);
-    await expect(mark.locator('.steppill')).toHaveText(`Step 3 of 3 · ${NAMES[1]}`);
+    await expect(mark.locator('.stepcap')).toHaveText(`Step 3 of 3 · ${NAMES[1]}`);
     await mark.getByRole('button', { name: /All steps/ }).click();
     await expect(mark.locator('ol li').nth(1).locator('a.watch')).toHaveAttribute('href', WALL);
     await page.reload();
@@ -133,7 +133,7 @@ test('removing the current step keeps its number counted without empty rows abov
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   const mark = await board(page);
-  await expect(mark.locator('.steppill')).toHaveText(`Step 2 of 4 · ${NAMES[2]}`); // the step that took its place, not one further on
+  await expect(mark.locator('.stepcap')).toHaveText(`Step 2 of 4 · ${NAMES[2]}`); // the step that took its place, not one further on
 });
 
 test('a link pasted into the name box moves to the link box, and a too-long name is never cut silently', async ({ page }) => {

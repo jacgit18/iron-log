@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { WarmupItem } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { warmupOf } from '../../lib/data.js';
-import { isStretchDone, toggleWarmDay, warmDaysLabel, warmDaysOf, warmKey, warmOnDay, STRETCH_DAYS } from '../../lib/stretches.js';
+import { isDaySkipped, toggleWarmDay, warmDaysLabel, warmDaysOf, warmKey, warmOnDay, warmShownDone, STRETCH_DAYS } from '../../lib/stretches.js';
 import { DAY_NAMES } from '../../shared/dates.js';
 import ArmedButton from '../ArmedButton.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
@@ -43,19 +43,21 @@ export default function WarmUp({ d }: { d: number }) {
   const [name, setName] = useState(''); const [rx, setRx] = useState('');
   const all = warmupOf(cfg);
   const items = all.filter(x => warmOnDay(x, d));
+  const skipped = isDaySkipped(week, d); // a skipped day shows its warm-up done and locked; nothing is stored, so Undo skip brings the old ticks back
   const add = (e: FormEvent) => { e.preventDefault(); if (st.addWarmup(name, rx)) { setName(''); setRx(''); } };
   return (
     <div className="warm">
       <div className="warmhead">
         <span className="tag">Warm-up</span>
+        {skipped && items.length > 0 && !editing && <span className="warmskip">Skipped with the day</span>}
         <button type="button" className="btn sm ghost" id={`warmedit-${d}`} aria-pressed={editing} onClick={() => setEditing(v => !v)}>{editing ? 'Done' : 'Edit'}</button>
       </div>
       <RemovedNotice scope={`warmup:${d}`} />
       {!editing && items.length === 0 && <p className="note">{all.length ? `Nothing on ${DAY_NAMES[d]}. Use Edit to change the days.` : 'No warm-up yet. Use Edit to add one.'}</p>}
       {!editing && items.map(x => (
-        <div key={x.id} className="warmrow">
+        <div key={x.id} className={`warmrow${skipped ? ' skipd' : ''}`}>
           <label>
-            <input type="checkbox" className="chk" id={`warm-${d}-${x.id}`} checked={isStretchDone(week, d, warmKey(x.id))} onChange={e => st.setStretchDone(d, warmKey(x.id), e.target.checked)} />
+            <input type="checkbox" className="chk" id={`warm-${d}-${x.id}`} checked={warmShownDone(week, d, x.id)} disabled={skipped} onChange={e => st.setStretchDone(d, warmKey(x.id), e.target.checked)} />
             <span className="rmname">{x.n}</span> {x.rx && <span className="rx">· {x.rx}</span>}
           </label>
         </div>

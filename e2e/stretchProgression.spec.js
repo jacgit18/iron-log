@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
-// A stretch with progression steps shows "Step n of N · name", a thin bar, Back and Next, and an All steps list (brief stretches-board-consistency, part 2).
+// A stretch with progression steps shows "Step n of N · name", a segmented track, round Back and Next, and an All steps list (brief stretches-board-consistency, part 2).
 // The editor is where the steps are typed; the day's tick box is unaffected.
 const FIVE = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const seed = (page, steps = FIVE, step) => page.addInitScript(([steps, step]) => {
@@ -22,24 +22,24 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     await seed(page);
     await open(page, width);
     await expect(marker(page)).toHaveCount(1); // only the stretch with steps has one
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
     const back = marker(page).getByRole('button', { name: /^Back one step/ });
     const next = marker(page).getByRole('button', { name: /^Next step/ });
     await expect(back).toHaveAttribute('aria-disabled', 'true');
     await next.click();
     await next.click();
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     await page.reload();
     await page.getByText('Stretches', { exact: true }).first().click();
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     await next.click(); await next.click();
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
     await expect(next).toHaveAttribute('aria-disabled', 'true');
     await next.focus(); await page.keyboard.press('Enter'); // at the last step: nothing moves and focus stays on the button
     await expect(next).toBeFocused();
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
     await back.click();
-    await expect(marker(page).locator('.steppill')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat');
+    await expect(marker(page).locator('.stepcap')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat');
     for (const b of [back, next, marker(page).getByRole('button', { name: /All steps/ })]) expect((await b.boundingBox()).height, 'touch target').toBeGreaterThanOrEqual(44);
   });
 }
@@ -47,17 +47,22 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
 test('All steps lists every step with the current one marked, and the tick box still ticks the stretch', async ({ page }) => {
   await seed(page, FIVE, 4);
   await open(page);
-  const all = marker(page).getByRole('button', { name: /All steps/ });
+  const all = marker(page).locator('.stepall'); // one stable name, aria-expanded carries the state
+  await expect(all).toHaveText('All steps');
+  await expect(all).toHaveAttribute('aria-label', 'All steps, Pistol Squat Program');
   await expect(all).toHaveAttribute('aria-expanded', 'false');
   await all.click();
   await expect(all).toHaveAttribute('aria-expanded', 'true');
-  const items = marker(page).locator('ol li');
-  await expect(items).toHaveText(FIVE);
-  await expect(marker(page).locator('li[aria-current="step"]')).toHaveText('TRX Assisted Pistol Squat');
+  await expect(all).toHaveAttribute('aria-label', 'All steps, Pistol Squat Program');
+  await expect(marker(page).locator('li.dn .vh').first()).toHaveText('Done: ');
+  await expect(marker(page).locator('li[aria-current="step"]')).toHaveCount(1);
+  const items = marker(page).locator('ol li .steptx');
+  await expect(items).toHaveText(FIVE.map((n, i) => (i < 3 ? 'Done: ' : '') + n)); // steps before the current one carry hidden "Done: " text for screen readers
+  await expect(marker(page).locator('li[aria-current="step"] .steptx')).toHaveText('TRX Assisted Pistol Squat');
   const box = page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('input.chk');
   await box.check();
   await expect(box).toBeChecked();
-  await expect(marker(page).locator('.steppill')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat'); // ticking the day does not move the step
+  await expect(marker(page).locator('.stepcap')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat'); // ticking the day does not move the step
   const axe = await new AxeBuilder({ page }).include('.col.sel').analyze();
   expect(axe.violations).toEqual([]);
 });
@@ -92,5 +97,5 @@ test('the stretch editor takes a row per step, rejects one step, and the board s
   await again.getByRole('button', { name: 'Cancel' }).click();
   await page.click('#tab-board');
   await page.getByText('Stretches', { exact: true }).first().click();
-  await expect(page.locator('.col.sel .stepmark .steppill')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
+  await expect(page.locator('.col.sel .stepmark .stepcap')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
 });

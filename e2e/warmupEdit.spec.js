@@ -87,3 +87,21 @@ test('phone: the editor has no target under 44px and no accessibility violations
   const r = await new AxeBuilder({ page }).analyze();
   expect(r.violations).toEqual([]);
 });
+
+// Skip shows the warm-up done without storing anything: the rule is in src/lib/warmup.test.ts; this covers the wiring (the Skip box, the locked ticks, Undo skip).
+test('a skipped day shows its warm-up ticked, dimmed and locked, and unticking Skip brings back the ticks it had', async ({ page }) => {
+  await open(page);
+  await addItem(page, 'Jump rope');
+  await addItem(page, 'Arm circles');
+  const col = page.locator('#scol-2');
+  const ticks = col.locator('.warmrow input.chk');
+  await ticks.first().check(); // only the first is ticked before the skip
+  await col.locator('.colhead .restchk input').check();
+  await expect(col.locator('.warmskip')).toHaveText('Skipped with the day');
+  for (const i of [0, 1]) { await expect(ticks.nth(i)).toBeChecked(); await expect(ticks.nth(i)).toBeDisabled(); }
+  await col.locator('.colhead .restchk input').uncheck();
+  await expect(col.locator('.warmskip')).toHaveCount(0);
+  await expect(ticks.nth(0)).toBeChecked();
+  await expect(ticks.nth(1)).not.toBeChecked(); // it was never ticked: the skip did not store a tick
+  await expect(ticks.nth(1)).toBeEnabled();
+});
