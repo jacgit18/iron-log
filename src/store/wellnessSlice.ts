@@ -1,6 +1,6 @@
 import { isVideoUrl, VIDEO_ERR } from '../lib/data.js';
 import { DAY_NAMES } from '../shared/dates.js';
-import { DEFAULT_STRETCHES, DEFAULT_GROUP, doneKey, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
+import { DEFAULT_STRETCHES, DEFAULT_GROUP, doneKey, moveStretchIn, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
 import { SLOTS, newSupplementId, sameSupplement } from '../lib/supplements.js';
 import { ingredientsOf, isCatalogId, normSupplementItem, nutrientsOf } from '../shared/listItems.js';
 import { MAX_INGREDIENT_LIMITS, checkLimit, ingredientKey, ingredientName } from '../shared/supplementIngredients.js';
@@ -127,15 +127,9 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
       return true;
     });
   },
-  // Move a stretch up or down within its tier and group.
+  // Move a stretch up or down among the stretches it sits with on the board (same tier and group, a day in common); `moveStretchIn` is the rule.
   moveStretch(id, dir) {
-    get().mutateStretches(x => {
-      const i = x.items.findIndex(y => y.id === id); if (i < 0) return;
-      const me = x.items[i]; let j = i + dir;
-      while (j >= 0 && j < x.items.length && !(x.items[j].tier === me.tier && x.items[j].group === me.group)) j += dir;
-      if (j < 0 || j >= x.items.length) return;
-      [x.items[i], x.items[j]] = [x.items[j], x.items[i]];
-    });
+    get().mutateStretches(x => { x.items = moveStretchIn(x.items, id, dir); });
   },
 
   /* Experiments: stretches to try, added to one day of the viewed week. */

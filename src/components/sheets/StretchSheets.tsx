@@ -1,6 +1,6 @@
 import type { CatalogItem, Stretch } from '../../types.ts';
 import { useEffect, useRef, useState } from 'react';
-import { HOW_OFTEN, SHORT_DAY_NAMES, catalogStretchGroup, howOften, howToFields, pickDaysError, type HowOften } from '../../lib/stretches.js';
+import { HOW_OFTEN, SHORT_DAY_NAMES, catalogStretchGroup, howOften, howToFields, orderPosition, pickDaysError, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
 import { MAX_STEPS, MAX_STEP_LEN, blankRow, clampStep, moveRow, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepsToRows, type StepRow } from '../../shared/stretchSteps.js';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
 import ItemPicker from '../ItemPicker.jsx';
@@ -23,6 +23,21 @@ export function StretchSheet({ id, fromExp }: { id?: string | null; fromExp?: st
   const syncing = useAppStore(x => x.sync !== null);
   const cur = id ? items.find(x => x.id === id) : null;
   const exp = useAppStore.getState().stretchExps.find(x => x.id === fromExp);
+  // Order: Up and Down move the saved stretch among the ones it sits with on the board, at once (no need to Save). Focus goes to the other button when the one used reaches its end.
+  const canUp = cur ? stretchMoveTarget(items, cur.id, -1) >= 0 : false;
+  const canDown = cur ? stretchMoveTarget(items, cur.id, 1) >= 0 : false;
+  const orderRef = useRef<HTMLDivElement>(null);
+  const orderMoved = useRef<number | null>(null); // the direction of a move just made, until the list shows it
+  const [said, setSaid] = useState('');
+  useEffect(() => { // once the list shows the move: say where the stretch went, and if the button used went disabled at an end, focus the other one. The flag is cleared here, so a later sync never pulls focus.
+    const dir = orderMoved.current; if (dir === null || !cur) return; orderMoved.current = null;
+    const at = orderPosition(items, cur.id); // null when the place differs from day to day: then say only that it moved
+    setSaid(`${cur.n} moved ${dir < 0 ? 'up' : 'down'}${at ? `, position ${at.pos} of ${at.total}` : ''}`);
+    const root = orderRef.current; const on = document.activeElement as HTMLButtonElement | null;
+    if (root && on && root.contains(on) && !on.disabled) return; // still on a working button
+    (root?.querySelector('[data-f]:not(:disabled)') as HTMLElement | null)?.focus();
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  const order = (dir: number) => { if (cur && stretchMoveTarget(items, cur.id, dir) >= 0) { orderMoved.current = dir; s.moveStretch(cur.id, dir); } };
   const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || 'Standing', how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
   // The steps are rows, one per step. Each row has a key that survives moves and removals, so the current step follows its row (brief stretch-step-rows).
   const [rows, setRows] = useState<StepRow[]>(() => stepsToRows((cur ?? exp)?.steps));
@@ -88,6 +103,15 @@ export function StretchSheet({ id, fromExp }: { id?: string | null; fromExp?: st
               ))}
             </div>
           </fieldset>
+        )}
+        {cur && (
+          <div className="field stretchorder" ref={orderRef} role="group" aria-label="Order on the board">
+            <span className="lbl">Order on the board</span>
+            <button type="button" data-f="up" className="btn ghost stepbtn" disabled={!canUp} aria-label={`Move ${cur.n} up`} onClick={() => order(-1)}><Icon name="arrow-up" /></button>
+            <button type="button" data-f="down" className="btn ghost stepbtn" disabled={!canDown} aria-label={`Move ${cur.n} down`} onClick={() => order(1)}><Icon name="arrow-down" /></button>
+            <p className="note stretchorder-note">A move is saved at once; Cancel does not undo it.</p>
+            <span className="vh" role="status" aria-live="polite">{said}</span>
+          </div>
         )}
         <label className="field">Note (optional)<input maxLength={200} value={d.note} placeholder="e.g. Be on the side of your face" onChange={e => up({ note: e.target.value })} /></label>
         <fieldset className="field steprows" id="stretch-steprows" aria-describedby={liveErr ? 'stretch-steps-hint stretch-steps-live' : 'stretch-steps-hint'}>

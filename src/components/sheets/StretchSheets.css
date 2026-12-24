@@ -51,6 +51,27 @@
   align-self: flex-start;
   min-height: 44px;
 }
+.stretchorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.stretchorder-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.stretchorder .lbl {
+  flex: 1;
+}
+.stretchorder .stepbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .pickdays {
   border: 0;
   margin: 0;

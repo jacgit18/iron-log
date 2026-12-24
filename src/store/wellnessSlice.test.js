@@ -202,6 +202,12 @@ describe('stretches', () => {
     st().moveStretch('v-raise', -1); // already first in Bands: nothing to swap with
     expect(st().stretches[0].id).toBe('v-raise');
   });
+  it('a move keeps every stretch and saves the new order', () => {
+    const before = st().stretches.map(i => i.id).sort();
+    st().moveStretch('crab-position', -1); st().moveStretch('crab-position', -1); st().moveStretch('scarecrow', 1);
+    expect(st().stretches.map(i => i.id).sort()).toEqual(before);
+    expect(saved('stretches/main').items.map(i => i.id)).toEqual(st().stretches.map(i => i.id));
+  });
 });
 
 describe('water', () => {

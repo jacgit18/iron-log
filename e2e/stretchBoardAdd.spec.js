@@ -64,6 +64,36 @@ test.describe('desktop', () => {
     await expect(rowsOn(page, 2)).toHaveCount(1);
   });
 
+  test('Up and Down in the form reorder a stretch on the board, disable at the ends, and keep every stretch', async ({ page }) => {
+    await openBoard(page);
+    const names = d => page.locator(`#scol-${d} .strrow .exname`).allTextContents();
+    const before = await names(2);
+    const bands = before.filter(n => n === 'Scarecrow' || n === 'V Raise');
+    expect(bands).toEqual(['Scarecrow', 'V Raise']);
+    await page.locator('#scol-2').getByRole('button', { name: 'Edit V Raise' }).click();
+    const up = dlg(page).getByRole('button', { name: 'Move V Raise up' });
+    const down = dlg(page).getByRole('button', { name: 'Move V Raise down' });
+    expect((await up.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(up).toBeEnabled(); await expect(down).toBeDisabled(); // last in Bands
+    await up.click();
+    await expect(up).toBeDisabled(); await expect(down).toBeEnabled(); // now first
+    await expect(down).toBeFocused(); // focus goes to the button that still works
+    await expect(dlg(page).getByRole('status').filter({ hasText: 'moved up' })).toHaveText('V Raise moved up, position 1 of 2');
+    await expect(dlg(page).getByText('A move is saved at once; Cancel does not undo it.')).toBeVisible();
+    await dlg(page).getByRole('button', { name: 'Cancel' }).click(); // a move is saved at once, Cancel keeps it
+    const after = await names(2);
+    expect(after.slice(0, 2)).toEqual(['V Raise', 'Scarecrow']);
+    expect([...after].sort()).toEqual([...before].sort()); // nothing lost or doubled
+    await page.reload(); await expect(page.locator('#stretch-add')).toBeVisible();
+    expect((await names(2)).slice(0, 2)).toEqual(['V Raise', 'Scarecrow']);
+  });
+
+  test('a new stretch has no order buttons until it is saved', async ({ page }) => {
+    await openBoard(page);
+    await page.click('#stretch-add');
+    await expect(dlg(page).getByRole('group', { name: 'Order on the board' })).toHaveCount(0);
+  });
+
   test('a Library only stretch from an old document is in Stretches to try with its tag, and not on the board', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: [
       { id: 'a', n: 'Daily One', group: 'Back', tier: 'primary' }, { id: 'lib', n: 'Old Library Stretch', group: 'Hips', tier: '', url: 'https://youtu.be/x' }], experiments: [] })));

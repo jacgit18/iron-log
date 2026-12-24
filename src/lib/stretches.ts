@@ -107,6 +107,42 @@ export function groupsOf(items: Stretch[], tier: StretchTier, day?: number) {
   });
   return out;
 }
+const ALL_DAYS = Array.from({ length: STRETCH_DAYS }, (_, d) => d);
+/** Do two stretches sit together on the board? Same tier and group, and (every day or picked days) at least one day in common, so a swap between them always shows. */
+export const sitTogether = (a: Stretch, b: Stretch) =>
+  a.tier === b.tier && a.group === b.group && (a.tier !== 'primary' || (a.days ?? ALL_DAYS).some(d => (b.days ?? ALL_DAYS).includes(d)));
+/** The array index a stretch swaps with when moved up (dir -1) or down (+1): the nearest one that sits together with it; -1 when it is already at that end. */
+export function stretchMoveTarget(items: Stretch[], id: string, dir: number): number {
+  const i = items.findIndex(y => y.id === id); if (i < 0 || !dir) return -1;
+  const step = dir < 0 ? -1 : 1;
+  for (let j = i + step; j >= 0 && j < items.length; j += step) if (sitTogether(items[i], items[j])) return j;
+  return -1;
+}
+/** The list with that stretch moved past the nearest one it sits with. Only the stretches of its own tier and group take part: they are rotated among the places they already hold,
+ *  every other index stays where it is. So group order (the board orders group cards by first appearance), other groups and other tiers never change, and inside the group
+ *  only the moved stretch changes its order against the ones it passes. The same list comes back when it cannot move. */
+export function moveStretchIn(items: Stretch[], id: string, dir: number): Stretch[] {
+  const j = stretchMoveTarget(items, id, dir); if (j < 0) return items;
+  const me = items.find(y => y.id === id)!; const slots = items.flatMap((y, k) => (y.tier === me.tier && y.group === me.group ? [k] : []));
+  const seq = slots.map(k => items[k]!); const from = seq.findIndex(y => y.id === id); const to = slots.indexOf(j);
+  const [moved] = seq.splice(from, 1); seq.splice(to, 0, moved!);
+  const out = items.slice(); slots.forEach((k, n) => { out[k] = seq[n]!; });
+  return out;
+}
+/** Where a stretch stands on the board: "position 2 of 5" among the stretches of its tier and group on each day it shows. Null when that differs from day to day
+ *  (Pick days neighbours), because then no single position is true. */
+export function orderPosition(items: Stretch[], id: string): { pos: number; total: number } | null {
+  const me = items.find(y => y.id === id); if (!me) return null;
+  const daysOf = (s: Stretch) => (s.tier === 'primary' ? s.days ?? ALL_DAYS : [-1]); // once in a while ones are not day-bound
+  const seen = new Set<string>();
+  daysOf(me).forEach(d => {
+    const col = items.filter(y => y.tier === me.tier && y.group === me.group && daysOf(y).includes(d));
+    seen.add(`${col.findIndex(y => y.id === id) + 1}/${col.length}`);
+  });
+  if (seen.size !== 1) return null;
+  const [pos, total] = [...seen][0]!.split('/').map(Number);
+  return { pos: pos!, total: total! };
+}
 export const doneKey = (day: number, id: string) => `${day}:${id}`;
 // A warm-up tick lives in the stretch week's `done` under "<day>:warm:<id>"; stretch ids are slugs, so they never clash.
 export const warmKey = (id: string) => `warm:${id}`;
