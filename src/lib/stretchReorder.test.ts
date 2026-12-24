@@ -77,6 +77,25 @@ describe('moving a stretch among the ones it sits with', () => {
       else expect(sitTogether(me, l[stretchMoveTarget(l, me.id, dir)]!)).toBe(true);
     }
   });
+  it('a move that would swap two group cards on one Pick days day is refused, so no card jumps', () => {
+    // Monday shows G (a) then H (b); Tuesday shows H (b) then G (c). Up on c would put c above a, and G would jump above H on Tuesday.
+    const l = [S('a', 'primary', 'G', { days: [1] }), S('b', 'primary', 'H'), S('c', 'primary', 'G')];
+    const dayOrder = (list: Stretch[], d: number) => groupsOf(list, 'primary', d).map(g => g.name);
+    expect(dayOrder(l, 1)).toEqual(['G', 'H']);
+    expect(dayOrder(l, 2)).toEqual(['H', 'G']);
+    expect(stretchMoveTarget(l, 'c', -1)).toBe(-1); // Up is off, so the form disables the button
+    expect(moveStretchIn(l, 'c', -1)).toBe(l);
+    expect(stretchMoveTarget(l, 'a', 1)).toBe(-1); // the same pair from the other end
+    expect(moveStretchIn(l, 'a', 1)).toBe(l);
+  });
+  it('a move inside one group that keeps every day\'s group order still happens', () => {
+    const l = [S('a', 'primary', 'G', { days: [1] }), S('c', 'primary', 'G'), S('b', 'primary', 'H')];
+    expect(ids(moveStretchIn(l, 'c', -1))).toEqual(['c', 'a', 'b']);
+  });
+  it('over the tables, no move changes the group card order of any single day', () => {
+    const perDay = (l: Stretch[]) => [0, 1, 2, 3, 4, 5, 6].map(d => groupsOf(l, 'primary', d).map(g => g.name)).concat([groupsOf(l, 'secondary').map(g => g.name)]);
+    for (const l of TABLE) for (const me of l) for (const dir of [-1, 1]) expect(perDay(moveStretchIn(l, me.id, dir)), `${me.id} ${dir}`).toEqual(perDay(l));
+  });
   it('orderPosition is the place shown on every day the stretch appears, or null when it differs', () => {
     const l = [S('a', 'primary', 'G', { days: [1] }), S('m', 'primary', 'G', { days: [2] }), S('b', 'primary', 'G', { days: [1, 2] }), S('z', 'primary', 'H'), S('s', 'secondary', 'G'), S('t', 'secondary', 'G')];
     expect(orderPosition(l, 'b')).toEqual({ pos: 2, total: 2 }); // 2nd of 2 on Monday and on Tuesday, not 3 of 3
