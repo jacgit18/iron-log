@@ -139,6 +139,8 @@ export interface LibrarySlice {
   addIdeaToDay(entryId: string, col: number): boolean;
   removeExtra(slotId: string): void;
   addWarmup(n: string, rx: string): boolean;
+  /** Changes an item's name, description or days (`days: undefined` = every day) in place: its id, so its ticks, stay. False when nothing changed or the name would be empty. */
+  updateWarmup(id: string, patch: { n?: string; rx?: string; days?: number[] | undefined }): boolean;
   /** `d` is the Stretches day it was removed from, where its Undo shows. */
   removeWarmup(id: string, d?: number): void;
 }

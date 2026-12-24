@@ -62,6 +62,56 @@
 .strroot .warmrow {
   min-height: 44px;
 }
+/* Editing the warm-up: each item is a small card with its name and description, the day chips, and its Remove. */
+.strroot .warmedit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-8) 0;
+  border-top: 1px solid var(--line);
+}
+.strroot .warmedit.removing {
+  border-top-color: var(--str);
+}
+.strroot .warmfields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+.strroot .warmfields input {
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 44px;
+}
+.strroot .warmdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+.strroot .warmdays .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.strroot .warmdays .btn[aria-pressed="true"] {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
+}
+.strroot .warmfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.strroot .warmadd input {
+  min-height: 44px;
+}
+.strroot .warmadd .btn {
+  min-height: 44px;
+}
+.strroot .warmadd .note {
+  flex: 1 0 100%;
+}
 /* Desktop week card (Stretches.tsx, wide screens only; the phone keeps the joined WeekDayCard): one bordered card in the look of .wdc and .wsec.
    The week switcher at the left, the progress text with its bar at the right end of the row; under about 1000 px the progress wraps onto its own line inside the card. */
 .strroot .swk {

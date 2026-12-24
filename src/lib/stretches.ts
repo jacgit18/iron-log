@@ -1,6 +1,6 @@
 import { DEFAULT_GROUP, normStretchExperimentItem, normStretchItem } from '../shared/listItems.js';
 import { STRETCH_DAYS, normStretchWeek } from '../shared/stretchWeek.js';
-import type { CatalogItem, Stretch, StretchExperiment, StretchTier, StretchWeek } from '../types.ts';
+import type { CatalogItem, Stretch, StretchExperiment, StretchTier, StretchWeek, WarmupItem } from '../types.ts';
 import { MUSCLES } from './muscles.js';
 
 export { DEFAULT_GROUP, STRETCH_DAYS, normStretchWeek };
@@ -77,6 +77,21 @@ export function groupsOf(items: Stretch[], tier: StretchTier) {
 export const doneKey = (day: number, id: string) => `${day}:${id}`;
 // A warm-up tick lives in the stretch week's `done` under "<day>:warm:<id>"; stretch ids are slugs, so they never clash.
 export const warmKey = (id: string) => `warm:${id}`;
+
+/** Does a warm-up item show on this day (0 = Sunday)? No `days` means every day. */
+export const warmOnDay = (w: WarmupItem, day: number) => !w.days || w.days.includes(day);
+/** The days of a warm-up item, always a list. */
+export const warmDaysOf = (w: WarmupItem): number[] => w.days ?? Array.from({ length: STRETCH_DAYS }, (_, d) => d);
+/** Tick or untick one day on an item's days. The last day cannot be unticked (an item on no day would be lost from view), and all seven days is stored as no list. */
+export function toggleWarmDay(w: WarmupItem, day: number): number[] | undefined {
+  const cur = warmDaysOf(w);
+  const next = cur.includes(day) ? cur.filter(d => d !== day) : [...cur, day].sort((a, b) => a - b);
+  if (!next.length) return w.days;
+  return next.length === STRETCH_DAYS ? undefined : next;
+}
+/** "Every day", or the short day names ("Mon, Wed, Fri"). */
+export const warmDaysLabel = (w: WarmupItem) => (w.days ? w.days.map(d => SHORT_DAYS[d]).join(', ') : 'Every day');
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const isStretchDone = (week: StretchWeek, day: number, id: string) => !!week.done[doneKey(day, id)];
 export const isDaySkipped = (week: StretchWeek, day: number) => !!week.skipped[day];
 export const extrasOn = (week: StretchWeek, day: number) => week.extra.filter(x => x.day === day);
