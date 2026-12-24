@@ -45,13 +45,15 @@ test('only two of the Board notices show; the rest wait and a +n more line says 
   expect(await moreShown()).toBe(false); // two or fewer: nothing waits
 });
 
-test('the heads-up and the suggestion can turn injury prevention off from the notice', async ({ page }) => {
+test('the heads-up can turn injury prevention off from the notice', async ({ page }) => {
   await page.locator('#tab-settings, #account-badge').first().click();
   await page.getByRole('switch', { name: 'Injury prevention' }).check();
   await page.locator('#tab-board').click();
-  for (const id of ['A-d2s1', 'A-d2s2-0', 'A-d2s3', 'A-d2s4', 'A-d2s5-0', 'A-d2s5-1', 'A-d2s6-0', 'A-d2s6-1']) await page.locator(`#chk-${id}`).click();
-  const note = page.locator('.toasts .notice[data-kind="suggestion"]');
-  await expect(note).toContainText('Back-to-back');
+  // Program A: Leg Extension (A-d3s5) is on Day 3; moving it to Day 2 puts it there twice, which raises the Heads-up.
+  await page.locator('#more-A-d3s5').click();
+  await page.locator('#mv-A-d3s5').selectOption({ label: 'Day 2' });
+  const note = page.locator('.toasts .notice[data-kind="warning"]');
+  await expect(note).toContainText('Heads-up');
   await note.getByRole('button', { name: 'Turn off' }).click();
   await expect(note).toHaveCount(0);
   await expect(info(page)).toContainText('Injury prevention is off');

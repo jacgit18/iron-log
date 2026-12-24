@@ -262,7 +262,7 @@ export function tally(slots: Card[], w: WeekIn) {
   return { total, done, skipped, full: total > 0 && done === total };
 }
 // A day is finished when its workout is: every card but Home and Optional ones (the sled) ticked or skipped, and at
-// least one ticked. tally(...).full still needs every card; this is only what raises a back-to-back suggestion.
+// least one ticked. tally(...).full still needs every card; this is the looser test `isFinished` uses (it no longer raises a back-to-back suggestion).
 export const countsForFinish = (s: { sec?: string }) => s.sec !== 'Home' && s.sec !== 'Optional';
 export function isFinished(slots: (Card & { sec?: string })[], w: WeekIn) {
   const xs = slots.filter(countsForFinish);

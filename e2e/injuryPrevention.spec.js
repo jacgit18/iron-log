@@ -1,6 +1,6 @@
 import { test, expect, openFinished } from './fixtures.js';
 
-// Settings → Injury prevention: on shows the Back-to-back suggestion (and the move Heads-up). Off is the default: a new account starts with
+// Settings → Injury prevention: on shows the move Heads-up (finishing a day no longer raises the Back-to-back suggestion, owner 2026-12-23). Off is the default: a new account starts with
 // it off, and an account from before the change was given On by `npm run keep:injury-prevention`.
 const DAY2 = ['A-d2s1', 'A-d2s2-0', 'A-d2s3', 'A-d2s4', 'A-d2s5-0', 'A-d2s5-1', 'A-d2s6-0', 'A-d2s6-1'];
 const tick = async page => { for (const id of DAY2) await page.locator(`#chk-${id}`).click(); };
@@ -19,7 +19,7 @@ const setSwitch = async (page, on) => {
   await page.locator('#tab-board').click();
 };
 
-test('off by default: finishing a day suggests nothing; turning it on brings suggestions, and off drops one showing', async ({ page }) => {
+test('finishing a day raises no Back-to-back suggestion, with Injury prevention off or on', async ({ page }) => {
   const note = page.getByRole('status').filter({ hasText: 'Back-to-back' });
   await page.locator('#tab-settings, #account-badge').first().click();
   await expect(toggle(page)).not.toBeChecked(); // off by default
@@ -31,13 +31,7 @@ test('off by default: finishing a day suggests nothing; turning it on brings sug
   await setSwitch(page, true);
   await untick(page);
   await tick(page);
-  await expect(note).toBeVisible();
-
-  await setSwitch(page, false);
-  await expect(note).toHaveCount(0); // the pending suggestion went with the switch
-  await untick(page);
-  await tick(page);
-  await expect(note).toHaveCount(0);
+  await expect(note).toHaveCount(0); // finishing a day no longer prompts
 });
 
 test('the Board has its own Injury prevention switch, and it agrees with Settings', async ({ page }) => {
