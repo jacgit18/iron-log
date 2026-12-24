@@ -16,7 +16,7 @@ export default function DaySummary({ day, dayNo }: { day: ProgramDay; dayNo: num
       <h2>Day {dayNo} at a glance</h2>
       {day.sub && <p className="note daysum-sub">{day.sub}</p>}
       <div className="daysum-strip">
-        <div><b>{sm.exercises}</b><span>{sm.exercises === 1 ? 'exercise' : 'exercises'}</span></div>
+        <div><b>{sm.exercises}</b><span>{sm.exercises === 1 ? 'exercise' : 'exercises'}</span>{sm.off > 0 && <small className="daysum-off">of {sm.total} · {sm.off} off</small>}</div>
         <div><b>{sm.sets}</b><span>{sm.sets === 1 ? 'set' : 'sets'}</span></div>
       </div>
       {sm.exercises > 0 && <p className="daysum-line">{summarySentence(sm)}</p>}
@@ -59,7 +59,8 @@ export default function DaySummary({ day, dayNo }: { day: ProgramDay; dayNo: num
           )}
         </details>
       )}
-      {sm.exercises === 0 && <p className="note">No exercises on this day yet.</p>}
+      {sm.total === 0 && <p className="note">No exercises on this day yet.</p>}
+      {sm.total > 0 && sm.exercises === 0 && <p className="note">Every exercise on this day is turned off.</p>}
       <p className="note">Planned from this day, not logged.</p>
     </section>
   );
