@@ -15,7 +15,6 @@ const scenario: Scenario = {
     'After two Next presses the line reads "Step 3 of 3 · Trainer, heavy", the row reads "Step 3 of 3", "Next step" is greyed out and "Back one step" is active.',
     'A press on the greyed Next changes nothing. Back then gives "Step 2 of 3 · Trainer, light" on the card. The panel stays open and the button you pressed keeps the focus.',
   ],
-  edge: true,
 };
 
 export default scenario;

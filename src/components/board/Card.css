@@ -172,6 +172,10 @@
 /* The progression step of an exercise (brief board-exercise-step-line): one muted line inside the name's label, so it lines up with the name and adds no
    target; a card whose exercise has no steps draws nothing here. Back and Next sit in the card's more panel. */
 .card .exstep {
+  /* inline-block, not block: a struck name (a done or skipped card) would otherwise pass its line-through down to this line */
+  display: inline-block;
+  width: 100%;
+  vertical-align: top;
   font-size: var(--fs-sm);
   font-weight: 400;
   line-height: 1.3;

@@ -98,3 +98,17 @@ for (const scheme of ['light', 'dark']) {
     expect(res.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   });
 }
+
+// A ticked item inside a superset stays an open card, and `.card .ex.idone .exname` strikes its name; the step line sits inside that label, so it must be
+// drawn so the strike does not pass down to it (an inline-block does not receive a propagated line-through). A whole done or skipped card folds into the
+// Finished list as a plain row with no step line, and a skipped single item is not struck, so the ticked item is the one case that can show it.
+test("a ticked superset item's step line is not struck through with its name", async ({ page }) => {
+  await seed(page, { chestpress: { prog: [{ n: 'Push-up' }, { n: 'Dumbbell press' }] } });
+  const card = cardOf(page, 'A-d1s6');
+  await card.locator('#chk-A-d1s6-0').click();
+  const line = card.locator('.exstep').first();
+  await expect(line).toHaveText('Step 1 of 2 · Push-up');
+  const name = card.locator('.exname').first();
+  expect(await name.evaluate(el => getComputedStyle(el).textDecorationLine)).toContain('line-through'); // the name is struck, so the check below means something
+  expect(await line.evaluate(el => getComputedStyle(el).display)).toBe('inline-block'); // atomic inline: the strike is not propagated
+});

@@ -58,6 +58,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
   const startHold = useTimerStore(st => st.startHold);
   const putBack = useAppStore(st => (st.week.split || []).some(x => x.id === s.id)); // this card is an exercise moved out of a superset
   const [removing, setRemoving] = useState(false); // an experiment card's Remove was pressed once
+  const [stepLive, setStepLive] = useState(false); // only the step row being used announces a change, so two open panels for one exercise do not both speak
   const [more, setMore] = useState(false); // the card's less-used actions (Move to, Skip, Remove) are folded behind the ⋯ button
   const moreBtn = useRef<HTMLButtonElement>(null);
   const foldOnEscape = (e: KeyboardEvent) => { if (e.key === 'Escape' && (more || removing)) { e.stopPropagation(); setMore(false); setRemoving(false); moreBtn.current?.focus(); } };
@@ -126,9 +127,9 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
           {s.items.map((it, idx) => {
             const si = exerciseStepInfo(cfg, it.ex); if (!si) return null; const nm = exInfo(cfg, it.ex).n;
             return (
-              <div key={`step-${idx}`} className="exstepmore" role="group" aria-label={`Progression step: ${nm}`}>
+              <div key={`step-${idx}`} className="exstepmore" role="group" aria-label={`Progression step: ${nm}`} onFocus={() => setStepLive(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setStepLive(false); }}>
                 <div className="exsteptx">
-                  <span className="exstepcap" role="status">{stepCaption(si)}<span className="vh"> · {si.name}</span></span>
+                  <span className="exstepcap" {...(stepLive ? { role: 'status' } : {})}>{stepCaption(si)}<span className="vh"> · {si.name}</span></span>
                   <span className="exstepname">{si.name}</span>
                 </div>
                 <button type="button" className="exstepnav" id={`stepback-${s.id}-${idx}`} aria-disabled={si.first} aria-label={`Back one step, ${nm}`} onClick={() => { if (!si.first) moveExerciseStep(it.ex, -1); }}><Icon name="chevron-left" /></button>
