@@ -104,6 +104,9 @@ describe('editor text: one step per line, the link last', () => {
     expect(stepsError(parseStepsText('a\nhttps://x.y/only'))).toMatch(/Give step 2 a name/);
     expect(stepsError(parseStepsText('a\nb ftp://x.y/v'))).toMatch(/Step 2: video link/);
     expect(stepsError(parseStepsText('a\nb www.youtube.com/v'))).toMatch(/Step 2: video link/);
+    expect(stepsError(parseStepsText('a\nb http://x.y/1 http://x.y/2'))).toMatch(/one video link per step/);
+    expect(stepsError([{ n: 'only one' }], { count: false })).toBeNull(); // the count is checked on Save only
+    expect(stepsError([{ n: 'x'.repeat(MAX_STEP_LEN + 1) }], { count: false })).toMatch(/under 61/);
     expect(stepsError(parseStepsText('a\nb https://x.y/v'))).toBeNull();
   });
 });

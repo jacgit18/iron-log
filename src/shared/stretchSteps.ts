@@ -78,12 +78,14 @@ export function followStep(before: StretchStep[] | undefined, current: number | 
   return best >= 0 ? best + 1 : clampStep(cur, after.length);
 }
 /** Why the steps cannot be saved, or null (none, or 2 to MAX_STEPS steps, each named, within the length, links at most 500 characters). */
-export function stepsError(steps: StretchStep[]): string | null {
+export function stepsError(steps: StretchStep[], opts: { count?: boolean } = {}): string | null {
   if (!steps.length) return null;
-  if (steps.length < MIN_STEPS) return `Give at least ${MIN_STEPS} steps, or remove them all for no steps.`;
-  if (steps.length > MAX_STEPS) return `Keep it to ${MAX_STEPS} steps.`;
+  const count = opts.count !== false; // the editor shows the other problems while typing, and the count only on Save
+  if (count && steps.length < MIN_STEPS) return `Give at least ${MIN_STEPS} steps, or remove them all for no steps.`;
+  if (count && steps.length > MAX_STEPS) return `Keep it to ${MAX_STEPS} steps.`;
   for (const [i, s] of steps.entries()) {
     if (!s.n.trim()) return `Give step ${i + 1} a name.`;
+    if (/https?:\/\//i.test(s.n)) return `Step ${i + 1}: use one video link per step, last on the line.`;
     if (s.n.length > MAX_STEP_LEN) return `Keep step ${i + 1} under ${MAX_STEP_LEN + 1} characters.`;
     if (s.url && s.url.trim().length > MAX_STEP_URL) return `Step ${i + 1}: video link is too long.`;
     if (s.url ? !/^https?:\/\//.test(s.url.trim()) : /(^|\s)(\S+:\/\/\S*|www\.\S+)$/i.test(s.n)) return `Step ${i + 1}: video link should start with http:// or https://`;
