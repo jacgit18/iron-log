@@ -194,7 +194,7 @@
   min-height: 44px;
   cursor: pointer;
 }
-/* + Add stretch sits in the week card: after the week switcher on a desktop, at the right end of the week row on a phone. */
+/* + New stretch sits in the week card: after the week switcher on a desktop, at the right end of the week row on a phone. */
 .strroot .stradd {
   flex: none;
   white-space: nowrap;

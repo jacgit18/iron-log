@@ -1,7 +1,7 @@
 import { useAppStore } from '../../store/useAppStore.js';
 
 // Shown when the stretch list is empty: a brand-new account (ADR 016) or one that deleted every stretch. The button opens the same
-// new-stretch sheet as "+ Add stretch" in the week card.
+// new-stretch sheet as "+ New stretch" in the week card.
 export default function StretchFirstRun() {
   const openModal = useAppStore.getState().openModal;
   return (
