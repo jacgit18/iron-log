@@ -40,6 +40,10 @@
     font-size: var(--fs-sm);
     color: var(--muted);
   }
+  .daysum-strip small {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+  }
   .daysum-phbar {
     display: flex;
     gap: var(--sp-2);

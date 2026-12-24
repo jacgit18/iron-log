@@ -18,6 +18,9 @@ test('off hides the card on the Board and drops the day count by one; on restore
   await sw(page).uncheck({ force: true });
   await expect(rows(page).first()).toContainText('Off the board');
   await expect(sw(page)).not.toBeChecked();
+  const glance = page.getByRole('region', { name: 'Day 1 at a glance' }); // the panel counts what is on and says how many are off; the day tab keeps the whole count
+  await expect(glance.locator('.daysum-off')).toHaveText(`of ${total} · 1 off`);
+  await expect(glance.locator('.daysum-strip div').first().locator('b')).toHaveText(String(total - 1));
   await page.click('#tab-board');
   await expect(page.locator('#col-1 .sect.withcount').first()).toContainText(`/${total - 1} exercises`);
   await expect(page.locator('#col-1 .card')).toHaveCount(cards - 1);
@@ -63,6 +66,9 @@ test('every card of a day off: the Board shows the empty day, not the first-run 
   await page.getByRole('group', { name: 'Jump to day' }).getByRole('button', { name: /^Day 1/ }).click();
   const n = await rows(page).count();
   for (let i = 0; i < n; i++) await sw(page, i).uncheck({ force: true });
+  const glance = page.getByRole('region', { name: 'Day 1 at a glance' }); // not the empty-day note: the day has cards, all off
+  await expect(glance).toContainText('Every exercise on this day is turned off.');
+  await expect(glance).not.toContainText('No exercises on this day yet.');
   await page.click('#tab-board');
   await expect(page.locator('#col-1 .card')).toHaveCount(0);
   await expect(page.locator('#col-2 .card').first()).toBeVisible(); // other days keep their cards
