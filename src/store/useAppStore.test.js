@@ -1334,6 +1334,7 @@ describe('finishing a day raises no Back-to-back suggestion', () => {
     useAppStore.setState({ logs: { ...st().logs, [ex]: [{ d: '2026-01-04', ph, w: 10, s: 3, r: 10, slot: last.id, wk: '2026-01-04' }] } });
     st().quickLog(last.id, idx);
     expect(st().week.moved).toEqual({}); // and nothing was moved for you
+    expect(st().moveNote).toBeNull(); // the Heads-up is for a move you make yourself, never for finishing a day
     expect(notes()).toEqual([]);
   });
 });
