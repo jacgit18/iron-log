@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { blankRow, clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, stepAfterEdit, stepFields, stepInfo, stepLabel, stepsError, stepsToRows } from './stretchSteps.js';
+import { blankRow, clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepLabel, stepsError, stepsToRows } from './stretchSteps.js';
 
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const FIVE = NAMES.map(n => ({ n }));
@@ -113,9 +113,11 @@ describe('editor rows', () => {
     expect(rowsError([row(1, 'a'), row(2, 'x'.repeat(MAX_STEP_LEN + 1))])).toMatch(/step 2 under 61/);
     expect(rowsError([row(1, 'a'), row(2, 'b', 'ftp://x.y/v')])).toMatch(/Step 2: video link should start with http/);
     expect(rowsError([row(1, 'a'), row(2, 'b', 'www.youtube.com/v')])).toMatch(/Step 2: video link should start/);
+    expect(rowsError([row(1, 'a'), row(2, 'b', 'Https://youtu.be/v')])).toBeNull(); // a phone's capital H
+    expect(rowsError([row(1, 'a'), row(2, 'b', 'https://x.y/a b')])).toMatch(/Step 2: video link should start/);
+    expect(rowsError([row(1, 'a'), row(2, 'Re: www.x.y or ftp://z')])).toBeNull(); // only an http(s) link is refused in a name
     expect(rowsError([row(1, 'a'), row(2, 'b', 'https://x.y/' + 'z'.repeat(500))])).toMatch(/Step 2: video link is too long/);
     expect(rowsError([row(1, 'a'), row(2, 'see https://x.y/v')])).toMatch(/Step 2: put the video link in its own box/);
-    expect(rowsError([row(1, 'a'), row(2, 'see www.x.y')])).toMatch(/own box/);
   });
 });
 
@@ -129,8 +131,32 @@ describe('the store check on steps', () => {
     expect(stepsError([{ n: 'a' }, { n: '' , url: 'https://x.y/only' }])).toMatch(/Give step 2 a name/);
     expect(stepsError([{ n: 'a' }, { n: 'b', url: 'ftp://x.y/v' }])).toMatch(/Step 2: video link/);
     expect(stepsError([{ n: 'a' }, { n: 'b http://x.y/1' }])).toMatch(/own box/);
+    expect(stepsError([{ n: 'a' }, { n: 'b HTTPS://x.y/1' }])).toMatch(/own box/);
+    expect(stepsError([{ n: 'Re: www.x.y' }, { n: 'see ftp://z' }])).toBeNull(); // a name saved before step rows never blocks a later save
+    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'Https://x.y/v' }])).toBeNull();
     expect(stepsError([{ n: 'only one' }], { count: false })).toBeNull();
     expect(stepsError([{ n: 'a' }, { n: 'b', url: 'https://x.y/v' }])).toBeNull();
+  });
+});
+
+describe('a removed current row and a pasted link', () => {
+  it('keeps the number counting only rows that are not empty above it', () => {
+    const r = [row(1, ''), row(2, 'a'), row(3, 'b'), row(4, 'c')];
+    expect(numberAfterRemoving(r, 2)).toBe(2); // blank dropped on Save: b was step 2, so step 2 is now c
+    expect(numberAfterRemoving(r, 0)).toBe(1);
+    expect(numberAfterRemoving([row(1, 'a'), row(2, '  ', ' '), row(3, 'b')], 2)).toBe(2);
+  });
+  it('moves a pasted link out of the name and keeps the rest of the text', () => {
+    expect(splitPastedLink('https://youtu.be/abc')).toEqual({ name: '', url: 'https://youtu.be/abc' });
+    expect(splitPastedLink('Hand-on-wall  Https://youtu.be/abc?t=1 ')).toEqual({ name: 'Hand-on-wall', url: 'Https://youtu.be/abc?t=1' });
+    expect(splitPastedLink('see https://x.y/v now')).toEqual({ name: 'see now', url: 'https://x.y/v' });
+    expect(splitPastedLink('just a name')).toBeNull();
+    expect(splitPastedLink('ftp://x.y')).toBeNull();
+  });
+  it('keeps a long link whole in a step', () => {
+    const url = 'https://x.y/' + 'z'.repeat(100);
+    expect(normSteps([{ n: 'a', url }, 'b'])![0].url).toBe(url);
+    expect(normSteps([{ n: 'a', url: 'Https://x.y/v' }, 'b'])![0].url).toBe('Https://x.y/v');
   });
 });
 

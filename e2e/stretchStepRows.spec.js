@@ -119,3 +119,39 @@ test('keyboard: Tab goes name, link, then the buttons; Enter on a button moves t
   expect(await names(dlg)).toEqual([NAMES[1], NAMES[0], NAMES[2]]);
   await expect(dlg.getByRole('button', { name: 'Move step 1 down' })).toBeFocused(); // the row moved; focus stays on its button (its up is now disabled)
 });
+
+test('removing the current step keeps its number counted without empty rows above it', async ({ page }) => {
+  await seed(page, NAMES.map(n => ({ n })), 2); // on step 2
+  const dlg = await openEditor(page, 1440);
+  await dlg.getByRole('button', { name: 'Add step' }).click();
+  for (let i = 6; i > 1; i--) await dlg.getByRole('button', { name: `Move step ${i} up` }).click(); // an empty row now leads the list
+  expect(await names(dlg)).toEqual(['', ...NAMES]);
+  await dlg.getByRole('button', { name: 'Remove step 3' }).click(); // the current step's row
+  await dlg.getByRole('button', { name: 'Save' }).click();
+  await expect(dlg).toHaveCount(0);
+  const mark = await board(page);
+  await expect(mark.locator('.steppill')).toHaveText(`Step 2 of 4 · ${NAMES[2]}`); // the step that took its place, not one further on
+});
+
+test('a link pasted into the name box moves to the link box, and a too-long name is never cut silently', async ({ page }) => {
+  await seed(page, NAMES.slice(0, 3).map(n => ({ n })));
+  const dlg = await openEditor(page, 390);
+  const paste = (loc, text) => loc.evaluate((el, t) => { const dt = new DataTransfer(); dt.setData('text', t); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, text);
+  const long = 'https://www.youtube.com/watch?v=' + 'abcdefghij'.repeat(8);
+  await dlg.getByLabel('Step 2 name').fill('');
+  await paste(dlg.getByLabel('Step 2 name'), long);
+  await expect(dlg.getByLabel('Step 2 video link')).toHaveValue(long); // whole, past the 60 the name field allows
+  await expect(dlg.getByLabel('Step 2 name')).toHaveValue('');
+  await dlg.getByLabel('Step 2 name').fill('Wall');
+  await paste(dlg.getByLabel('Step 2 name'), ' slow https://youtu.be/x');
+  await expect(dlg.getByLabel('Step 2 name')).toHaveValue('Wall slow');
+  await expect(dlg.getByLabel('Step 2 video link')).toHaveValue('https://youtu.be/x');
+  await dlg.getByLabel('Step 1 name').fill('');
+  await paste(dlg.getByLabel('Step 1 name'), 'y'.repeat(50) + ' https://youtu.be/y ' + 'z'.repeat(20));
+  await expect(dlg.locator('#stretch-steps-live')).toContainText('Keep step 1 under 61'); // kept whole, with its error
+  expect((await dlg.getByLabel('Step 1 name').inputValue()).length).toBe(50 + 1 + 20);
+  await dlg.getByLabel('Step 1 name').fill(NAMES[0]);
+  await dlg.getByLabel('Step 3 video link').fill('Https://youtu.be/cap'); // a phone's capital H
+  await dlg.getByRole('button', { name: 'Save' }).click();
+  await expect(dlg).toHaveCount(0);
+});

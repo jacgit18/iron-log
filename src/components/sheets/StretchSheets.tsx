@@ -1,7 +1,7 @@
 import type { CatalogItem, Stretch, StretchTier } from '../../types.ts';
 import { useEffect, useRef, useState } from 'react';
 import { catalogStretchGroup } from '../../lib/stretches.js';
-import { MAX_STEPS, MAX_STEP_LEN, blankRow, clampStep, moveRow, rowsError, rowsToSteps, stepAfterEdit, stepsToRows, type StepRow } from '../../shared/stretchSteps.js';
+import { MAX_STEPS, MAX_STEP_LEN, blankRow, clampStep, moveRow, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepsToRows, type StepRow } from '../../shared/stretchSteps.js';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
 import ItemPicker from '../ItemPicker.jsx';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -38,9 +38,16 @@ export function StretchSheet({ id }: { id?: string | null }) {
     el?.focus();
   }, [rows]);
   const setRow = (key: number, patch: Partial<StepRow>) => setRows(r => r.map(x => (x.key === key ? { ...x, ...patch } : x)));
+  // A link pasted into the name box goes to the link box (the field would cut it at 60 characters); the rest of the text joins the name, uncut, so a name that is too long shows its error.
+  const pasteInto = (e: React.ClipboardEvent<HTMLInputElement>, r: StepRow) => {
+    const sp = splitPastedLink(e.clipboardData.getData('text'));
+    if (!sp) return;
+    e.preventDefault();
+    setRow(r.key, { url: sp.url, ...(sp.name ? { n: `${r.n} ${sp.name}`.trim() } : {}) });
+  };
   const addRow = () => { const key = Math.max(0, ...rows.map(r => r.key)) + 1; if (rows.length >= MAX_STEPS) return; setRows(r => [...r, blankRow(key)]); focusReq.current = { key, f: 'n' }; };
   const move = (i: number, dir: number) => { setRows(r => moveRow(r, i, dir)); focusReq.current = { key: rows[i].key, f: dir < 0 ? 'up' : 'down' }; };
-  const remove = (i: number) => { if (rows[i].key === curKey) { setCurKey(null); setCurNum(i + 1); } setRows(r => r.filter((_, j) => j !== i)); const next = rows[i + 1] || rows[i - 1]; focusReq.current = { key: next ? next.key : null, f: 'n' }; };
+  const remove = (i: number) => { if (rows[i].key === curKey) { setCurKey(null); setCurNum(numberAfterRemoving(rows, i)); } setRows(r => r.filter((_, j) => j !== i)); const next = rows[i + 1] || rows[i - 1]; focusReq.current = { key: next ? next.key : null, f: 'n' }; };
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
   const [err, setErr] = useState('');
   const liveErr = rowsError(rows, { count: false }); // a nameless step, a bad link or a link in the name shows as you type
@@ -77,7 +84,7 @@ export function StretchSheet({ id }: { id?: string | null }) {
           {rows.map((r, i) => (
             <div className="steprow" key={r.key} data-key={r.key}>
               <span className="stepnum" aria-hidden="true">{i + 1}</span>
-              <input data-f="n" className="stepname" maxLength={MAX_STEP_LEN} value={r.n} placeholder={`Step ${i + 1} name`} aria-label={`Step ${i + 1} name`} onChange={e => setRow(r.key, { n: e.target.value })} />
+              <input data-f="n" className="stepname" maxLength={MAX_STEP_LEN} value={r.n} placeholder={`Step ${i + 1} name`} aria-label={`Step ${i + 1} name`} onChange={e => setRow(r.key, { n: e.target.value })} onPaste={e => pasteInto(e, r)} />
               <input data-f="u" className="steplink" type="url" value={r.url} placeholder="Video link (optional)" aria-label={`Step ${i + 1} video link`} onChange={e => setRow(r.key, { url: e.target.value })} />
               <button type="button" data-f="up" className="btn ghost stepbtn" disabled={i === 0} aria-label={`Move step ${i + 1} up`} onClick={() => move(i, -1)}><Icon name="arrow-up" /></button>
               <button type="button" data-f="down" className="btn ghost stepbtn" disabled={i === rows.length - 1} aria-label={`Move step ${i + 1} down`} onClick={() => move(i, 1)}><Icon name="arrow-down" /></button>

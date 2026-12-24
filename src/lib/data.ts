@@ -272,7 +272,7 @@ export function videoLabel(url: unknown): string {
   const hit = Object.keys(PLATFORMS).find(h => host === h || host.endsWith('.' + h));
   return `Watch on ${hit ? PLATFORMS[hit] : host}`;
 }
-export const isVideoUrl = (s: string | null | undefined) => !s || !s.trim() || /^https?:\/\//.test(s.trim()); // empty is fine: the link is optional
+export const isVideoUrl = (s: string | null | undefined) => !s || !s.trim() || /^https?:\/\/\S+$/i.test(s.trim()); // empty is fine: the link is optional; the scheme in any case (a phone capitalizes it), no spaces inside
 // What you set on an exercise (video link, equipment) is kept in cfg.ex and layers over the built-in entry.
 export function exInfo(cfg: ProgramCfg, id: string): ExerciseInfo {
   const o: ExerciseInfo = { ...(EX[id] || { n: id }), ...(cfg.ex && cfg.ex[id]) };
