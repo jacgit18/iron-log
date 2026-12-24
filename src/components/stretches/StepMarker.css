@@ -1,6 +1,6 @@
 @layer base, components;
 @layer components {
-/* The progression marker under a stretch with steps (ADR 107). */
+/* The progression marker under a stretch with steps (ADR 154). */
 .stepmark {
   margin-left: 28px;
   display: flex;

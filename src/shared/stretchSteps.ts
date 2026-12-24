@@ -3,7 +3,7 @@ import type { Stretch } from '../types.ts';
 /* ---------- Progression steps of one stretch ----------
    A stretch may carry `steps` (2 to MAX_STEPS short lines, easiest first) and `step` (1-based current step). No steps = an ordinary stretch.
    `step` is stored only when it is not 1, so a stretch on its first step is stored without it. Framework-free, so the client and the API
-   share the rules (ADR 015, ADR 107). */
+   share the rules (ADR 015, ADR 154). */
 
 export const MAX_STEPS = 12;
 export const MAX_STEP_LEN = 60;
