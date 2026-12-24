@@ -1,6 +1,6 @@
 import { isVideoUrl, VIDEO_ERR } from '../lib/data.js';
 import { DAY_NAMES } from '../shared/dates.js';
-import { DEFAULT_STRETCHES, DEFAULT_GROUP, catalogStretchGroup, doneKey, newStretchId, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
+import { DEFAULT_STRETCHES, DEFAULT_GROUP, doneKey, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
 import { SLOTS, newSupplementId, sameSupplement } from '../lib/supplements.js';
 import { ingredientsOf, isCatalogId, normSupplementItem, nutrientsOf } from '../shared/listItems.js';
 import { MAX_INGREDIENT_LIMITS, checkLimit, ingredientKey, ingredientName } from '../shared/supplementIngredients.js';
@@ -84,27 +84,24 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     const typed = d.steps ? normSteps(d.steps) : undefined; // what is stored: names and links cleaned (fewer than two is no progression)
     const same = get().stretches.find(x => x.n.toLowerCase() === n.toLowerCase() && x.id !== d.id);
     if (same) return 'Another stretch already has that name.';
-    const tier = (d.tier === 'primary' || d.tier === 'secondary' ? d.tier : '') as StretchTier;
+    const tier = (d.tier === 'secondary' ? 'secondary' : 'primary') as StretchTier; // Library only is retired: anything else is every day
+    const days = tier === 'primary' ? normStretchDays(d.days) : undefined;
+    if (tier === 'primary' && d.days !== undefined && !d.days.length) return 'Pick at least one day.';
+    const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from a Stretches to try card: it leaves that list
+    const expAt = exp ? get().stretchExps.indexOf(exp) : -1;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
     get().mutateStretches(x => {
-      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
+      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
       const i = x.items.findIndex(y => y.id === item.id);
       if (i >= 0) x.items[i] = item; else x.items.push(item);
+      if (exp) x.experiments = x.experiments.filter(y => y.id !== exp.id);
     });
-    set({ modal: null }); flag('Stretch saved'); return null;
-  },
-  // A catalog stretch joins the list as a snapshot (ADR 026): its name, grouped by its main muscle, kept in the library until you put it
-  // on a day (Library only). It keeps its catalog id, so it shows as Library.
-  addCatalogStretch(c) {
-    if (get().blocked()) return null;
-    const n = c.name.trim().replace(/\s+/g, ' ').slice(0, 80);
-    if (!n || !isCatalogId(c.id)) return 'That catalog item can’t be added.';
-    const items = get().stretches;
-    if (items.some(x => x.catalogId === c.id)) return 'Already in your stretches.';
-    if (items.some(x => x.n.toLowerCase() === n.toLowerCase())) return `You already have a stretch called ${n}.`;
-    const group = catalogStretchGroup(c);
-    if (!get().mutateStretches(x => { x.items.push({ id: newStretchId(x.items, n), n, group, tier: '', catalogId: c.id }); })) return null;
-    flag(`Added ${n}`); return null;
+    set({ modal: null }); flag('Stretch saved');
+    if (exp) {
+      const sid = get().stretches.find(y => y.n.toLowerCase() === n.toLowerCase())?.id;
+      get().noteRemoved('stretchexps', `${exp.n} from Stretches to try`, () => !get().stretchExps.some(y => y.id === exp.id) && get().mutateStretches(x => { x.items = x.items.filter(y => y.id !== sid); x.experiments.splice(Math.min(expAt, x.experiments.length), 0, exp); }));
+    }
+    return null;
   },
   // Takes its check-offs out of the week on screen; other weeks keep theirs, which no longer match anything.
   // Undo puts it back where it was, with its ticks in that week if it is still the one on screen.
@@ -163,16 +160,6 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     const ok = get().mutateStrWeek(w => { w.extra.push({ id: uid('SX'), day, n: e.n, ...(e.url ? { url: e.url } : {}), ...(e.note ? { note: e.note } : {}) }); });
     if (ok) flag(`Added ${e.n}`);
     return ok;
-  },
-  promoteStretchExp(id) {
-    const i = get().stretchExps.findIndex(y => y.id === id); if (i < 0 || get().blocked()) return false;
-    const e = get().stretchExps[i];
-    if (get().stretches.some(x => x.n.toLowerCase() === e.n.toLowerCase())) { flag('You already have that stretch'); return false; }
-    let sid = '';
-    if (!get().mutateStretches(x => { sid = newStretchId(x.items, e.n); x.items.push({ id: sid, n: e.n, group: e.group || DEFAULT_GROUP, tier: '', ...(e.url ? { url: e.url } : {}), ...(e.note ? { note: e.note } : {}) }); x.experiments = x.experiments.filter(y => y.id !== id); })) return false;
-    flag(`${e.n} added to your stretches`);
-    get().noteRemoved('stretchexps', `${e.n} from Stretches to try`, () => !get().stretchExps.some(y => y.id === id) && get().mutateStretches(x => { x.items = x.items.filter(y => y.id !== sid); x.experiments.splice(Math.min(i, x.experiments.length), 0, e); }));
-    return true;
   },
   // Undo puts it back with its tick, in the same week (the notice belongs to that week and day).
   removeStretchExtra(id) {

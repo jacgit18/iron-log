@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-370', feature: 'Stretch progression steps', title: 'The stretch editor has a row per step: name, link, move up and down, remove', persona: 'superset-builder', brief: 'stretch-step-rows',
   steps: [
-    'Open Program, Stretches, and edit a stretch (or add one). Under "Progression steps" press Add step four times.',
+    'Open Board, Stretches, and tap the name of a stretch to edit it (or press + New stretch). Under "Progression steps" press Add step four times.',
     'Type a name in each row. Give the third row a video link in its "Video link (optional)" box.',
     'Press Down on step 1, then Up on step 4, then Remove on step 2. Press Save.',
     'Open Board, Stretches, find the stretch, press All steps, and reopen the editor.',

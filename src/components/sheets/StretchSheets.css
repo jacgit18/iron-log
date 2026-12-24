@@ -51,4 +51,23 @@
   align-self: flex-start;
   min-height: 44px;
 }
+.pickdays {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pickdays legend {
+  padding: 0;
+  margin-bottom: var(--sp-4);
+}
+.pdchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+.pdchips .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
 }

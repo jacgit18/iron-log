@@ -219,7 +219,7 @@ describe('adding imported data', () => {
     const wk = st().weekKey();
     await st().readImportFile(file('d.json', JSON.stringify({
       app: 'iron-log', format: 1,
-      stretches: { items: [{ id: 'frog', n: 'Frog', group: 'Hips' }, ...st().stretches.slice(0, 1)], experiments: [{ id: 'x1', n: 'Try this' }] },
+      stretches: { items: [{ id: 'frog', n: 'Frog', group: 'Hips', tier: 'primary' }, ...st().stretches.slice(0, 1)], experiments: [{ id: 'x1', n: 'Try this' }] },
       stretchWeeks: { [wk]: { done: { '1:frog': true }, skipped: {}, extra: [] }, '2020-01-06': { done: { '1:frog': true }, skipped: {}, extra: [] } },
       supplements: { water: { '2026-01-05': { oz: 64 } }, items: [{ id: 'creatine', n: 'Creatine' }], taken: { '2026-01-05': { creatine: true } } },
     })));
@@ -318,7 +318,7 @@ describe('replacing with imported data', () => {
     useAppStore.setState({ importDraft: null });
     await st().readImportFile(file('d.json', JSON.stringify({
       app: 'iron-log', format: 1,
-      stretches: { items: [{ id: 'frog', n: 'Frog', group: 'Hips' }], experiments: [] },
+      stretches: { items: [{ id: 'frog', n: 'Frog', group: 'Hips', tier: 'primary' }], experiments: [] },
       stretchWeeks: { [wk]: { done: { '1:frog': true }, skipped: {}, extra: [] } },
       supplements: { water: {}, items: [{ id: 'creatine', n: 'Creatine' }], taken: {} },
     })));
@@ -329,7 +329,7 @@ describe('replacing with imported data', () => {
   });
   it('resets the current stretch week when the file has none for it', async () => {
     useAppStore.setState({ strWeek: { done: { '1:scarecrow': true }, skipped: {}, extra: [] } });
-    await st().readImportFile(file('d.json', JSON.stringify({ app: 'iron-log', format: 1, stretches: { items: [{ id: 'frog', n: 'Frog', group: 'Hips' }], experiments: [] } })));
+    await st().readImportFile(file('d.json', JSON.stringify({ app: 'iron-log', format: 1, stretches: { items: [{ id: 'frog', n: 'Frog', group: 'Hips', tier: 'primary' }], experiments: [] } })));
     await st().applyImport('replace');
     expect(st().strWeek).toEqual(normStretchWeek(null));
     expect(normSupplements(st().supp)).toBeTruthy();
@@ -426,7 +426,7 @@ describe('edge cases when replacing', () => {
     st().saveDoc('stretchweeks/2019-12-30', { done: { '1:a': true }, skipped: {}, extra: [] });
     st().saveDoc('stretchweeks/2020-01-06', { done: {}, skipped: { 2: true }, extra: [] });
     const other = { done: { '3:b': true }, skipped: {}, extra: [] };
-    useAppStore.setState({ importDraft: bare({ stretches: { items: [{ id: 'a', n: 'A', group: 'G', tier: '' }], experiments: [] }, stretchWeeks: { '2020-01-06': other } }) });
+    useAppStore.setState({ importDraft: bare({ stretches: { items: [{ id: 'a', n: 'A', group: 'G', tier: 'primary' }], experiments: [] }, stretchWeeks: { '2020-01-06': other } }) });
     await st().applyImport('replace');
     expect(saved('stretchweeks/2019-12-30')).toBeNull();
     expect(saved('stretchweeks/2020-01-06')).toEqual(other);

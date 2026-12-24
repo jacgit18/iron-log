@@ -20,7 +20,6 @@ import SavedPrograms from './SavedPrograms.jsx';
 import ProgramFab from './ProgramFab.jsx';
 import ProgramGuide from './ProgramGuide.jsx';
 import ProgramHeader from './ProgramHeader.jsx';
-import StretchLibrary from './StretchLibrary.jsx';
 import { shiftOf, useDragReorder } from './useDragReorder.js';
 import { pageOf, programKey, programPath } from '../../lib/route.js';
 import { navigate, useRoutePath } from '../useRoute.js';
@@ -288,8 +287,8 @@ function ProgramEditor() {
 }
 
 // A desktop has room for five views; a phone keeps three (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
-const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['stretches', 'Stretches', 'Stretches you can add'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
-const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['stretches', 'Stretches', 'Stretches you can add']] as const;
+const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
+const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use']] as const;
 
 // The program a view that is not the editor still shows in its header: the one being edited, with the A | B switch and Create a program.
 function ProgramViewHeader() {
@@ -308,7 +307,7 @@ function SavedView() {
   return <><ProgramViewHeader /><SavedPrograms k={k} custom={custom} tab /></>;
 }
 
-// The Program tab: the programs, and the exercise and stretch libraries (supplements are on Daily → Supplements, under Edit).
+// The Program tab: the programs, and the exercise library (supplements are on Daily → Supplements, under Edit).
 export default function Editor() {
   // The view is in the address (#/program/exercises); the segmented control swaps it instead of adding a Back step.
   const page = pageOf(useRoutePath(), 'program');
@@ -324,7 +323,7 @@ export default function Editor() {
           <button type="button" key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} aria-describedby={`sectab-${v}`} onClick={() => setView(v)}><b>{label}</b><span id={`sectab-${v}`} aria-hidden="true">{text}</span></button>
         ))}
       </div>
-      {view === 'program' ? <ProgramEditor /> : view === 'stretches' ? <StretchLibrary /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : <ExerciseLibrary />}
+      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : <ExerciseLibrary />}
     </>
   );
 }

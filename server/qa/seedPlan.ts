@@ -267,8 +267,6 @@ const DEFAULT_STRETCH_ROWS: SeedStretch['data'][] = [
   { id: "prayer-stretch", n: "Elevated Prayer Stretch", group: "Squatting", tier: "secondary", url: "https://youtu.be/c7cnNg6rBes", note: "On a bench or cube" },
   { id: "twisted-arms", n: "Twisted Arms", group: "Standing", tier: "secondary" },
   { id: "twisted-leg-reach", n: "Twisted Leg Reach", group: "Standing", tier: "secondary" },
-  { id: "deep-squat-band-reach", n: "Deep Squat Band Single Arm Reach", group: "Squatting", tier: "", url: "https://youtu.be/qQCc_zulZpg" },
-  { id: "bjj-hip-switch-ext", n: "BJJ Hip Switch to Extension", group: "Squatting", tier: "" },
 ];
 
 function buildStretches(persona: Persona): SeedStretch[] {

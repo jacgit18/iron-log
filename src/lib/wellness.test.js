@@ -9,13 +9,13 @@ describe('stretch routine', () => {
     expect(d.items).toEqual(DEFAULT_STRETCHES);
     expect(groupsOf(d.items, 'primary').map(g => g.name)).toEqual(['Bands', 'Back', 'Squatting', 'Standing']);
     expect(groupsOf(d.items, 'secondary').map(g => g.name)).toEqual(['On stomach', 'Squatting', 'Standing']);
-    expect(d.items.filter(i => i.tier === '').length).toBeGreaterThan(0);
+    expect(d.items.filter(i => i.tier === '')).toEqual([]); // Library only is retired
   });
   it('an emptied library stays empty, and bad rows are dropped', () => {
     expect(normStretches({ items: [] }).items).toEqual([]);
     // a catalog id is kept only in the shape catalog:import makes; anything else is dropped (the stretch is then Custom)
     const ids = ['c:fedb:Calf_Stretch', 'c:FEDB:x', 'squat', 'c:fedb:', 'c:fedb:' + 'x'.repeat(91), 42];
-    const items = normStretches({ items: ids.map((catalogId, i) => ({ id: `s${i}`, n: `S${i}`, catalogId })) }).items;
+    const items = normStretches({ items: ids.map((catalogId, i) => ({ id: `s${i}`, n: `S${i}`, tier: 'primary', catalogId })) }).items;
     expect(items.map(i => i.catalogId)).toEqual(['c:fedb:Calf_Stretch', undefined, undefined, undefined, undefined, undefined]);
     const d = normStretches({ items: [{ id: 'a', n: 'A', tier: 'primary', url: 'javascript:x' }, { id: 'a', n: 'dup' }, { n: 'no id' }, null] });
     expect(d.items).toEqual([{ id: 'a', n: 'A', group: 'Other', tier: 'primary' }]);

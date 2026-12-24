@@ -1,7 +1,7 @@
 import { useAppStore } from '../../store/useAppStore.js';
 
 // Shown when the stretch list is empty: a brand-new account (ADR 016) or one that deleted every stretch. The button opens the same
-// new-stretch sheet as "+ New stretch" in Program, Stretches.
+// new-stretch sheet as "+ Add stretch" in the week card.
 export default function StretchFirstRun() {
   const openModal = useAppStore.getState().openModal;
   return (
@@ -11,7 +11,7 @@ export default function StretchFirstRun() {
       <div className="actions">
         <button type="button" className="btn primary" id="sfirstrun-add" onClick={() => openModal({ type: 'stretch' })}>Add your first stretch</button>
       </div>
-      <p className="note">You can manage the whole list later in Program, Stretches. To try a stretch you saw online, add it under Stretches to try, below, with a link to the video.</p>
+      <p className="note">You can add, edit or delete stretches any time from this board: + New stretch above, or tap a stretch's name. To try a stretch you saw online, add it under Stretches to try, below, with a link to the video.</p>
     </section>
   );
 }

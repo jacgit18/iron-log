@@ -39,7 +39,7 @@ export interface SlotForm {
   fromExp?: string;
 }
 /** `cat`: a new stretch picked from the catalog in the sheet; it is saved with that catalog id and name (ADR 036). */
-export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null }
+export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; days?: number[]; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null; /** Saved from a Stretches to try card: that entry leaves the list, and Undo puts it back. */ fromExp?: string }
 export interface StretchExpForm { id?: string; n: string; url?: string; note?: string; group?: string }
 export interface SupplementForm { id?: string; n: string; slot?: string; dose?: string; note?: string; /** What is in one serving; left out, an edit keeps what the item has. */ nutrients?: SupplementNutrient[]; /** Active ingredients in one serving (brief supplement-active-ingredients); left out, an edit keeps what the item has. */ ingredients?: SupplementIngredient[]; /** Capsules or tablets in one serving; null clears it, left out keeps it. Shared by every section the product is in. */ serving?: SupplementServing | null; /** Servings taken each time (1 clears it), left out keeps what the item has. Per section. */ portion?: number }
 /** The log sheet's save: the entry plus the optional changes it can make along the way. */
@@ -460,15 +460,11 @@ export interface WellnessSlice {
   setStretchesDone(day: number, ids: string[], on: boolean): void;
   skipStretchDay(day: number, on: boolean): void;
   saveStretch(d: StretchForm): string | null;
-  /** Adds a catalog stretch as Library only, keeping its catalog id (ADR 026). Returns an error message, or null. */
-  addCatalogStretch(item: CatalogItem): string | null;
   deleteStretch(id: string): void;
   moveStretch(id: string, dir: number): void;
   saveStretchExp(d: StretchExpForm): string | null;
   deleteStretchExp(id: string): void;
   addStretchToDay(expId: string, day: number): boolean;
-  /** Moves a stretch experiment into your stretches (library only, in the default group); Undo reverses it. */
-  promoteStretchExp(id: string): boolean;
   removeStretchExtra(id: string): void;
   /** `nutrients`, `serving` and `brand` are read from a bottle's label (brief supplement-label-scan); left out, it is added with none. */
   addSupplement(slot: SupplementSlot, name: string, dose?: string, opts?: { nutrients?: SupplementNutrient[]; ingredients?: SupplementIngredient[]; serving?: SupplementServing; brand?: string }): boolean;

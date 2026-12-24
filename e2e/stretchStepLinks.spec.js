@@ -84,9 +84,9 @@ test('the editor shows each step\'s link in its own box and saves it', async ({ 
   await seed(page, linked, 3);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.click('#slib-pistol');
+  await page.click('#tab-board');
+  await page.getByText('Stretches', { exact: true }).first().click();
+  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
   const dlg = page.getByRole('dialog');
   await expect(dlg.getByLabel('Step 3 video link')).toHaveValue(WALL);
   await expect(dlg.getByLabel('Step 4 video link')).toHaveValue(TRX);
@@ -106,9 +106,9 @@ test('removing every step makes it an ordinary stretch again', async ({ page }) 
   await seed(page, linked, 2);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.click('#slib-pistol');
+  await page.click('#tab-board');
+  await page.getByText('Stretches', { exact: true }).first().click();
+  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
   const dlg = page.getByRole('dialog');
   for (let i = 5; i >= 1; i--) await dlg.getByRole('button', { name: `Remove step ${i}` }).click();
   await dlg.getByRole('button', { name: 'Save' }).click();

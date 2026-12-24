@@ -316,9 +316,11 @@ export type StretchTier = 'primary' | 'secondary' | '';
 /** One progression step: a short name and an optional video link (ADR 154, amended). */
 export interface StretchStep { n: string; url?: string }
 /** `steps`: a progression, easiest first (2 to 12 steps); `step`: the current one, 1-based, stored only past step 1 (ADR 154). */
-export interface Stretch { id: string; n: string; group: string; tier: StretchTier; url?: string; note?: string; catalogId?: string; steps?: StretchStep[]; step?: number }
+/** `days`: with tier 'primary', the days it shows on (0 = Sunday, at least one and fewer than seven, sorted); none means every day. Old code ignores it and shows the stretch every day (brief stretch-board-add-no-library). */
+export interface Stretch { id: string; n: string; group: string; tier: StretchTier; days?: number[]; url?: string; note?: string; catalogId?: string; steps?: StretchStep[]; step?: number }
 /** `group`: the group a catalog stretch belongs to (its main muscle), kept so promoting the experiment files it there. */
-export interface StretchExperiment { id: string; n: string; url?: string; note?: string; group?: string }
+/** `fromLibrary`: it was a Library only stretch that moved here when that choice was retired; shown with a small tag. */
+export interface StretchExperiment { id: string; n: string; url?: string; note?: string; group?: string; fromLibrary?: true }
 export interface StretchExtra extends StretchExperiment { day: number }
 /** One week of stretch check-offs; keys of `done` are "<day 0-6>:<id>". */
 export interface StretchWeek { done: Record<string, true>; skipped: Record<string, true>; extra: StretchExtra[] }

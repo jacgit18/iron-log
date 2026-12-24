@@ -41,7 +41,6 @@ for (const [name, clicks] of [
   ['Progress > Training trends', [['tab', 'Progress'], ['button', /Training trends/]]],
   ['Daily > Nutrition', [['tab', 'Daily'], ['button', 'Nutrition']]],
   ['Program > Exercises', [['tab', 'Program'], ['button', 'Exercises']]],
-  ['Program > Stretches', [['tab', 'Program'], ['button', 'Stretches']]],
 ]) {
   test(`phone 390x844: ${name} has no target under 44px`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

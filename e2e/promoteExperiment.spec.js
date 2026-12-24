@@ -31,7 +31,10 @@ test('To my stretches moves a stretch experiment into your stretches', async ({ 
   const card = page.locator('.explist .expcard');
   await expect(card).toHaveCount(1);
   await card.getByRole('button', { name: /to my stretches/ }).click();
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Name' })).toHaveValue('Frog Stretch'); // the form opens filled in; saving picks How often
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(card).toHaveCount(0);
+  await expect(page.locator('.col.sel .strrow').filter({ hasText: 'Frog Stretch' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toHaveCount(1);
 });

@@ -138,29 +138,24 @@ test('after the catalog fails to load, Try again asks again and shows it (the fa
 
 test('a new stretch picked from the catalog is saved with its group and the routine chosen in the sheet', async ({ page }) => {
   await openSynced(page);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.click('#slib-new');
+  await page.click('#board-stretches');
+  await page.click('#stretch-add');
   const name = page.getByRole('dialog').getByRole('combobox', { name: 'Name' });
   await name.fill('calf');
   await page.getByRole('group', { name: 'Catalog' }).getByRole('option', { name: /Calf Stretch/ }).click();
   await expect(name).toHaveValue('Calf Stretch');
   await expect(page.getByRole('dialog').getByText('From the catalog. It will be added to your stretches when you save.')).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Group' })).toHaveValue('Calves');
-  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'On the board' })).toHaveValue('primary'); // Every day, not forced to Library only
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'How often' })).toHaveValue('every'); // Every day, and no Library only choice
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const row = page.locator('.exlib .exrow').filter({ hasText: 'Calf Stretch' });
-  await expect(row).toHaveCount(1);
-  await expect(row.locator('.pill')).toHaveText('Library');
-  await expect(row.locator('xpath=ancestor::div[1]').locator('.libgroup')).toContainText('Every day'); // the group header is a button now: "Every day · n"
+  await expect(page.locator('.col.sel .strrow').filter({ hasText: 'Calf Stretch' })).toHaveCount(1); // on the board today
 });
 
 test('typing a stretch you already have offers it, and picking it opens that stretch instead of a second one', async ({ page }) => {
   await openSynced(page);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.click('#slib-new');
+  await page.click('#board-stretches');
+  await page.click('#stretch-add');
   await page.getByRole('dialog').getByRole('combobox', { name: 'Name' }).fill('scare');
   await page.getByRole('group', { name: 'Yours' }).getByRole('option', { name: /Scarecrow/ }).click();
   await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('Edit stretch');
@@ -274,7 +269,7 @@ test('Supplement add sheet: the search asks the server and Library only keeps it
 test('the Supplement library is in Manage on Daily → Nutrition, not on the Program tab', async ({ page }) => {
   await openSynced(page);
   await page.click('#tab-program');
-  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs', 'Exercises', 'Stretches', 'Saved', 'Compare']);
+  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs', 'Exercises', 'Saved', 'Compare']);
   await page.click('#tab-daily'); await page.click('#daily-supplements');
   await expect(page.locator('#suplib-h')).toHaveCount(0);
   await openSupplementEditor(page);
@@ -293,17 +288,6 @@ test('Supplement add sheet: while a new search runs, the last answer is filtered
   await searchBox(page).fill('zinc'); // the zinc answer takes 1.5 s; the creatine products must not show meanwhile
   await expect(page.getByText('Searching the catalog…')).toBeVisible();
   await expect(results.filter({ hasText: /Creatine/ })).toHaveCount(0);
-});
-
-test('Stretch library: the search shows catalog matches, and the empty note points to them', async ({ page }) => {
-  await openSynced(page);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.locator('.exlib').getByRole('searchbox').fill('calf');
-  await expect(page.getByText('None of yours match. Add one from the catalog below, or with + New stretch.')).toBeVisible();
-  const fromCatalog = page.getByRole('region', { name: 'From the catalog' });
-  await fromCatalog.getByRole('button', { name: 'Add Calf Stretch from the catalog' }).click();
-  await expect(page.locator('.exlib .exrow').filter({ hasText: 'Calf Stretch' }).first()).toContainText('Library');
 });
 
 test('a built-in your program uses counts as yours: the catalog never offers a second one with its name', async ({ page }) => {

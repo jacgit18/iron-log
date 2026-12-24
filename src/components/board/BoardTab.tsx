@@ -7,7 +7,7 @@ import { useWide } from './useWide.js';
 import { ymd } from '../../shared/dates.js';
 import { lazyTab } from '../../lib/lazyTab.js';
 import { boardFix, boardView } from '../../lib/route.js';
-import { navigate, useRoutePath } from '../useRoute.js';
+import { navigate, tidyRenamed, useRoutePath } from '../useRoute.js';
 
 // The stretch routine is a second screen of the Board tab; its code loads when it is first shown, not with the workout.
 const Stretches = lazyTab(() => import('../stretches/Stretches.js'));
@@ -21,7 +21,7 @@ export default function BoardTab() {
   const setBoardView = useAppStore(s => s.setBoardView);
   const weekStart = useAppStore(s => s.weekStart);
   // The address follows the section shown so it can be copied or reloaded; an address that names one is remembered as the chosen section.
-  useEffect(() => { const fix = boardFix(path, view); if (fix) navigate(fix, 'replace'); else if (view !== saved) setBoardView(view); }, [path, view, saved, setBoardView]);
+  useEffect(() => { tidyRenamed(); const fix = boardFix(path, view); if (fix) navigate(fix, 'replace'); else if (view !== saved) setBoardView(view); }, [path, view, saved, setBoardView]);
   const pick = (v: string) => { setBoardView(v); navigate(`board/${v}`, 'replace'); };
   const wide = useWide();
   const bodyWeight = useBodyWeightDraft(ymd(weekStart)); // one form state for the row, whichever side of 700px draws it

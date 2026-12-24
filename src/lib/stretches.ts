@@ -1,16 +1,16 @@
-import { DEFAULT_GROUP, normStretchExperimentItem, normStretchItem } from '../shared/listItems.js';
+import { DEFAULT_GROUP, normStretchDays, normStretchExperimentItem, normStretchItem } from '../shared/listItems.js';
 import { STRETCH_DAYS, normStretchWeek } from '../shared/stretchWeek.js';
 import type { CatalogItem, Stretch, StretchExperiment, StretchTier, StretchWeek, WarmupItem } from '../types.ts';
 import { MUSCLES } from './muscles.js';
 
-export { DEFAULT_GROUP, STRETCH_DAYS, normStretchWeek };
+export { DEFAULT_GROUP, STRETCH_DAYS, normStretchDays, normStretchWeek };
 
 /** The group a catalog stretch goes in: its main muscle's name, or the default group (ADR 026). */
 export const catalogStretchGroup = (c: CatalogItem) => { const main = c.data.muscles?.p?.[0]; return main && MUSCLES[main] ? MUSCLES[main].n : DEFAULT_GROUP; };
 
 /* ---------- Stretches: the routine, the library and the week's check-offs ----------
-   items: [{id, n, url, note, group, tier}]. tier 'primary' is on the board every day, 'secondary' sits under
-   "Once in a while", '' is only kept in the library. Order in the array is the order shown.
+   items: [{id, n, url, note, group, tier, days?}]. tier 'primary' is on the board every day (or only on `days`), 'secondary' sits under
+   "Once in a while". '' (Library only) is retired: a saved one moves to the Stretches to try list when the doc is read. Order in the array is the order shown.
    A stretch week is {done: {"<day 0-6>:<id>": true}, skipped: {"<day 0-6>": true}, extra: [{id, day, n, url, note}]}: the week's check-offs,
    plus stretches added to one day from the Experiment list. */
 
@@ -34,12 +34,39 @@ export const DEFAULT_STRETCHES: Stretch[] = [
   S('prayer-stretch', 'Elevated Prayer Stretch', 'Squatting', 'secondary', { url: yt('c7cnNg6rBes'), note: 'On a bench or cube' }),
   S('twisted-arms', 'Twisted Arms', 'Standing', 'secondary'),
   S('twisted-leg-reach', 'Twisted Leg Reach', 'Standing', 'secondary'),
-  S('deep-squat-band-reach', 'Deep Squat Band Single Arm Reach', 'Squatting', '', { url: yt('qQCc_zulZpg') }),
-  S('bjj-hip-switch-ext', 'BJJ Hip Switch to Extension', 'Squatting', ''),
 ];
 
-export const TIERS: [StretchTier, string][] = [['primary', 'Every day'], ['secondary', 'Once in a while'], ['', 'Library only']];
-export const tierLabel = (t: string) => (TIERS.find(([k]) => k === t) || TIERS[2])[1];
+export const TIERS: [StretchTier, string][] = [['primary', 'Every day'], ['secondary', 'Once in a while']];
+export const tierLabel = (t: string) => (TIERS.find(([k]) => k === t) || TIERS[0])[1];
+
+/** How often a stretch is done, as the sheet's "How often" field shows it: every day, once in a while, or on picked days. */
+export type HowOften = 'every' | 'sometimes' | 'days';
+export const HOW_OFTEN: [HowOften, string][] = [['every', 'Every day'], ['sometimes', 'Once in a while'], ['days', 'Pick days']];
+export const howOften = (s: Pick<Stretch, 'tier' | 'days'>): HowOften => (s.tier === 'secondary' ? 'sometimes' : s.days?.length ? 'days' : 'every');
+/** The tier and days a How-often choice is saved as. Pick days is tier 'primary' with a day list, so an older app still shows it every day. */
+export const howToFields = (how: HowOften, days: number[]): { tier: StretchTier; days?: number[] } =>
+  how === 'sometimes' ? { tier: 'secondary' } : how === 'days' ? { tier: 'primary', days: normStretchDays(days) ?? [...days] } : { tier: 'primary' };
+/** The error for Pick days with no day ticked (null when fine). All seven ticked is allowed: it is saved as every day. */
+export const pickDaysError = (how: HowOften, days: number[]) => (how === 'days' && !days.length ? 'Pick at least one day.' : null);
+/** Is this stretch on the board on this day (0 = Sunday)? Every day ones with no day list always are; once in a while ones sit under them and are not day-bound here. */
+export const onDay = (s: Pick<Stretch, 'tier' | 'days'>, day: number) => s.tier === 'primary' && (!s.days || s.days.includes(day));
+export const SHORT_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** "Mon, Wed, Fri" for a Pick days stretch; null for any other. */
+export const stretchDaysLabel = (s: Pick<Stretch, 'tier' | 'days'>) => (howOften(s) === 'days' ? s.days!.map(d => SHORT_DAY_NAMES[d]).join(', ') : null);
+
+/** Library only (tier '') is retired: those stretches move to Stretches to try, tagged. A name already on the try list (or already a stretch on the board) is not added twice; an id that clashes gets a new one. Nothing else changes. */
+export function moveLibraryOnly(items: Stretch[], experiments: StretchExperiment[]): { items: Stretch[]; experiments: StretchExperiment[] } {
+  if (!items.some(i => i.tier === '')) return { items, experiments };
+  const kept = items.filter(i => i.tier !== ''); const out = [...experiments];
+  const names = new Set([...kept, ...out].map(x => x.n.toLowerCase())); const ids = new Set(out.map(x => x.id));
+  items.filter(i => i.tier === '').forEach(i => {
+    if (names.has(i.n.toLowerCase())) return;
+    let id = i.id, k = 2; while (ids.has(id)) id = `${i.id}-${k++}`.slice(0, 60);
+    names.add(i.n.toLowerCase()); ids.add(id);
+    out.push({ id, n: i.n, ...(i.url ? { url: i.url } : {}), ...(i.note ? { note: i.note } : {}), ...(i.group && i.group !== DEFAULT_GROUP ? { group: i.group } : {}), fromLibrary: true });
+  });
+  return { items: kept, experiments: out };
+}
 
 
 // Whatever was saved, cleaned: bad rows dropped, ids unique. A doc that was never saved is the default routine.
@@ -51,7 +78,7 @@ export function normStretches(d: any): { items: Stretch[]; experiments: StretchE
     if (!item || seen.has(item.id)) return;
     seen.add(item.id); items.push(item);
   });
-  return { items, experiments: normExperiments(d.experiments) };
+  return moveLibraryOnly(items, normExperiments(d.experiments));
 }
 export function normExperiments(list: unknown): StretchExperiment[] {
   const seen = new Set<string>(); const out: StretchExperiment[] = [];
@@ -65,9 +92,9 @@ export function normExperiments(list: unknown): StretchExperiment[] {
 export const stretchWeekEmpty = (w: StretchWeek) => !Object.keys(w.done).length && !Object.keys(w.skipped).length && !w.extra.length;
 
 // Items of one tier, grouped by their group name in order of first appearance.
-export function groupsOf(items: Stretch[], tier: StretchTier) {
+export function groupsOf(items: Stretch[], tier: StretchTier, day?: number) {
   const out: { name: string; items: Stretch[] }[] = [];
-  items.filter(i => i.tier === tier).forEach(i => {
+  items.filter(i => i.tier === tier && (day === undefined || tier !== 'primary' || onDay(i, day))).forEach(i => {
     let g = out.find(x => x.name === i.group);
     if (!g) { g = { name: i.group, items: [] }; out.push(g); }
     g.items.push(i);
@@ -101,7 +128,7 @@ export const extrasOn = (week: StretchWeek, day: number) => week.extra.filter(x 
 // A day counts its every-day stretches and what was added to it; "once in a while" ones don't count toward done.
 export function dayTally(items: Stretch[], week: StretchWeek, day: number) {
   if (isDaySkipped(week, day)) return { done: 0, total: 0, full: false, skipped: true };
-  const ids = [...items.filter(i => i.tier === 'primary').map(i => i.id), ...extrasOn(week, day).map(x => x.id)];
+  const ids = [...items.filter(i => onDay(i, day)).map(i => i.id), ...extrasOn(week, day).map(x => x.id)];
   const done = ids.filter(id => isStretchDone(week, day, id)).length;
   return { done, total: ids.length, full: ids.length > 0 && done === ids.length };
 }

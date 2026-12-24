@@ -1,11 +1,10 @@
-import type { CatalogItem, Stretch, StretchTier } from '../../types.ts';
+import type { CatalogItem, Stretch } from '../../types.ts';
 import { useEffect, useRef, useState } from 'react';
-import { catalogStretchGroup } from '../../lib/stretches.js';
+import { HOW_OFTEN, SHORT_DAY_NAMES, catalogStretchGroup, howOften, howToFields, pickDaysError, type HowOften } from '../../lib/stretches.js';
 import { MAX_STEPS, MAX_STEP_LEN, blankRow, clampStep, moveRow, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepsToRows, type StepRow } from '../../shared/stretchSteps.js';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
 import ItemPicker from '../ItemPicker.jsx';
 import { useAppStore } from '../../store/useAppStore.js';
-import { TIERS } from '../../lib/stretches.js';
 import Sheet from '../Sheet.jsx';
 import ArmedButton from '../ArmedButton.jsx';
 import Icon from '../Icon.jsx';
@@ -15,14 +14,16 @@ import './StretchSheets.css';
 const mineOf = (items: Stretch[], syncing: boolean): MineOption[] =>
   items.map(i => ({ id: i.id, name: i.n, meta: i.group, ...(i.catalogId ? { catalogId: i.catalogId } : {}), ...(syncing ? { badge: i.catalogId ? 'Library' : 'Custom' } : {}) }));
 
-// Add or edit a stretch in the library: name, video link, note, the group it sits in, and when it shows on the board.
+// Add or edit a stretch: name, video link, note, the group it sits in, and how often it shows on the board (every day, once in a while, or picked days).
+// `fromExp`: opened from a Stretches to try card, filled with that card's name, group, link and note; saving moves it off that list.
 // Adding, the name is the item picker (ADR 036): picking one of yours opens it, picking a catalog stretch is saved with its catalog id.
-export function StretchSheet({ id }: { id?: string | null }) {
+export function StretchSheet({ id, fromExp }: { id?: string | null; fromExp?: string | null }) {
   const s = useAppStore.getState();
   const items = useAppStore(x => x.stretches);
   const syncing = useAppStore(x => x.sync !== null);
   const cur = id ? items.find(x => x.id === id) : null;
-  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; tier: StretchTier; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : '', url: cur ? cur.url || '' : '', note: cur ? cur.note || '' : '', group: cur ? cur.group : 'Standing', tier: cur ? cur.tier : 'primary' }));
+  const exp = useAppStore.getState().stretchExps.find(x => x.id === fromExp);
+  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || 'Standing', how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
   // The steps are rows, one per step. Each row has a key that survives moves and removals, so the current step follows its row (brief stretch-step-rows).
   const [rows, setRows] = useState<StepRow[]>(() => stepsToRows(cur?.steps));
   const [curKey, setCurKey] = useState<number | null>(() => (rows.length ? rows[clampStep(cur?.step, rows.length) - 1].key : null));
@@ -55,8 +56,8 @@ export function StretchSheet({ id }: { id?: string | null }) {
   const groups = [...new Set(items.map(i => i.group))];
   return (
     <Sheet>
-      <h2 className="cond">{cur ? (cur.catalogId ? cur.n : 'Edit stretch') : 'New stretch'}</h2>
-      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const bad = rowsError(rows); if (bad) { setErr(bad); return; } const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, tier: d.tier, steps: rowsToSteps(rows), step: stepAfterEdit(rows, curKey, curNum), cat: held }); if (m) setErr(m); }}>
+      <h2 className="cond">{cur ? (cur.catalogId ? cur.n : 'Edit stretch') : exp ? `Add ${exp.n} to my stretches` : 'New stretch'}</h2>
+      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const bad = pickDaysError(d.how, d.days) || rowsError(rows); if (bad) { setErr(bad); return; } const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, ...howToFields(d.how, d.days), ...(exp ? { fromExp: exp.id } : {}), steps: rowsToSteps(rows), step: stepAfterEdit(rows, curKey, curNum), cat: held }); if (m) setErr(m); }}>
         {cur?.catalogId
           ? <p className="note">From the catalog: its name stays; everything else here is yours.</p>
           : cur
@@ -75,9 +76,19 @@ export function StretchSheet({ id }: { id?: string | null }) {
           <input list="stretch-groups" maxLength={40} value={d.group} onChange={e => up({ group: e.target.value })} />
           <datalist id="stretch-groups">{groups.map(g => <option key={g} value={g} />)}</datalist>
         </label>
-        <label className="field">On the board
-          <select value={d.tier} onChange={e => up({ tier: e.target.value as StretchTier })}>{TIERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <label className="field">How often
+          <select id="stretch-how" value={d.how} onChange={e => up({ how: e.target.value as HowOften })}>{HOW_OFTEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
+        {d.how === 'days' && (
+          <fieldset className="field pickdays" id="stretch-pickdays">
+            <legend>Days</legend>
+            <div className="pdchips">
+              {SHORT_DAY_NAMES.map((n, i) => (
+                <button type="button" key={n} className={`btn sm${d.days.includes(i) ? ' primary' : ''}`} aria-pressed={d.days.includes(i)} onClick={() => up({ days: d.days.includes(i) ? d.days.filter(x => x !== i) : [...d.days, i].sort((a, b) => a - b) })}>{n}</button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <label className="field">Note (optional)<input maxLength={200} value={d.note} placeholder="e.g. Be on the side of your face" onChange={e => up({ note: e.target.value })} /></label>
         <fieldset className="field steprows" id="stretch-steprows" aria-describedby={liveErr ? 'stretch-steps-hint stretch-steps-live' : 'stretch-steps-hint'}>
           <legend>Progression steps (optional)</legend>

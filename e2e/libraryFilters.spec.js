@@ -26,37 +26,7 @@ test('Exercise library: the search box and chips fit two lines, a chip filters a
   await expect(status).toHaveText(`${total} exercises`);
 });
 
-test('Stretch library: Every day starts open, the others closed with counts, and a search opens what matches', async ({ page }) => {
-  await openLib(page, 'Stretches');
-  const heads = lib(page).locator('.libgroup');
-  await expect(heads.first()).toHaveAttribute('aria-expanded', 'true');
-  await expect(heads.first()).toContainText('Every day · ');
-  const n = await heads.count();
-  expect(n).toBeGreaterThanOrEqual(2);
-  for (let i = 1; i < n; i++) await expect(heads.nth(i)).toHaveAttribute('aria-expanded', 'false');
-  await heads.nth(1).click();
-  await expect(heads.nth(1)).toHaveAttribute('aria-expanded', 'true');
-  await heads.nth(1).click();
-  await expect(heads.nth(1)).toHaveAttribute('aria-expanded', 'false');
-  await lib(page).getByRole('searchbox').fill('a'); // matches in several groups
-  await expect(lib(page).locator('button.libgroup')).toHaveCount(0); // while searching the headers are plain text: every group with a match is open and cannot be folded
-  expect(await lib(page).locator('div.libgroup').count()).toBeGreaterThanOrEqual(2);
-  await expect(lib(page).locator('.exrow').first()).toBeVisible();
-});
-
-test('Stretch library: arrows show only in Edit order, which is not offered while searching', async ({ page }) => {
-  await openLib(page, 'Stretches');
-  const arrows = lib(page).getByRole('button', { name: /^Move .* (up|down)$/ });
-  await expect(arrows).toHaveCount(0);
-  await lib(page).getByRole('button', { name: 'Edit order' }).click();
-  expect(await arrows.count()).toBeGreaterThan(0);
-  await lib(page).getByRole('button', { name: 'Done' }).click();
-  await expect(arrows).toHaveCount(0);
-  await lib(page).getByRole('searchbox').fill('a');
-  await expect(lib(page).getByRole('button', { name: 'Edit order' })).toHaveCount(0);
-});
-
-for (const name of ['Exercises', 'Stretches']) {
+for (const name of ['Exercises']) {
   test(`${name}: 44px targets, no sideways scroll, no accessibility violations`, async ({ page }) => {
     await openLib(page, name);
     for (const b of await lib(page).locator('.libbar, .libgroup').getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);

@@ -55,7 +55,7 @@ export default function Modal() {
     case 'tags': return <TagSheet key={modal.exId} exId={modal.exId} />;
     case 'slot': return <SlotSheet key={`slot-${modal.idx}`} idx={modal.idx} col={modal.col} target={modal.target} fromExp={modal.fromExp} />;
     case 'experiment': return <ExperimentSheet key={modal.id || 'new'} id={modal.id} />;
-    case 'stretch': return <StretchSheet key={modal.id || 'new'} id={modal.id} />;
+    case 'stretch': return <StretchSheet key={modal.id || (modal.fromExp ? `exp-${modal.fromExp}` : 'new')} id={modal.id} fromExp={modal.fromExp} />;
     case 'stretchexp': return <StretchExpSheet key={modal.id || 'new'} id={modal.id} />;
     case 'suppadd': return <SupplementAddSheet backToManage={modal.from === 'manage'} found={modal.found as ProductName | undefined} listing={modal.listing as CatalogItem | undefined} startQ={modal.q as string | undefined} />;
     case 'suppscan': return <SupplementBarcodeSheet />;

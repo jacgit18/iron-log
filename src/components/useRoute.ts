@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { parseRoute, routeHash } from '../lib/route.js';
+import { parseRoute, renamedTo, routeHash } from '../lib/route.js';
 
 // The browser side of screen addresses (brief navigation-urls; the table and parser are src/lib/route.ts). The address is the source of truth for
 // which screen inside a tab is open: screens read it with useRoutePath() and change it with navigate() / goUp().
@@ -21,6 +21,12 @@ export function navigate(path: string, how: 'push' | 'replace'): void {
   if (how === 'push') history.pushState({ ...history.state, route: true }, '', routeHash(path));
   else history.replaceState(history.state, '', routeHash(path));
   tell();
+}
+
+/** An address that was renamed (`#/program/stretches`) is swapped for its new one in the bar; the screen it names is already the one shown. */
+export function tidyRenamed(): void {
+  const to = renamedTo(location.hash);
+  if (to) history.replaceState(history.state, '', routeHash(to));
 }
 
 /** One screen up. When the entry below is the screen we came from, that is Back; for a screen opened from an address (reload, pasted link) there is nothing below, so it swaps to the parent. */

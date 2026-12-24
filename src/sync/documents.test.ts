@@ -104,6 +104,11 @@ describe('rows to document and back', () => {
     expect(roundTrip('stretches/main', doc)).toEqual(doc);
   });
 
+  it('stretches keep their picked days, and a try card keeps its moved-from-Library tag, through a sync round trip', () => {
+    const doc = { items: [{ id: 'a', n: 'Reach', group: 'Standing', tier: 'primary', days: [1, 3, 5] }], experiments: [{ id: 'e1', n: 'Pigeon', group: 'Hips', fromLibrary: true }] };
+    expect(roundTrip('stretches/main', doc)).toEqual(doc);
+  });
+
   it('stretches keep their progression steps, links and current step through a sync round trip; old string steps come back as objects', () => {
     const steps = [{ n: 'Box Elevated Lowering' }, { n: 'Hand-on-wall', url: 'https://youtu.be/wall' }, { n: 'Barbell' }];
     const doc = { items: [{ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps, step: 2 }], experiments: [] };
