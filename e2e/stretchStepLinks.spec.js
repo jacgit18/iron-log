@@ -77,6 +77,12 @@ test('the editor: the link is the last word of a line, a bad link is refused, an
   await box.fill(NAMES.map((n, i) => (i === 2 ? `${n} ftp://nope` : n)).join('\n'));
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg.getByRole('alert')).toContainText('Step 3: video link should start with http');
+  // problems that need no count show as you type: a second link, a name that is too long
+  await box.fill(`one\ntwo ${WALL} ${TRX}`);
+  await expect(dlg.locator('#stretch-steps-live')).toContainText('one video link per step');
+  await box.fill(`one\n${'x'.repeat(61)}`);
+  await expect(dlg.locator('#stretch-steps-live')).toContainText('Keep step 2 under 61');
+  await box.fill(NAMES.map((n, i) => (i === 2 ? `${n} ftp://nope` : n)).join('\n'));
   // link last on the line, with a space or a bar; the third step (Hand-on-wall) moves to the top and is still the current one
   await box.fill([`${NAMES[2]} | ${WALL}`, NAMES[0], NAMES[1], `${NAMES[3]} ${TRX}`].join('\n'));
   const axe = await new AxeBuilder({ page }).include('[role=dialog]').analyze();
