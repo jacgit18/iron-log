@@ -34,7 +34,7 @@ async function post(body: unknown, user = 'owner') {
 const create = (clientId = 'c1', e: object = entry) => post({ clientId, baseVersion: null, input: { exerciseId: 'squat', entry: e } });
 
 describe('log-session step name', () => {
-  it('stores the step name, returns it on a retry, keeps it through an edit and clears it when the edit has none', async () => {
+  it('stores the step name, returns it on a retry, keeps it through an edit, and an edit from an older app (no step name) leaves it alone', async () => {
     const made = await create('s1', { ...entry, stepName: 'Negative pull-up' });
     expect(made.status).toBe(201);
     expect(made.body.rows[0].step_name).toBe('Negative pull-up');
@@ -42,8 +42,8 @@ describe('log-session step name', () => {
     expect(retry.body.rows[0].step_name).toBe('Negative pull-up'); // a retry returns the row it made
     const edited = await post({ clientId: 's1', baseVersion: 1, input: { exerciseId: 'squat', entry: { ...entry, stepName: 'Pull-up' } } });
     expect(edited.body.rows[0]).toMatchObject({ version: 2, step_name: 'Pull-up' });
-    const cleared = await post({ clientId: 's1', baseVersion: 2, input: { exerciseId: 'squat', entry } });
-    expect(cleared.body.rows[0].step_name).toBeNull();
+    const older = await post({ clientId: 's1', baseVersion: 2, input: { exerciseId: 'squat', entry: { ...entry, w: 140 } } });
+    expect(older.body.rows[0]).toMatchObject({ version: 3, weight_lb: '140.0000', step_name: 'Pull-up' }); // the edit landed, the name stayed
   });
   it('an entry from an older app (no step name) is stored with null, and a blank or over-long name never reaches the column', async () => {
     expect((await create('o1')).body.rows[0].step_name).toBeNull();

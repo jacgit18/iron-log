@@ -99,7 +99,8 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
     const ex = s.items[idx].ex; const wk = get().weekKey(); const L = get().logs[ex] || [];
     const k = L.findIndex(e => e.auto && e.slot === slotId && e.wk === wk); if (k < 0) return;
     const others = { ...get().logs, [ex]: L.filter((_, j) => j !== k) };
-    const arr = [...L]; arr[k] = { ...autoEntry(get().cfg, others, s, idx, get().week, wk, L[k].d), ...(L[k].stepName ? { stepName: L[k].stepName } : {}), id: L[k].id || newEntryId() }; // the redone check-off keeps the step it was logged on (ADR 158)
+    const arr = [...L]; const { stepName: _today, ...redo } = autoEntry(get().cfg, others, s, idx, get().week, wk, L[k].d);
+    arr[k] = { ...redo, ...(L[k].stepName ? { stepName: L[k].stepName } : {}), id: L[k].id || newEntryId() }; // the redone check-off keeps exactly what it had, including no step (ADR 158)
     set(state => ({ logs: { ...state.logs, [ex]: arr } })); get().saveLog(ex);
   },
   // Choosing the program of a week that is over takes today's version of it: its old record is for the other one. Choosing the

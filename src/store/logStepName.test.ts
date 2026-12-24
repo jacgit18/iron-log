@@ -24,7 +24,8 @@ beforeEach(() => { clearStorage(); useAppStore.setState(blank()); });
 
 const exOf = (slotId: string) => st().slotById(slotId).items[0].ex as string;
 const withSteps = (ex: string, progAt?: number) => useAppStore.setState({ cfg: { ...structuredClone(DEFAULT_CFG), ex: { [ex]: { n: ex, prog: PROG, ...(progAt ? { progAt } : {}) } } } });
-const sheetEntry = (slot: string) => { const wk = st().weekKey(); return { d: wk, ph: 'hyp', ...summarizeSets([{ w: 45, r: 12 }], false), slot, wk }; };
+const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const sheetEntry = (slot: string) => { const wk = st().weekKey(); return { d: todayStr(), ph: 'hyp', ...summarizeSets([{ w: 45, r: 12 }], false), slot, wk }; };
 
 describe('step name on log entries', () => {
   it('addEntry notes the exercise’s current step on a new entry; an entry that already has an id (a restore) is not stamped with the later step', () => {
@@ -38,6 +39,14 @@ describe('step name on log entries', () => {
     expect(st().logs[ex].find((e: any) => e.slot === 'A-fresh').stepName).toBe('Pull-up');
   });
 
+  it('a back-dated session gets no step, and a session dated today gets the current one', () => {
+    const ex = exOf('A-d1s1'); withSteps(ex, 2);
+    st().addEntry('A-d1s1', 0, { ...sheetEntry('A-d1s1'), d: '2020-01-06', slot: 'A-old' });
+    expect(st().logs[ex].find((e: any) => e.slot === 'A-old')).not.toHaveProperty('stepName');
+    st().addEntry('A-d1s1', 0, { ...sheetEntry('A-d1s1'), slot: 'A-now' });
+    expect(st().logs[ex].find((e: any) => e.slot === 'A-now').stepName).toBe('Negative pull-up');
+  });
+
   it('editing a logged session keeps its step name even after the exercise moved on', () => {
     const ex = exOf('A-d1s1'); withSteps(ex, 2);
     st().addEntry('A-d1s1', 0, sheetEntry('A-d1s1'));
@@ -46,6 +55,15 @@ describe('step name on log entries', () => {
     const { w, s, r, sec, sets: _s, auto, n, d, ph: _p, ...rest } = target; // the edit sheet's own spread (EditEntry)
     expect(st().updateLog(ex, target, { ...rest, d: target.d, ph: 'hyp', ...summarizeSets([{ w: 50, r: 8 }], false) })).toBe(true);
     expect(st().logs[ex].at(-1)).toMatchObject({ stepName: 'Negative pull-up', w: 50 });
+  });
+
+  it('a phase redo of a check-off logged before the exercise had steps stays without a step', () => {
+    const ex = exOf('A-d3s1');
+    st().checkCard('A-d3s1', true); // no steps yet
+    withSteps(ex, 2);
+    st().setPhase('A-d3s1', 0, 'strength');
+    expect(st().logs[ex].find((e: any) => e.auto)).toMatchObject({ ph: 'strength' });
+    expect(st().logs[ex].find((e: any) => e.auto)).not.toHaveProperty('stepName');
   });
 
   it('changing a ticked card’s phase redoes the check-off on the step it was logged on', () => {
