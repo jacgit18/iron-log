@@ -22,7 +22,7 @@ function EditRow({ w, d, arming, onArming }: { w: WarmupItem; d: number; arming:
       <div className="warmdays" role="group" aria-label={`Days for ${w.n}`}>
         <button type="button" className="btn sm" id={`warmevery-${d}-${w.id}`} aria-pressed={!w.days} onClick={() => st.updateWarmup(w.id, { days: undefined })}>Every day</button>
         {Array.from({ length: STRETCH_DAYS }, (_, i) => (
-          <button key={i} type="button" className="btn sm warmday" id={`warmday-${d}-${w.id}-${i}`} aria-pressed={on.includes(i)} aria-label={DAY_NAMES[i]} onClick={() => st.updateWarmup(w.id, { days: toggleWarmDay(w, i) })}>{DAY_NAMES[i].slice(0, 1)}</button>
+          <button key={i} type="button" className="btn sm warmday" id={`warmday-${d}-${w.id}-${i}`} aria-pressed={on.includes(i)} onClick={() => st.updateWarmup(w.id, { days: toggleWarmDay(w, i) })}>{DAY_NAMES[i].slice(0, 3)}</button>
         ))}
       </div>
       <div className="warmfoot">

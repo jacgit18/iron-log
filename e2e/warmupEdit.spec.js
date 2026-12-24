@@ -35,7 +35,7 @@ test('an added item is on every day; renaming keeps its tick; unticking a day ta
   await name.press('Enter');
   await expect(page.locator('#scol-0 .warmedit .note')).toHaveText('Shows on every day');
   // Wednesday off
-  await page.getByRole('button', { name: 'Wednesday', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Wed', exact: true }).first().click();
   await expect(page.locator('#scol-0 .warmedit .note')).toHaveText('Shows on Sun, Mon, Tue, Thu, Fri, Sat');
   await page.locator('#warmedit-0').click();
   await expect(page.locator('#scol-3 .warm')).toContainText('Nothing on Wednesday');
@@ -50,7 +50,7 @@ test('an added item is on every day; renaming keeps its tick; unticking a day ta
   await expect(page.locator('#scol-3 .warmrow input.chk')).toBeChecked();
   // chosen days survive a reload
   await page.locator('#warmedit-0').click();
-  await page.getByRole('button', { name: 'Monday', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Mon', exact: true }).first().click();
   await page.locator('#warmedit-0').click();
   await page.reload();
   await page.locator('#board-stretches').click();
@@ -63,9 +63,9 @@ test('the last day cannot be unticked, and an empty name goes back to the old on
   await addItem(page, 'Skipping');
   await page.locator('#warmedit-0').click();
   const row = page.locator('#scol-0 .warmedit');
-  for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']) await row.getByRole('button', { name: d, exact: true }).click();
+  for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) await row.getByRole('button', { name: d, exact: true }).click();
   await expect(row.locator('.note')).toHaveText('Shows on Sun');
-  await row.getByRole('button', { name: 'Sunday', exact: true }).click();
+  await row.getByRole('button', { name: 'Sun', exact: true }).click();
   await expect(row.locator('.note')).toHaveText('Shows on Sun'); // still there
   const name = row.locator('input[aria-label="Warm-up exercise name"]');
   await name.fill('   ');
