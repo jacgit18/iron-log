@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { clampStep, followStep, MAX_STEPS, MAX_STEP_LEN, movedStep, normSteps, parseStepsText, stepFields, stepInfo, stepLabel, stepsError, stepsText } from './stretchSteps.js';
+import { blankRow, clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, stepAfterEdit, stepFields, stepInfo, stepLabel, stepsError, stepsToRows } from './stretchSteps.js';
 
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const FIVE = NAMES.map(n => ({ n }));
@@ -81,52 +81,77 @@ describe('the current step carries its link', () => {
   });
 });
 
-describe('editor text: one step per line, the link last', () => {
+const row = (key: number, n: string, url = '') => ({ key, n, url });
+
+describe('editor rows', () => {
   const steps = [{ n: 'a' }, { n: 'Hand-on-wall', url: 'https://youtu.be/b' }, { n: 'c d', url: 'https://x.y/z?q=1' }];
-  it('shows the link after the name and round-trips', () => {
-    expect(stepsText(steps)).toBe('a\nHand-on-wall https://youtu.be/b\nc d https://x.y/z?q=1');
-    expect(parseStepsText(stepsText(steps))).toEqual(steps);
-    expect(stepsText(undefined)).toBe('');
+  it('shows the steps as rows with keys and round-trips', () => {
+    expect(stepsToRows(steps)).toEqual([row(1, 'a'), row(2, 'Hand-on-wall', 'https://youtu.be/b'), row(3, 'c d', 'https://x.y/z?q=1')]);
+    expect(rowsToSteps(stepsToRows(steps))).toEqual(steps);
+    expect(stepsToRows(undefined)).toEqual([]);
+    expect(blankRow(7)).toEqual(row(7, ''));
   });
-  it('reads a space or a bar before the link, collapses spaces, drops blank lines', () => {
-    expect(parseStepsText(' a  b |  https://x.y/1 \r\n\r\n  c   https://x.y/2\nd')).toEqual([{ n: 'a b', url: 'https://x.y/1' }, { n: 'c', url: 'https://x.y/2' }, { n: 'd' }]);
+  it('ignores a row with nothing in it, trims and collapses spaces', () => {
+    expect(rowsToSteps([row(1, '  a   b '), row(2, '  ', ' '), row(3, 'c', ' https://x.y/1 ')])).toEqual([{ n: 'a b' }, { n: 'c', url: 'https://x.y/1' }]);
   });
-  it('only a trailing http(s) word is a link; a link alone is a nameless step', () => {
-    expect(parseStepsText('see https://x.y now')).toEqual([{ n: 'see https://x.y now' }]);
-    expect(parseStepsText('https://x.y/only')).toEqual([{ n: '', url: 'https://x.y/only' }]);
+  it('moves a row up or down and stops at the ends', () => {
+    const r = [row(1, 'a'), row(2, 'b'), row(3, 'c')];
+    expect(moveRow(r, 1, -1).map(x => x.n)).toEqual(['b', 'a', 'c']);
+    expect(moveRow(r, 1, 1).map(x => x.n)).toEqual(['a', 'c', 'b']);
+    expect(moveRow(r, 0, -1)).toBe(r);
+    expect(moveRow(r, 2, 1)).toBe(r);
+    expect(r.map(x => x.n)).toEqual(['a', 'b', 'c']); // never changes the list it was given
   });
+  it('says why rows cannot be saved, numbering them as shown', () => {
+    expect(rowsError([])).toBeNull();
+    expect(rowsError([row(1, ''), row(2, '')])).toBeNull(); // all empty: no steps
+    expect(rowsError([row(1, 'a'), row(2, 'b', 'https://x.y/v')])).toBeNull();
+    expect(rowsError([row(1, 'only one')])).toMatch(/at least 2/);
+    expect(rowsError([row(1, 'only one')], { count: false })).toBeNull(); // the count is checked on Save only
+    expect(rowsError(Array.from({ length: MAX_STEPS + 1 }, (_, i) => row(i, 'a')))).toMatch(/12/);
+    expect(rowsError([row(1, 'a'), row(2, ''), row(3, '', 'https://x.y/only')])).toMatch(/Give step 3 a name/);
+    expect(rowsError([row(1, 'a'), row(2, 'x'.repeat(MAX_STEP_LEN + 1))])).toMatch(/step 2 under 61/);
+    expect(rowsError([row(1, 'a'), row(2, 'b', 'ftp://x.y/v')])).toMatch(/Step 2: video link should start with http/);
+    expect(rowsError([row(1, 'a'), row(2, 'b', 'www.youtube.com/v')])).toMatch(/Step 2: video link should start/);
+    expect(rowsError([row(1, 'a'), row(2, 'b', 'https://x.y/' + 'z'.repeat(500))])).toMatch(/Step 2: video link is too long/);
+    expect(rowsError([row(1, 'a'), row(2, 'see https://x.y/v')])).toMatch(/Step 2: put the video link in its own box/);
+    expect(rowsError([row(1, 'a'), row(2, 'see www.x.y')])).toMatch(/own box/);
+  });
+});
+
+describe('the store check on steps', () => {
   it('says why steps cannot be saved', () => {
     expect(stepsError([])).toBeNull();
     expect(stepsError(FIVE)).toBeNull();
     expect(stepsError([{ n: 'one' }])).toMatch(/at least 2/);
     expect(stepsError(Array.from({ length: MAX_STEPS + 1 }, () => ({ n: 'a' })))).toMatch(/12/);
     expect(stepsError([{ n: 'a' }, { n: 'x'.repeat(MAX_STEP_LEN + 1) }])).toMatch(/step 2 under 61/);
-    expect(stepsError(parseStepsText('a\nhttps://x.y/only'))).toMatch(/Give step 2 a name/);
-    expect(stepsError(parseStepsText('a\nb ftp://x.y/v'))).toMatch(/Step 2: video link/);
-    expect(stepsError(parseStepsText('a\nb www.youtube.com/v'))).toMatch(/Step 2: video link/);
-    expect(stepsError(parseStepsText('a\nb http://x.y/1 http://x.y/2'))).toMatch(/one video link per step/);
-    expect(stepsError([{ n: 'only one' }], { count: false })).toBeNull(); // the count is checked on Save only
-    expect(stepsError([{ n: 'x'.repeat(MAX_STEP_LEN + 1) }], { count: false })).toMatch(/under 61/);
-    expect(stepsError(parseStepsText('a\nb https://x.y/v'))).toBeNull();
+    expect(stepsError([{ n: 'a' }, { n: '' , url: 'https://x.y/only' }])).toMatch(/Give step 2 a name/);
+    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'ftp://x.y/v' }])).toMatch(/Step 2: video link/);
+    expect(stepsError([{ n: 'a' }, { n: 'b http://x.y/1' }])).toMatch(/own box/);
+    expect(stepsError([{ n: 'only one' }], { count: false })).toBeNull();
+    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'https://x.y/v' }])).toBeNull();
   });
 });
 
-describe('the current step follows its name', () => {
-  const before = [{ n: 'a' }, { n: 'b' }, { n: 'c' }, { n: 'd' }];
-  it('stays on its step when others move, are added or removed', () => {
-    expect(followStep(before, 3, before)).toBe(3);
-    expect(followStep(before, 3, [{ n: 'c' }, { n: 'a' }, { n: 'b' }, { n: 'd' }])).toBe(1);
-    expect(followStep(before, 3, [{ n: 'b' }, { n: 'c' }, { n: 'd' }])).toBe(2);
-    expect(followStep(before, 3, [{ n: 'new' }, ...before])).toBe(4);
+describe('the current step follows its row', () => {
+  const rows = [row(1, 'a'), row(2, 'b'), row(3, 'c'), row(4, 'd')];
+  it('stays on its row when rows are moved, added or removed', () => {
+    expect(stepAfterEdit(rows, 3, 3)).toBe(3);
+    expect(stepAfterEdit(moveRow(moveRow(rows, 2, -1), 1, -1), 3, 3)).toBe(1);
+    expect(stepAfterEdit(rows.filter(r => r.key !== 1), 3, 3)).toBe(2);
+    expect(stepAfterEdit([row(9, 'new'), ...rows], 3, 3)).toBe(4);
   });
-  it('ignores case and a changed link, and picks the nearest of two equal names', () => {
-    expect(followStep(before, 2, [{ n: 'a' }, { n: 'B', url: 'https://x.y' }, { n: 'c' }])).toBe(2);
-    expect(followStep([{ n: 'x' }, { n: 'a' }, { n: 'a' }], 3, [{ n: 'a' }, { n: 'a' }, { n: 'z' }])).toBe(2);
+  it('follows the row by identity even when it is renamed or two rows share a name', () => {
+    expect(stepAfterEdit([row(1, 'x'), row(2, 'x'), row(3, 'x')], 3, 1)).toBe(3);
+    expect(stepAfterEdit([row(1, 'a'), row(2, 'renamed'), row(3, 'c')], 2, 2)).toBe(2);
   });
-  it('a renamed or removed step keeps the same number, within the list', () => {
-    expect(followStep(before, 3, [{ n: 'a' }, { n: 'b' }, { n: 'C2' }, { n: 'd' }])).toBe(3);
-    expect(followStep(before, 4, [{ n: 'a' }, { n: 'b' }])).toBe(2);
-    expect(followStep(undefined, undefined, before)).toBe(1);
+  it('empty rows do not count; a removed current row keeps its number, within the list', () => {
+    expect(stepAfterEdit([row(5, ''), row(1, 'a'), row(2, 'b')], 2, 2)).toBe(2);
+    expect(stepAfterEdit(rows.filter(r => r.key !== 3), null, 3)).toBe(3);
+    expect(stepAfterEdit(rows.filter(r => r.key !== 4), null, 4)).toBe(3);
+    expect(stepAfterEdit([row(1, 'a'), row(2, 'b')], null, 9)).toBe(2);
+    expect(stepAfterEdit([], null, 1)).toBe(1);
   });
 });
 
