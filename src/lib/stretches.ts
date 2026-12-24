@@ -118,11 +118,19 @@ export function stretchMoveTarget(items: Stretch[], id: string, dir: number): nu
   for (let j = i + step; j >= 0 && j < items.length; j += step) if (sitTogether(items[i], items[j])) return j;
   return -1;
 }
-/** The list with that stretch moved one place among the ones it sits with (a swap, so nothing is lost or doubled); the same list when it cannot move. */
+/** The list with that stretch moved past the nearest one it sits with. It is taken out and put back on the far side of that one, so the ones in between (which never share a day with it)
+ *  keep their order against every other stretch, and no other pair changes order. The same list comes back when it cannot move. */
 export function moveStretchIn(items: Stretch[], id: string, dir: number): Stretch[] {
   const j = stretchMoveTarget(items, id, dir); if (j < 0) return items;
-  const i = items.findIndex(y => y.id === id); const out = items.slice(); [out[i], out[j]] = [out[j], out[i]];
+  const i = items.findIndex(y => y.id === id); const out = items.slice(); const [me] = out.splice(i, 1);
+  out.splice(j, 0, me!); // after the removal, index j is just past the target when moving down and just before it when moving up
   return out;
+}
+/** Where a stretch stands among the ones it sits with (itself included): "position 2 of 5". */
+export function orderPosition(items: Stretch[], id: string): { pos: number; total: number } {
+  const me = items.find(y => y.id === id); if (!me) return { pos: 0, total: 0 };
+  const mates = items.filter(y => y.id === id || sitTogether(me, y));
+  return { pos: mates.findIndex(y => y.id === id) + 1, total: mates.length };
 }
 export const doneKey = (day: number, id: string) => `${day}:${id}`;
 // A warm-up tick lives in the stretch week's `done` under "<day>:warm:<id>"; stretch ids are slugs, so they never clash.

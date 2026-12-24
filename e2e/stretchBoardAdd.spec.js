@@ -78,6 +78,8 @@ test.describe('desktop', () => {
     await up.click();
     await expect(up).toBeDisabled(); await expect(down).toBeEnabled(); // now first
     await expect(down).toBeFocused(); // focus goes to the button that still works
+    await expect(dlg(page).getByRole('status').filter({ hasText: 'moved up' })).toHaveText('V Raise moved up, position 1 of 2');
+    await expect(dlg(page).getByText('A move is saved at once; Cancel does not undo it.')).toBeVisible();
     await dlg(page).getByRole('button', { name: 'Cancel' }).click(); // a move is saved at once, Cancel keeps it
     const after = await names(2);
     expect(after.slice(0, 2)).toEqual(['V Raise', 'Scarecrow']);
