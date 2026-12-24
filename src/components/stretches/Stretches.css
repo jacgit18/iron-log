@@ -1,7 +1,7 @@
 @layer base, components;
 @layer components {
 /* Stretches tab, phone-first: one line per stretch (tick box, name, video link), a group header with its count, a warm-up that
-   does not take a panel's worth of height, and a day header whose Skip day button folds behind a ⋯ (like the Workout day header). */
+   does not take a panel's worth of height, and a day header with a Skip box at the right end (like Rest on the Workout day header). */
 .strroot .strrow {
   min-height: 44px;
   justify-content: center;
@@ -32,6 +32,16 @@
 }
 .strroot .grphead {
   align-items: center;
+}
+/* The group's tick-all box is the small, quiet one (as in the warm-up), so the stretch rows' own boxes read as the main ones. */
+.strroot .grphead .chk {
+  width: 18px;
+  height: 18px;
+  opacity: 0.75;
+}
+.strroot .grphead .chk:checked::after {
+  width: 8px;
+  height: 5px;
 }
 .strroot .grphead .count {
   margin-left: auto;
@@ -92,42 +102,17 @@
   height: 100%;
   background: var(--accent-fill);
 }
-@media (max-width:700px) {
-  .strroot .daymenu {
-    display: block;
-    position: relative;
-    margin-left: auto;
-  }
-  .strroot .daymore {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    font-size: var(--fs-2xl);
-    line-height: 1;
-  }
-  .strroot .daypop {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    z-index: var(--z-tip);
-    padding: var(--sp-4);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    box-shadow: var(--shadow-lift);
-  }
-  .strroot .daypop[hidden] {
-    display: none;
-  }
-  .strroot .daypop .btn {
-    min-height: 44px;
-    white-space: nowrap;
-  }
-  .strroot .colhead .count {
-    margin-right: 0;
-  }
+/* The Skip box sits at the right end of the day header, like Rest on the Workout board (.boardroot .colhead .restchk in DayHeader.css, which this tab does not load under). */
+.strroot .colhead {
+  align-items: center;
+}
+.strroot .colhead .restchk {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--ink);
 }
 }

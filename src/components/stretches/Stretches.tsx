@@ -1,6 +1,6 @@
 import type { Stretch, StretchTier } from '../../types.ts';
 import type { AppState } from '../../store/types.ts';
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dates.js';
@@ -11,7 +11,6 @@ import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
 import { useMountedDays } from '../board/useMountedDays.js';
 import { useSwipeCard } from '../board/useSwipeCard.js';
 import { useWide } from '../board/useWide.js';
-import { useDismiss } from '../useDismiss.js';
 import ArmedButton from '../ArmedButton.jsx';
 import ExperimentCard from '../ExperimentCard.jsx';
 import ExperimentSearch from '../ExperimentSearch.jsx';
@@ -26,8 +25,8 @@ import '../board/Experiments.css';
 
 const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 
-function Link({ n, url }: { n: string; url?: string }) {
-  return url ? <WatchLink url={url} name={n} size="compact" /> : null;
+function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'compact' | 'icon' }) {
+  return url ? <WatchLink url={url} name={n} size={size} /> : null;
 }
 
 function Row({ d, s, id, n, url, note, extra, removing }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean }) {
@@ -39,7 +38,7 @@ function Row({ d, s, id, n, url, note, extra, removing }: { d: number; s: AppSta
       <div className="exname">
         <input type="checkbox" className="chk" id={`schk-${d}-${id}`} checked={done} aria-label={`Mark ${n} done`} onChange={e => s.setStretchDone(d, id, e.target.checked)} />
         <span className="exh rmname">{n}</span>
-        <Link n={n} url={url} />
+        <Link n={n} url={url} size="icon" />
         {extra}
       </div>
       {note && <div className="note">{note}</div>}
@@ -100,27 +99,13 @@ function Experiments({ day }: { day: number }) {
   );
 }
 
-// The Skip day / Undo skip button: the wide screens' own row and the phone menu's item share its label, aria-label and handler (the caller adds id, ref and class).
-function SkipButton({ d, skipped, onSkip, id, btnRef, pressed }: { d: number; skipped: boolean; onSkip: () => void; id: string; btnRef?: Ref<HTMLButtonElement>; pressed?: boolean }) {
-  return <button type="button" ref={btnRef} className="btn sm ghost" id={id} aria-pressed={pressed} aria-label={skipped ? `Undo skip for ${DAY_NAMES[d]}` : `Skip day for ${DAY_NAMES[d]}`} onClick={onSkip}>{skipped ? 'Undo skip' : 'Skip day'}</button>;
-}
-
-// Phones: the day header's ⋯ and the small floating menu under it (one item: Skip day / Undo skip). Closes on an outside press, Escape or a choice; focus goes back to ⋯.
-function DayMenu({ d, skipped, open, onOpen, onSkip }: { d: number; skipped: boolean; open: boolean; onOpen: (open: boolean) => void; onSkip: () => void }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const dots = useRef<HTMLButtonElement>(null);
-  const item = useRef<HTMLButtonElement>(null);
-  useDismiss(open, box, () => onOpen(false), { escape: false }); // Escape is handled on the menu itself below, so it does not reach a modal's document listener
-  useEffect(() => { if (open) item.current?.focus(); }, [open]);
-  const close = () => { onOpen(false); dots.current?.focus(); };
+// The Skip box in the day header: the same place and look as Rest on the Workout board. Ticked = the day is skipped (it counts for or against nothing).
+function SkipBox({ d, skipped, onSkip }: { d: number; skipped: boolean; onSkip: () => void }) {
   return (
-    <span className="daymenu" ref={box} onKeyDown={e => { if (e.key === 'Escape' && open) { e.stopPropagation(); close(); } }} onBlur={e => { if (open && !box.current?.contains(e.relatedTarget as Node | null)) onOpen(false); }}>
-      <button type="button" ref={dots} className="btn sm ghost daymore" id={`sdaymore-${d}`} aria-expanded={open} aria-controls={`sdaymenu-${d}`} aria-label={`More for ${DAY_NAMES[d]}: skip day`}
-        onClick={() => onOpen(!open)}><Icon name="dots" /></button>
-      <div className="daypop" id={`sdaymenu-${d}`} role="group" aria-label={`More for ${DAY_NAMES[d]}`} hidden={!open}>
-        <SkipButton d={d} skipped={skipped} id={`sskipm-${d}`} btnRef={item} onSkip={() => { onSkip(); close(); }} />
-      </div>
-    </span>
+    <label className="restchk">
+      <span className="cond" aria-hidden="true">{skipped ? 'Skipped' : 'Skip'}</span>
+      <input type="checkbox" className="chk" id={`sskip-${d}`} checked={skipped} aria-label={`Skip ${DAY_NAMES[d]}`} onChange={onSkip} />
+    </label>
   );
 }
 
@@ -134,13 +119,12 @@ export default function Stretches() {
   const thisWeek = ymd(weekStartOf(today)) === wk;
   const [pick, setPick] = useState<{ wk: string; d: number } | null>(null); // {wk, d}: the phone's day, only for the week it was picked in
   const day = pick && pick.wk === wk ? pick.d : thisWeek ? today.getDay() : 0;
-  const choose = (d: number) => { setPick({ wk, d }); setDayMore(null); };
+  const choose = (d: number) => setPick({ wk, d });
   const wide = useWide();
   // Same as the Board (lib/boardMount.ts): a phone draws the selected day's stretches at once and the other days on idle. That hook counts days from 1.
   const dayDrawn = useMountedDays(day + 1, wide);
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
   const primary = groupsOf(items, 'primary'); const secondary = groupsOf(items, 'secondary');
-  const [dayMore, setDayMore] = useState<number | null>(null); // phones: the day whose ⋯ menu is open
 
   const prog = wide ? weekProgress(items, week, thisWeek ? today.getDay() : null) : null; // only the desktop card shows it
 
@@ -181,10 +165,8 @@ export default function Stretches() {
                 <div>
                   <h3 id={`scolh-${d}`}>{DAY_NAMES[d]}</h3>
                 </div>
-                {t.skipped && <span className="count">Skipped</span>}
-                {!wide && <DayMenu d={d} skipped={!!t.skipped} open={dayMore === d} onOpen={o => setDayMore(o ? d : null)} onSkip={() => s.skipStretchDay(d, !t.skipped)} />}
+                <SkipBox d={d} skipped={!!t.skipped} onSkip={() => s.skipStretchDay(d, !t.skipped)} />
               </div>
-              {wide && <div className="addrow"><SkipButton d={d} skipped={!!t.skipped} pressed={!!t.skipped} id={`sskip-${d}`} onSkip={() => s.skipStretchDay(d, !t.skipped)} /></div>}
               <RemovedNotice scope={`sday:${wk}:${d}`} />
               {drawn && items.length > 0 && <WarmUp d={d} />}
               {!drawn ? null : t.skipped ? <p className="note">Skipped. It doesn’t count for or against this week.</p> : <>

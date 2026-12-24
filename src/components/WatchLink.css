@@ -56,6 +56,24 @@
   width: 9px;
   height: 9px;
 }
+/* Icon: just the round play button, with a 44px hit area (padding and negative margin, so the row does not grow). */
+.watch-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -14px -8px -14px auto;
+  box-sizing: border-box;
+}
+.watch-icon .watch-play {
+  width: 22px;
+  height: 22px;
+}
+.watch-icon .watch-play svg {
+  width: 11px;
+  height: 11px;
+}
 .watch:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

@@ -25,7 +25,7 @@ for (const w of [320, 375, 430]) {
 }
 
 // The day tabs already show the day and its count, so the day header under them has no date line and no done count.
-test('phone: the Stretches day header has no date line and no count, and a skipped day still says Skipped', async ({ page }) => {
+test('phone: the Stretches day header has no date line and no count, and a skipped day shows its Skip box ticked', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await page.click('#board-stretches');
@@ -33,9 +33,8 @@ test('phone: the Stretches day header has no date line and no count, and a skipp
   await expect(col.locator('.colhead h3')).toBeVisible();
   await expect(col.locator('.colhead .daydate')).toHaveCount(0);
   await expect(col.locator('.colhead .count')).toHaveCount(0);
-  await col.locator('.daymore').click();
-  await col.locator('.daypop').getByRole('button', { name: /Skip day/ }).click();
-  await expect(col.locator('.colhead .count')).toHaveText('Skipped');
+  await col.locator('.colhead .restchk input').check();
+  await expect(col.locator('.colhead .restchk input')).toBeChecked();
 });
 
 // The Board's week bar grid must not leak to the Stretches bar (it reuses `.weekbar`), and the Board keeps its grid.
