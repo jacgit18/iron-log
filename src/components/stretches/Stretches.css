@@ -32,6 +32,8 @@
 }
 .strroot .grphead {
   align-items: center;
+  /* the .vh hint inside is absolutely positioned: anchor it here so the day columns' scroller clips it instead of the page growing wider */
+  position: relative;
 }
 /* The group's tick-all is its count, drawn as a small button at the right end (pressed = every stretch in the group is done); no tick box beside the name. */
 .strroot .grphead .grpall {
