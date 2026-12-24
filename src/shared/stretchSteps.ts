@@ -1,4 +1,5 @@
 import type { Stretch, StretchStep } from '../types.ts';
+import { isVideoUrl } from '../lib/data.js';
 
 /* ---------- Progression steps of one stretch ----------
    A stretch may carry `steps` (2 to MAX_STEPS short lines, easiest first) and `step` (1-based current step). No steps = an ordinary stretch.
@@ -12,7 +13,7 @@ export const MIN_STEPS = 2;
 /** One step: its short name and an optional video link. */
 const MAX_STEP_URL = 500;
 const cleanName = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, MAX_STEP_LEN).trim() : '');
-const cleanUrl = (v: unknown) => { const u = typeof v === 'string' ? v.trim().slice(0, MAX_STEP_URL) : ''; return /^https?:\/\//.test(u) ? u : ''; };
+const cleanUrl = (v: unknown) => { const u = typeof v === 'string' ? v.trim().slice(0, MAX_STEP_URL) : ''; return u && isVideoUrl(u) ? u : ''; };
 
 /** Clean list of steps: each a name (trimmed, spaces collapsed, cut to MAX_STEP_LEN) and an optional http(s) link, blank names dropped, at most MAX_STEPS.
     A plain string, as PR 1104 stored them, is read as a step with no link; everything returned is an object. Fewer than MIN_STEPS is no progression (undefined). */
@@ -53,42 +54,74 @@ export const stepLabel = (i: StepInfo) => `Step ${i.step} of ${i.total} · ${i.n
 /** The step after moving `dir` (-1 back, 1 forward) from the item's current one; stops at the first and last. */
 export const movedStep = (item: Pick<Stretch, 'steps' | 'step'>, dir: number) => { const i = stepInfo(item); return i ? clampStep(i.step + (dir < 0 ? -1 : 1), i.total) : 1; };
 
-/** The editor's textarea: one step per line, the link (if any) as the last word: `name https://...` (or `name | https://...`). */
-export const stepsText = (steps?: StretchStep[]) => (steps || []).map(s => (s.url ? `${s.n} ${s.url}` : s.n)).join('\n');
-const LINE = /^(.*?)(?:\s*\|\s*|\s+)(https?:\/\/\S+)$/;
-/** The typed lines as steps: blank lines dropped, spaces collapsed, a trailing http(s) word split off as the link. A line that is only a link has an empty name (stepsError names it). */
-export function parseStepsText(text: string): StretchStep[] {
-  const out: StretchStep[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const l = raw.trim().replace(/\s+/g, ' ');
-    if (!l) continue;
-    const m = LINE.exec(l);
-    if (m) out.push({ n: m[1].trim(), url: m[2] });
-    else if (/^https?:\/\/\S+$/.test(l)) out.push({ n: '', url: l });
-    else out.push({ n: l });
-  }
+/* ---------- The editor's rows: one per step, a name field and a link field (brief stretch-step-rows) ---------- */
+
+/** One editor row. `key` is its identity while the sheet is open (it survives moves and removals), never stored. */
+export interface StepRow { key: number; n: string; url: string }
+export const blankRow = (key: number): StepRow => ({ key, n: '', url: '' });
+/** The rows to show for a stretch's steps; keys start at `from`. */
+export const stepsToRows = (steps: StretchStep[] | undefined, from = 1): StepRow[] => (steps || []).map((s, i) => ({ key: from + i, n: s.n, url: s.url || '' }));
+/** The rows after moving row `i` by `dir` (-1 up, 1 down); the same list when it cannot move. */
+export function moveRow(rows: StepRow[], i: number, dir: number): StepRow[] {
+  const j = i + (dir < 0 ? -1 : 1);
+  if (i < 0 || i >= rows.length || j < 0 || j >= rows.length) return rows;
+  const out = rows.slice();
+  [out[i], out[j]] = [out[j], out[i]];
   return out;
 }
-/** The step to be on after the steps are edited: the one that was current keeps its place by name (case ignored; of several with that name, the one nearest its old number). Its name gone: the same number, kept within the list. */
-export function followStep(before: StretchStep[] | undefined, current: number | undefined, after: StretchStep[]): number {
-  const cur = clampStep(current, before?.length || 1);
-  const name = before?.[cur - 1]?.n.toLowerCase();
-  let best = -1;
-  if (name) after.forEach((s, i) => { if (s.n.toLowerCase() === name && (best < 0 || Math.abs(i + 1 - cur) < Math.abs(best + 1 - cur))) best = i; });
-  return best >= 0 ? best + 1 : clampStep(cur, after.length);
+const isEmpty = (r: StepRow) => !r.n.trim() && !r.url.trim();
+/** The steps to save: a row with neither name nor link is ignored; spaces in a name collapsed; a link trimmed. */
+export const rowsToSteps = (rows: StepRow[]): StretchStep[] =>
+  rows.filter(r => !isEmpty(r)).map(r => { const n = r.n.trim().replace(/\s+/g, ' '); const url = r.url.trim(); return url ? { n, url } : { n }; });
+/** The step number to keep when row `i` (the current one) is removed: the rows above it that are not empty, plus one (an empty row is dropped on Save, so it holds no number). */
+export const numberAfterRemoving = (rows: StepRow[], i: number) => rows.slice(0, i).filter(r => !isEmpty(r)).length + 1;
+/** Text pasted into a name box: a link in it goes to the link box and the rest is the name, or null when it holds no http(s) link (nothing to move). The name is not cut here: a name that is too long shows the length error. */
+export function splitPastedLink(text: string): { name: string; url: string } | null {
+  const m = /https?:\/\/\S+/i.exec(text);
+  if (!m) return null;
+  return { name: (text.slice(0, m.index) + ' ' + text.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim(), url: m[0] };
 }
-/** Why the steps cannot be saved, or null (none, or 2 to MAX_STEPS steps, each named, within the length, links at most 500 characters). */
+/** The step to be on after the rows are edited: the row that was current keeps its place by identity (its key), wherever it was moved.
+    Its row removed or empty: `fallback` (the number it had), kept within the list. */
+export function stepAfterEdit(rows: StepRow[], curKey: number | null, fallback: number): number {
+  const kept = rows.filter(r => !isEmpty(r));
+  const at = curKey === null ? -1 : kept.findIndex(r => r.key === curKey);
+  return at >= 0 ? at + 1 : clampStep(fallback, kept.length);
+}
+/** Why the rows cannot be saved, or null. Numbers are the rows as shown. `count: false` leaves out the count (the editor shows the rest while typing). */
+export function rowsError(rows: StepRow[], opts: { count?: boolean } = {}): string | null {
+  const used = rows.filter(r => !isEmpty(r));
+  if (!used.length) return null;
+  for (const [i, r] of rows.entries()) {
+    if (isEmpty(r)) continue;
+    if (!r.n.trim()) return `Give step ${i + 1} a name.`;
+    if (r.n.trim().length > MAX_STEP_LEN) return `Keep step ${i + 1} under ${MAX_STEP_LEN + 1} characters.`;
+    if (NAME_HAS_LINK.test(r.n)) return `Step ${i + 1}: put the video link in its own box, not in the name.`;
+    const u = r.url.trim();
+    if (u && !isVideoUrl(u)) return `Step ${i + 1}: video link should start with http:// or https://`;
+    if (u.length > MAX_STEP_URL) return `Step ${i + 1}: video link is too long.`;
+  }
+  if (opts.count !== false) {
+    if (used.length < MIN_STEPS) return `Give at least ${MIN_STEPS} steps, or remove them all for no steps.`;
+    if (used.length > MAX_STEPS) return `Keep it to ${MAX_STEPS} steps.`;
+  }
+  return null;
+}
+
+/** What the name check refuses: an http(s) link in the name (as before step rows; a saved name with `://` or `www.` in it never blocks a later save). */
+const NAME_HAS_LINK = /https?:\/\//i;
+/** Why the steps cannot be saved, or null (none, or 2 to MAX_STEPS steps, each named, within the length, links at most 500 characters). The store's own check. */
 export function stepsError(steps: StretchStep[], opts: { count?: boolean } = {}): string | null {
   if (!steps.length) return null;
-  const count = opts.count !== false; // the editor shows the other problems while typing, and the count only on Save
+  const count = opts.count !== false;
   if (count && steps.length < MIN_STEPS) return `Give at least ${MIN_STEPS} steps, or remove them all for no steps.`;
   if (count && steps.length > MAX_STEPS) return `Keep it to ${MAX_STEPS} steps.`;
   for (const [i, s] of steps.entries()) {
     if (!s.n.trim()) return `Give step ${i + 1} a name.`;
-    if (/https?:\/\//i.test(s.n)) return `Step ${i + 1}: use one video link per step, last on the line.`;
     if (s.n.length > MAX_STEP_LEN) return `Keep step ${i + 1} under ${MAX_STEP_LEN + 1} characters.`;
+    if (NAME_HAS_LINK.test(s.n)) return `Step ${i + 1}: put the video link in its own box, not in the name.`;
     if (s.url && s.url.trim().length > MAX_STEP_URL) return `Step ${i + 1}: video link is too long.`;
-    if (s.url ? !/^https?:\/\//.test(s.url.trim()) : /(^|\s)(\S+:\/\/\S*|www\.\S+)$/i.test(s.n)) return `Step ${i + 1}: video link should start with http:// or https://`;
+    if (s.url && !isVideoUrl(s.url)) return `Step ${i + 1}: video link should start with http:// or https://`;
   }
   return null;
 }

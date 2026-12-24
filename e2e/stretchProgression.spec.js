@@ -68,23 +68,28 @@ test('a stretch without steps looks as it did: no marker, no extra controls', as
   await expect(page.locator('.stepmark')).toHaveCount(0);
 });
 
-test('the stretch editor takes steps one per line, rejects one line, and the board shows them', async ({ page }) => {
+test('the stretch editor takes a row per step, rejects one step, and the board shows them', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.click('#tab-program');
   await page.getByRole('button', { name: 'Stretches', exact: true }).click();
   await page.click('#slib-new');
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('combobox', { name: 'Name' }).fill('Pistol Squat Program');
-  const steps = dlg.getByLabel('Progression steps (optional)');
-  await steps.fill('Only one');
+  await dlg.getByRole('combobox', { name: 'Name' }).press('Tab'); // closes the picker's list, which would take the first tap
+  await dlg.getByRole('button', { name: 'Add step' }).click();
+  await dlg.getByLabel('Step 1 name').fill('Only one');
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg.getByRole('alert')).toContainText('at least 2');
-  await steps.fill(FIVE.join('\n'));
+  for (const [i, n] of FIVE.entries()) {
+    if (i) await dlg.getByRole('button', { name: 'Add step' }).click();
+    await dlg.getByLabel(`Step ${i + 1} name`).fill(n);
+  }
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   await page.click('#slib-pistol-squat-program');
-  await expect(page.getByRole('dialog').getByLabel('Progression steps (optional)')).toHaveValue(FIVE.join('\n'));
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  const again = page.getByRole('dialog');
+  for (const [i, n] of FIVE.entries()) await expect(again.getByLabel(`Step ${i + 1} name`)).toHaveValue(n);
+  await again.getByRole('button', { name: 'Cancel' }).click();
   await page.click('#tab-board');
   await page.getByText('Stretches', { exact: true }).first().click();
   await expect(page.locator('.col.sel .stepmark .steppill')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
