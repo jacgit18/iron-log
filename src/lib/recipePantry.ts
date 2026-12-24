@@ -87,6 +87,17 @@ export function matchHome(ing: RecipeIngredient, items: GroceryItem[]): GroceryI
   return items.find(i => { const iw = nameWords(i.n); return iw.length > 0 && (lead(iw, w) || lead(w, iw)); }) ?? null;
 }
 
+/** `Recipe.home` value for "Not tracked". */
+export const NOT_TRACKED = '-';
+
+/** The At home item a food with no ingredient lines stands for: its pin first (a pin to an item that is gone is ignored, and `'-'` is Not tracked, so
+ *  no item), else its own name. Null when none. */
+export function foodItem(recipe: Pick<Recipe, 'n' | 'home'>, items: readonly GroceryItem[]): GroceryItem | null {
+  if (recipe.home === NOT_TRACKED) return null;
+  if (recipe.home) { const pinned = items.find(i => i.id === recipe.home); if (pinned) return pinned; }
+  return matchHome({ n: recipe.n }, items as GroceryItem[]);
+}
+
 /* Words too general to say two names are alike: "red onion" and "red wine vinegar" are not close because both are red. */
 const COMMON_ADJECTIVES = new Set(['red', 'green', 'white', 'black', 'brown', 'yellow', 'dark', 'light', 'sweet', 'hot', 'cold', 'warm', 'whole', 'extra', 'virgin', 'plain', 'dry', 'dried', 'low', 'fat', 'free', 'organic', 'boneless', 'skinless', 'baby']);
 const closeness = (ing: RecipeIngredient, item: GroceryItem): number => {
@@ -122,7 +133,9 @@ export function pantryStatus(recipe: Pick<Recipe, 'ing'> & { id?: string }, g: G
   const lines = recipe.ing.map((ing): IngredientStatus => {
     const alt = ing.sub?.trim();
     const skipped = !!ing.skip, always = !skipped && (isAlwaysHave(ingredientName(ing)) || (!!alt && isAlwaysHave(alt)));
-    const main = always ? null : matchHome(ing, g.items);
+    // A line linked (`rid`) to a ready-made food (no ingredient lines of its own, no pin on the line) is that food's At home item, as its Have / Need pill says.
+    const food = ing.rid && !ing.home ? recipes.find(r => r.id === ing.rid) : undefined;
+    const main = always ? null : food && food.n && food.ing.length === 0 ? foodItem(food, g.items) ?? matchHome(ing, g.items) : matchHome(ing, g.items);
     // The ingredient is at home when its own item is, or else when the Alternative's item is: "if you don't have it, use this".
     const altItem = always || (main && haveOf(main, month)) || !alt ? null : matchHome({ n: alt }, g.items);
     const item = altItem && haveOf(altItem, month) ? altItem : main;
