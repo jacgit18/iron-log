@@ -94,6 +94,8 @@ export const warmDaysLabel = (w: WarmupItem) => (w.days ? w.days.map(d => SHORT_
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const isStretchDone = (week: StretchWeek, day: number, id: string) => !!week.done[doneKey(day, id)];
 export const isDaySkipped = (week: StretchWeek, day: number) => !!week.skipped[day];
+/** Is a warm-up item shown ticked? A skipped day shows its whole warm-up done without writing anything, so Undo skip brings back exactly the ticks that were stored. */
+export const warmShownDone = (week: StretchWeek, day: number, id: string) => isDaySkipped(week, day) || isStretchDone(week, day, warmKey(id));
 export const extrasOn = (week: StretchWeek, day: number) => week.extra.filter(x => x.day === day);
 
 // A day counts its every-day stretches and what was added to it; "once in a while" ones don't count toward done.
