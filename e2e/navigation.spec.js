@@ -238,3 +238,9 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 });
+
+test('the retired Program, Stretches address opens the Stretches board and the bar shows its new address', async ({ page }) => {
+  await page.goto('/#/program/stretches');
+  await expect(page.locator('#board-stretches')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => hash(page)).toBe('#/board/stretches');
+});

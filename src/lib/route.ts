@@ -14,7 +14,7 @@ export const PATHS: readonly string[] = [
   'daily/recipes/form', 'daily/recipes/library', 'daily/recipes/library/item', 'daily/nutrition', 'daily/recipes/mine', 'daily/recipes/mine/sauce', 'daily/recipes/types',
   ...FOOD_SECTION_KEYS.filter(k => k !== 'library').map(k => `daily/recipes/${k}`),
   'plans',
-  'program', 'program/a', 'program/b', 'program/compare', 'program/exercises', 'program/saved', 'program/stretches',
+  'program', 'program/a', 'program/b', 'program/compare', 'program/exercises', 'program/saved',
   'progress', ...PROGRESS_PAGES.map(p => `progress/${p}`),
   'settings', 'settings/accounts',
 ];
@@ -23,7 +23,7 @@ const KNOWN = new Set(PATHS);
 export interface Route { tab: string; path: string }
 
 /** An address that was renamed: the old one still opens the same screen. */
-const RENAMED: Readonly<Record<string, string>> = { 'daily/grocery/get': 'daily/grocery/shopping', 'daily/grocery/home': 'daily/grocery/inventory', 'daily/grocery/spend': 'daily/grocery/bought/history', 'daily/supplements': 'daily/nutrition' };
+const RENAMED: Readonly<Record<string, string>> = { 'daily/grocery/get': 'daily/grocery/shopping', 'daily/grocery/home': 'daily/grocery/inventory', 'daily/grocery/spend': 'daily/grocery/bought/history', 'daily/supplements': 'daily/nutrition', 'program/stretches': 'board/stretches' };
 /** The Daily sections whose address is not their key: the Nutrition section's key is still `supplements` (saved views and button ids use it). */
 const DAILY_ADDRESS: Readonly<Record<string, string>> = { supplements: 'nutrition' };
 const dailyAddress = (key: string): string => DAILY_ADDRESS[key] ?? key;
@@ -39,6 +39,12 @@ export function parseRoute(hash: string): Route | null {
     parts.pop();
   }
   return null;
+}
+
+/** The current address of a renamed or retired one (`#/program/stretches` is `board/stretches`), or null when the hash is not one of those. */
+export function renamedTo(hash: string): string | null {
+  const raw = hash.replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+  return RENAMED[raw] ?? null;
 }
 
 /** The hash for a path. */

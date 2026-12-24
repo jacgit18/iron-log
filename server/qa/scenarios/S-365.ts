@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-365', feature: 'Stretch progression steps', title: 'Type the steps of a stretch, then move through them on the Stretches board', persona: 'superset-builder', brief: 'stretches-board-consistency',
   steps: [
-    'Program > Stretches > + New stretch. Name it "Pistol Squat Program". In Progression steps type five lines (Box Elevated Lowering, Box Elevated Raising, Hand-on-wall, TRX Assisted, Barbell). Save.',
+    'Board > Stretches > + New stretch. Name it "Pistol Squat Program". In Progression steps type five lines (Box Elevated Lowering, Box Elevated Raising, Hand-on-wall, TRX Assisted, Barbell). Save.',
     'Board > Stretches. Find Pistol Squat Program on a day. Read the pill, then press Next twice.',
     'Press All steps. Then tick the stretch on that day.',
     'Reload the page.',

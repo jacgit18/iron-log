@@ -22,9 +22,11 @@ for (const [name, clicks] of [
   });
 }
 
-test('stretch library has no accessibility violations', async ({ page }) => {
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
+test('the stretch form on the Stretches board (How often, Pick days) has no accessibility violations', async ({ page }) => {
+  await page.click('#board-stretches');
+  await page.click('#stretch-add');
+  await page.getByRole('dialog').getByLabel('How often').selectOption('days');
+  await page.getByRole('dialog').getByRole('button', { name: 'Mon', exact: true }).click();
   const { violations } = await scan(page);
   expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([]);
 });

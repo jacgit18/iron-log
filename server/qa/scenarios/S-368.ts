@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-368', feature: 'Stretch progression steps', title: 'Each progression step can have its own video link, shown as a play icon', persona: 'superset-builder', brief: 'stretch-step-links',
   steps: [
-    'Open Program, Stretches, and edit a stretch (or add one). In "Progression steps" press Add step three times and type a name in each row, easiest first. In the second row\'s "Video link (optional)" box put a video link (for example `https://youtu.be/abc`).',
+    'Open Board, Stretches, and tap the name of a stretch to edit it (or press + New stretch). In "Progression steps" press Add step three times and type a name in each row, easiest first. In the second row\'s "Video link (optional)" box put a video link (for example `https://youtu.be/abc`).',
     'Save, then open Board, Stretches and find the stretch. Press Next until it is on the second step.',
     'Press All steps.',
     'Tap the play icon beside the step, and the one on its line in the list.',

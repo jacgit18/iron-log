@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js';
 
 // What a unit test cannot catch: the Exercise library is a CSS grid of two columns from 1280px (and one column below), so it needs a real layout.
-// The Stretch library shares the .exlib class and must stay as it is; DOM order stays the same at every width.
+// DOM order stays the same at every width.
 const open = async (page, name = 'Exercises') => { await page.goto('/#/program'); await page.getByRole('button', { name, exact: true }).click(); await expect(page.locator('.exlib .exrow').first()).toBeVisible(); };
 const cols = page => page.evaluate(() => {
   const rows = [...document.querySelectorAll('.exlib .exrow')].map(r => r.getBoundingClientRect());
@@ -46,22 +46,6 @@ test('at 1920px the page is about half as tall in two columns as in one', async 
   await page.evaluate(() => document.querySelector('.exlibwide').classList.remove('exlibwide'));
   const one = (await cols(page)).h;
   expect(two).toBeLessThan(one * 0.65);
-});
-
-test('Stretch library: two columns from 1280px with the group headings full width, one column at 1279px', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await open(page, 'Stretches');
-  const c = await cols(page);
-  expect(c.xs).toHaveLength(2);
-  expect(c.panel.w).toBeGreaterThan(1800);
-  const folded = page.locator('.exlib .libsect:has(button.libgroup[aria-expanded=false])').first();
-  await expect(folded.locator('.exrow')).toHaveCount(0); // a folded group keeps its heading and shows no rows
-  const head = await page.locator('.exlib .libgroup').first().boundingBox();
-  expect(head.width).toBeGreaterThan(1500);
-  await page.getByRole('button', { name: 'Edit order' }).click();
-  expect((await cols(page)).xs).toHaveLength(1); // arrows move a row up or down, so Edit order stays one column
-  await page.setViewportSize({ width: 1279, height: 1000 });
-  expect((await cols(page)).xs).toHaveLength(1);
 });
 
 test('the Supplement library is not affected: it has no exlibwide class', async ({ page }) => {

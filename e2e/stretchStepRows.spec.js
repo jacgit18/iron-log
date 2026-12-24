@@ -13,9 +13,9 @@ const seed = (page, steps, step) => page.addInitScript(([steps, step]) => {
 const openEditor = async (page, width) => {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
   await page.reload();
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.click('#slib-pistol');
+  await page.click('#tab-board');
+  await page.getByText('Stretches', { exact: true }).first().click();
+  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.waitFor(); // the sheet loads lazily; a slow runner must not measure or scan before it is there
   return dlg;
@@ -76,9 +76,9 @@ test('the name is limited to 60 characters as you type, a bad link names its ste
   await dlg.getByRole('button', { name: 'Add step' }).click(); // an empty row
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
-  await page.click('#slib-pistol');
+  await page.click('#tab-board');
+  await page.getByText('Stretches', { exact: true }).first().click();
+  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
   await expect(page.getByRole('dialog').locator('.steprow')).toHaveCount(3);
 });
 

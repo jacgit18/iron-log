@@ -46,45 +46,40 @@ describe('stretches', () => {
     expect(item).toMatchObject({ id: 'cossack-squat', group: 'Squatting', tier: 'primary' });
     expect(st().saveStretch({ n: 'cossack squat' })).toMatch(/already/);
     expect(st().saveStretch({ n: 'New one', url: 'nope' })).toMatch(/https/);
-    expect(st().saveStretch({ id: item.id, n: 'Cossack Squat', group: 'Squatting', tier: '' })).toBeNull();
-    expect(st().stretches.find(i => i.id === item.id).tier).toBe('');
+    expect(st().saveStretch({ id: item.id, n: 'Cossack Squat', group: 'Squatting', tier: 'secondary' })).toBeNull();
+    expect(st().stretches.find(i => i.id === item.id).tier).toBe('secondary');
+    expect(st().saveStretch({ id: item.id, n: 'Cossack Squat', group: 'Squatting', tier: '' })).toBeNull(); // Library only is retired: anything else is every day
+    expect(st().stretches.find(i => i.id === item.id).tier).toBe('primary');
     st().setStretchDone(0, item.id, true);
     st().deleteStretch(item.id);
     expect(st().stretches.find(i => i.id === item.id)).toBeUndefined();
     expect(st().strWeek.done).toEqual({});
     expect(saved('stretches/main').items.some(i => i.id === item.id)).toBe(false);
   });
-  // Catalog stretches (ADR 026, 027): a snapshot with its catalog id, Library only, grouped by its main muscle.
-  it('adds a catalog stretch as Library only under its main muscle, keeps its id and name through edits, and refuses a second add or a name in use', () => {
-    const calf = { id: 'c:fedb:Calf_Stretch', name: ' Calf  Stretch ', data: { muscles: { p: ['calves'], mob: true } } };
-    expect(st().addCatalogStretch(calf)).toBeNull();
-    const item = st().stretches.find(i => i.catalogId === calf.id);
-    expect(item).toEqual({ id: 'calf-stretch', n: 'Calf Stretch', group: 'Calves', tier: '', catalogId: calf.id });
-    expect(saved('stretches/main').items.find(i => i.id === item.id).catalogId).toBe(calf.id);
-    expect(st().addCatalogStretch(calf)).toMatch(/Already in your stretches/);
-    expect(st().addCatalogStretch({ ...calf, id: 'c:fedb:Other' })).toMatch(/already have a stretch called Calf Stretch/);
-    expect(st().addCatalogStretch({ ...calf, id: 'calf' })).toMatch(/can’t be added/);
-    // starts with c: but not the validator's shape: refused, so it can't be saved as Library and stripped to Custom later
-    expect(st().addCatalogStretch({ ...calf, id: 'c:FEDB:Calf Stretch' })).toMatch(/can’t be added/);
-    // edited onto every day with a link: tier, group and link change, the name and catalog id stay
-    expect(st().saveStretch({ id: item.id, n: 'Renamed', group: 'Legs', tier: 'primary', url: 'https://youtu.be/c' })).toBeNull();
-    expect(st().stretches.find(i => i.id === item.id)).toEqual({ id: 'calf-stretch', n: 'Calf Stretch', group: 'Legs', tier: 'primary', url: 'https://youtu.be/c', catalogId: calf.id });
+  // Pick days (brief stretch-board-add-no-library): tier primary with a day list; none ticked is refused, all seven is every day.
+  it('saves Pick days as a sorted day list, refuses none, and drops the list for every day, all seven or once in a while', () => {
+    expect(st().saveStretch({ n: 'Day Pick', tier: 'primary', days: [5, 1, 3, 3] })).toBeNull();
+    const item = st().stretches.find(i => i.n === 'Day Pick');
+    expect(item).toMatchObject({ tier: 'primary', days: [1, 3, 5] });
+    expect(saved('stretches/main').items.find(i => i.id === item.id).days).toEqual([1, 3, 5]);
+    expect(st().saveStretch({ id: item.id, n: 'Day Pick', tier: 'primary', days: [] })).toBe('Pick at least one day.');
+    expect(st().stretches.find(i => i.id === item.id).days).toEqual([1, 3, 5]);
+    expect(st().saveStretch({ id: item.id, n: 'Day Pick', tier: 'primary', days: [0, 1, 2, 3, 4, 5, 6] })).toBeNull();
+    expect('days' in st().stretches.find(i => i.id === item.id)).toBe(false);
+    expect(st().saveStretch({ id: item.id, n: 'Day Pick', tier: 'secondary', days: [2] })).toBeNull();
+    expect('days' in st().stretches.find(i => i.id === item.id)).toBe(false);
   });
   it('saves a new stretch picked from the catalog in the sheet with its id and name, the tier and group chosen there (ADR 036)', () => {
     const calf = { id: 'c:fedb:Calf_Stretch', name: 'Calf Stretch', data: { muscles: { p: ['calves'] } } };
     expect(st().saveStretch({ n: 'whatever typed', cat: calf, group: 'Calves', tier: 'primary', note: 'wall' })).toBeNull();
     const item = st().stretches.find(i => i.catalogId === calf.id);
     expect(item).toMatchObject({ n: 'Calf Stretch', group: 'Calves', tier: 'primary', note: 'wall', catalogId: calf.id });
-    expect(st().saveStretch({ n: '', cat: calf, tier: '' })).toBe('Already in your stretches.');
+    expect(st().saveStretch({ n: '', cat: calf, tier: 'primary' })).toBe('Already in your stretches.');
     expect(st().saveStretch({ n: '', cat: { ...calf, id: 'c:FEDB:bad id' } })).toMatch(/can’t be added/);
     expect(st().saveStretch({ n: '', cat: { ...calf, id: 'c:fedb:Other' } })).toBe('Another stretch already has that name.');
     // editing keeps it a catalog stretch; a cat sent with an edit is ignored
     expect(st().saveStretch({ id: item.id, n: 'Calf Stretch', cat: { ...calf, id: 'c:fedb:Other', name: 'Other' }, group: 'Legs', tier: '' })).toBeNull();
     expect(st().stretches.find(i => i.id === item.id)).toMatchObject({ n: 'Calf Stretch', catalogId: calf.id, group: 'Legs' });
-  });
-  it('a catalog stretch with no primary muscle goes in Other', () => {
-    st().addCatalogStretch({ id: 'c:fedb:X', name: 'Mystery Stretch', data: {} });
-    expect(st().stretches.find(i => i.catalogId === 'c:fedb:X').group).toBe('Other');
   });
   it('Undo puts a deleted stretch back in its place with this week’s ticks', () => {
     const before = st().stretches.map(i => i.id); const id = before[1];
@@ -137,27 +132,47 @@ describe('stretches', () => {
     expect(normStretchExperimentItem({ id: 'a', n: 'X', group: 'g'.repeat(60) }).group).toHaveLength(40);
     expect(normStretchExperimentItem({ id: 'a', n: 'X', group: 5 })).toEqual({ id: 'a', n: 'X' });
   });
-  it('moves a stretch experiment into your stretches as library only, and Undo puts it back', () => {
-    expect(st().saveStretchExp({ n: 'Frog Stretch', url: 'https://example.com/frog', note: 'slow' })).toBeNull();
+  it('saving a stretch from a Stretches to try card moves it onto the board with the How often chosen, and Undo puts the card back', () => {
+    expect(st().saveStretchExp({ n: 'Frog Stretch', url: 'https://example.com/frog', note: 'slow', group: 'Calves' })).toBeNull();
     const e = st().stretchExps[0]; const before = st().stretches.length;
-    expect(st().promoteStretchExp(e.id)).toBe(true);
+    expect(st().saveStretch({ n: 'Frog Stretch', url: 'https://example.com/frog', note: 'slow', group: 'Calves', tier: 'primary', days: [1, 3], fromExp: e.id })).toBeNull();
     expect(st().stretchExps).toEqual([]);
     expect(st().stretches).toHaveLength(before + 1);
-    expect(st().stretches.at(-1)).toMatchObject({ n: 'Frog Stretch', tier: '', url: 'https://example.com/frog', note: 'slow' });
-    expect(saved('stretches/main').items).toHaveLength(before + 1);
+    expect(st().stretches.at(-1)).toMatchObject({ n: 'Frog Stretch', group: 'Calves', tier: 'primary', days: [1, 3], url: 'https://example.com/frog', note: 'slow' });
+    expect(saved('stretches/main').experiments).toEqual([]);
     st().undoRemoved();
     expect(st().stretchExps).toEqual([e]);
     expect(st().stretches).toHaveLength(before);
-    expect(st().promoteStretchExp('nope')).toBe(false);
   });
-  it('files a promoted stretch experiment under the group it came with, else the default', () => {
-    expect(st().saveStretchExp({ n: 'Calf Stretch', group: 'Calves' })).toBeNull();
+  it('Undo after saving from a try card also takes back the ticks the new stretch got in the week on screen', () => {
     expect(st().saveStretchExp({ n: 'Frog Stretch' })).toBeNull();
-    const [calf, frog] = st().stretchExps;
-    expect(st().promoteStretchExp(calf.id)).toBe(true);
-    expect(st().stretches.at(-1)).toMatchObject({ n: 'Calf Stretch', group: 'Calves', tier: '' });
-    expect(st().promoteStretchExp(frog.id)).toBe(true);
-    expect(st().stretches.at(-1)).toMatchObject({ n: 'Frog Stretch', group: 'Other' });
+    const e = st().stretchExps[0];
+    expect(st().saveStretch({ n: 'Frog Stretch', tier: 'primary', fromExp: e.id })).toBeNull();
+    const id = st().stretches.at(-1).id;
+    st().setStretchDone(2, id, true);
+    expect(Object.keys(st().strWeek.done).some(k => k.slice(2) === id)).toBe(true);
+    st().undoRemoved();
+    expect(st().stretchExps).toEqual([e]);
+    expect(Object.keys(st().strWeek.done).some(k => k.slice(2) === id)).toBe(false);
+  });
+  it('a card with steps and a catalog id keeps them when it is added to the board', () => {
+    const steps = [{ n: 'One' }, { n: 'Two', url: 'https://youtu.be/b' }];
+    useAppStore.setState({ stretchExps: [{ id: 'lib1', n: 'Frog Stretch', fromLibrary: true, catalogId: 'c:stretch:one', steps, step: 2 }] });
+    expect(st().saveStretch({ n: 'Frog Stretch', tier: 'primary', fromExp: 'lib1', steps, step: 2 })).toBeNull();
+    expect(st().stretches.at(-1)).toMatchObject({ n: 'Frog Stretch', catalogId: 'c:stretch:one', steps, step: 2 });
+  });
+  it('days that are not Sunday to Saturday are refused with a message; all seven is every day', () => {
+    expect(st().saveStretch({ n: 'Bad Days', tier: 'primary', days: [9] })).toBe('Days must be Sunday to Saturday.');
+    expect(st().saveStretch({ n: 'Bad Days', tier: 'primary', days: [1.5, 2] })).toBe('Days must be Sunday to Saturday.');
+    expect(st().stretches.some(i => i.n === 'Bad Days')).toBe(false);
+    expect(st().saveStretch({ n: 'Every Day', tier: 'primary', days: [6, 5, 4, 3, 2, 1, 0] })).toBeNull();
+    expect('days' in st().stretches.find(i => i.n === 'Every Day')).toBe(false);
+  });
+  it('a refused save from a try card leaves the card on the list', () => {
+    expect(st().saveStretchExp({ n: 'Frog Stretch' })).toBeNull();
+    const e = st().stretchExps[0];
+    expect(st().saveStretch({ n: 'Frog Stretch', tier: 'primary', days: [], fromExp: e.id })).toBe('Pick at least one day.');
+    expect(st().stretchExps).toEqual([e]);
   });
   it('Undo puts back a removed day stretch with its tick, and a deleted experiment', () => {
     expect(st().saveStretchExp({ n: 'Frog Stretch', note: 'try' })).toBeNull();

@@ -19,15 +19,23 @@ const noteOf = (x: any, max = 200) => (str(x.note, max) ? { note: str(x.note, ma
 // The store checks ids with the same function, so an id it accepts is never stripped later by the server or a sync pull.
 const CATALOG_ID = /^c:[a-z]{2,20}:[A-Za-z0-9_-]{1,90}$/;
 export const isCatalogId = (id: unknown): id is string => typeof id === 'string' && id.length <= 100 && CATALOG_ID.test(id);
+/** The days a stretch is picked for: whole numbers 0 to 6, no repeats, sorted. Fewer than one or all seven is no list (every day), as with a warm-up item. */
+export function normStretchDays(x: unknown): number[] | undefined {
+  if (!Array.isArray(x)) return undefined;
+  const days = [...new Set(x.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+  return days.length > 0 && days.length < 7 ? days : undefined;
+}
 export function normStretchItem(x: any): Stretch | null {
   if (!x || typeof x !== 'object' || !str(x.id, 60) || !str(x.n, 80)) return null;
   const catalogId = isCatalogId(x.catalogId) ? x.catalogId : null;
-  return { id: x.id, n: str(x.n, 80), group: str(x.group, 40) || DEFAULT_GROUP, tier: x.tier === 'primary' || x.tier === 'secondary' ? x.tier : '', ...urlOf(x), ...noteOf(x), ...(catalogId ? { catalogId } : {}), ...stepFields(x.steps, x.step) };
+  const tier = x.tier === 'primary' || x.tier === 'secondary' ? x.tier : '';
+  const days = tier === 'primary' ? normStretchDays(x.days) : undefined;
+  return { id: x.id, n: str(x.n, 80), group: str(x.group, 40) || DEFAULT_GROUP, tier, ...(days ? { days } : {}), ...urlOf(x), ...noteOf(x), ...(catalogId ? { catalogId } : {}), ...stepFields(x.steps, x.step) };
 }
 
 export function normStretchExperimentItem(x: any): StretchExperiment | null {
   if (!x || typeof x !== 'object' || !str(x.id, 60) || !str(x.n, 80)) return null;
-  return { id: x.id, n: str(x.n, 80), ...urlOf(x), ...noteOf(x), ...(str(x.group, 40) ? { group: str(x.group, 40) } : {}) };
+  return { id: x.id, n: str(x.n, 80), ...urlOf(x), ...noteOf(x), ...(str(x.group, 40) ? { group: str(x.group, 40) } : {}), ...(x.fromLibrary === true ? { fromLibrary: true as const } : {}), ...(isCatalogId(x.catalogId) ? { catalogId: x.catalogId } : {}), ...stepFields(x.steps, x.step) };
 }
 
 // An exercise to try: an Experiment list entry.

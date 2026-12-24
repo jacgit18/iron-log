@@ -34,7 +34,7 @@ const GLOSSARY = [
   ['Primary / secondary muscles', 'Muscles an exercise mainly works, and ones it works less. Secondary work can count as half a set on Progress, Muscles.'],
   ['Mobility', 'Stretching or movement work. It isn’t counted toward any muscle.'],
   ['Warm-up', 'Short exercises at the top of each day on the Stretches board. Tap Edit to add your own or remove any; the list is the same on every day.'],
-  ['Every day / Once in a while', 'How a stretch is used. Every day stretches are on the Stretches board each day, Once in a while ones sit under them, and Library only ones wait in the Program tab, under Stretches.'],
+  ['Every day / Once in a while / Pick days', 'How a stretch is used. Every day stretches are on the Stretches board each day, Once in a while ones sit under them, and Pick days ones show only on the days you tick. Add a stretch with + New stretch on the Stretches board, and tap a stretch to edit or delete it.'],
   ['Make-up day', 'Day 5 is meant for anything you skipped earlier in the week. Use ⋯, Move to (or drag the card) to put exercises there.'],
   ['Unchecked yesterday', 'When yesterday still has exercises with nothing checked, a notice at the top of the board offers to skip them all or move them all to a later day. Not now hides it until tomorrow.'],
   ['Skip', 'Leaves an exercise out of this week’s counts without deleting it.'],

@@ -293,7 +293,7 @@ describe('log data: db sync', () => {
     const supp = { waterGoal: 64, waterMode: 'weight', water: { '2026-10-05': [8, 8] }, items: [], taken: {} };
     useAppStore.setState(s => ({
       body: [{ wk: '2026-10-05', d: '2026-10-06', w: 180 }],
-      stretches: [{ id: 's1', n: 'Hamstring', group: 'Legs', tier: '' }],
+      stretches: [{ id: 's1', n: 'Hamstring', group: 'Legs', tier: 'primary' }],
       supp,
       cfg: { ...s.cfg, rm: { bench: 200 }, rest: 90 },
     }));
@@ -301,7 +301,7 @@ describe('log data: db sync', () => {
       app: 'iron-log', format: 1,
       config: { rm: { bench: 300, squat: 400 }, rest: 45 },
       body: [{ wk: '2026-10-05', d: '2026-10-07', w: 190 }, { wk: '2026-10-12', d: '2026-10-13', w: 185 }],
-      stretches: { items: [{ id: 's9', n: 'hamstring', group: 'Legs' }, { id: 's2', n: 'Calf', group: 'Legs' }], experiments: [] },
+      stretches: { items: [{ id: 's9', n: 'hamstring', group: 'Legs', tier: 'primary' }, { id: 's2', n: 'Calf', group: 'Legs', tier: 'primary' }], experiments: [] },
       supplements: { water: { '2026-10-05': [16], '2026-10-06': [8] }, items: [], taken: {} },
     });
     await st().readImportFile(file('iron-log-data.json', text));

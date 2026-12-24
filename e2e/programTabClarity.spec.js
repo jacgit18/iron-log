@@ -40,16 +40,14 @@ test.describe('on a computer', () => {
     await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
   });
 
-  test('the five sections each say what they hold', async ({ page }) => {
+  test('the Program sections each say what they hold', async ({ page }) => {
     await openPrograms(page);
     const tabs = page.getByRole('group', { name: 'Program tab view' });
     await expect(tabs.getByRole('button', { name: 'Programs', exact: true })).toHaveAccessibleDescription(/weekly program/);
     await expect(tabs.getByRole('button', { name: 'Exercises', exact: true })).toHaveAccessibleDescription(/Every exercise/);
-    await expect(tabs.getByRole('button', { name: 'Stretches', exact: true })).toHaveAccessibleDescription(/Stretches/);
     await expect(tabs.getByRole('button', { name: 'Saved', exact: true })).toHaveAccessibleDescription(/Programs you keep/);
     await expect(tabs.getByRole('button', { name: 'Compare', exact: true })).toHaveAccessibleDescription(/side by side/);
-    await tabs.getByRole('button', { name: 'Stretches', exact: true }).click();
-    await expect(page).toHaveURL(/#\/program\/stretches$/);
+    await expect(tabs.getByRole('button', { name: 'Stretches', exact: true })).toHaveCount(0); // Stretches moved to the Board (brief stretch-board-add-no-library)
   });
 
   test('switching A and B in the header card changes the editor and the address; Back goes up; a reload reopens it', async ({ page }) => {

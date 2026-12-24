@@ -138,7 +138,7 @@ describe('a data file with bad shapes', () => {
 describe('stretch progression steps in a data file', () => {
   it('round-trip through export and import, and an old stretch stays as it was', () => {
     const steps = [{ n: 'One' }, { n: 'Two', url: 'https://youtu.be/two' }, { n: 'Three' }];
-    const items = [{ id: 'pistol', n: 'Pistol', group: 'Squatting', tier: 'primary', steps, step: 2 }, { id: 'old', n: 'Old', group: 'Other', tier: '' }];
+    const items = [{ id: 'pistol', n: 'Pistol', group: 'Squatting', tier: 'primary', steps, step: 2 }, { id: 'old', n: 'Old', group: 'Other', tier: 'primary' }];
     const d = parseDataFile(JSON.stringify(buildDataFile({ ...snapshot(), stretches: items, stretchExps: [], stretchWeeks: {} }, {})));
     expect(d.stretches.items).toEqual(items);
   });

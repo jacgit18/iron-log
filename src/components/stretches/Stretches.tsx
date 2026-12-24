@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dates.js';
-import { groupsOf, dayTally, isStretchDone, extrasOn, weekProgress, STRETCH_DAYS } from '../../lib/stretches.js';
+import { groupsOf, dayTally, isStretchDone, extrasOn, onDay, weekProgress, STRETCH_DAYS } from '../../lib/stretches.js';
 import { hasFilter, matchesQuery } from '../../lib/experimentFilter.js';
 import { motionOK } from '../../lib/motion.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
@@ -30,7 +30,7 @@ function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'c
   return url ? <WatchLink url={url} name={n} size={size} /> : null;
 }
 
-function Row({ d, s, id, n, url, note, extra, removing, steps }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'> }) {
+function Row({ d, s, id, n, url, note, extra, removing, steps, onEdit }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>; onEdit?: () => void }) {
   const week = useAppStore(x => x.strWeek);
   const done = isStretchDone(week, d, id);
   return (
@@ -38,7 +38,9 @@ function Row({ d, s, id, n, url, note, extra, removing, steps }: { d: number; s:
       {removing && <span className="rmtag">Will be removed · tap Remove again</span>}
       <div className="exname">
         <input type="checkbox" className="chk" id={`schk-${d}-${id}`} checked={done} aria-label={`Mark ${n} done`} onChange={e => s.setStretchDone(d, id, e.target.checked)} />
-        <span className="exh rmname">{n}</span>
+        {onEdit
+          ? <button type="button" className="exh rmname strname" id={`sedit-${d}-${id}`} aria-label={`Edit ${n}`} onClick={onEdit}>{n}</button>
+          : <span className="exh rmname">{n}</span>}
         <Link n={n} url={url} size="icon" />
         {extra}
       </div>
@@ -64,7 +66,7 @@ function GroupCard({ d, name, items, tier }: { d: number; name: string; items: S
         </button>
         <span className="vh" id={`sgrph-${d}-${tier}-${name}`}>Press to tick or clear the whole group</span>
       </div>
-      {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} />)}
+      {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} onEdit={() => s.openModal({ type: 'stretch', id: i.id })} />)}
     </article>
   );
 }
@@ -91,10 +93,10 @@ function Experiments({ day }: { day: number }) {
             const to = pick[e.id] ?? day;
             const on = [...new Set(added.filter(x => x.n === e.n).map(x => x.day))].sort((a, b) => a - b); // the days of this week it is already on
             return (
-              <ExperimentCard key={e.id} id={e.id} prefix="sexp" name={e.n} tag={e.group} note={e.note}
+              <ExperimentCard key={e.id} id={e.id} prefix="sexp" name={e.n} tag={e.fromLibrary ? `${e.group ? `${e.group} · ` : ''}moved from Library only` : e.group} note={e.note}
                 detail={<>{on.length > 0 && <div className="note onday">On {on.map(d => DAY_NAMES[d]).join(', ')} this week</div>}<Link n={e.n} url={e.url} size="icon" /></>}
                 days={DAYS7.map(d => ({ value: d, label: DAY_NAMES[d] }))} to={to} onTo={d => setPick(p => ({ ...p, [e.id]: d }))} onAdd={() => s.addStretchToDay(e.id, to)}
-                extra={<button type="button" className="btn sm ghost" aria-label={`Add ${e.n} to my stretches`} onClick={() => s.promoteStretchExp(e.id)}>To my stretches</button>}
+                extra={<button type="button" className="btn sm ghost" aria-label={`Add ${e.n} to my stretches`} onClick={() => s.openModal({ type: 'stretch', fromExp: e.id })}>To my stretches</button>}
                 onEdit={() => s.openModal({ type: 'stretchexp', id: e.id })} onDelete={() => s.deleteStretchExp(e.id)} />
             );
           })}
@@ -129,7 +131,7 @@ export default function Stretches() {
   // Same as the Board (lib/boardMount.ts): a phone draws the selected day's stretches at once and the other days on idle. That hook counts days from 1.
   const dayDrawn = useMountedDays(day + 1, wide);
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
-  const primary = groupsOf(items, 'primary'); const secondary = groupsOf(items, 'secondary');
+  const secondary = groupsOf(items, 'secondary');
 
   const prog = wide ? weekProgress(items, week, thisWeek ? today.getDay() : null) : null; // only the desktop card shows it
 
@@ -141,6 +143,7 @@ export default function Stretches() {
       {!thisWeek && <button type="button" className="btn sm ghost" onClick={() => s.gotoWeek('today')}>This week</button>}
     </div>
   );
+  const addBtn = <button type="button" className="btn sm primary stradd" id="stretch-add" onClick={() => s.openModal({ type: 'stretch' })}>+ New stretch</button>;
   const tabs: DayTab[] = DAYS7.map(d => { const t = dayTally(items, week, d); return countTab(String(d), DAY_NAMES[d].slice(0, 3), DAY_NAMES[d], t, t.skipped ? 'skipped' : undefined); });
 
   return (
@@ -148,20 +151,22 @@ export default function Stretches() {
       {wide && prog && (
         <div className="swk">
           {weekRow}
+          {addBtn}
           <div className="swk-prog">
             <span role="status">{prog.text}</span>
             <div className="swk-bar" aria-hidden="true"><i style={{ width: `${prog.pct}%` }} /></div>
           </div>
         </div>
       )}
-      {!wide && <WeekDayCard tabs={tabs} selected={String(day)} idPrefix="sdaytab-" controls={id => `scol-${id}`} onPick={id => choose(Number(id))} afterClick={() => window.scrollTo({ top: 0, behavior: motionOK() ? 'auto' : 'instant' })}>{weekRow}</WeekDayCard>}
+      {!wide && <WeekDayCard tabs={tabs} selected={String(day)} idPrefix="sdaytab-" controls={id => `scol-${id}`} onPick={id => choose(Number(id))} afterClick={() => window.scrollTo({ top: 0, behavior: motionOK() ? 'auto' : 'instant' })} under={<div className="stradd-row">{addBtn}</div>}>{weekRow}</WeekDayCard>}
+      <RemovedNotice scope="stretches" />
       {items.length === 0 && <StretchFirstRun />}
 
       <div className="board">
         {DAYS7.map(d => {
           const t = dayTally(items, week, d);
           const extras = extrasOn(week, d);
-          const allIds = [...items.filter(i => i.tier === 'primary').map(i => i.id), ...extras.map(x => x.id)];
+          const allIds = [...items.filter(i => onDay(i, d)).map(i => i.id), ...extras.map(x => x.id)];
           const drawn = dayDrawn(d + 1);
           return (
             <section key={d} id={`scol-${d}`} aria-labelledby={`scolh-${d}`} className={`col${t.full || t.skipped ? ' complete' : ''}${t.skipped ? ' skipd' : ''}${d === day ? ' sel' : ''}`}>
@@ -175,8 +180,8 @@ export default function Stretches() {
               <RemovedNotice scope={`sday:${wk}:${d}`} />
               {drawn && items.length > 0 && <WarmUp d={d} />}
               {!drawn ? null : t.skipped ? <p className="note">Skipped. It doesn’t count for or against this week.</p> : <>
-              {!primary.length && !extras.length && <p className="note">No daily stretches yet. Add some in the Program tab.</p>}
-              {primary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="primary" />)}
+              {!groupsOf(items, 'primary', d).length && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + New stretch.</p>}
+              {groupsOf(items, 'primary', d).map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="primary" />)}
               {extras.length > 0 && (
                 <article className="card">
                   <span className="tag">Added for this day</span>
