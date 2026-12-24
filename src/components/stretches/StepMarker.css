@@ -28,6 +28,8 @@
   align-items: center;
   gap: var(--sp-4);
   margin-left: auto;
+  margin-right: calc(var(--sp-8) * -1);
+  /* the row's own play button hangs 8px past the content edge: Next ends on the same line */
 }
 .stepmark .stepname {
   flex: 1 1 9rem;
@@ -77,6 +79,9 @@
   background: var(--accent-fill);
 }
 .stepmark .stepall {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
   align-self: flex-start;
   min-height: 44px;
   padding: 0;

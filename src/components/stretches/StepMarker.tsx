@@ -24,10 +24,10 @@ export default function StepMarker({ item, d, onMove }: { item: Pick<Stretch, 'i
         </div>
       </div>
       <div className="steptrack" aria-hidden="true">{info.steps.map((_, i) => <i key={i} className={i + 1 < info.step ? 'dn' : i + 1 === info.step ? 'cur' : undefined} />)}</div>
-      <button type="button" className="stepall" id={`sstepall-${d}-${item.id}`} aria-expanded={all} {...(all ? { 'aria-controls': listId } : {})} aria-label={`${all ? 'Hide steps' : 'All steps'}, ${item.n}`} onClick={() => setAll(a => !a)}>{all ? 'Hide steps' : 'All steps'}</button>
+      <button type="button" className="stepall" id={`sstepall-${d}-${item.id}`} aria-expanded={all} {...(all ? { 'aria-controls': listId } : {})} aria-label={`All steps, ${item.n}`} onClick={() => setAll(a => !a)}>All steps<Icon name={all ? 'chevron-up' : 'chevron-down'} /></button>
       {all && (
         <ol className="steplist" id={listId} aria-label={`Steps of ${item.n}`}>
-          {info.steps.map((s, i) => <li key={i} className={i + 1 < info.step ? 'dn' : i + 1 === info.step ? 'cur' : undefined} aria-current={i + 1 === info.step ? 'step' : undefined}><span className="stepnum" aria-hidden="true">{i + 1 < info.step ? <Icon name="check" /> : i + 1}</span><span className="steptx">{s.n}</span>{s.url && <WatchLink url={s.url} name={`step ${i + 1}, ${s.n}`} size="icon" />}</li>)}
+          {info.steps.map((s, i) => <li key={i} className={i + 1 < info.step ? 'dn' : i + 1 === info.step ? 'cur' : undefined} aria-current={i + 1 === info.step ? 'step' : undefined}><span className="stepnum" aria-hidden="true">{i + 1 < info.step ? <Icon name="check" /> : i + 1}</span><span className="steptx">{i + 1 < info.step && <span className="vh">Done: </span>}{s.n}</span>{s.url && <WatchLink url={s.url} name={`step ${i + 1}, ${s.n}`} size="icon" />}</li>)}
         </ol>
       )}
     </div>

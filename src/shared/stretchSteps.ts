@@ -41,15 +41,14 @@ export function stepFields(steps: unknown, step: unknown): Pick<Stretch, 'steps'
   return n > 1 ? { steps: s, step: n } : { steps: s };
 }
 
-export interface StepInfo { step: number; total: number; name: string; url?: string; pct: number; steps: StretchStep[]; first: boolean; last: boolean }
+export interface StepInfo { step: number; total: number; name: string; url?: string; steps: StretchStep[]; first: boolean; last: boolean }
 /** What the board shows for a stretch with steps, or null for an ordinary stretch. */
 export function stepInfo(item: Pick<Stretch, 'steps' | 'step'>): StepInfo | null {
   const steps = normSteps(item.steps);
   if (!steps) return null;
   const step = clampStep(item.step, steps.length);
-  return { step, total: steps.length, name: steps[step - 1].n, ...(steps[step - 1].url ? { url: steps[step - 1].url } : {}), pct: Math.round(step / steps.length * 100), steps, first: step === 1, last: step === steps.length };
+  return { step, total: steps.length, name: steps[step - 1].n, ...(steps[step - 1].url ? { url: steps[step - 1].url } : {}), steps, first: step === 1, last: step === steps.length };
 }
-export const stepLabel = (i: StepInfo) => `Step ${i.step} of ${i.total} · ${i.name}`;
 
 /** The step after moving `dir` (-1 back, 1 forward) from the item's current one; stops at the first and last. */
 export const movedStep = (item: Pick<Stretch, 'steps' | 'step'>, dir: number) => { const i = stepInfo(item); return i ? clampStep(i.step + (dir < 0 ? -1 : 1), i.total) : 1; };

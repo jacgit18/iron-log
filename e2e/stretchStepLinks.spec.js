@@ -56,6 +56,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     expect(Math.round(own.width)).toBe(Math.round(step.width));
     expect(Math.round(own.height)).toBe(Math.round(step.height));
     const next = await marker(page).getByRole('button', { name: /^Next step/ }).boundingBox();
+    expect(Math.abs((next.x + next.width) - (own.x + own.width)), "the row's play button and Next end on the same line").toBeLessThanOrEqual(1);
     expect(step.x + step.width).toBeLessThanOrEqual(next.x + 1); // the step's play button sits just left of Back and Next on the same line
     await expect(page.locator('.col.sel a.watch-compact, .col.sel a.watch-large')).toHaveCount(0);
   });

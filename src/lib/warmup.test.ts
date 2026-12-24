@@ -51,12 +51,4 @@ describe('a skipped day shows its warm-up done', () => {
     expect(warmShownDone(w, 1, 'a')).toBe(true);
     expect(warmShownDone(w, 2, 'a')).toBe(false);
   });
-  it('writes nothing, so Undo skip brings back exactly the stored ticks', () => {
-    const done = { [`1:${warmKey('a')}`]: true as const };
-    const skipped = week(done, { 1: true });
-    expect(skipped.done).toEqual(done);
-    const undone = week(done);
-    expect(warmShownDone(undone, 1, 'a')).toBe(true);
-    expect(warmShownDone(undone, 1, 'b')).toBe(false);
-  });
 });

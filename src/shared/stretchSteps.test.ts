@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { blankRow, clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepLabel, stepsError, stepsToRows } from './stretchSteps.js';
+import { blankRow, clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, moveRow, normSteps, rowsError, rowsToSteps, numberAfterRemoving, splitPastedLink, stepAfterEdit, stepFields, stepInfo, stepsError, stepsToRows } from './stretchSteps.js';
 
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const FIVE = NAMES.map(n => ({ n }));
@@ -55,11 +55,10 @@ describe('step position', () => {
   });
   it('describes the current step for the board', () => {
     const i = stepInfo({ steps: FIVE, step: 4 })!;
-    expect(i).toMatchObject({ step: 4, total: 5, name: 'TRX Assisted Pistol Squat', pct: 80, first: false, last: false });
+    expect(i).toMatchObject({ step: 4, total: 5, name: 'TRX Assisted Pistol Squat', first: false, last: false });
     expect(i.url).toBeUndefined();
-    expect(stepLabel(i)).toBe('Step 4 of 5 · TRX Assisted Pistol Squat');
-    expect(stepInfo({ steps: FIVE })).toMatchObject({ step: 1, first: true, pct: 20 });
-    expect(stepInfo({ steps: FIVE, step: 50 })).toMatchObject({ step: 5, last: true, pct: 100 });
+    expect(stepInfo({ steps: FIVE })).toMatchObject({ step: 1, first: true });
+    expect(stepInfo({ steps: FIVE, step: 50 })).toMatchObject({ step: 5, last: true });
     expect(stepInfo({})).toBeNull();
     expect(stepInfo({ step: 2 })).toBeNull();
   });

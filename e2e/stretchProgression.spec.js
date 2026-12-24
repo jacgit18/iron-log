@@ -47,14 +47,17 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
 test('All steps lists every step with the current one marked, and the tick box still ticks the stretch', async ({ page }) => {
   await seed(page, FIVE, 4);
   await open(page);
-  const all = marker(page).locator('.stepall'); // its name flips to Hide steps once open
-  await expect(all).toContainText('All steps');
+  const all = marker(page).locator('.stepall'); // one stable name, aria-expanded carries the state
+  await expect(all).toHaveText('All steps');
+  await expect(all).toHaveAttribute('aria-label', 'All steps, Pistol Squat Program');
   await expect(all).toHaveAttribute('aria-expanded', 'false');
   await all.click();
   await expect(all).toHaveAttribute('aria-expanded', 'true');
-  await expect(all).toHaveText('Hide steps');
+  await expect(all).toHaveAttribute('aria-label', 'All steps, Pistol Squat Program');
+  await expect(marker(page).locator('li.dn .vh').first()).toHaveText('Done: ');
+  await expect(marker(page).locator('li[aria-current="step"]')).toHaveCount(1);
   const items = marker(page).locator('ol li .steptx');
-  await expect(items).toHaveText(FIVE);
+  await expect(items).toHaveText(FIVE.map((n, i) => (i < 3 ? 'Done: ' : '') + n)); // steps before the current one carry hidden "Done: " text for screen readers
   await expect(marker(page).locator('li[aria-current="step"] .steptx')).toHaveText('TRX Assisted Pistol Squat');
   const box = page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('input.chk');
   await box.check();
