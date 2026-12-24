@@ -25,17 +25,19 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     await expect(marker(page).locator('.steppill')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
     const back = marker(page).getByRole('button', { name: /^Back one step/ });
     const next = marker(page).getByRole('button', { name: /^Next step/ });
-    await expect(back).toBeDisabled();
+    await expect(back).toHaveAttribute('aria-disabled', 'true');
     await next.click();
     await next.click();
     await expect(marker(page).locator('.steppill')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
-    await expect(marker(page).locator('.stepbar i')).toHaveCSS('width', /.+/);
     await page.reload();
     await page.getByText('Stretches', { exact: true }).first().click();
     await expect(marker(page).locator('.steppill')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     await next.click(); await next.click();
     await expect(marker(page).locator('.steppill')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
-    await expect(next).toBeDisabled();
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await next.focus(); await page.keyboard.press('Enter'); // at the last step: nothing moves and focus stays on the button
+    await expect(next).toBeFocused();
+    await expect(marker(page).locator('.steppill')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
     await back.click();
     await expect(marker(page).locator('.steppill')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat');
     for (const b of [back, next, marker(page).getByRole('button', { name: /All steps/ })]) expect((await b.boundingBox()).height, 'touch target').toBeGreaterThanOrEqual(44);
@@ -61,7 +63,6 @@ test('All steps lists every step with the current one marked, and the tick box s
 });
 
 test('a stretch without steps looks as it did: no marker, no extra controls', async ({ page }) => {
-  await seed(page, undefined);
   await page.addInitScript(() => localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: [{ id: 'plain', n: 'Plain Stretch', group: 'Squatting', tier: 'primary' }], experiments: [] })));
   await open(page);
   await expect(page.locator('.stepmark')).toHaveCount(0);

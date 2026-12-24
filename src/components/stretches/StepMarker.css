@@ -37,6 +37,10 @@
   height: 100%;
   background: var(--accent-fill);
 }
+.stepmark .stepline .btn[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
 .stepmark .stepall {
   min-height: 44px;
 }
