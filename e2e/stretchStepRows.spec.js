@@ -16,7 +16,9 @@ const openEditor = async (page, width) => {
   await page.click('#tab-program');
   await page.getByRole('button', { name: 'Stretches', exact: true }).click();
   await page.click('#slib-pistol');
-  return page.getByRole('dialog');
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor(); // the sheet loads lazily; a slow runner must not measure or scan before it is there
+  return dlg;
 };
 const names = async dlg => { await dlg.locator('.steprow').first().waitFor(); return dlg.locator('.steprow .stepname').evaluateAll(els => els.map(e => e.value)); };
 const board = async page => {
@@ -94,6 +96,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
   test(`${name}: the rows have 44px targets and axe is clean in light and dark`, async ({ page }) => {
     await seed(page, NAMES.map((n, i) => ({ n, ...(i === 2 ? { url: WALL } : {}) })), 3);
     const dlg = await openEditor(page, width);
+    await dlg.locator('.steprow').first().waitFor(); // evaluateAll does not wait, so wait for the rows first
     const boxes = await dlg.locator('.steprow input, .steprow button, .stepadd').evaluateAll(els => els.filter(e => !e.disabled).map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }));
     for (const [w, h] of boxes) { expect(h).toBeGreaterThanOrEqual(43.5); expect(w).toBeGreaterThanOrEqual(43.5); }
     // nothing spills past the sheet
