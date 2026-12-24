@@ -103,7 +103,7 @@ function Experiments({ day }: { day: number }) {
 function SkipBox({ d, skipped, onSkip }: { d: number; skipped: boolean; onSkip: () => void }) {
   return (
     <label className="restchk">
-      <span className="cond" aria-hidden="true">Skip</span>
+      <span className="cond" aria-hidden="true">{skipped ? 'Skipped' : 'Skip'}</span>
       <input type="checkbox" className="chk" id={`sskip-${d}`} checked={skipped} aria-label={`Skip ${DAY_NAMES[d]}`} onChange={onSkip} />
     </label>
   );

@@ -22,6 +22,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['desktop', 1280, 900]]) {
     await expect(all).toBeDisabled();
     await expect(col).toContainText('Skipped.');
     await expect(col.locator('.grphead')).toHaveCount(0);
+    await expect(col.locator('.colhead .restchk')).toContainText('Skipped');
     await box.uncheck();
     await expect(all).toBeEnabled();
     await expect(col.locator('.grphead').first()).toBeVisible();
@@ -55,6 +56,16 @@ test('a group header has its count and a small tick-all box (mouse and keyboard)
   expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
   // Stretches to try keeps its worded link
   await expect(page.locator('.experiments a.watch-icon')).toHaveCount(0);
+});
+
+test('the play icon never overflows its row, at 320px, with a long name', async ({ page }) => {
+  await open(page, 320, 700);
+  const col = page.locator('.col.sel');
+  const colBox = await col.boundingBox();
+  const row = col.locator('.strrow', { has: page.locator('a.watch-icon') }).first();
+  const link = await row.locator('a.watch-icon').boundingBox();
+  expect(link.x + link.width).toBeLessThanOrEqual(colBox.x + colBox.width + 1);
+  expect(link.x).toBeGreaterThan(colBox.x);
 });
 
 test('the Stretches tab has no accessibility violations with a day skipped', async ({ page }) => {
