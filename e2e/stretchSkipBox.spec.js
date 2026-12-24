@@ -38,16 +38,23 @@ test('the Skip box sits at the right end of the header, 44px tall, and no ⋯ me
   await expect(col.getByRole('button', { name: /Skip day/ })).toHaveCount(0);
 });
 
-test('a group header has its count and no tick box; a stretch has a play icon with the site and name as its label', async ({ page }) => {
+test('a group header has its count and a small tick-all box (mouse and keyboard); a stretch has a play icon with the site and name as its label', async ({ page }) => {
   await open(page, 390, 844);
   const col = page.locator('.col.sel');
   const head = col.locator('.grphead').first();
   await expect(head.locator('.count')).toHaveText(/\d+\/\d+/);
-  await expect(head.locator('input.chk')).toHaveCount(0);
+  const grp = head.locator('input.chk');
+  await expect(grp).toHaveAccessibleName(/^Mark all of .* done$/);
+  await grp.check();
+  await expect(col.locator('.grphead').first().locator('.count')).toHaveText(/^(\d+)\/\1$/);
+  await grp.uncheck();
   const link = col.locator('.strrow a.watch-icon').first();
   await expect(link).toHaveAttribute('aria-label', /\(opens in a new tab\)/);
   await expect(link).not.toContainText('Watch on');
   expect((await link.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  // Stretches to try keeps its worded link
+  await expect(page.locator('.experiments a.watch-icon')).toHaveCount(0);
 });
 
 test('the Stretches tab has no accessibility violations with a day skipped', async ({ page }) => {

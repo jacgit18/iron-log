@@ -25,8 +25,8 @@ import '../board/Experiments.css';
 
 const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 
-function Link({ n, url }: { n: string; url?: string }) {
-  return url ? <WatchLink url={url} name={n} size="icon" /> : null;
+function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'compact' | 'icon' }) {
+  return url ? <WatchLink url={url} name={n} size={size} /> : null;
 }
 
 function Row({ d, s, id, n, url, note, extra, removing }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean }) {
@@ -38,7 +38,7 @@ function Row({ d, s, id, n, url, note, extra, removing }: { d: number; s: AppSta
       <div className="exname">
         <input type="checkbox" className="chk" id={`schk-${d}-${id}`} checked={done} aria-label={`Mark ${n} done`} onChange={e => s.setStretchDone(d, id, e.target.checked)} />
         <span className="exh rmname">{n}</span>
-        <Link n={n} url={url} />
+        <Link n={n} url={url} size="icon" />
         {extra}
       </div>
       {note && <div className="note">{note}</div>}
@@ -55,6 +55,7 @@ function GroupCard({ d, name, items, tier }: { d: number; name: string; items: S
   return (
     <article className={`card${all ? ' done' : ''}${sw.className}`} aria-label={`${name}, ${tier}`} {...sw.data} style={sw.style} {...sw.props}>
       <div className="row1 grphead">
+        <input type="checkbox" className="chk" id={`sgrp-${d}-${tier}-${name}`} checked={all} aria-label={`Mark all of ${name} done`} onChange={e => s.setStretchesDone(d, ids, e.target.checked)} />
         <span className="tag">{name}</span>
         <span className="count" aria-hidden="true">{ids.filter((id) => isStretchDone(week, d, id)).length}/{ids.length}</span>
       </div>

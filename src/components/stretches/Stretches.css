@@ -33,6 +33,16 @@
 .strroot .grphead {
   align-items: center;
 }
+/* The group's tick-all box is the small, quiet one (as in the warm-up), so the stretch rows' own boxes read as the main ones. */
+.strroot .grphead .chk {
+  width: 18px;
+  height: 18px;
+  opacity: 0.75;
+}
+.strroot .grphead .chk:checked::after {
+  width: 8px;
+  height: 5px;
+}
 .strroot .grphead .count {
   margin-left: auto;
   font-size: var(--fs-sm);
