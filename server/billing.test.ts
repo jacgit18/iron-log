@@ -251,6 +251,13 @@ describe('Checkout and Portal', () => {
     expect((await as('boss', 'POST', '/api/billing/checkout', { interval: 'month' })).status).toBe(503);
     expect((await (await as('boss', 'GET', '/api/me')).json() as { account: { billing: { available: boolean } } }).account.billing.available).toBe(false);
   });
+
+  it('offers a signed-in free account nothing when billing is off', async () => {
+    const { as, account } = await start(null);
+    await account('cy', 'free');
+    expect((await as('cy', 'POST', '/api/billing/checkout', { interval: 'month' })).status).toBe(503);
+    expect((await (await as('cy', 'GET', '/api/me')).json() as { account: { billing: { available: boolean } } }).account.billing.available).toBe(false);
+  });
 });
 
 describe('deleting an account with a subscription', () => {
@@ -271,6 +278,33 @@ describe('deleting an account with a subscription', () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/nothing was deleted/) });
     expect(await row('ann')).toBeDefined();
+  });
+
+  it('erases nothing when billing is off and the account has a Stripe customer (kill switch)', async () => {
+    const { as, account, row } = await start(null);
+    await account('ann', 'paid', { stripe_customer_id: 'cus_ann', plan_source: 'stripe' });
+    const res = await as('ann', 'POST', '/api/account/delete', { confirm: 'DELETE' });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/switched off.*nothing was deleted/) });
+    expect(await row('ann')).toBeDefined();
+  });
+
+  it('refuses an admin deleting a suspended account with a Stripe customer when the app has billing off (wiring through createApp)', async () => {
+    const { as, account, row } = await start(null);
+    const id = await account('dee', 'paid', { stripe_customer_id: 'cus_dee', plan_source: 'stripe', suspended_at: new Date() });
+    await account('boss', 'free', { is_admin: true });
+    const res = await as('boss', 'POST', `/api/accounts/${id}/delete`, { confirm: String(id) });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/switched off/) });
+    expect(await row('dee')).toBeDefined();
+  });
+
+  it('still deletes an account with no Stripe customer when billing is off', async () => {
+    const { as, account, row } = await start(null);
+    await account('bob', 'free');
+    const res = await as('bob', 'POST', '/api/account/delete', { confirm: 'DELETE' });
+    expect(res.status).toBe(200);
+    expect(await row('bob')).toBeUndefined();
   });
 
   it('treats a Stripe customer that is already gone as cancelled, so the account can still be deleted', async () => {

@@ -86,6 +86,8 @@ export function accountsRoutes({ db, pii, signupCap, deleteCustomer, purgeCodes 
       // Known narrow race: Stripe cannot join the database transaction, so the customer is ended before the delete re-checks the account. If another
       // admin presses Restore in that gap the delete is refused (below) with the customer already gone; that case is logged and said out loud.
       try {
+        // Billing off (the kill switch) with a Stripe customer on the account: refuse, or the subscription would be orphaned and keep charging.
+        if (info.stripeCustomerId && !deleteCustomer) return void res.status(503).json({ ok: false, error: 'billing is switched off right now, so an account with a subscription cannot be deleted and nothing was deleted; try again once billing is back on' });
         if (info.stripeCustomerId && deleteCustomer) { await deleteCustomer(info.stripeCustomerId); endedStripe = true; }
       } catch (err) {
         console.error(JSON.stringify({ msg: 'could not end the subscription before an admin deleted an account', error: err instanceof Error ? err.message : String(err) }));

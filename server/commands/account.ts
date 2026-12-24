@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely';
 import { inUserTransaction } from '../auth.ts';
+import { BillingOffError } from '../billing.ts';
 import type { DB } from '../db/types.ts';
 
 // Erasing a person's data, and deleting their account (migration 010). The database does the work in two owner-run functions that
@@ -33,6 +34,7 @@ export async function deleteMyAccount(db: Kysely<DB>, userId: string, body: unkn
     await cancelBilling?.();
   } catch (err) {
     console.error(JSON.stringify({ msg: 'could not end the subscription before deleting the account', error: err instanceof Error ? err.message : String(err) }));
+    if (err instanceof BillingOffError) return { status: 503, body: { ok: false, error: 'billing is switched off right now, so an account with a subscription cannot be deleted and nothing was deleted; try again once billing is back on' } };
     return { status: 503, body: { ok: false, error: 'could not cancel your subscription, so nothing was deleted; try again' } };
   }
   // The SQL function cannot do this: it looks for the plain address, but the record is stored under `sign-in-otp-<email>` (and, with
