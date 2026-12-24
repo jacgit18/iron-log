@@ -164,11 +164,11 @@ describe('cardStock: a meal built from a Goes with pair reads each part\'s own A
     const g = grocery(gi('i1', 'Cheerios'), gi('i2', 'Milk'));
     expect(mark(card(meal), g, months({ i1: { have: true } }), { recipes })?.text).toBe('1 of 2 at home');
   });
-  it('a part pinned to Not tracked or to a gone item falls back to its name', () => {
+  it('a part pinned to an item that is gone falls back to its name', () => {
     const g = grocery(gi('i2', 'Milk'));
     expect(mark(card(meal), g, months({ i2: { have: true } }), { recipes })?.text).toBe('1 of 2 at home');
   });
-  it('a part pinned to Not tracked falls back to its name too', () => {
+  it('a part pinned to Not tracked still counts through its name inside a meal', () => {
     const untracked = { ...cereal, home: '-' } as Recipe;
     const m2 = { ...meal, ing: [{ n: 'Cereal', rid: 'c', q: 1 }] } as unknown as Recipe;
     const g = grocery(gi('i1', 'Cheerios'), gi('i3', 'Cereal'));

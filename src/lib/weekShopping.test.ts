@@ -59,6 +59,19 @@ describe('shoppingNeed', () => {
   });
 });
 
+describe('shoppingNeed: a meal part pinned to a store item (Add missing to Shopping)', () => {
+  const item = (id: string, n: string): GroceryItem => ({ id, n, store: 'Anywhere', qty: 1, cents: null, every: false, out: false });
+  const month = { lines: {}, pulled: [] };
+  const cereal = { id: 'c', n: 'Cereal', cat: 'ready', home: 'i1', ing: [], steps: [] } as unknown as Recipe;
+  const meal = { id: 'meal', n: 'Cereal meal', cat: 'other', ing: [{ n: 'Cereal', rid: 'c', q: 1 }], steps: [] } as unknown as Recipe;
+  it('counts the pinned item that is already on the list, not a new "Cereal" line', () => {
+    expect(shoppingNeed(['meal'], [cereal, meal], { stores: ['Anywhere'], items: [item('i1', 'Cheerios')] }, month)).toBe(0);
+  });
+  it('still adds the name when the pin points at nothing and no item matches', () => {
+    expect(shoppingNeed(['meal'], [{ ...cereal, home: 'gone' } as Recipe, meal], { stores: ['Anywhere'], items: [item('i1', 'Cheerios')] }, month)).toBe(1);
+  });
+});
+
 describe('plannedShoppingIds (daily snacks into Shopping)', () => {
   const today = '2026-11-09', days = ['2026-11-09', '2026-11-10', '2026-11-11'];
   const all = [{ id: 'r1' }, { id: 'r2' }, { id: 's1' }, { id: 's2' }];
