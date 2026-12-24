@@ -32,21 +32,25 @@
 }
 .strroot .grphead {
   align-items: center;
+  /* the .vh hint inside is absolutely positioned: anchor it here so the day columns' scroller clips it instead of the page growing wider */
+  position: relative;
 }
-/* The group's tick-all box is the small, quiet one (as in the warm-up), so the stretch rows' own boxes read as the main ones. */
-.strroot .grphead .chk {
-  width: 18px;
-  height: 18px;
-  opacity: 0.75;
-}
-.strroot .grphead .chk:checked::after {
-  width: 8px;
-  height: 5px;
-}
-.strroot .grphead .count {
-  margin-left: auto;
-  font-size: var(--fs-sm);
+/* The group's tick-all is its count, drawn as a small button at the right end (pressed = every stretch in the group is done); no tick box beside the name. */
+.strroot .grphead .grpall {
+  margin: -8px 0 -8px auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--sp-8);
   color: var(--muted);
+}
+.strroot .grphead .grpall .count {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: inherit;
+}
+.strroot .grphead .grpall[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 700;
 }
 .strroot .warm {
   gap: 0;
