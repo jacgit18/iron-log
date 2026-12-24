@@ -12,6 +12,7 @@ import { signIn as devHeaders } from '../../sync/devUser.js';
 import MuscleChips from '../muscles/MuscleChips.jsx';
 import EquipmentField from '../EquipmentField.jsx';
 import StepField from '../StepField.jsx';
+import { ProgressionBlock, type ProgressionValue } from '../StepRows.jsx';
 import Sheet from '../Sheet.jsx';
 import ArmedButton from '../ArmedButton.jsx';
 
@@ -30,6 +31,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const [tags, setTags] = useState(() => (isNew ? { mob: false, st: {} } : draftOfTags(cfg, exId)));
   const [tagsTouched, setTagsTouched] = useState(false);
   const [err, setErr] = useState('');
+  const [prog, setProg] = useState<ProgressionValue>(() => ({ prog: isNew ? [] : info.prog ?? [], ...(!isNew && info.progAt ? { progAt: info.progAt } : {}), error: null, touched: false })); // the progression steps block, as it reports itself (starts as the saved steps, so a save never clears them)
   const [stepTxt, setStepTxt] = useState(() => (isNew ? '' : stepText(info.step)));
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const hasOwnTags = !isNew && !!(cfg.muscleMap && cfg.muscleMap[exId]) && !!MUSCLE_MAP[exId];
@@ -43,7 +45,8 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const stepIn = parseStep(stepTxt); if (!stepIn.ok) { setErr(STEP_ERR); return; }
-    const out = { ...d, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
+    if (prog.error) { setErr(prog.error); return; }
+    const out = { ...d, prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
     const msg = isNew ? st.createLibraryExercise(out) : st.saveExerciseDetails(exId!, out);
     if (msg) setErr(msg);
   };
@@ -90,6 +93,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
         {fromCatalog && <button type="button" className="btn sm ghost" id="ex-cat-tags" disabled={catBusy} onClick={() => void restoreCatalogTags()}>Use catalog muscles</button>}
         {catNote && <p className="note" role="status">{catNote}</p>}
       </fieldset>
+      <ProgressionBlock id="ex-prog" steps={isNew ? undefined : info.prog} step={isNew ? undefined : info.progAt} onChange={setProg} />
       {err && <p className="note err" role="alert">{err}</p>}
       <div className="actions">
         {!isNew && custom && <ArmedButton className="btn ghost mr-auto" label="Delete exercise" armedLabel="Tap again to delete" onConfirm={remove} />}

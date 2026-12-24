@@ -53,6 +53,14 @@ export function stepInfo(item: Pick<Stretch, 'steps' | 'step'>): StepInfo | null
 /** The step after moving `dir` (-1 back, 1 forward) from the item's current one; stops at the first and last. */
 export const movedStep = (item: Pick<Stretch, 'steps' | 'step'>, dir: number) => { const i = stepInfo(item); return i ? clampStep(i.step + (dir < 0 ? -1 : 1), i.total) : 1; };
 
+/* ---------- Progression steps of one exercise (brief exercise-progression-steps) ----------
+   The same steps, stored on the exercise as `prog` and `progAt` (`ExerciseInfo.step` is the weight step in lb). */
+/** The `prog` and `progAt` to store on an exercise: `{}` for none, `{prog}` on step 1, `{prog, progAt}` past it. */
+export function progFields(steps: unknown, at: unknown): { prog?: StretchStep[]; progAt?: number } {
+  const f = stepFields(steps, at);
+  return f.steps ? { prog: f.steps, ...(f.step ? { progAt: f.step } : {}) } : {};
+}
+
 /* ---------- The editor's rows: one per step, a name field and a link field (brief stretch-step-rows) ---------- */
 
 /** One editor row. `key` is its identity while the sheet is open (it survives moves and removals), never stored. */

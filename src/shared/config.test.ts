@@ -70,3 +70,23 @@ describe('profile (brief recommendations-by-age-sex)', () => {
     expect(normConfigDoc({ profile: { birthYear: 1985, sex: 'male' } })).toEqual({ profile: { birthYear: 1985, sex: 'male' } });
   });
 });
+
+describe('normConfig progression steps on an exercise', () => {
+  const PROG = [{ n: 'Dead hang' }, { n: 'Pull-up', url: 'https://youtu.be/abc123' }];
+  const ex = (e: object) => normConfig({ ex: { pull: { n: 'Pull-up', step: 5, ...e } } }).ex!.pull as Record<string, unknown>;
+  it('keeps prog and progAt, and the exercise\'s other fields', () => {
+    expect(ex({ prog: PROG, progAt: 2 })).toEqual({ n: 'Pull-up', step: 5, prog: PROG, progAt: 2 });
+  });
+  it('cleans the steps like a stretch\'s and stores no place on step 1', () => {
+    expect(ex({ prog: ['  Dead   hang ', '', 'Pull-up'], progAt: 1 })).toEqual({ n: 'Pull-up', step: 5, prog: [{ n: 'Dead hang' }, { n: 'Pull-up' }] });
+    expect(ex({ prog: PROG, progAt: 9 }).progAt).toBe(2);
+  });
+  it('drops a bad prog with its place on its own, and a lone progAt', () => {
+    expect(ex({ prog: 'nope', progAt: 2 })).toEqual({ n: 'Pull-up', step: 5 });
+    expect(ex({ prog: [{ n: 'one' }], progAt: 1 })).toEqual({ n: 'Pull-up', step: 5 });
+    expect(ex({ progAt: 3 })).toEqual({ n: 'Pull-up', step: 5 });
+  });
+  it('survives the stored document', () => {
+    expect(normConfigDoc({ ex: { pull: { n: 'Pull-up', prog: PROG } } })!.ex).toEqual({ pull: { n: 'Pull-up', prog: PROG } });
+  });
+});

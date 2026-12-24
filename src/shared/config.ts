@@ -4,6 +4,7 @@ import { normDietCfg } from './diet.js';
 import { cleanProfile } from './profile.js';
 import { normRecipeChips } from './recipes.js';
 import { UNSAFE } from './unknownKeys.js';
+import { progFields } from './stretchSteps.js';
 import { ingredientLimitsOf } from './supplementIngredients.js';
 import { LIMITS, validBodyLb, validDate, validGroceryBudget, validFreq, validGoal, validLiftGoalLb, validMode, validPct, validRest, validRm, validStep } from './validate.js';
 
@@ -34,6 +35,9 @@ export function normConfig(c: any): Partial<Cfg> {
     let r = v;
     if ('step' in r && !validStep(r.step)) { const { step: _step, ...rest } = r; r = rest; }
     if ('note' in r && !(typeof r.note === 'string' && r.note.length <= EX_NOTE_MAX)) { const { note: _note, ...rest } = r; r = rest; }
+    if ('prog' in r || 'progAt' in r) { // steps are cleaned like a stretch's; a bad list drops with its place, a bad place drops alone
+      const { prog: _p, progAt: _a, ...rest } = r; r = { ...rest, ...progFields(r.prog, r.progAt) };
+    }
     return r;
   });
   if (out.rm) out.rm = own(out.rm, (k, v) => (typeof v === 'number' && validRm(v) ? v : undefined));
