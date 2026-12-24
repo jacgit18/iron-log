@@ -285,8 +285,18 @@ describe('deleting an account with a subscription', () => {
     await account('ann', 'paid', { stripe_customer_id: 'cus_ann', plan_source: 'stripe' });
     const res = await as('ann', 'POST', '/api/account/delete', { confirm: 'DELETE' });
     expect(res.status).toBe(503);
-    expect(await res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/nothing was deleted/) });
+    expect(await res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/switched off.*nothing was deleted/) });
     expect(await row('ann')).toBeDefined();
+  });
+
+  it('refuses an admin deleting a suspended account with a Stripe customer when the app has billing off (wiring through createApp)', async () => {
+    const { as, account, row } = await start(null);
+    const id = await account('dee', 'paid', { stripe_customer_id: 'cus_dee', plan_source: 'stripe', suspended_at: new Date() });
+    await account('boss', 'free', { is_admin: true });
+    const res = await as('boss', 'POST', `/api/accounts/${id}/delete`, { confirm: String(id) });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, error: expect.stringMatching(/switched off/) });
+    expect(await row('dee')).toBeDefined();
   });
 
   it('still deletes an account with no Stripe customer when billing is off', async () => {
