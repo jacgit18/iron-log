@@ -31,8 +31,10 @@ export function useStepRows(domId: string, steps: StretchStep[] | undefined, ste
   const addRow = () => { const key = Math.max(0, ...rows.map(r => r.key)) + 1; if (rows.length >= MAX_STEPS) return; setRows(r => [...r, blankRow(key)]); focusReq.current = { key, f: 'n' }; };
   const move = (i: number, dir: number) => { setRows(r => moveRow(r, i, dir)); focusReq.current = { key: rows[i].key, f: dir < 0 ? 'up' : 'down' }; };
   const remove = (i: number) => { if (rows[i].key === curKey) { setCurKey(null); setCurNum(numberAfterRemoving(rows, i)); } setRows(r => r.filter((_, j) => j !== i)); const next = rows[i + 1] || rows[i - 1]; focusReq.current = { key: next ? next.key : null, f: 'n' }; };
+  /** Two blank rows when there are none (the first time the exercise forms' block is opened). */
+  const seed = () => setRows(r => (r.length ? r : [blankRow(1), blankRow(2)]));
   return {
-    rows, setRow, pasteInto, addRow, move, remove,
+    rows, seed, setRow, pasteInto, addRow, move, remove,
     /** A nameless step, a bad link or a link in the name, shown as you type. */
     liveErr: rowsError(rows, { count: false }),
     /** Why the rows cannot be saved yet (adds the count rule), or null. */
@@ -45,11 +47,11 @@ export function useStepRows(domId: string, steps: StretchStep[] | undefined, ste
 export type StepRowsState = ReturnType<typeof useStepRows>;
 
 /** The fieldset of rows. `id` is the dom id of the fieldset ; `hint` is the note under the rows. */
-export function StepRowsFields({ id, noteId, state, hint, bare }: { id: string; /** Prefix of the hint and live error ids (`<noteId>-hint`, `<noteId>-live`). */ noteId: string; state: StepRowsState; hint: ReactNode; /** Rows only, no legend: the caller provides the heading (the exercise forms' disclosure). */ bare?: boolean }) {
+export function StepRowsFields({ id, noteId, state, hint, bare, labelledBy }: { id: string; /** Prefix of the hint and live error ids (`<noteId>-hint`, `<noteId>-live`). */ noteId: string; state: StepRowsState; hint: ReactNode; /** The id of the heading that names the rows when there is no legend. */ labelledBy?: string; /** Rows only, no legend: the caller provides the heading (the exercise forms' disclosure). */ bare?: boolean }) {
   const { rows, setRow, pasteInto, addRow, move, remove, liveErr } = state;
   return (
     <>
-      <fieldset className="field steprows" id={id} aria-describedby={liveErr ? `${noteId}-hint ${noteId}-live` : `${noteId}-hint`}>
+      <fieldset className="field steprows" id={id} aria-labelledby={labelledBy} aria-describedby={liveErr ? `${noteId}-hint ${noteId}-live` : `${noteId}-hint`}>
         {bare ? null : <legend>Progression steps (optional)</legend>}
         {rows.map((r, i) => (
           <div className="steprow" key={r.key} data-key={r.key}>
@@ -66,5 +68,38 @@ export function StepRowsFields({ id, noteId, state, hint, bare }: { id: string; 
       <p className="note" id={`${noteId}-hint`}>{hint}</p>
       {liveErr && <p className="note err" id={`${noteId}-live`} role="status">{liveErr}</p>}
     </>
+  );
+}
+
+/** What the exercise forms get back from `ProgressionBlock` each time its rows change. `error` is why the rows cannot be saved yet, or null. */
+export interface ProgressionValue { prog: StretchStep[]; progAt?: number; error: string | null }
+
+export const PROGRESSION_HINT = <>Easiest first: 2 to {MAX_STEPS} steps, up to {MAX_STEP_LEN} characters for a name. Each step can have its own video link. This is separate from Weight step (lb), which is how much the suggested weight goes up.</>;
+
+/** The collapsed "Progression steps (optional)" block of the Add exercise and library forms (brief exercise-progression-steps). Closed it shows a count; it opens by itself
+    when the exercise already has steps. Mount it with a `key` per exercise, so another exercise starts from its own steps. */
+export function ProgressionBlock({ id, steps, step, onChange }: { id: string; steps: StretchStep[] | undefined; step: number | undefined; onChange: (v: ProgressionValue) => void }) {
+  const sr = useStepRows(`${id}-rows`, steps, step);
+  const [open, setOpen] = useState(() => !!steps?.length);
+  const named = sr.rows.filter(r => r.n.trim()).length;
+  const sum = named ? `${named} ${named === 1 ? 'step' : 'steps'}` : 'None';
+  const push = useRef(onChange); push.current = onChange; // eslint-disable-line react-hooks/refs
+  useEffect(() => { // tell the form what the rows hold, as they change
+    const v = sr.value();
+    push.current({ prog: v.steps, ...(v.step > 1 ? { progAt: v.step } : {}), error: rowsError(sr.rows) });
+  }, [sr.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="progblock">
+      <button type="button" className="progbar" id={`${id}-bar`} aria-expanded={open} aria-controls={`${id}-body`} onClick={() => { if (!open) sr.seed(); setOpen(!open); }}>
+        <span className="proglbl">Progression steps (optional)</span>
+        <span className="progsum">{sum}</span>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+      </button>
+      {open && (
+        <div className="progbody" id={`${id}-body`}>
+          <StepRowsFields id={`${id}-rows`} noteId={id} labelledBy={`${id}-bar`} state={sr} bare hint={PROGRESSION_HINT} />
+        </div>
+      )}
+    </div>
   );
 }

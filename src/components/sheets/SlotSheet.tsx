@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { CatalogItem, Cfg, EquipmentId, SlotType } from '../../types.ts';
+import type { CatalogItem, Cfg, EquipmentId, SlotType, StretchStep } from '../../types.ts';
 import type { PhaseChoice } from '../../store/types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { PHASES, PH_KEYS, exInfo, findExId } from '../../lib/data.js';
@@ -9,10 +9,11 @@ import { SECTIONS, blankItem } from '../../store/editorSlice.js';
 import { DAYS, progName } from '../../lib/logic.js';
 import Sheet from '../Sheet.jsx';
 import ExerciseField from '../ExerciseField.jsx';
+import { ProgressionBlock, type ProgressionValue } from '../StepRows.jsx';
 import './SlotSheet.css';
 
 // Weight stays a string while editing so "12." can be typed; saveSlot gets a number.
-type ItemState = { ex: string; ph: PhaseChoice; w: string | number | null; bw: boolean; rx: string; note: string; nt?: boolean; nm: string; nu?: string; ne?: EquipmentId | ''; cat?: CatalogItem | null }; // nt: the Note field was typed in, so choosing another exercise leaves it alone
+type ItemState = { ex: string; ph: PhaseChoice; w: string | number | null; bw: boolean; rx: string; note: string; nt?: boolean; nm: string; nu?: string; ne?: EquipmentId | ''; cat?: CatalogItem | null; prog?: StretchStep[]; progAt?: number; progErr?: string | null }; // nt: the Note field was typed in, so choosing another exercise leaves it alone
 type SlotState = { id: string | null; sec: string; tier: string; type: SlotType; note: string; day: number; days: number[]; idx: number | null; target?: { key: string; day: number } | null; items: ItemState[] };
 
 function ItemFields({ it, k, type, cfg, onChange }: { it: ItemState; k: number; type: SlotType; cfg: Cfg; onChange: (k: number, patch: Partial<ItemState>) => void }) {
@@ -37,6 +38,8 @@ function ItemFields({ it, k, type, cfg, onChange }: { it: ItemState; k: number; 
       </div>
       <label className="inline"><input type="checkbox" checked={!!it.bw} onChange={e => up({ bw: e.target.checked })} /> Bodyweight</label>
       <label className="field">Note (shown on every {it.nm.trim() || 'this exercise'})<input maxLength={200} value={it.note} placeholder="Form cue, setup" onChange={e => up({ note: e.target.value, nt: true })} /></label>
+      {/* The steps are the exercise's: another exercise picked here starts from its own (the key), and saving writes them onto it. */}
+      <ProgressionBlock key={findExId(cfg, it.nm) || 'new'} id={`slot-prog-${k}`} steps={exInfo(cfg, findExId(cfg, it.nm) || '').prog} step={exInfo(cfg, findExId(cfg, it.nm) || '').progAt} onChange={(v: ProgressionValue) => up({ prog: v.prog, progAt: v.progAt, progErr: v.error })} />
     </fieldset>
   );
 }
@@ -59,7 +62,8 @@ export default function SlotSheet({ idx, col, target, fromExp }: { idx: number |
   const setItem = (k: number, patch: Partial<ItemState>) => setD(x => ({ ...x, items: x.items.map((it, j) => (j === k ? { ...it, ...patch } : it)) }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const clean = { ...d, days: manyDays ? d.days : undefined, note: d.note.trim(), items: d.items.map(({ cat, nt: _nt, ...it }) => ({ ...it, ...pickedChoice(cfg, it.nm, cat), w: it.w === '' || it.w == null ? null : Number(it.w), rx: it.rx.trim(), note: it.note.trim(), nu: (it.nu || '').trim(), ne: it.ne })) };
+    const bad = d.items.find(it => it.progErr)?.progErr; if (bad) { setErr(bad); return; }
+    const clean = { ...d, days: manyDays ? d.days : undefined, note: d.note.trim(), items: d.items.map(({ cat, nt: _nt, progErr: _pe, ...it }) => ({ ...it, ...pickedChoice(cfg, it.nm, cat), w: it.w === '' || it.w == null ? null : Number(it.w), rx: it.rx.trim(), note: it.note.trim(), nu: (it.nu || '').trim(), ne: it.ne })) };
     const msg = st.saveSlot({ ...clean, ...(fromExp ? { fromExp } : {}) });
     if (msg) setErr(msg);
   };
