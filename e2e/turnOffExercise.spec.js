@@ -66,6 +66,9 @@ test('every card of a day off: the Board shows the empty day, not the first-run 
   await page.getByRole('group', { name: 'Jump to day' }).getByRole('button', { name: /^Day 1/ }).click();
   const n = await rows(page).count();
   for (let i = 0; i < n; i++) await sw(page, i).uncheck({ force: true });
+  const glance = page.getByRole('region', { name: 'Day 1 at a glance' }); // not the empty-day note: the day has cards, all off
+  await expect(glance).toContainText('Every exercise on this day is turned off.');
+  await expect(glance).not.toContainText('No exercises on this day yet.');
   await page.click('#tab-board');
   await expect(page.locator('#col-1 .card')).toHaveCount(0);
   await expect(page.locator('#col-2 .card').first()).toBeVisible(); // other days keep their cards

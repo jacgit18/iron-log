@@ -1,5 +1,6 @@
 // The Program editor's "Day at a glance" panel (wide desktop): what one day of a program holds, worked out from its cards.
-// Cards switched off (`turnOff.ts`) are left out of every figure here; `total` and `off` say how many were. Sets and muscles are counted the way the muscle map counts them (`muscleVolume`): the card's default phase, its "4 × 6" prescription (3 when it has none), half for an either/or card, primary muscles only.
+// Cards switched off (`turnOff.ts`) are left out of every figure here; `total` and `off` say how many were. The Muscles screen (`muscleVolume`) still counts them.
+// Sets and muscles use the muscle map's rules: the card's default phase, its "4 × 6" prescription (3 when it has none), half for an either/or card, primary muscles only.
 import type { Cfg, EquipmentId, MuscleKey, PhaseKey, ProgramDay } from '../types.ts';
 import { exInfo } from './data.js';
 import { eqName } from './equipment.js';
