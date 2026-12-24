@@ -18,8 +18,7 @@ export function inQuietHours(at: number): boolean {
 
 export type NudgeAction = { do: 'schedule'; left: number } | { do: 'cancel' } | null;
 
-// "Finished" is the day's own tick box (every card ticked or skipped, Home and Optional ones too), not the looser "workout is done" that raises a
-// back-to-back suggestion: leaving the sled or a home card unticked is exactly the "not finished" the nudge is for.
+// "Finished" is the day's own tick box (every card ticked or skipped, Home and Optional ones too), not the looser "workout is done" (`isFinished`): leaving the sled or a home card unticked is exactly the "not finished" the nudge is for.
 const openCards = (cards: FlatSlot[], week: Week) => cards.filter(s => !isSkipped(s, week) && doneUnitsOf(s, week) < unitsOf(s, week)).length;
 const isFull = (cards: FlatSlot[], week: Week) => tally(cards, week).full;
 
