@@ -8,8 +8,14 @@ const ids = (l: Stretch[]) => l.map(i => i.id);
 describe('moving a stretch among the ones it sits with', () => {
   it('passes the nearest neighbour in the same tier and group, skipping other groups and tiers', () => {
     const l = [S('a', 'primary'), S('x', 'primary', 'Other'), S('y', 'secondary'), S('b', 'primary')];
-    expect(ids(moveStretchIn(l, 'b', -1))).toEqual(['b', 'a', 'x', 'y']); // the others keep their places
-    expect(ids(moveStretchIn(l, 'a', 1))).toEqual(['x', 'y', 'b', 'a']);
+    expect(ids(moveStretchIn(l, 'b', -1))).toEqual(['b', 'x', 'y', 'a']); // only a and b trade places; x and y keep their indexes
+    expect(ids(moveStretchIn(l, 'a', 1))).toEqual(['b', 'x', 'y', 'a']);
+  });
+  it('review example: Down on a never lifts the Other group above G', () => {
+    const l = [S('a', 'primary', 'G'), S('x', 'primary', 'Other'), S('b', 'primary', 'G')];
+    const out = moveStretchIn(l, 'a', 1);
+    expect(ids(out)).toEqual(['b', 'x', 'a']);
+    expect(groupsOf(out, 'primary').map(g => g.name)).toEqual(['G', 'Other']);
   });
   it('does nothing at either end, for an unknown id and for direction 0 (the same list comes back)', () => {
     const l = [S('a', 'primary'), S('b', 'primary')];
@@ -53,27 +59,32 @@ describe('moving a stretch among the ones it sits with', () => {
     expect(onDay(out, 3)).toEqual(['b', 'a']); // Wednesday: b now first, which is the move
     expect(onDay(out, 4)).toEqual(['b']);
   });
-  it('no other pair changes order: only the moved stretch against the one it passed', () => {
-    const l = [S('a', 'primary', 'G', { days: [1, 3] }), S('m', 'primary', 'G', { days: [2] }), S('n', 'primary', 'G', { days: [2, 5] }), S('b', 'primary', 'G', { days: [3, 4] }), S('x', 'primary', 'H'), S('c', 'primary')];
-    for (const mover of ids(l)) for (const dir of [-1, 1]) {
-      const out = moveStretchIn(l, mover, dir); const t = stretchMoveTarget(l, mover, dir);
+  const TABLE: Stretch[][] = [
+    [S('a', 'primary', 'G', { days: [1, 3] }), S('m', 'primary', 'G', { days: [2] }), S('n', 'primary', 'G', { days: [2, 5] }), S('b', 'primary', 'G', { days: [3, 4] }), S('x', 'primary', 'H'), S('c', 'primary')],
+    [S('a', 'primary', 'G'), S('x', 'primary', 'Other'), S('b', 'primary', 'G'), S('y', 'secondary', 'G'), S('z', 'secondary', 'Other'), S('c', 'primary', 'G')],
+    [S('x', 'primary', 'H'), S('a', 'secondary', 'G'), S('y', 'primary', 'I', { days: [0] }), S('b', 'secondary', 'G'), S('z', 'primary', 'H', { days: [6] }), S('c', 'secondary', 'G'), S('w', 'primary', 'I', { days: [0, 1] })],
+  ];
+  it('over mixed tier, group and day lists: group order, other groups and every other pair of the group never change', () => {
+    const groupOrder = (l: Stretch[]) => (['primary', 'secondary'] as const).map(tier => groupsOf(l, tier).map(g => g.name));
+    for (const l of TABLE) for (const me of l) for (const dir of [-1, 1]) {
+      const out = moveStretchIn(l, me.id, dir); const label = `${me.id} ${dir}`;
+      expect([...ids(out)].sort(), label).toEqual([...ids(l)].sort());
+      expect(groupOrder(out), label).toEqual(groupOrder(l)); // the board orders group cards by first appearance
+      l.forEach((y, k) => { if (y.tier !== me.tier || y.group !== me.group) expect(out[k]!.id, label).toBe(y.id); }); // other tiers and groups keep every index (a same-group stretch may hop over one of them in the array, which no column shows)
       const pos = (list: Stretch[], id: string) => ids(list).indexOf(id);
-      for (const p of l) for (const q of l) {
-        if (p.id >= q.id) continue;
-        const same = (pos(l, p.id) < pos(l, q.id)) === (pos(out, p.id) < pos(out, q.id));
-        const moved = (p.id === mover && (t < 0 || q.id === l[t]!.id)) || (q.id === mover && (t < 0 || p.id === l[t]!.id));
-        const sat = sitTogether(p, q);
-        // a pair that sits together keeps its order unless it is the moved pair; a pair that does not sit together may change only through the mover's rotation
-        if (sat && !moved) expect(same, `${mover} ${dir}: ${p.id} vs ${q.id}`).toBe(true);
-        if (t < 0) expect(same).toBe(true);
-      }
+      for (const p of l) for (const q of l) if (p.id < q.id && p.id !== me.id && q.id !== me.id && p.tier === me.tier && p.group === me.group && q.tier === me.tier && q.group === me.group) expect(pos(out, p.id) < pos(out, q.id), `${label} ${p.id}/${q.id}`).toBe(pos(l, p.id) < pos(l, q.id));
+      if (stretchMoveTarget(l, me.id, dir) < 0) expect(out).toBe(l);
+      else expect(sitTogether(me, l[stretchMoveTarget(l, me.id, dir)]!)).toBe(true);
     }
   });
-  it('orderPosition counts the stretch among the ones it sits with', () => {
-    const l = [S('a', 'primary', 'G', { days: [1] }), S('m', 'primary', 'G', { days: [2] }), S('b', 'primary', 'G', { days: [1, 2] }), S('z', 'primary', 'H')];
-    expect(orderPosition(l, 'b')).toEqual({ pos: 3, total: 3 });
+  it('orderPosition is the place shown on every day the stretch appears, or null when it differs', () => {
+    const l = [S('a', 'primary', 'G', { days: [1] }), S('m', 'primary', 'G', { days: [2] }), S('b', 'primary', 'G', { days: [1, 2] }), S('z', 'primary', 'H'), S('s', 'secondary', 'G'), S('t', 'secondary', 'G')];
+    expect(orderPosition(l, 'b')).toEqual({ pos: 2, total: 2 }); // 2nd of 2 on Monday and on Tuesday, not 3 of 3
     expect(orderPosition(l, 'a')).toEqual({ pos: 1, total: 2 });
     expect(orderPosition(l, 'z')).toEqual({ pos: 1, total: 1 });
-    expect(orderPosition(l, 'none')).toEqual({ pos: 0, total: 0 });
+    expect(orderPosition(l, 't')).toEqual({ pos: 2, total: 2 });
+    expect(orderPosition(l, 'none')).toBeNull();
+    const diff = [S('a', 'primary', 'G', { days: [1] }), S('p', 'primary', 'G', { days: [2] }), S('q', 'primary', 'G', { days: [2] }), S('b', 'primary', 'G', { days: [1, 2] })];
+    expect(orderPosition(diff, 'b')).toBeNull(); // 2nd of 2 on Monday, 3rd of 3 on Tuesday
   });
 });

@@ -31,8 +31,8 @@ export function StretchSheet({ id, fromExp }: { id?: string | null; fromExp?: st
   const [said, setSaid] = useState('');
   useEffect(() => { // once the list shows the move: say where the stretch went, and if the button used went disabled at an end, focus the other one. The flag is cleared here, so a later sync never pulls focus.
     const dir = orderMoved.current; if (dir === null || !cur) return; orderMoved.current = null;
-    const { pos, total } = orderPosition(items, cur.id);
-    setSaid(`${cur.n} moved ${dir < 0 ? 'up' : 'down'}, position ${pos} of ${total}`);
+    const at = orderPosition(items, cur.id); // null when the place differs from day to day: then say only that it moved
+    setSaid(`${cur.n} moved ${dir < 0 ? 'up' : 'down'}${at ? `, position ${at.pos} of ${at.total}` : ''}`);
     const root = orderRef.current; const on = document.activeElement as HTMLButtonElement | null;
     if (root && on && root.contains(on) && !on.disabled) return; // still on a working button
     (root?.querySelector('[data-f]:not(:disabled)') as HTMLElement | null)?.focus();
