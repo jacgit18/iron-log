@@ -36,7 +36,7 @@ beforeEach(() => {
     ...kept,
     cfg: structuredClone(DEFAULT_CFG), logs: {}, week: FRESH_WEEK(), weekHist: {}, body: [], library: [], experiments: [],
     programs: { A: BUILTIN.A, B: BUILTIN.B }, modal: null, importDraft: null, importBusy: false, importError: '', importCount: 0,
-    saveFlag: '', uncheckNote: null, orderNote: null, moveNote: null,
+    saveFlag: '', uncheckNote: null, moveNote: null,
   });
 });
 afterEach(() => { useAppStore.setState(kept); });

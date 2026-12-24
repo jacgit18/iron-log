@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { flag, useAppStore } from '../store/useAppStore.js';
 import { ymd } from '../shared/dates.js';
 import Notice, { UNDO_MS } from './Notice.jsx';
@@ -7,7 +6,7 @@ import './Toaster.css';
 
 /* The one place a message about something you just did appears, on every screen (it floats above the bottom bar and the rest
    timer, so it never pushes the page). Two sources:
-     - the Board's notes (uncheck, skip, move heads-up, day-order suggestion) and its "Removed ..." notice, only while the Board shows;
+     - the Board's notes (uncheck, skip, move heads-up) and its "Removed ..." notice, only while the Board shows;
      - the status line (store.saveFlag: "Saved", "Put back", errors), as an info notice. "Loading…" and the routine "Saved" are announced but not drawn.
    Each note is still cleared by its own store action; this only draws them. Removed notices on other screens stay beside their list. */
 export default function Toaster({ info }: { info: string }) {
@@ -33,19 +32,13 @@ function BoardNotices() {
   const weekStart = useAppStore(s => s.weekStart);
   const week = useAppStore(s => s.week);
   const moveNote = useAppStore(s => s.moveNote);
-  const orderNote = useAppStore(s => s.orderNote);
   const uncheckNote = useAppStore(s => s.uncheckNote);
   const skipNote = useAppStore(s => s.skipNote);
   const wk = ymd(weekStart);
   const showMove = moveNote && moveNote.week === wk;
-  const showOrder = orderNote && orderNote.week === wk;
   const showUncheck = uncheckNote && uncheckNote.week === wk;
   const showSkip = skipNote && skipNote.week === wk && !!(week.skipped || {})[skipNote.key ?? skipNote.slotId]; // gone once the card is back
-  // After Apply the pressed button is gone, so focus goes to Undo.
-  const undoRef = useRef<HTMLButtonElement>(null);
-  const applied = !!(showOrder && orderNote.applied);
-  useEffect(() => { if (applied && undoRef.current) undoRef.current.focus(); }, [applied]);
-  // The heads-up and the suggestion come from the injury prevention switch, so they carry the way to turn it off.
+  // The heads-up comes from the injury prevention switch, so it carries the way to turn it off.
   const turnOff = { label: 'Turn off', title: 'injury prevention', ghost: true, onClick: () => { st.setInjuryPrevention(false); flag('Injury prevention is off. Turn it back on from the Board or in Settings.'); } };
   return (
     <div className="toastlist">
@@ -60,16 +53,6 @@ function BoardNotices() {
           { label: 'Dismiss', onClick: st.dismissMove, ghost: true },
         ]}><b>Heads-up:</b> {moveNote.lines.join(' ')}</Notice>
       )}
-      {showOrder && (orderNote.applied ? (
-        <Notice kind="undo" expire={{ ms: UNDO_MS, onExpire: st.dismissOrder, key: orderNote }} actions={[
-          st.canUndoOrder() && { label: 'Undo', onClick: st.undoOrder, btnRef: undoRef },
-          { label: 'Dismiss', onClick: st.dismissOrder, ghost: true },
-        ]}>{orderNote.kind === 'card' ? 'Moved for this week.' : 'Order changed for this week.'}</Notice>
-      ) : (
-        <Notice kind="suggestion" actions={[{ label: 'Apply', onClick: st.applyOrder }, turnOff, { label: 'Dismiss', onClick: st.dismissOrder, ghost: true }]}>
-          <b>Back-to-back:</b> {orderNote.lines.join(' ')}
-        </Notice>
-      ))}
       {showUncheck && (
         <Notice kind="undo" expire={{ ms: UNDO_MS, onExpire: st.dismissUncheck, key: uncheckNote }} actions={[{ label: 'Undo', onClick: st.undoUncheck }, { label: 'Dismiss', onClick: st.dismissUncheck, ghost: true }]}>{uncheckNote.text}</Notice>
       )}

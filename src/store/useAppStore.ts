@@ -202,8 +202,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   skipNote: null, // after a card is skipped: {week, slotId, text, done: [keys the skip cleared]}
   moveNote: null, // heads-up after a move puts the same exercise on the same or a neighboring day
   swapFlash: null,
-  orderNote: null, // after a day is finished: {kind, week, doneCol, prev, next, lines, applied}; prev/next are {order, rest} for kind 'order', {slot, moved} for kind 'card'
-  orderSkip: [], // 'week:column' suggestions dismissed this session
   modal: null, // {type:'log', slotId, idx} | {type:'detail', exId}
   weekHist: null, // every saved week, loaded on demand for Progress and exports
   historyLoading: false,
@@ -376,7 +374,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   gotoWeek(which) {
     const cur = get().weekStart;
-    set({ mDay: null, moveNote: null, orderNote: null, swapFlash: null, weekStart: which === 'today' ? weekStartOf(new Date()) : addDays(cur, which === 'prev' ? -7 : 7) });
+    set({ mDay: null, moveNote: null, swapFlash: null, weekStart: which === 'today' ? weekStartOf(new Date()) : addDays(cur, which === 'prev' ? -7 : 7) });
     subscribeWeek();
   },
 
@@ -394,7 +392,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return false;
       }
       Object.keys(all).forEach(k => { if (WEEK_RE.test(k)) get().removeDoc('weeks/' + k); });
-      set({ week: normWeek(null), weekHist: null, moveNote: null, orderNote: null, uncheckNote: null, skipNote: null, mDay: null });
+      set({ week: normWeek(null), weekHist: null, moveNote: null, uncheckNote: null, skipNote: null, mDay: null });
     }
     if (parts.logs) { Object.keys(get().logs).forEach(id => get().removeDoc('logs/' + id)); set({ logs: {}, uncheckNote: null }); } // its Undo would bring them back
     if (parts.body) { set({ body: [] }); get().saveBody(); }

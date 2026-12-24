@@ -3,35 +3,11 @@ import { exInfo } from '../lib/data.js';
 import { applySplits, joinMoveState } from '../lib/boardSplit.js';
 import { applyWeekPatch, splitWeekState } from '../lib/programMove.js';
 import { weekStartOf, ymd } from '../shared/dates.js';
-import { DAYS, autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLogDate, injuryPreventionOn, isFinished, isPaired, isSkipped, itemKey2, moveClashes, planFix, setCardDone, setItemDone, setItemSkipped, moveRestDates, orderOf, restDatesOf, restTookOf, restsOf } from '../lib/logic.js';
-import type { FlatSlot, Logs, SplitCard, Week } from '../types.ts';
-import type { BoardSlice, Flag, OrderNote, OrderState, StoreGet, StoreSet } from './types.ts';
+import { autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLogDate, injuryPreventionOn, isPaired, isSkipped, itemKey2, moveClashes, setCardDone, setItemDone, setItemSkipped } from '../lib/logic.js';
+import type { FlatSlot, Logs, SplitCard } from '../types.ts';
+import type { BoardSlice, Flag, StoreGet, StoreSet } from './types.ts';
 
-// Write a day order and rest days onto a week (the normal order is stored as no order). each rest day keeps its date (the first rest keeps the first date).
-const writeOrder = (w: Week, { order, rest }: { order: number[]; rest: number[] }) => {
-  if (order.every((v, k) => v === k + 1)) delete w.order; else w.order = [...order];
-  const dates = moveRestDates(restDatesOf(w), restsOf(w), rest); const took = moveRestDates(restTookOf(w), restsOf(w), rest); // each follows its rest day
-  if (rest.length) w.rest = [...rest]; else delete w.rest;
-  if (Object.keys(dates).length) w.restOn = dates; else delete w.restOn;
-  if (Object.keys(took).length) w.restTook = took; else delete w.restTook;
-};
-// One card's place for the week: `moved` is its week.moved value, null for its own day.
-const writeMoved = (w: Week, { slot, moved }: { slot: string; moved: number | null }) => { if (moved == null) delete w.moved[slot]; else w.moved[slot] = moved; };
-// What a suggestion note holds now: { order, rest } for a day order, { slot, moved } for one card.
-const noteState = (n: OrderNote, w: Week): OrderState => (n.kind === 'card' ? { slot: n.next.slot, moved: w.moved[n.next.slot] ?? null } : { order: [...orderOf(w)], rest: restsOf(w) });
-const sameState = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-// The note for a planFix result: `next` is what Apply writes, `prev` what Put back restores.
-const noteFor = (plan: any, week: Week, slots: FlatSlot[], wk: string, doneCol: number): OrderNote => {
-  const note = { kind: plan.kind, week: wk, doneCol, lines: plan.lines, applied: false };
-  if (plan.kind === 'card') {
-    const s = slots.find(x => x.id === plan.slot)!;
-    return { ...note, prev: { slot: plan.slot, moved: week.moved[plan.slot] ?? null }, next: { slot: plan.slot, moved: plan.pd === s.day ? null : plan.pd } };
-  }
-  return { ...note, prev: { order: [...orderOf(week)], rest: restsOf(week) }, next: { order: plan.order, rest: plan.rest } };
-};
-const sameNote = (a: OrderNote, b: OrderNote) => sameState([a.kind, a.lines, a.next], [b.kind, b.lines, b.next]);
-
-// Ticking, skipping and moving cards on the board, and the order suggestions that follow.
+// Ticking, skipping and moving cards on the board.
 export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice => ({
   // A change to check-offs from the board: exercises that became done log their planned numbers,
   // and ones that were unchecked (or skipped) lose that entry.
@@ -58,7 +34,6 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       // A superset's per-exercise ticks fold into the card's own tick when its last half is ticked: that is not an uncheck.
       const stillDone = (k: string) => !!after[k] || (k.includes('#') && !!after[k.split('#')[0]]);
       const unticked = Object.entries(done).some(([k, was]) => was && !stillDone(k));
-      get().suggestOrder(slots, before);
       if (get().weekKey() === ymd(weekStartOf(new Date()))) trackNudge(before, get().week, slots); // only this week's days are worth a nudge
       if (removeLogged && unticked) {
         const text = `Unchecked${label ? ' ' + label : ''}${gone ? ` · removed ${gone} logged ${gone === 1 ? 'entry' : 'entries'}` : ''}.`;
@@ -66,50 +41,6 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       } else if (get().uncheckNote) set({ uncheckNote: null }); // any other check-off change replaces the old notice
       return true;
     }, false);
-  },
-  // A check-off change (tick or skip) that finished a column suggests a fix for the days ahead (planFix): moving the
-  // rest day, one card, or the day order. A change that un-finishes that column drops one not yet applied.
-  suggestOrder(slots, before) {
-    const { cfg, week } = get(); const wk = get().weekKey();
-    if (!injuryPreventionOn(cfg)) return;
-    const a = currentLayout(week, slots), b = currentLayout(before, slots);
-    // One not yet applied follows the board: redone for its day (a tick may have started a day it would move), or
-    // dropped once that day isn't finished or nothing helps any more.
-    const n = get().orderNote;
-    if (n && !n.applied && n.week === wk) {
-      const plan = isFinished(a[n.doneCol], week) && planFix(cfg, week, slots, n.doneCol);
-      const fresh = plan && noteFor(plan, week, slots, wk, n.doneCol);
-      if (!fresh) set({ orderNote: null }); else if (!sameNote(fresh, n)) set({ orderNote: fresh });
-    }
-    const doneCol = DAYS.find(c => isFinished(a[c], week) && !isFinished(b[c], before));
-    if (doneCol == null || get().orderSkip.includes(`${wk}:${doneCol}`)) return;
-    const plan = planFix(cfg, week, slots, doneCol);
-    if (plan) set({ orderNote: noteFor(plan, week, slots, wk, doneCol) });
-  },
-  canUndoOrder() {
-    const n = get().orderNote;
-    return !!(n && n.applied && n.week === get().weekKey() && sameState(noteState(n, get().week), n.next));
-  },
-  applyOrder() {
-    const n = get().orderNote; if (!n || n.applied || n.week !== get().weekKey()) return false;
-    // Only while it still fits the board: a change it didn't see (another device, the week's program) drops it.
-    const slots = get().activeSlots(); const plan = planFix(get().cfg, get().week, slots, n.doneCol);
-    if (!plan || !sameNote(noteFor(plan, get().week, slots, n.week, n.doneCol), n)) { set({ orderNote: null }); flag('The board changed, so that suggestion no longer fits'); return false; }
-    if (!get().mutateWeek(w => (n.kind === 'card' ? writeMoved(w, n.next) : writeOrder(w, n.next)))) return false;
-    set({ orderNote: { ...n, applied: true }, moveNote: null });
-    flag(n.kind === 'card' ? 'Moved for this week' : 'Order changed for this week');
-    return true;
-  },
-  undoOrder() {
-    const n = get().orderNote; if (!n || !get().canUndoOrder()) return false;
-    if (!get().mutateWeek(w => (n.kind === 'card' ? writeMoved(w, n.prev) : writeOrder(w, n.prev)))) return false;
-    set({ orderNote: null });
-    flag(n.kind === 'card' ? 'Move put back' : 'Order put back');
-    return true;
-  },
-  dismissOrder() {
-    const n = get().orderNote; if (!n) return;
-    set({ orderNote: null, orderSkip: n.applied ? get().orderSkip : [...get().orderSkip, `${n.week}:${n.doneCol}`] });
   },
   // Put back what the last uncheck removed: the entries, and the ticks.
   undoUncheck() {
@@ -180,7 +111,6 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
     const cards = ids.map(id => get().slotById(id)).filter((s): s is FlatSlot => !!s); if (!cards.length) return;
     const batch = Object.fromEntries(cards.map(s => [s.id, week0.moved[s.id] ?? null])); // what undo puts back
     if (!get().mutateWeek(w => cards.forEach(s => { if (pd === s.day) delete w.moved[s.id]; else w.moved[s.id] = pd; }))) return;
-    set({ orderNote: null });
     const { cfg, week } = get(); const slots = get().activeSlots();
     const lines = [...new Set(cards.flatMap(s => moveClashes(cfg, week, slots, s, day)))];
     const fromShown = colOf(week0, week0.moved[cards[0].id] || cards[0].day);
@@ -206,7 +136,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       if (w.moved[s.id]) w.moved[restId] = w.moved[s.id]; // the rest of the card stays where it was
     });
     if (!ok) return false;
-    set({ orderNote: null, moveNote: null });
+    set({ moveNote: null });
     get().noteRemoved('board:' + wk, `${name} to Day ${day} for this week`, () => {
       if (get().weekKey() !== wk || !(get().week.split || []).some(x => x.id === movedId)) { flag('Could not put it back'); return false; }
       return get().unmoveSupersetItem(movedId);

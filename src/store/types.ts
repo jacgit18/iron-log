@@ -52,12 +52,6 @@ export interface LogForm {
 type Loose = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /* ---------- Notes: what the board tells you after you change it ---------- */
-/** A day order and rest days (kind 'order'), or one card's day (kind 'card'). */
-export interface DayOrder { order: number[]; rest: number[] }
-export interface CardMove { slot: string; moved: number | null }
-export type OrderState = DayOrder | CardMove;
-interface OrderNoteBase { week: string; doneCol: number; lines: string[]; applied: boolean }
-export type OrderNote = OrderNoteBase & ({ kind: 'order'; prev: DayOrder; next: DayOrder } | { kind: 'card'; prev: CardMove; next: CardMove });
 export interface MoveNote {
   slot?: string;
   batch?: Record<string, number | null>;
@@ -164,11 +158,6 @@ export interface ProgramSlice {
 export interface BoardSlice {
   mutateChecks(fn: (w: Week) => void, opts?: { removeLogged?: boolean; label?: string }): boolean;
 
-  suggestOrder(slots: FlatSlot[], before: Week): void;
-  canUndoOrder(): boolean;
-  applyOrder(): boolean;
-  undoOrder(): boolean;
-  dismissOrder(): void;
   undoUncheck(): void;
   dismissUncheck(): void;
   undoSkip(): void;
@@ -513,8 +502,6 @@ export interface CoreSlice {
   moveNote: MoveNote | null;
   /** The two days a swap just changed, for about a second and a half: the Board outlines them so the change is easy to see. Never saved. */
   swapFlash: number[] | null;
-  orderNote: OrderNote | null;
-  orderSkip: string[]; // 'week:column' suggestions dismissed this session
   modal: Modal | null;
   weekHist: Record<string, Week> | null; // every saved week, loaded on demand for Progress and exports
   historyLoading: boolean;

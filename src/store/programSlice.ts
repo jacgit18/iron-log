@@ -37,7 +37,7 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
     const over = on || inPlace ? [] : overflowSlots(w, slots, n).filter(s => !isSkipped(s, w)); // same as restOverflow, without computing restInPlace again
     const workouts = workoutsOf(w, over);
     if (workouts.length > 1 && !skipOverflow) { flag(`A rest day on Day ${n} would push ${workouts.length} workouts off the week. Move them or skip them for this week first.`); return false; }
-    set({ moveNote: null, orderNote: null });
+    set({ moveNote: null });
     const ok = get().mutateWeek(x => {
       const rest = restsOf(x); const dates = restDatesOf(x);
       if (on) {
@@ -86,7 +86,7 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
       }
     });
     if (!ok) return false;
-    set({ moveNote: null, orderNote: null, mDay: e, swapFlash: [d, e] });
+    set({ moveNote: null, mDay: e, swapFlash: [d, e] });
     if (swapFlashTimer) clearTimeout(swapFlashTimer);
     swapFlashTimer = setTimeout(() => set({ swapFlash: null }), SWAP_FLASH_MS);
     flag(restInvolved ? `Rest day moved to Day ${dRest ? e : d}` : `Day ${d} swapped with Day ${e}`);
@@ -104,7 +104,7 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
   },
   // Choosing the program of a week that is over takes today's version of it: its old record is for the other one. Choosing the
   // program it already shows changes nothing, so its record stays.
-  setWeekProg(k) { const from = get().activeProgKey(); if (k === from) return; const auto = programFor(get().cfg, get().weekStart); if (get().mutateWeek(w => { swapLayout(w, from, k); w.prog = k === auto ? null : k; delete w.ran; })) set({ orderNote: null }); },
+  setWeekProg(k) { const from = get().activeProgKey(); if (k === from) return; const auto = programFor(get().cfg, get().weekStart); get().mutateWeek(w => { swapLayout(w, from, k); w.prog = k === auto ? null : k; delete w.ran; }); },
   setMode(mode) { if (get().mutateCfg(c => { c.mode = mode; })) get().refreshRan(); },
 
   moveSlot(slotId, day) {
@@ -115,7 +115,6 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
     const from = week0.moved[slotId] || s.day;
     const ok = get().mutateWeek(w => { if (pd === s.day) delete w.moved[slotId]; else w.moved[slotId] = pd; });
     if (!ok) return;
-    set({ orderNote: null });
     const { cfg, week } = get();
     const slots = get().activeSlots(); const clashes = moveClashes(cfg, week, slots, s, day);
     const fromShown = colOf(week0, from);

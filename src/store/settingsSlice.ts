@@ -29,7 +29,7 @@ export const settingsSlice = (set: StoreSet, get: StoreGet, flag: Flag): Setting
   setRxOverride(p, raw) { const v = raw.trim(); return get().mutateCfg(c => { if (v && v !== PHASES[p].rx) c.rxOverride[p] = v; else delete c.rxOverride[p]; }); },
   setRest(raw) { const n = Number(raw); if (raw === '' || !validRest(n)) return false; return get().mutateCfg(c => { c.rest = n; }); },
   setHideKg(hide) { get().mutateCfg(c => { if (hide) c.hideKg = true; else delete c.hideKg; }); },
-  setInjuryPrevention(on) { if (get().mutateCfg(c => { if (on) c.injuryPrevention = true; else delete c.injuryPrevention; }) && !on) set(s => ({ moveNote: null, orderNote: s.orderNote?.applied ? s.orderNote : null })); }, // off drops the heads-up and any suggestion not yet applied; an applied one keeps its Put back
+  setInjuryPrevention(on) { if (get().mutateCfg(c => { if (on) c.injuryPrevention = true; else delete c.injuryPrevention; }) && !on) set({ moveNote: null }); }, // off drops the heads-up
   setRm(exId, raw) { const n = Number(raw); if (raw !== '' && !validRm(n) && get().cfg.rm[exId] == null) return false; return get().mutateCfg(c => { if (raw === '' || !validRm(n)) delete c.rm[exId]; else c.rm[exId] = n; }); }, // 0 or empty clears a saved 1RM; junk with nothing saved is rejected so the field reverts
   setCfgField(k, v) { get().mutateCfg(c => { c[k] = v; }); },
 
@@ -213,7 +213,7 @@ export const settingsSlice = (set: StoreSet, get: StoreGet, flag: Flag): Setting
         });
       }
       // Undo and suggestion notes describe the data before the import: none of them may write it back.
-      set(s => ({ weekHist: null, moveNote: null, orderNote: null, uncheckNote: null, skipNote: null, importDraft: null, importBusy: false, importError: '', modal: null, importCount: s.importCount + 1 }));
+      set(s => ({ weekHist: null, moveNote: null, uncheckNote: null, skipNote: null, importDraft: null, importBusy: false, importError: '', modal: null, importCount: s.importCount + 1 }));
       return true;
       }, false);
       if (!applied) { set({ importBusy: false }); flag('Import failed'); return; } // nothing was changed: transact put everything back
