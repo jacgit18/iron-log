@@ -10,7 +10,7 @@ const scenario: Scenario = {
   ],
   expected: [
     'Each step is its own row with a name box and a link box. When you reopen the stretch, the link shows in the second row\'s link box.',
-    'The step line shows "Step 2 of 3 · name" and a round play icon beside it. On steps 1 and 3 there is no icon.',
+    'The marker shows the caption "STEP 2 OF 3", the second step\'s name as the headline, and a round play icon beside it. On steps 1 and 3 there is no icon.',
     'Only the second line of the list has a play icon. The stretch\'s own play icon on its day row is still there.',
     'The video opens in a new tab. The icon is easy to hit (44 px) and a screen reader announces the site, the step number and the step name.',
   ],
