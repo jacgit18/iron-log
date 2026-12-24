@@ -31,7 +31,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const [tags, setTags] = useState(() => (isNew ? { mob: false, st: {} } : draftOfTags(cfg, exId)));
   const [tagsTouched, setTagsTouched] = useState(false);
   const [err, setErr] = useState('');
-  const [prog, setProg] = useState<ProgressionValue>({ prog: [], error: null }); // the progression steps block, as it reports itself
+  const [prog, setProg] = useState<ProgressionValue>(() => ({ prog: isNew ? [] : info.prog ?? [], ...(!isNew && info.progAt ? { progAt: info.progAt } : {}), error: null, touched: false })); // the progression steps block, as it reports itself (starts as the saved steps, so a save never clears them)
   const [stepTxt, setStepTxt] = useState(() => (isNew ? '' : stepText(info.step)));
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const hasOwnTags = !isNew && !!(cfg.muscleMap && cfg.muscleMap[exId]) && !!MUSCLE_MAP[exId];

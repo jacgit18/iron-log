@@ -138,3 +138,17 @@ test('keyboard: the bar opens with Enter, then Tab goes name, link, the buttons'
   await page.keyboard.press('Tab');
   await expect(dlg.getByRole('button', { name: 'Remove step 1' })).toBeFocused();
 });
+
+test('steps typed in the Add form survive the name starting to match an existing exercise', async ({ page }) => {
+  await size(page, 390); await page.goto('/');
+  await page.click('#tab-program');
+  await page.getByRole('button', { name: '+ Add exercise', exact: true }).click();
+  const dlg = dlgOf(page); await dlg.waitFor();
+  const ex = dlg.getByRole('combobox', { name: /Exercise/ });
+  await ex.fill('Hack Squat Hold');
+  await bar(dlg).click();
+  await dlg.getByLabel('Step 1 name').fill('Box squat');
+  await dlg.getByLabel('Step 2 name').fill('Hack squat');
+  await ex.fill('Hack Squat'); // now the name of an existing exercise
+  expect(await dlg.locator('.steprow .stepname').evaluateAll(els => els.map(e => e.value))).toEqual(['Box squat', 'Hack squat']);
+});

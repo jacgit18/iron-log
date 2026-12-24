@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import type { StretchStep } from '../types.ts';
 import { MAX_STEPS, MAX_STEP_LEN, blankRow, clampStep, moveRow, numberAfterRemoving, rowsError, rowsToSteps, splitPastedLink, stepAfterEdit, stepsToRows, type StepRow } from '../shared/stretchSteps.js';
 import Icon from './Icon.jsx';
@@ -72,21 +72,23 @@ export function StepRowsFields({ id, noteId, state, hint, bare, labelledBy }: { 
 }
 
 /** What the exercise forms get back from `ProgressionBlock` each time its rows change. `error` is why the rows cannot be saved yet, or null. */
-export interface ProgressionValue { prog: StretchStep[]; progAt?: number; error: string | null }
+export interface ProgressionValue { prog: StretchStep[]; progAt?: number; error: string | null; /** True once the rows have been edited after the block appeared. */ touched: boolean }
 
 export const PROGRESSION_HINT = <>Easiest first: 2 to {MAX_STEPS} steps, up to {MAX_STEP_LEN} characters for a name. Each step can have its own video link. This is separate from Weight step (lb), which is how much the suggested weight goes up.</>;
 
 /** The collapsed "Progression steps (optional)" block of the Add exercise and library forms (brief exercise-progression-steps). Closed it shows a count; it opens by itself
     when the exercise already has steps. Mount it with a `key` per exercise, so another exercise starts from its own steps. */
-export function ProgressionBlock({ id, steps, step, onChange }: { id: string; steps: StretchStep[] | undefined; step: number | undefined; onChange: (v: ProgressionValue) => void }) {
+export function ProgressionBlock({ id, steps, step, open: openAtStart, onChange }: { id: string; steps: StretchStep[] | undefined; step: number | undefined; /** Open from the start (the rows were typed before this block was mounted again). */ open?: boolean; onChange: (v: ProgressionValue) => void }) {
   const sr = useStepRows(`${id}-rows`, steps, step);
-  const [open, setOpen] = useState(() => !!steps?.length);
+  const [open, setOpen] = useState(() => !!openAtStart || !!steps?.length);
   const named = sr.rows.filter(r => r.n.trim()).length;
   const sum = named ? `${named} ${named === 1 ? 'step' : 'steps'}` : 'None';
-  const push = useRef(onChange); push.current = onChange; // eslint-disable-line react-hooks/refs
-  useEffect(() => { // tell the form what the rows hold, as they change
+  const push = useRef(onChange);
+  const runs = useRef(0);
+  useLayoutEffect(() => { push.current = onChange; });
+  useEffect(() => { // tell the form what the rows hold, as they change (the first run is the rows as they were given)
     const v = sr.value();
-    push.current({ prog: v.steps, ...(v.step > 1 ? { progAt: v.step } : {}), error: rowsError(sr.rows) });
+    push.current({ prog: v.steps, ...(v.step > 1 ? { progAt: v.step } : {}), error: rowsError(sr.rows), touched: runs.current++ > 0 });
   }, [sr.rows]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="progblock">
