@@ -1,8 +1,7 @@
 import type { CatalogItem, Stretch, StretchTier } from '../../types.ts';
 import { useState } from 'react';
 import { catalogStretchGroup } from '../../lib/stretches.js';
-import { MAX_STEPS, MAX_STEP_LEN, followStep, rowsOf, rowsToSteps, type StepRow } from '../../shared/stretchSteps.js';
-import StepRows from './StepRows.jsx';
+import { MAX_STEPS, MAX_STEP_LEN, followStep, parseStepsText, stepsText } from '../../shared/stretchSteps.js';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
 import ItemPicker from '../ItemPicker.jsx';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -21,7 +20,7 @@ export function StretchSheet({ id }: { id?: string | null }) {
   const items = useAppStore(x => x.stretches);
   const syncing = useAppStore(x => x.sync !== null);
   const cur = id ? items.find(x => x.id === id) : null;
-  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; tier: StretchTier; steps: StepRow[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : '', url: cur ? cur.url || '' : '', note: cur ? cur.note || '' : '', group: cur ? cur.group : 'Standing', tier: cur ? cur.tier : 'primary', steps: rowsOf(cur?.steps) }));
+  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; tier: StretchTier; steps: string; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : '', url: cur ? cur.url || '' : '', note: cur ? cur.note || '' : '', group: cur ? cur.group : 'Standing', tier: cur ? cur.tier : 'primary', steps: stepsText(cur?.steps) }));
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
   const [err, setErr] = useState('');
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
@@ -29,7 +28,7 @@ export function StretchSheet({ id }: { id?: string | null }) {
   return (
     <Sheet>
       <h2 className="cond">{cur ? (cur.catalogId ? cur.n : 'Edit stretch') : 'New stretch'}</h2>
-      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, tier: d.tier, steps: rowsToSteps(d.steps), step: followStep(d.steps, cur?.step || 1), cat: held }); if (m) setErr(m); }}>
+      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const typed = parseStepsText(d.steps); const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, tier: d.tier, steps: typed, step: followStep(cur?.steps, cur?.step, typed), cat: held }); if (m) setErr(m); }}>
         {cur?.catalogId
           ? <p className="note">From the catalog: its name stays; everything else here is yours.</p>
           : cur
@@ -52,8 +51,10 @@ export function StretchSheet({ id }: { id?: string | null }) {
           <select value={d.tier} onChange={e => up({ tier: e.target.value as StretchTier })}>{TIERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
         <label className="field">Note (optional)<input maxLength={200} value={d.note} placeholder="e.g. Be on the side of your face" onChange={e => up({ note: e.target.value })} /></label>
-        <StepRows rows={d.steps} onChange={steps => up({ steps })} />
-        <p className="note" id="stretch-steps-hint">Easiest first: 2 to {MAX_STEPS} steps, up to {MAX_STEP_LEN} characters each, each with its own optional video link. The board then shows “Step 1 of N” with Back and Next. Remove every step for none.</p>
+        <label className="field">Progression steps (optional)
+          <textarea id="stretch-steps" rows={5} value={d.steps} aria-describedby="stretch-steps-hint" placeholder={'Easiest first, one per line, e.g.\nBox Elevated Lowering https://youtu.be/abc\nHand-on-wall'} onChange={e => up({ steps: e.target.value })} />
+        </label>
+        <p className="note" id="stretch-steps-hint">One step per line, easiest first: 2 to {MAX_STEPS} steps, up to {MAX_STEP_LEN} characters for the name. To give a step its own video, put its link last on the line, after the name (a space or “ | ” between). The board then shows “Step 1 of N” with Back and Next, and a play button for a step that has a link. Clear the box for none.</p>
         {err && <p className="note err" role="alert">{err}</p>}
       </form>
       <div className="actions">

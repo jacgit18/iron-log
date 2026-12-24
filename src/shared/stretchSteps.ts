@@ -53,30 +53,31 @@ export const stepLabel = (i: StepInfo) => `Step ${i.step} of ${i.total} · ${i.n
 /** The step after moving `dir` (-1 back, 1 forward) from the item's current one; stops at the first and last. */
 export const movedStep = (item: Pick<Stretch, 'steps' | 'step'>, dir: number) => { const i = stepInfo(item); return i ? clampStep(i.step + (dir < 0 ? -1 : 1), i.total) : 1; };
 
-/** The editor's rows: one per step. `from` is the step's 1-based place when the editor opened (0 for a row added since), so the current step can follow its row. */
-export interface StepRow { key: string; n: string; url: string; from: number }
-let rowSeq = 0;
-const newKey = () => `r${++rowSeq}`;
-export const rowsOf = (steps?: StretchStep[]): StepRow[] => (steps || []).map((s, i) => ({ key: newKey(), n: s.n, url: s.url || '', from: i + 1 }));
-export const addRow = (rows: StepRow[]): StepRow[] => (rows.length >= MAX_STEPS ? rows : [...rows, { key: newKey(), n: '', url: '', from: 0 }]);
-export const removeRow = (rows: StepRow[], i: number): StepRow[] => rows.filter((_, j) => j !== i);
-/** Swaps row `i` with its neighbour (dir -1 up, 1 down); unchanged at the ends. */
-export function moveRow(rows: StepRow[], i: number, dir: number): StepRow[] {
-  const j = i + (dir < 0 ? -1 : 1);
-  if (i < 0 || i >= rows.length || j < 0 || j >= rows.length) return rows;
-  const out = rows.slice(); [out[i], out[j]] = [out[j], out[i]]; return out;
+/** The editor's textarea: one step per line, the link (if any) as the last word: `name https://...` (or `name | https://...`). */
+export const stepsText = (steps?: StretchStep[]) => (steps || []).map(s => (s.url ? `${s.n} ${s.url}` : s.n)).join('\n');
+const LINE = /^(.*?)(?:\s*\|\s*|\s+)(https?:\/\/\S+)$/;
+/** The typed lines as steps: blank lines dropped, spaces collapsed, a trailing http(s) word split off as the link. A line that is only a link has an empty name (stepsError names it). */
+export function parseStepsText(text: string): StretchStep[] {
+  const out: StretchStep[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const l = raw.trim().replace(/\s+/g, ' ');
+    if (!l) continue;
+    const m = LINE.exec(l);
+    if (m) out.push({ n: m[1].trim(), url: m[2] });
+    else if (/^https?:\/\/\S+$/.test(l)) out.push({ n: '', url: l });
+    else out.push({ n: l });
+  }
+  return out;
 }
-export const changeRow = (rows: StepRow[], i: number, patch: Partial<Pick<StepRow, 'n' | 'url'>>): StepRow[] => rows.map((r, j) => (j === i ? { ...r, ...patch } : r));
-/** A row left wholly blank is not a step (it is dropped on save). */
-const kept = (rows: StepRow[]) => rows.filter(r => r.n.trim() || r.url.trim());
-export const rowsToSteps = (rows: StepRow[]): StretchStep[] => kept(rows).map(r => { const n = r.n.trim().replace(/\s+/g, ' '); const url = r.url.trim(); return url ? { n, url } : { n }; });
-/** The step to be on after saving the rows: the one that was current keeps its place by following its row (moved, or others added or removed). Its row removed: the same number, kept within the list. */
-export function followStep(rows: StepRow[], current: number): number {
-  const k = kept(rows);
-  const i = k.findIndex(r => r.from === current);
-  return i >= 0 ? i + 1 : clampStep(current, k.length);
+/** The step to be on after the steps are edited: the one that was current keeps its place by name (case ignored; of several with that name, the one nearest its old number). Its name gone: the same number, kept within the list. */
+export function followStep(before: StretchStep[] | undefined, current: number | undefined, after: StretchStep[]): number {
+  const cur = clampStep(current, before?.length || 1);
+  const name = before?.[cur - 1]?.n.toLowerCase();
+  let best = -1;
+  if (name) after.forEach((s, i) => { if (s.n.toLowerCase() === name && (best < 0 || Math.abs(i + 1 - cur) < Math.abs(best + 1 - cur))) best = i; });
+  return best >= 0 ? best + 1 : clampStep(cur, after.length);
 }
-/** Why the rows cannot be saved, or null (none, or 2 to MAX_STEPS steps, each named, within the length, links starting http:// or https://). */
+/** Why the steps cannot be saved, or null (none, or 2 to MAX_STEPS steps, each named, within the length, links at most 500 characters). */
 export function stepsError(steps: StretchStep[]): string | null {
   if (!steps.length) return null;
   if (steps.length < MIN_STEPS) return `Give at least ${MIN_STEPS} steps, or remove them all for no steps.`;
@@ -85,7 +86,7 @@ export function stepsError(steps: StretchStep[]): string | null {
     if (!s.n.trim()) return `Give step ${i + 1} a name.`;
     if (s.n.length > MAX_STEP_LEN) return `Keep step ${i + 1} under ${MAX_STEP_LEN + 1} characters.`;
     if (s.url && s.url.trim().length > MAX_STEP_URL) return `Step ${i + 1}: video link is too long.`;
-    if (s.url && !/^https?:\/\//.test(s.url.trim())) return `Step ${i + 1}: video link should start with http:// or https://`;
+    if (s.url ? !/^https?:\/\//.test(s.url.trim()) : /(^|\s)(\S+:\/\/\S*|www\.\S+)$/i.test(s.n)) return `Step ${i + 1}: video link should start with http:// or https://`;
   }
   return null;
 }

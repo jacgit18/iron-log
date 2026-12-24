@@ -68,24 +68,22 @@ test('a stretch without steps looks as it did: no marker, no extra controls', as
   await expect(page.locator('.stepmark')).toHaveCount(0);
 });
 
-test('the stretch editor takes a row per step, rejects one step, and the board shows them', async ({ page }) => {
+test('the stretch editor takes steps one per line, rejects one line, and the board shows them', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.click('#tab-program');
   await page.getByRole('button', { name: 'Stretches', exact: true }).click();
   await page.click('#slib-new');
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('combobox', { name: 'Name' }).fill('Pistol Squat Program');
-  await page.keyboard.press('Escape'); // close the picker's list, which would otherwise sit over the Add step button
-  await dlg.getByRole('button', { name: 'Add step' }).click();
-  await dlg.getByLabel('Step 1 name').fill('Only one');
+  const steps = dlg.getByLabel('Progression steps (optional)');
+  await steps.fill('Only one');
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg.getByRole('alert')).toContainText('at least 2');
-  for (let i = 1; i < FIVE.length; i++) await dlg.getByRole('button', { name: 'Add step' }).click();
-  for (const [i, n] of FIVE.entries()) await dlg.getByLabel(`Step ${i + 1} name`).fill(n);
+  await steps.fill(FIVE.join('\n'));
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   await page.click('#slib-pistol-squat-program');
-  for (const [i, n] of FIVE.entries()) await expect(page.getByRole('dialog').getByLabel(`Step ${i + 1} name`)).toHaveValue(n);
+  await expect(page.getByRole('dialog').getByLabel('Progression steps (optional)')).toHaveValue(FIVE.join('\n'));
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await page.click('#tab-board');
   await page.getByText('Stretches', { exact: true }).first().click();

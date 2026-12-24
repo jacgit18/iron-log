@@ -1,8 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
-// Each step of a progression stretch can have its own video link (brief stretch-step-links, ADR 154 amended): the editor has a row per step
-// (name, link, move, remove), the board shows a round play button beside the current step and on each All steps line that has a link.
+// Each step of a progression stretch can have its own video link (brief stretch-step-links, ADR 154 amended): the editor is the one box, one step per line with the link last, the board shows a round play button beside the current step and on each All steps line that has a link.
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const WALL = 'https://www.youtube.com/watch?v=wall';
 const TRX = 'https://youtu.be/trx';
@@ -64,7 +63,7 @@ test('axe is clean with links showing, in light and dark', async ({ page }) => {
   }
 });
 
-test('the editor: a link per step, move, remove, a bad link refused, and the current step follows its row', async ({ page }) => {
+test('the editor: the link is the last word of a line, a bad link is refused, and the current step follows its name', async ({ page }) => {
   await seed(page, NAMES.map(n => ({ n })), 3);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
@@ -72,32 +71,33 @@ test('the editor: a link per step, move, remove, a bad link refused, and the cur
   await page.getByRole('button', { name: 'Stretches', exact: true }).click();
   await page.click('#slib-pistol');
   const dlg = page.getByRole('dialog');
-  await dlg.getByLabel('Step 3 video link').fill('not a link');
+  const box = dlg.getByLabel('Progression steps (optional)');
+  await expect(box).toHaveValue(NAMES.join('\n'));
+  expect((await box.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await box.fill(NAMES.map((n, i) => (i === 2 ? `${n} ftp://nope` : n)).join('\n'));
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg.getByRole('alert')).toContainText('Step 3: video link should start with http');
-  await dlg.getByLabel('Step 3 video link').fill(WALL);
-  // 44px targets on the row controls
-  for (const b of [dlg.getByRole('button', { name: 'Move step 3 up' }), dlg.getByRole('button', { name: 'Remove step 3' }), dlg.getByRole('button', { name: 'Add step' })]) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await dlg.getByRole('button', { name: 'Move step 3 up' }).click(); // Hand-on-wall is now step 2
-  await dlg.getByRole('button', { name: 'Move step 2 up' }).click(); // and step 1
-  await expect(dlg.getByLabel('Step 1 name')).toHaveValue(NAMES[2]);
-  await dlg.getByRole('button', { name: 'Remove step 5' }).click();
-  await expect(dlg.getByLabel('Step 5 name')).toHaveCount(0);
+  // link last on the line, with a space or a bar; the third step (Hand-on-wall) moves to the top and is still the current one
+  await box.fill([`${NAMES[2]} | ${WALL}`, NAMES[0], NAMES[1], `${NAMES[3]} ${TRX}`].join('\n'));
   const axe = await new AxeBuilder({ page }).include('[role=dialog]').analyze();
   expect(axe.violations).toEqual([]);
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   await page.click('#tab-board');
   await page.getByText('Stretches', { exact: true }).first().click();
-  // still on Hand-on-wall, now step 1 of 4, with its link
   await expect(marker(page).locator('.steppill')).toHaveText('Step 1 of 4 · Hand-on-wall pistol squat');
   await expect(marker(page).locator('.stepline a.watch')).toHaveAttribute('href', WALL);
   await page.reload();
   await page.getByText('Stretches', { exact: true }).first().click();
   await expect(marker(page).locator('.steppill')).toHaveText('Step 1 of 4 · Hand-on-wall pistol squat');
+  // reopening shows the links back in the box
+  await page.click('#tab-program');
+  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
+  await page.click('#slib-pistol');
+  await expect(page.getByRole('dialog').getByLabel('Progression steps (optional)')).toHaveValue([`${NAMES[2]} ${WALL}`, NAMES[0], NAMES[1], `${NAMES[3]} ${TRX}`].join('\n'));
 });
 
-test('removing every step makes it an ordinary stretch again', async ({ page }) => {
+test('clearing the box makes it an ordinary stretch again', async ({ page }) => {
   await seed(page, linked, 2);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
@@ -105,7 +105,7 @@ test('removing every step makes it an ordinary stretch again', async ({ page }) 
   await page.getByRole('button', { name: 'Stretches', exact: true }).click();
   await page.click('#slib-pistol');
   const dlg = page.getByRole('dialog');
-  for (let i = 5; i >= 1; i--) await dlg.getByRole('button', { name: `Remove step ${i}` }).click();
+  await dlg.getByLabel('Progression steps (optional)').fill('');
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   await page.click('#tab-board');

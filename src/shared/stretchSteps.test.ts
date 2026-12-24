@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { addRow, changeRow, clampStep, followStep, MAX_STEPS, MAX_STEP_LEN, moveRow, movedStep, normSteps, removeRow, rowsOf, rowsToSteps, stepFields, stepInfo, stepLabel, stepsError } from './stretchSteps.js';
+import { clampStep, followStep, MAX_STEPS, MAX_STEP_LEN, movedStep, normSteps, parseStepsText, stepFields, stepInfo, stepLabel, stepsError, stepsText } from './stretchSteps.js';
 
 const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
 const FIVE = NAMES.map(n => ({ n }));
@@ -81,36 +81,19 @@ describe('the current step carries its link', () => {
   });
 });
 
-describe('editor rows', () => {
-  const steps = [{ n: 'a' }, { n: 'b', url: 'https://youtu.be/b' }, { n: 'c' }, { n: 'd' }];
-  it('round-trips steps through rows', () => {
-    expect(rowsToSteps(rowsOf(steps))).toEqual(steps);
-    expect(rowsToSteps(rowsOf(undefined))).toEqual([]);
+describe('editor text: one step per line, the link last', () => {
+  const steps = [{ n: 'a' }, { n: 'Hand-on-wall', url: 'https://youtu.be/b' }, { n: 'c d', url: 'https://x.y/z?q=1' }];
+  it('shows the link after the name and round-trips', () => {
+    expect(stepsText(steps)).toBe('a\nHand-on-wall https://youtu.be/b\nc d https://x.y/z?q=1');
+    expect(parseStepsText(stepsText(steps))).toEqual(steps);
+    expect(stepsText(undefined)).toBe('');
   });
-  it('adds up to the limit, edits, moves and removes', () => {
-    let r = rowsOf(steps);
-    r = addRow(r); expect(r).toHaveLength(5); expect(r[4].from).toBe(0);
-    expect(rowsToSteps(r)).toEqual(steps); // the new blank row is not a step yet
-    r = changeRow(r, 4, { n: ' e   f ', url: ' https://x.y ' }); expect(rowsToSteps(r)[4]).toEqual({ n: 'e f', url: 'https://x.y' });
-    expect(moveRow(r, 0, -1)).toBe(r); expect(moveRow(r, 4, 1)).toBe(r);
-    expect(rowsToSteps(moveRow(r, 0, 1)).map(s => s.n)).toEqual(['b', 'a', 'c', 'd', 'e f']);
-    expect(rowsToSteps(removeRow(r, 1)).map(s => s.n)).toEqual(['a', 'c', 'd', 'e f']);
-    let full = rowsOf(Array.from({ length: MAX_STEPS }, (_, i) => ({ n: `s${i}` })));
-    expect(addRow(full)).toBe(full);
+  it('reads a space or a bar before the link, collapses spaces, drops blank lines', () => {
+    expect(parseStepsText(' a  b |  https://x.y/1 \r\n\r\n  c   https://x.y/2\nd')).toEqual([{ n: 'a b', url: 'https://x.y/1' }, { n: 'c', url: 'https://x.y/2' }, { n: 'd' }]);
   });
-  it('the current step follows its row when rows move, are added or removed', () => {
-    const r = rowsOf(steps);
-    expect(followStep(r, 3)).toBe(3);
-    expect(followStep(moveRow(r, 2, -1), 3)).toBe(2); // moved up
-    expect(followStep(moveRow(r, 1, 1), 3)).toBe(2); // another row moved past it
-    expect(followStep(removeRow(r, 0), 3)).toBe(2); // a row above removed
-    expect(followStep([{ key: 'n', n: 'new', url: '', from: 0 }, ...r], 3)).toBe(4); // a row added above
-    expect(followStep([...r, addRow([])[0]], 3)).toBe(3); // a blank row is not counted
-  });
-  it('its row removed: the same number, kept within the list', () => {
-    const r = rowsOf(steps);
-    expect(followStep(removeRow(r, 2), 3)).toBe(3);
-    expect(followStep(removeRow(removeRow(r, 3), 2), 3)).toBe(2);
+  it('only a trailing http(s) word is a link; a link alone is a nameless step', () => {
+    expect(parseStepsText('see https://x.y now')).toEqual([{ n: 'see https://x.y now' }]);
+    expect(parseStepsText('https://x.y/only')).toEqual([{ n: '', url: 'https://x.y/only' }]);
   });
   it('says why steps cannot be saved', () => {
     expect(stepsError([])).toBeNull();
@@ -118,9 +101,29 @@ describe('editor rows', () => {
     expect(stepsError([{ n: 'one' }])).toMatch(/at least 2/);
     expect(stepsError(Array.from({ length: MAX_STEPS + 1 }, () => ({ n: 'a' })))).toMatch(/12/);
     expect(stepsError([{ n: 'a' }, { n: 'x'.repeat(MAX_STEP_LEN + 1) }])).toMatch(/step 2 under 61/);
-    expect(stepsError([{ n: 'a' }, { n: '' , url: 'https://x.y' }])).toMatch(/Give step 2 a name/);
-    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'ftp://x' }])).toMatch(/Step 2: video link/);
-    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'https://x.y' }])).toBeNull();
+    expect(stepsError(parseStepsText('a\nhttps://x.y/only'))).toMatch(/Give step 2 a name/);
+    expect(stepsError(parseStepsText('a\nb ftp://x.y/v'))).toMatch(/Step 2: video link/);
+    expect(stepsError(parseStepsText('a\nb www.youtube.com/v'))).toMatch(/Step 2: video link/);
+    expect(stepsError(parseStepsText('a\nb https://x.y/v'))).toBeNull();
+  });
+});
+
+describe('the current step follows its name', () => {
+  const before = [{ n: 'a' }, { n: 'b' }, { n: 'c' }, { n: 'd' }];
+  it('stays on its step when others move, are added or removed', () => {
+    expect(followStep(before, 3, before)).toBe(3);
+    expect(followStep(before, 3, [{ n: 'c' }, { n: 'a' }, { n: 'b' }, { n: 'd' }])).toBe(1);
+    expect(followStep(before, 3, [{ n: 'b' }, { n: 'c' }, { n: 'd' }])).toBe(2);
+    expect(followStep(before, 3, [{ n: 'new' }, ...before])).toBe(4);
+  });
+  it('ignores case and a changed link, and picks the nearest of two equal names', () => {
+    expect(followStep(before, 2, [{ n: 'a' }, { n: 'B', url: 'https://x.y' }, { n: 'c' }])).toBe(2);
+    expect(followStep([{ n: 'x' }, { n: 'a' }, { n: 'a' }], 3, [{ n: 'a' }, { n: 'a' }, { n: 'z' }])).toBe(2);
+  });
+  it('a renamed or removed step keeps the same number, within the list', () => {
+    expect(followStep(before, 3, [{ n: 'a' }, { n: 'b' }, { n: 'C2' }, { n: 'd' }])).toBe(3);
+    expect(followStep(before, 4, [{ n: 'a' }, { n: 'b' }])).toBe(2);
+    expect(followStep(undefined, undefined, before)).toBe(1);
   });
 });
 
