@@ -217,11 +217,13 @@ export function billingRoutes({ db, api, config }: { db: Kysely<DB>; api: Stripe
   return router;
 }
 
-/** For deleting an account: ends the subscription first by deleting the Stripe customer. Throws when Stripe cannot be reached, so nothing is erased. */
+/** For deleting an account: ends the subscription first by deleting the Stripe customer. Throws when Stripe cannot be reached, and when billing is off but
+ * the account has a Stripe customer (the kill switch, `STRIPE_OFF=1`), so nothing is erased and the subscription cannot be orphaned and keep charging. */
 export function cancelBillingFor(db: Kysely<DB>, api: StripeApi | undefined): (userId: string) => Promise<void> {
   return async userId => {
-    if (!api) return;
     const row = await readBilling(db, userId);
-    if (row?.stripe_customer_id) await api.deleteCustomer(row.stripe_customer_id);
+    if (!row?.stripe_customer_id) return;
+    if (!api) throw new Error('billing is off but the account has a Stripe customer; cannot end the subscription');
+    await api.deleteCustomer(row.stripe_customer_id);
   };
 }
