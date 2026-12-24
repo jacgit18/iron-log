@@ -15,8 +15,7 @@ beforeEach(() => {
   useAppStore.setState({ logs: {}, week: { prog: null, done: {}, skipped: {}, moved: {}, ph: {}, warm: {} }, body: [], library: [], experiments: [], modal: null, edProg: null, edDay: 1, cfg: structuredClone(DEFAULT_CFG), programs: { A: BUILTIN.A, B: BUILTIN.B }, weekHist: null });
 });
 
-// Injury prevention is off unless the account turned it on (new accounts start with it off); the move heads-up and the
-// Back-to-back suggestion need it on.
+// Injury prevention is off unless the account turned it on (new accounts start with it off); the move heads-up needs it on.
 const preventionOn = () => useAppStore.setState(s => ({ cfg: { ...s.cfg, injuryPrevention: true } }));
 
 // Program A runs in mode 1; A-d3s1 is Hack Squat (Hypertrophy, 270 lb, 4 × 15).

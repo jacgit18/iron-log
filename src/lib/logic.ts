@@ -318,12 +318,6 @@ export function orderAfterUntick(week: WeekIn, n: number): number[] | null {
 export const restTookOf = (w: WeekIn | null | undefined): Record<string, number> => restTookIn(w?.restTook, restsOf(w));
 // Rest dates by rest column (the one string older files kept is the first rest day's date).
 export const restDatesOf = (w: WeekIn | null | undefined): Record<string, string> => restDatesIn(w?.restOn, restsOf(w));
-// The dates when the rest days move from `from` to `to` (same count in order: the first rest keeps the first date), by new column.
-export function moveRestDates<T = string>(dates: Record<string, T>, from: number[], to: number[]): Record<string, T> {
-  const out: Record<string, T> = {};
-  from.forEach((c, i) => { if (dates[c] && to[i] != null) out[to[i]] = dates[c]; });
-  return out;
-}
 // The latest date a rest may carry: today in this week, the last day of a week that is over, the first day of one still to come.
 export function restDateCap(weekStart: Date) { const today = ymd(new Date()); const start = ymd(weekStart), end = ymd(addDays(weekStart, 6)); return today < start ? start : today > end ? end : today; }
 // A rest on column c gets that day's own date, or the latest allowed date when the day has not come yet.
@@ -357,7 +351,7 @@ export const weekSlots = (prog: Program, w: WeekIn, key?: string) => onBoard(wee
 export const weekSlotsAll = (prog: Program, w: WeekIn, key?: string) => { const nw = normWeek(w); return [...applySplits(slotsFor(prog).filter(s => !key || !s.from || s.from <= key), nw.split), ...extraSlots(nw)]; };
 
 // Same exercise already on the target day, the day before, or the day after (skipped cards don't count).
-// Back-to-back follows the planner's rule: Home and either/or cards never clash, and neither does an exercise on
+// Back-to-back rule: Home and either/or cards never clash, and neither does an exercise on
 // every other workout day (the sled). The same exercise twice on one day always warns.
 export function moveClashes(cfg: Cfg, week: WeekIn, slots: Slot[], s: Slot, day: number): string[] {
   const cols = currentLayout(week, slots); const out: string[] = [];
