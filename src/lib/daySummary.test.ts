@@ -7,8 +7,15 @@ const slot = (id: string, ex: string, over: Partial<ProgramSlot> = {}): ProgramS
 const day = (slots: ProgramSlot[]): ProgramDay => ({ title: 'Day 1', slots });
 
 describe('daySummary', () => {
+  it('a card switched off leaves the exercise count, sets and muscles; total and off still say what the day holds', () => {
+    const sup = slot('s', 'hack', { type: 'superset', off: true, items: [{ ex: 'hack', ph: 'hyp', w: null, rx: '3 × 12' }, { ex: 'legext', ph: 'hyp', w: null, rx: '3 × 12' }] });
+    const s = daySummary(cfg, day([slot('a', 'hack'), sup, slot('b', 'hack', { off: true })]));
+    expect(s).toMatchObject({ exercises: 1, total: 4, off: 3, sets: 4 });
+    expect(daySummary(cfg, day([slot('a', 'hack')]))).toMatchObject({ exercises: 1, total: 1, off: 0 });
+  });
+
   it('an empty day is all zeros and empty lists', () => {
-    expect(daySummary(cfg, day([]))).toEqual({ exercises: 0, sets: 0, phases: [], muscles: [], moreMuscles: 0, equipment: [] });
+    expect(daySummary(cfg, day([]))).toEqual({ exercises: 0, total: 0, off: 0, sets: 0, phases: [], muscles: [], moreMuscles: 0, equipment: [] });
   });
   it('counts exercises (a superset is its exercises) and planned sets from each prescription', () => {
     const sup = slot('s', 'hack', { type: 'superset', items: [{ ex: 'hack', ph: 'hyp', w: null, rx: '3 × 12' }, { ex: 'legext', ph: 'hyp', w: null, rx: '3 × 12' }] });
