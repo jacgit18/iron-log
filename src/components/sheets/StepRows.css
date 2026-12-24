@@ -1,0 +1,65 @@
+@layer base, components;
+@layer components {
+/* The stretch editor's progression step rows (ADR 154, amended): name, link, then move and remove, each a 44px target. */
+.steprows {
+  border: 0;
+  margin: 0 0 var(--sp-8);
+  padding: 0;
+  min-width: 0;
+}
+.steprows legend {
+  padding: 0;
+  margin-bottom: var(--sp-4);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.steprows .steprow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--sp-4) var(--sp-8);
+  align-items: center;
+  padding: var(--sp-8) 0;
+  border-top: 1px solid var(--line);
+}
+.steprows .stepnum {
+  grid-row: 1;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}
+/* The text boxes are as tall as the sheet's other fields. */
+.steprows .stepname,
+.steprows .steplink {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.steprows .steplink,
+.steprows .stepctl {
+  grid-column: 2;
+}
+.steprows .stepctl {
+  display: flex;
+  gap: var(--sp-4);
+}
+.steprows .stepctl .btn,
+.steprows .stepadd {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.steprows .btn[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
+@media (min-width: 700px) {
+  .steprows .steprow {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .steprows .steplink,
+  .steprows .stepctl {
+    grid-column: auto;
+  }
+}
+}

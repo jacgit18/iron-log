@@ -104,6 +104,14 @@ describe('rows to document and back', () => {
     expect(roundTrip('stretches/main', doc)).toEqual(doc);
   });
 
+  it('stretches keep their progression steps, links and current step through a sync round trip; old string steps come back as objects', () => {
+    const steps = [{ n: 'Box Elevated Lowering' }, { n: 'Hand-on-wall', url: 'https://youtu.be/wall' }, { n: 'Barbell' }];
+    const doc = { items: [{ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps, step: 2 }], experiments: [] };
+    expect(roundTrip('stretches/main', doc)).toEqual(doc);
+    const old = { items: [{ ...doc.items[0], steps: ['One', 'Two'] }], experiments: [] };
+    expect((roundTrip('stretches/main', old) as typeof old).items[0]).toMatchObject({ steps: [{ n: 'One' }, { n: 'Two' }], step: 2 });
+  });
+
   it('stretches: an emptied routine is an empty document, not "never saved"', () => {
     const m = mirrorOf(desiredRows(kind('stretches/main'), { items: [{ id: 's1', n: 'A', group: 'Other', tier: '' }], experiments: [] }, new Map()));
     const gone = new Map([...m].map(([k, r]) => [k, { ...r, deleted: true, version: 2 }]));

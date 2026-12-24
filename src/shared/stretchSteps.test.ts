@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from './listItems.js';
-import { clampStep, MAX_STEPS, MAX_STEP_LEN, movedStep, normSteps, parseStepsText, stepFields, stepInfo, stepLabel, stepsError, stepsText } from './stretchSteps.js';
+import { addRow, changeRow, clampStep, followStep, MAX_STEPS, MAX_STEP_LEN, moveRow, movedStep, normSteps, removeRow, rowsOf, rowsToSteps, stepFields, stepInfo, stepLabel, stepsError } from './stretchSteps.js';
 
-const FIVE = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
+const NAMES = ['Box Elevated Lowering pistol squat', 'Box Elevated Raising pistol squat', 'Hand-on-wall pistol squat', 'TRX Assisted Pistol Squat', 'Barbell Pistol Squat'];
+const FIVE = NAMES.map(n => ({ n }));
 
 describe('normSteps', () => {
   it('trims, collapses spaces, drops blanks and non-strings', () => {
-    expect(normSteps(['  a  b ', '', '   ', 3, null, 'c'])).toEqual(['a b', 'c']);
+    expect(normSteps(['  a  b ', '', '   ', 3, null, 'c'])).toEqual([{ n: 'a b' }, { n: 'c' }]);
   });
   it('is no progression under two steps or when not a list', () => {
     expect(normSteps(['only one'])).toBeUndefined();
@@ -16,7 +17,21 @@ describe('normSteps', () => {
   });
   it('caps the count and the length', () => {
     expect(normSteps(Array.from({ length: 30 }, (_, i) => `s${i}`))).toHaveLength(MAX_STEPS);
-    expect(normSteps(['x'.repeat(200), 'y'])![0]).toHaveLength(MAX_STEP_LEN);
+    expect(normSteps(['x'.repeat(200), 'y'])![0].n).toHaveLength(MAX_STEP_LEN);
+  });
+});
+
+describe('normSteps links and old plain-string steps', () => {
+  it('accepts plain strings (PR 1104) and objects, and returns objects only', () => {
+    expect(normSteps(['a', { n: 'b', url: 'https://youtu.be/x' }, { n: ' c ', url: ' ' }])).toEqual([{ n: 'a' }, { n: 'b', url: 'https://youtu.be/x' }, { n: 'c' }]);
+  });
+  it('drops a link that is not http(s), a nameless step and junk', () => {
+    expect(normSteps([{ n: 'a', url: 'javascript:alert(1)' }, { url: 'https://x.y' }, { n: 'b', url: 7 }, null, 'c'])).toEqual([{ n: 'a' }, { n: 'b' }, { n: 'c' }]);
+  });
+  it('cuts a very long link to 500 characters, and the editor refuses it first', () => {
+    const url = 'https://x.y/' + 'z'.repeat(900);
+    expect(normSteps([{ n: 'a', url }, 'b'])![0].url).toHaveLength(500);
+    expect(stepsError([{ n: 'a', url }, { n: 'b' }])).toMatch(/Step 1: video link is too long/);
   });
 });
 
@@ -35,11 +50,13 @@ describe('step position', () => {
     expect(stepFields(FIVE, 3)).toEqual({ steps: FIVE, step: 3 });
     expect(stepFields(FIVE, 99)).toEqual({ steps: FIVE, step: 5 });
     expect(stepFields(['one'], 3)).toEqual({});
+    expect(stepFields(NAMES, 2)).toEqual({ steps: FIVE, step: 2 }); // old strings are stored as objects
     expect(stepFields(undefined, 3)).toEqual({});
   });
   it('describes the current step for the board', () => {
     const i = stepInfo({ steps: FIVE, step: 4 })!;
     expect(i).toMatchObject({ step: 4, total: 5, name: 'TRX Assisted Pistol Squat', pct: 80, first: false, last: false });
+    expect(i.url).toBeUndefined();
     expect(stepLabel(i)).toBe('Step 4 of 5 · TRX Assisted Pistol Squat');
     expect(stepInfo({ steps: FIVE })).toMatchObject({ step: 1, first: true, pct: 20 });
     expect(stepInfo({ steps: FIVE, step: 50 })).toMatchObject({ step: 5, last: true, pct: 100 });
@@ -55,18 +72,55 @@ describe('step position', () => {
   });
 });
 
-describe('editor text', () => {
-  it('round-trips one step per line', () => {
-    expect(parseStepsText(stepsText(FIVE))).toEqual(FIVE);
-    expect(parseStepsText(' a \r\n\r\n  b   c ')).toEqual(['a', 'b c']);
-    expect(stepsText(undefined)).toBe('');
+describe('the current step carries its link', () => {
+  it('gives the link of the current step only', () => {
+    const steps = [{ n: 'a' }, { n: 'b', url: 'https://youtu.be/b' }, { n: 'c' }];
+    expect(stepInfo({ steps, step: 2 })!.url).toBe('https://youtu.be/b');
+    expect(stepInfo({ steps, step: 3 })).not.toHaveProperty('url');
+    expect(stepInfo({ steps, step: 2 })!.steps).toEqual(steps);
   });
-  it('says why lines cannot be saved', () => {
+});
+
+describe('editor rows', () => {
+  const steps = [{ n: 'a' }, { n: 'b', url: 'https://youtu.be/b' }, { n: 'c' }, { n: 'd' }];
+  it('round-trips steps through rows', () => {
+    expect(rowsToSteps(rowsOf(steps))).toEqual(steps);
+    expect(rowsToSteps(rowsOf(undefined))).toEqual([]);
+  });
+  it('adds up to the limit, edits, moves and removes', () => {
+    let r = rowsOf(steps);
+    r = addRow(r); expect(r).toHaveLength(5); expect(r[4].from).toBe(0);
+    expect(rowsToSteps(r)).toEqual(steps); // the new blank row is not a step yet
+    r = changeRow(r, 4, { n: ' e   f ', url: ' https://x.y ' }); expect(rowsToSteps(r)[4]).toEqual({ n: 'e f', url: 'https://x.y' });
+    expect(moveRow(r, 0, -1)).toBe(r); expect(moveRow(r, 4, 1)).toBe(r);
+    expect(rowsToSteps(moveRow(r, 0, 1)).map(s => s.n)).toEqual(['b', 'a', 'c', 'd', 'e f']);
+    expect(rowsToSteps(removeRow(r, 1)).map(s => s.n)).toEqual(['a', 'c', 'd', 'e f']);
+    let full = rowsOf(Array.from({ length: MAX_STEPS }, (_, i) => ({ n: `s${i}` })));
+    expect(addRow(full)).toBe(full);
+  });
+  it('the current step follows its row when rows move, are added or removed', () => {
+    const r = rowsOf(steps);
+    expect(followStep(r, 3)).toBe(3);
+    expect(followStep(moveRow(r, 2, -1), 3)).toBe(2); // moved up
+    expect(followStep(moveRow(r, 1, 1), 3)).toBe(2); // another row moved past it
+    expect(followStep(removeRow(r, 0), 3)).toBe(2); // a row above removed
+    expect(followStep([{ key: 'n', n: 'new', url: '', from: 0 }, ...r], 3)).toBe(4); // a row added above
+    expect(followStep([...r, addRow([])[0]], 3)).toBe(3); // a blank row is not counted
+  });
+  it('its row removed: the same number, kept within the list', () => {
+    const r = rowsOf(steps);
+    expect(followStep(removeRow(r, 2), 3)).toBe(3);
+    expect(followStep(removeRow(removeRow(r, 3), 2), 3)).toBe(2);
+  });
+  it('says why steps cannot be saved', () => {
     expect(stepsError([])).toBeNull();
     expect(stepsError(FIVE)).toBeNull();
-    expect(stepsError(['one'])).toMatch(/at least 2/);
-    expect(stepsError(Array.from({ length: MAX_STEPS + 1 }, () => 'a'))).toMatch(/12/);
-    expect(stepsError(['a', 'x'.repeat(MAX_STEP_LEN + 1)])).toMatch(/under 61/);
+    expect(stepsError([{ n: 'one' }])).toMatch(/at least 2/);
+    expect(stepsError(Array.from({ length: MAX_STEPS + 1 }, () => ({ n: 'a' })))).toMatch(/12/);
+    expect(stepsError([{ n: 'a' }, { n: 'x'.repeat(MAX_STEP_LEN + 1) }])).toMatch(/step 2 under 61/);
+    expect(stepsError([{ n: 'a' }, { n: '' , url: 'https://x.y' }])).toMatch(/Give step 2 a name/);
+    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'ftp://x' }])).toMatch(/Step 2: video link/);
+    expect(stepsError([{ n: 'a' }, { n: 'b', url: 'https://x.y' }])).toBeNull();
   });
 });
 
@@ -83,6 +137,13 @@ describe('a stretch with steps (sync, import and the API all clean it with normS
     expect(normStretchItem({ ...base, step: 2 })).not.toHaveProperty('step');
     expect(normStretchItem({ ...base, steps: FIVE, step: 40 })!.step).toBe(5);
     expect(normStretchItem({ ...base, steps: FIVE, step: 1 })).not.toHaveProperty('step');
+  });
+  it('reads steps PR 1104 stored as plain strings and stores objects, with links kept', () => {
+    const old = normStretchItem({ ...base, steps: NAMES, step: 2 })!;
+    expect(old.steps).toEqual(FIVE);
+    const linked = normStretchItem({ ...base, steps: [{ n: 'a', url: 'https://youtu.be/a' }, { n: 'b' }] })!;
+    expect(linked.steps).toEqual([{ n: 'a', url: 'https://youtu.be/a' }, { n: 'b' }]);
+    expect(normStretchItem(JSON.parse(JSON.stringify(linked)))).toEqual(linked);
   });
   it('leaves an old stretch exactly as it was', () => {
     expect(normStretchItem(base)).toEqual({ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary' });

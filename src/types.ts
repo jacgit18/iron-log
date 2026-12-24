@@ -313,8 +313,10 @@ export interface GroceryMonth { lines: Record<string, GroceryLine>; pulled: stri
 
 export type StretchTier = 'primary' | 'secondary' | '';
 /** `catalogId`: added from the catalog (ADR 026, 027): a Library stretch, its name kept from the catalog. Without it the stretch is Custom. */
-/** `steps`: a progression, easiest first (2 to 12 short lines); `step`: the current one, 1-based, stored only past step 1 (ADR 154). */
-export interface Stretch { id: string; n: string; group: string; tier: StretchTier; url?: string; note?: string; catalogId?: string; steps?: string[]; step?: number }
+/** One progression step: a short name and an optional video link (ADR 154, amended). */
+export interface StretchStep { n: string; url?: string }
+/** `steps`: a progression, easiest first (2 to 12 steps); `step`: the current one, 1-based, stored only past step 1 (ADR 154). */
+export interface Stretch { id: string; n: string; group: string; tier: StretchTier; url?: string; note?: string; catalogId?: string; steps?: StretchStep[]; step?: number }
 /** `group`: the group a catalog stretch belongs to (its main muscle), kept so promoting the experiment files it there. */
 export interface StretchExperiment { id: string; n: string; url?: string; note?: string; group?: string }
 export interface StretchExtra extends StretchExperiment { day: number }

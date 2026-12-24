@@ -352,9 +352,9 @@ describe('backup file', () => {
 });
 
 describe('progression steps on a stretch', () => {
-  const FIVE = ['Box Elevated Lowering', 'Box Elevated Raising', 'Hand-on-wall', 'TRX Assisted', 'Barbell'];
+  const FIVE = ['Box Elevated Lowering', 'Box Elevated Raising', 'Hand-on-wall', 'TRX Assisted', 'Barbell'].map(n => ({ n }));
   it('saves steps, rejects one line, and keeps the current step when other fields change', () => {
-    expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: ['only one'] })).toMatch(/at least 2/);
+    expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: [{ n: 'only one' }] })).toMatch(/at least 2/);
     expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: FIVE })).toBeNull();
     const id = st().stretches.find(x => x.n === 'Pistol Squat Program').id;
     st().moveStretchStep(id, 1); st().moveStretchStep(id, 1);
@@ -380,6 +380,19 @@ describe('progression steps on a stretch', () => {
     st().saveStretch({ id, n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: [] }); // clearing the box: back to an ordinary stretch
     expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('steps');
     expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('step');
+  });
+  it('saves a link per step, rejects a bad one, and the current step follows its row', () => {
+    const linked = FIVE.map((s, i) => (i === 2 ? { ...s, url: 'https://youtu.be/wall' } : s));
+    expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: FIVE.map((s, i) => (i === 1 ? { ...s, url: 'ftp://x' } : s)) })).toMatch(/Step 2: video link/);
+    expect(st().saveStretch({ n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: linked })).toBeNull();
+    const id = st().stretches.find(x => x.n === 'Pistol Squat Program').id;
+    expect(st().stretches.find(x => x.id === id).steps).toEqual(linked);
+    st().moveStretchStep(id, 1); st().moveStretchStep(id, 1);
+    // the editor moved the current step's row (3) to place 1: the step follows it
+    const reordered = [linked[2], linked[0], linked[1], linked[3], linked[4]];
+    expect(st().saveStretch({ id, n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps: reordered, step: 1 })).toBeNull();
+    expect(st().stretches.find(x => x.id === id)).not.toHaveProperty('step');
+    expect(saved('stretches/main').items.find(i => i.id === id).steps).toEqual(reordered);
   });
   it('does nothing for a stretch without steps', () => {
     const before = JSON.stringify(st().stretches);

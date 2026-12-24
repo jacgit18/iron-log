@@ -61,4 +61,17 @@
   padding-left: var(--sp-8);
   margin-left: calc(var(--sp-8) * -1);
 }
+/* A step's own video link (ADR 154, amended): the round play button beside the current step and on each line of All steps that has one. */
+.stepmark .stepline .watch-icon,
+.stepmark .steplist .watch-icon {
+  margin: 0;
+  flex: none;
+}
+.stepmark .steplist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+  min-height: 44px;
+}
 }

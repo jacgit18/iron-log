@@ -5,7 +5,7 @@ import { SLOTS, newSupplementId, sameSupplement } from '../lib/supplements.js';
 import { ingredientsOf, isCatalogId, normSupplementItem, nutrientsOf } from '../shared/listItems.js';
 import { MAX_INGREDIENT_LIMITS, checkLimit, ingredientKey, ingredientName } from '../shared/supplementIngredients.js';
 import { normPortion } from '../lib/supplementPortion.js';
-import { movedStep, stepFields, stepInfo, stepsError } from '../shared/stretchSteps.js';
+import { movedStep, normSteps, stepFields, stepInfo, stepsError } from '../shared/stretchSteps.js';
 import { planTimes } from '../lib/supplementTimes.js';
 import type { StretchTier, SupplementItem, SupplementSlot } from '../types.ts';
 import type { Flag, StoreGet, StoreSet, WellnessSlice } from './types.ts';
@@ -81,12 +81,13 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     const url = (d.url || '').trim();
     if (!isVideoUrl(url)) return VIDEO_ERR;
     const stepErr = d.steps ? stepsError(d.steps) : null; if (stepErr) return stepErr;
+    const typed = d.steps ? normSteps(d.steps) : undefined; // what is stored: names and links cleaned (fewer than two is no progression)
     const same = get().stretches.find(x => x.n.toLowerCase() === n.toLowerCase() && x.id !== d.id);
     if (same) return 'Another stretch already has that name.';
     const tier = (d.tier === 'primary' || d.tier === 'secondary' ? d.tier : '') as StretchTier;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
     get().mutateStretches(x => {
-      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}), ...stepFields(d.steps === undefined ? cur?.steps : d.steps, cur?.step) };
+      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat ? { catalogId: cur?.catalogId || cat!.id } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
       const i = x.items.findIndex(y => y.id === item.id);
       if (i >= 0) x.items[i] = item; else x.items.push(item);
     });
