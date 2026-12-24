@@ -5,7 +5,7 @@ import type { StoreApi } from 'zustand';
 import type { SyncStatus } from '../sync/apiDb.js';
 import type {
   BodyEntry, CatalogItem, RepeatItem, Cfg, DailySnack, DataFile, DietEntry, DietPace, PlanSlot, Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare, GroceryUnit, EquipmentId, Experiment, FlatSlot, FoodType, LibraryItem, LogEntry, Logs, Recipe, RecipeUse, RecipeChips, MuscleKey, MuscleTags, PhaseKey, ProgKey, Program,
-  ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
+  ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchStep, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
 } from '../types.ts';
 import type { SkippedDay } from '../lib/dayPicker.ts';
 import type { Micro } from '../shared/foodMicro.ts';
@@ -39,7 +39,7 @@ export interface SlotForm {
   fromExp?: string;
 }
 /** `cat`: a new stretch picked from the catalog in the sheet; it is saved with that catalog id and name (ADR 036). */
-export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; steps?: string[]; cat?: CatalogItem | null }
+export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null }
 export interface StretchExpForm { id?: string; n: string; url?: string; note?: string; group?: string }
 export interface SupplementForm { id?: string; n: string; slot?: string; dose?: string; note?: string; /** What is in one serving; left out, an edit keeps what the item has. */ nutrients?: SupplementNutrient[]; /** Active ingredients in one serving (brief supplement-active-ingredients); left out, an edit keeps what the item has. */ ingredients?: SupplementIngredient[]; /** Capsules or tablets in one serving; null clears it, left out keeps it. Shared by every section the product is in. */ serving?: SupplementServing | null; /** Servings taken each time (1 clears it), left out keeps what the item has. Per section. */ portion?: number }
 /** The log sheet's save: the entry plus the optional changes it can make along the way. */

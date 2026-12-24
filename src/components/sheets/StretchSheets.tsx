@@ -1,7 +1,7 @@
 import type { CatalogItem, Stretch, StretchTier } from '../../types.ts';
 import { useState } from 'react';
 import { catalogStretchGroup } from '../../lib/stretches.js';
-import { MAX_STEPS, MAX_STEP_LEN, parseStepsText, stepsText } from '../../shared/stretchSteps.js';
+import { MAX_STEPS, MAX_STEP_LEN, followStep, parseStepsText, stepsError, stepsText } from '../../shared/stretchSteps.js';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
 import ItemPicker from '../ItemPicker.jsx';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -23,12 +23,13 @@ export function StretchSheet({ id }: { id?: string | null }) {
   const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; tier: StretchTier; steps: string; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : '', url: cur ? cur.url || '' : '', note: cur ? cur.note || '' : '', group: cur ? cur.group : 'Standing', tier: cur ? cur.tier : 'primary', steps: stepsText(cur?.steps) }));
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
   const [err, setErr] = useState('');
+  const liveErr = stepsError(parseStepsText(d.steps), { count: false }); // a name too long, a link-only line or a second link shows as you type
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const groups = [...new Set(items.map(i => i.group))];
   return (
     <Sheet>
       <h2 className="cond">{cur ? (cur.catalogId ? cur.n : 'Edit stretch') : 'New stretch'}</h2>
-      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, tier: d.tier, steps: parseStepsText(d.steps), cat: held }); if (m) setErr(m); }}>
+      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const typed = parseStepsText(d.steps); const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, tier: d.tier, steps: typed, step: followStep(cur?.steps, cur?.step, typed), cat: held }); if (m) setErr(m); }}>
         {cur?.catalogId
           ? <p className="note">From the catalog: its name stays; everything else here is yours.</p>
           : cur
@@ -52,9 +53,10 @@ export function StretchSheet({ id }: { id?: string | null }) {
         </label>
         <label className="field">Note (optional)<input maxLength={200} value={d.note} placeholder="e.g. Be on the side of your face" onChange={e => up({ note: e.target.value })} /></label>
         <label className="field">Progression steps (optional)
-          <textarea id="stretch-steps" rows={4} value={d.steps} aria-describedby="stretch-steps-hint" placeholder={'Easiest first, one per line, e.g.\nBox Elevated Lowering\nHand-on-wall'} onChange={e => up({ steps: e.target.value })} />
+          <textarea id="stretch-steps" rows={5} value={d.steps} aria-describedby={liveErr ? 'stretch-steps-hint stretch-steps-live' : 'stretch-steps-hint'} placeholder={'Easiest first, one per line, e.g.\nBox Elevated Lowering https://youtu.be/abc\nHand-on-wall'} onChange={e => up({ steps: e.target.value })} />
         </label>
-        <p className="note" id="stretch-steps-hint">One step per line, easiest first: 2 to {MAX_STEPS} steps, up to {MAX_STEP_LEN} characters each. The board then shows “Step 1 of N” with Back and Next. Clear the box for none.</p>
+        <p className="note" id="stretch-steps-hint">One step per line, easiest first: 2 to {MAX_STEPS} steps, up to {MAX_STEP_LEN} characters for the name. To give a step its own video, put its link last on the line, after the name (a space or “ | ” between). The board then shows “Step 1 of N” with Back and Next, and a play button for a step that has a link. Clear the box for none.</p>
+        {liveErr && <p className="note err" id="stretch-steps-live" role="status">{liveErr}</p>}
         {err && <p className="note err" role="alert">{err}</p>}
       </form>
       <div className="actions">
