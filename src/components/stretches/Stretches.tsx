@@ -1,10 +1,9 @@
 import type { Stretch, StretchTier } from '../../types.ts';
-import type { AppState } from '../../store/types.ts';
 import { useState, type ReactNode } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dates.js';
-import { groupsOf, dayTally, isStretchDone, extrasOn, onDay, weekProgress, STRETCH_DAYS } from '../../lib/stretches.js';
+import { groupsOf, dayTally, isStretchDone, extrasOn, occasionalFold, occasionalTally, onDay, tierLabel, weekProgress, OCCASIONAL, STRETCH_DAYS } from '../../lib/stretches.js';
 import { hasFilter, matchesQuery } from '../../lib/experimentFilter.js';
 import { motionOK } from '../../lib/motion.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
@@ -16,9 +15,8 @@ import ExperimentCard from '../ExperimentCard.jsx';
 import ExperimentSearch from '../ExperimentSearch.jsx';
 import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
-import WatchLink from '../WatchLink.jsx';
 import WeekDayCard from '../WeekDayCard.js';
-import StepMarker from './StepMarker.jsx';
+import { Link, Row } from './StretchRow.jsx';
 import WarmUp from './WarmUp.jsx';
 import StretchFirstRun from './StretchFirstRun.jsx';
 import './Stretches.css';
@@ -26,40 +24,17 @@ import '../board/Experiments.css';
 
 const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 
-function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'compact' | 'icon' }) {
-  return url ? <WatchLink url={url} name={n} size={size} /> : null;
-}
-
-function Row({ d, s, id, n, url, note, extra, removing, steps, onEdit }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>; onEdit?: () => void }) {
-  const week = useAppStore(x => x.strWeek);
-  const done = isStretchDone(week, d, id);
-  return (
-    <div className={`ex strrow${done ? ' idone' : ''}${removing ? ' removing' : ''}`}>
-      {removing && <span className="rmtag">Will be removed · tap Remove again</span>}
-      <div className="exname">
-        <input type="checkbox" className="chk" id={`schk-${d}-${id}`} checked={done} aria-label={`Mark ${n} done`} onChange={e => s.setStretchDone(d, id, e.target.checked)} />
-        {onEdit
-          ? <button type="button" className="exh rmname strname" id={`sedit-${d}-${id}`} aria-label={`Edit ${n}`} onClick={onEdit}>{n}</button>
-          : <span className="exh rmname">{n}</span>}
-        <Link n={n} url={url} size="icon" />
-        {extra}
-      </div>
-      {note && <div className="note">{note}</div>}
-      {steps?.steps && <StepMarker item={{ id, n, ...steps }} d={d} onMove={dir => s.moveStretchStep(id, dir)} />}
-    </div>
-  );
-}
-
-function GroupCard({ d, name, items, tier }: { d: number; name: string; items: Stretch[]; tier: StretchTier }) {
+function GroupCard({ d, name, items, tier, pill }: { d: number; name: string; items: Stretch[]; tier: StretchTier; pill?: string }) {
   const s = useAppStore.getState();
   const week = useAppStore(x => x.strWeek);
   const ids = items.map((i) => i.id); const all = ids.every((id) => isStretchDone(week, d, id)); const nDone = ids.filter(id => isStretchDone(week, d, id)).length;
   // Swipe right ticks the whole group, either way puts a done group back: the group's tick-all button's own action. No skip: that is per day.
   const sw = useSwipeCard({ state: all ? 'done' : 'open', canDone: true, canSkip: false, act: a => s.setStretchesDone(d, ids, a === 'done') });
   return (
-    <article className={`card${all ? ' done' : ''}${sw.className}`} aria-label={`${name}, ${tier}`} {...sw.data} style={sw.style} {...sw.props}>
+    <article className={`card${all ? ' done' : ''}${sw.className}`} aria-label={`${name}, ${tierLabel(tier)}`} {...sw.data} style={sw.style} {...sw.props}>
       <div className="row1 grphead">
         <span className="tag">{name}</span>
+        {pill && <span className="occpill">{pill}</span>}
         {/* The count is also the group's tick-all button (no second tick box beside the name): pressed when every stretch in it is done. */}
         <button type="button" className="btn sm ghost grpall" id={`sgrp-${d}-${tier}-${name}`} aria-pressed={all} aria-label={`${nDone}/${ids.length} of ${name} done`} aria-describedby={`sgrph-${d}-${tier}-${name}`} onClick={() => s.setStretchesDone(d, ids, !all)}>
           <span className="count" aria-hidden="true">{nDone}/{ids.length}</span>
@@ -68,6 +43,22 @@ function GroupCard({ d, name, items, tier }: { d: number; name: string; items: S
       </div>
       {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} onEdit={() => s.openModal({ type: 'stretch', id: i.id })} />)}
     </article>
+  );
+}
+
+// Occasional on a phone: one closed fold row ("Occasional 1/3") that opens the groups; its label is the row, so the cards inside carry no pill.
+function OccasionalFold({ d, open, onToggle, children }: { d: number; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const items = useAppStore(x => x.stretches);
+  const week = useAppStore(x => x.strWeek);
+  const f = occasionalFold(occasionalTally(items, week, d));
+  return (
+    <>
+      <button type="button" className="occfold" id={`socc-btn-${d}`} aria-expanded={open} aria-controls={`socc-${d}`} onClick={onToggle}>
+        <span className="tag">{f.text}</span>{' '}
+        <span className="occn">{f.count}<span className="vh"> done</span><Icon name={open ? 'chevron-up' : 'chevron-down'} /></span>
+      </button>
+      <div className="occlist" id={`socc-${d}`} hidden={!open}>{open && children}</div>
+    </>
   );
 }
 
@@ -131,6 +122,7 @@ export default function Stretches() {
   // Same as the Board (lib/boardMount.ts): a phone draws the selected day's stretches at once and the other days on idle. That hook counts days from 1.
   const dayDrawn = useMountedDays(day + 1, wide);
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
+  const [occOpen, setOccOpen] = useState<Record<number, boolean>>({}); // the phone's Occasional fold, per day; closed on every visit
   const secondary = groupsOf(items, 'secondary');
 
   const prog = wide ? weekProgress(items, week, thisWeek ? today.getDay() : null) : null; // only the desktop card shows it
@@ -178,7 +170,7 @@ export default function Stretches() {
                 <SkipBox d={d} skipped={!!t.skipped} onSkip={() => s.skipStretchDay(d, !t.skipped)} />
               </div>
               <RemovedNotice scope={`sday:${wk}:${d}`} />
-              {drawn && items.length > 0 && <WarmUp d={d} />}
+              {drawn && <WarmUp d={d} />}
               {!drawn ? null : t.skipped ? <p className="note">Skipped. It doesn’t count for or against this week.</p> : <>
               {!groupsOf(items, 'primary', d).length && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + New stretch.</p>}
               {groupsOf(items, 'primary', d).map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="primary" />)}
@@ -189,8 +181,9 @@ export default function Stretches() {
                     extra={<ArmedButton className={`btn sm ${arming === x.id ? 'danger' : 'ghost'}`} aria-label={`Remove ${x.n} from ${DAY_NAMES[d]}`} label="Remove" armedLabel="Tap again to remove" onArmedChange={a => setArming(a ? x.id : null)} onConfirm={() => { setArming(null); s.removeStretchExtra(x.id); }} />} />)}
                 </article>
               )}
-              {secondary.length > 0 && <div className="sect">Once in a while</div>}
-              {secondary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="secondary" />)}
+              {secondary.length > 0 && (wide
+                ? secondary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="secondary" pill={OCCASIONAL} />)
+                : <OccasionalFold d={d} open={!!occOpen[d]} onToggle={() => setOccOpen(v => ({ ...v, [d]: !v[d] }))}>{secondary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="secondary" />)}</OccasionalFold>)}
               </>}
             </section>
           );

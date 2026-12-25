@@ -21,7 +21,7 @@ test.describe('desktop', () => {
     await openBoard(page);
     await page.click('#stretch-add');
     await expect(dlg(page).getByRole('heading')).toHaveText('New stretch');
-    await expect(dlg(page).getByLabel('How often').locator('option')).toHaveText(['Every day', 'Once in a while', 'Pick days']); // no Library only
+    await expect(dlg(page).getByLabel('How often').locator('option')).toHaveText(['Every day', 'Occasional', 'Pick days']); // no Library only
     await expect(dlg(page).getByRole('button', { name: 'Mon', exact: true })).toHaveCount(0); // the day chips show only for Pick days
     await dlg(page).getByRole('button', { name: 'Cancel' }).click();
     await addStretch(page, 'Hip Opener', 'every');
@@ -102,7 +102,7 @@ test.describe('desktop', () => {
     const card = page.locator('.explist .expcard').filter({ hasText: 'Old Library Stretch' });
     await expect(card).toHaveCount(1);
     await expect(card.locator('.tag')).toContainText('moved from Library only');
-    // To my stretches opens the form filled in; saving with Once in a while moves it off the try list
+    // To my stretches opens the form filled in; saving with Occasional moves it off the try list
     await card.getByRole('button', { name: /to my stretches/ }).click();
     await expect(dlg(page).getByRole('combobox', { name: 'Name' })).toHaveValue('Old Library Stretch');
     await dlg(page).getByLabel('How often').selectOption('sometimes');

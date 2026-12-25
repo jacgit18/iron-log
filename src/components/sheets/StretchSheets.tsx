@@ -15,7 +15,7 @@ import './StretchSheets.css';
 const mineOf = (items: Stretch[], syncing: boolean): MineOption[] =>
   items.map(i => ({ id: i.id, name: i.n, meta: i.group, ...(i.catalogId ? { catalogId: i.catalogId } : {}), ...(syncing ? { badge: i.catalogId ? 'Library' : 'Custom' } : {}) }));
 
-// Add or edit a stretch: name, video link, note, the group it sits in, and how often it shows on the board (every day, once in a while, or picked days).
+// Add or edit a stretch: name, video link, note, the group it sits in, and how often it shows on the board (every day, occasional, or picked days).
 // `fromExp`: opened from a Stretches to try card, filled with that card's name, group, link and note; saving moves it off that list.
 // Adding, the name is the item picker (ADR 036): picking one of yours opens it, picking a catalog stretch is saved with its catalog id.
 export function StretchSheet({ id, fromExp }: { id?: string | null; fromExp?: string | null }) {

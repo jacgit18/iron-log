@@ -10,7 +10,7 @@ export const catalogStretchGroup = (c: CatalogItem) => { const main = c.data.mus
 
 /* ---------- Stretches: the routine, the library and the week's check-offs ----------
    items: [{id, n, url, note, group, tier, days?}]. tier 'primary' is on the board every day (or only on `days`), 'secondary' sits under
-   "Once in a while". '' (Library only) is retired: a saved one moves to the Stretches to try list when the doc is read. Order in the array is the order shown.
+   "Occasional". '' (Library only) is retired: a saved one moves to the Stretches to try list when the doc is read. Order in the array is the order shown.
    A stretch week is {done: {"<day 0-6>:<id>": true}, skipped: {"<day 0-6>": true}, extra: [{id, day, n, url, note}]}: the week's check-offs,
    plus stretches added to one day from the Experiment list. */
 
@@ -36,19 +36,21 @@ export const DEFAULT_STRETCHES: Stretch[] = [
   S('twisted-leg-reach', 'Twisted Leg Reach', 'Standing', 'secondary'),
 ];
 
-export const TIERS: [StretchTier, string][] = [['primary', 'Every day'], ['secondary', 'Once in a while']];
+/** What a person reads for the secondary tier (stored as `secondary`; it was "Once in a while" before 2026-12-25). */
+export const OCCASIONAL = 'Occasional';
+export const TIERS: [StretchTier, string][] = [['primary', 'Every day'], ['secondary', OCCASIONAL]];
 export const tierLabel = (t: string) => (TIERS.find(([k]) => k === t) || TIERS[0])[1];
 
-/** How often a stretch is done, as the sheet's "How often" field shows it: every day, once in a while, or on picked days. */
+/** How often a stretch is done, as the sheet's "How often" field shows it: every day, occasional, or on picked days. */
 export type HowOften = 'every' | 'sometimes' | 'days';
-export const HOW_OFTEN: [HowOften, string][] = [['every', 'Every day'], ['sometimes', 'Once in a while'], ['days', 'Pick days']];
+export const HOW_OFTEN: [HowOften, string][] = [['every', 'Every day'], ['sometimes', OCCASIONAL], ['days', 'Pick days']];
 export const howOften = (s: Pick<Stretch, 'tier' | 'days'>): HowOften => (s.tier === 'secondary' ? 'sometimes' : s.days?.length ? 'days' : 'every');
 /** The tier and days a How-often choice is saved as. Pick days is tier 'primary' with a day list, so an older app still shows it every day. */
 export const howToFields = (how: HowOften, days: number[]): { tier: StretchTier; days?: number[] } =>
   how === 'sometimes' ? { tier: 'secondary' } : how === 'days' ? { tier: 'primary', days: normStretchDays(days) ?? [...days] } : { tier: 'primary' };
 /** The error for Pick days with no day ticked (null when fine). All seven ticked is allowed: it is saved as every day. */
 export const pickDaysError = (how: HowOften, days: number[]) => (how === 'days' && !days.length ? 'Pick at least one day.' : null);
-/** Is this stretch on the board on this day (0 = Sunday)? Every day ones with no day list always are; once in a while ones sit under them and are not day-bound here. */
+/** Is this stretch on the board on this day (0 = Sunday)? Every day ones with no day list always are; occasional ones sit under them and are not day-bound here. */
 export const onDay = (s: Pick<Stretch, 'tier' | 'days'>, day: number) => s.tier === 'primary' && (!s.days || s.days.includes(day));
 export const SHORT_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** "Mon, Wed, Fri" for a Pick days stretch; null for any other. */
@@ -126,7 +128,7 @@ function rotated(items: Stretch[], id: string, j: number): Stretch[] {
   const out = items.slice(); slots.forEach((k, n) => { out[k] = seq[n]!; });
   return out;
 }
-/** The group card order of every day column and of Once in a while, as the board draws it (group cards go by first appearance on that day). */
+/** The group card order of every day column and of Occasional, as the board draws it (group cards go by first appearance on that day). */
 const cardOrders = (items: Stretch[]) => JSON.stringify([...ALL_DAYS.map(d => groupsOf(items, 'primary', d)), groupsOf(items, 'secondary')].map(gs => gs.map(g => g.name)));
 /** The array index a stretch swaps with when moved up (dir -1) or down (+1): the nearest one that sits together with it; -1 when it is already at that end, or when the move
  *  would reorder the group cards of some day (a Pick days stretch that is first of its group on one day only can pull the whole group card above or below another one). */
@@ -145,7 +147,7 @@ export function moveStretchIn(items: Stretch[], id: string, dir: number): Stretc
  *  (Pick days neighbours), because then no single position is true. */
 export function orderPosition(items: Stretch[], id: string): { pos: number; total: number } | null {
   const me = items.find(y => y.id === id); if (!me) return null;
-  const daysOf = (s: Stretch) => (s.tier === 'primary' ? s.days ?? ALL_DAYS : [-1]); // once in a while ones are not day-bound
+  const daysOf = (s: Stretch) => (s.tier === 'primary' ? s.days ?? ALL_DAYS : [-1]); // occasional ones are not day-bound
   const seen = new Set<string>();
   daysOf(me).forEach(d => {
     const col = items.filter(y => y.tier === me.tier && y.group === me.group && daysOf(y).includes(d));
@@ -161,25 +163,35 @@ export const warmKey = (id: string) => `warm:${id}`;
 
 /** Does a warm-up item show on this day (0 = Sunday)? No `days` means every day. */
 export const warmOnDay = (w: WarmupItem, day: number) => !w.days || w.days.includes(day);
-/** The days of a warm-up item, always a list. */
-export const warmDaysOf = (w: WarmupItem): number[] => w.days ?? Array.from({ length: STRETCH_DAYS }, (_, d) => d);
-/** Tick or untick one day on an item's days. The last day cannot be unticked (an item on no day would be lost from view), and all seven days is stored as no list. */
-export function toggleWarmDay(w: WarmupItem, day: number): number[] | undefined {
-  const cur = warmDaysOf(w);
-  const next = cur.includes(day) ? cur.filter(d => d !== day) : [...cur, day].sort((a, b) => a - b);
-  if (!next.length) return w.days;
-  return next.length === STRETCH_DAYS ? undefined : next;
-}
-/** "Every day", or the short day names ("Mon, Wed, Fri"). */
-export const warmDaysLabel = (w: WarmupItem) => (w.days ? w.days.map(d => SHORT_DAYS[d]).join(', ') : 'Every day');
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const isStretchDone = (week: StretchWeek, day: number, id: string) => !!week.done[doneKey(day, id)];
 export const isDaySkipped = (week: StretchWeek, day: number) => !!week.skipped[day];
 /** Is a warm-up item shown ticked? A skipped day shows its whole warm-up done without writing anything, so Undo skip brings back exactly the ticks that were stored. */
 export const warmShownDone = (week: StretchWeek, day: number, id: string) => isDaySkipped(week, day) || isStretchDone(week, day, warmKey(id));
+
+/** The Occasional stretches' ticks on one day, for the fold row's "done/total" (they are not part of dayTally). */
+export function occasionalTally(items: Stretch[], week: StretchWeek, day: number) {
+  const ids = items.filter(i => i.tier === 'secondary').map(i => i.id);
+  const done = ids.filter(id => isStretchDone(week, day, id)).length;
+  return { done, total: ids.length, all: ids.length > 0 && done === ids.length };
+}
+/** The fold row's visible text, "Occasional" and "1/3". Its accessible name is that text (plus a hidden "done"), so it holds the visible words. */
+export const occasionalFold = (t: { done: number; total: number }) => ({ text: OCCASIONAL, count: `${t.done}/${t.total}` });
+
+/** The Warm-up group card of one day: the items on that day as rows (id = the key their tick is stored under), what is shown ticked,
+ *  and the count. A skipped day shows every item ticked without writing anything (`warmShownDone`). */
+export function warmGroup(all: WarmupItem[], week: StretchWeek, day: number) {
+  const rows = all.filter(w => warmOnDay(w, day)).map(w => ({ id: w.id, key: warmKey(w.id), n: w.n, note: w.rx, done: warmShownDone(week, day, w.id) }));
+  const done = rows.filter(r => r.done).length;
+  return { rows, done, total: rows.length, all: rows.length > 0 && done === rows.length, skipped: isDaySkipped(week, day) };
+}
+/** What the warm-up sheet saves as an item's days: Every day keeps none, Pick days keeps the list (the store drops a list of all seven). */
+export const warmDaysFromChoice = (how: HowOften, days: number[]): number[] | undefined => (how === 'days' ? [...days].sort((a, b) => a - b) : undefined);
+/** The sheet's How-often choice for an item (Every day, or Pick days with its days). */
+export const warmChoiceOf = (w: Pick<WarmupItem, 'days'> | undefined): { how: HowOften; days: number[] } => (w?.days?.length ? { how: 'days', days: [...w.days] } : { how: 'every', days: [] });
+
 export const extrasOn = (week: StretchWeek, day: number) => week.extra.filter(x => x.day === day);
 
-// A day counts its every-day stretches and what was added to it; "once in a while" ones don't count toward done.
+// A day counts its every-day stretches and what was added to it; occasional ones don't count toward done.
 export function dayTally(items: Stretch[], week: StretchWeek, day: number) {
   if (isDaySkipped(week, day)) return { done: 0, total: 0, full: false, skipped: true };
   const ids = [...items.filter(i => onDay(i, day)).map(i => i.id), ...extrasOn(week, day).map(x => x.id)];

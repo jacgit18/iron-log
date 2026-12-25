@@ -19,8 +19,8 @@ const open = async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.getByRole('button', { name: 'Stretches', exact: true }).click().catch(() => page.getByText('Stretches', { exact: true }).first().click());
-  await expect(page.locator('.col.sel article.card').first()).toBeVisible();
-  const label = await page.locator('.col.sel article.card').first().getAttribute('aria-label');
+  await expect(page.locator('.col.sel article.card:not(.warmgrp)').first()).toBeVisible();
+  const label = await page.locator('.col.sel article.card:not(.warmgrp)').first().getAttribute('aria-label');
   return { sel: `.col.sel article.card[aria-label="${label}"]`, boxes: page.locator(`.col.sel article.card[aria-label="${label}"] input.chk`) };
 };
 

@@ -191,6 +191,15 @@ describe('warm-up list', () => {
     st().removeWarmup(b.id);
     expect(warmupOf(st().cfg)).toEqual([]); // an emptied list stays empty
   });
+  it('a new item can be added on chosen days; none or all seven means every day', () => {
+    expect(st().addWarmup('Jump rope', '', [3, 1])).toBe(true);
+    expect(st().addWarmup('Shadow box', '', [])).toBe(true);
+    expect(st().addWarmup('Band', '', [0, 1, 2, 3, 4, 5, 6])).toBe(true);
+    const [a, b, c] = warmupOf(st().cfg);
+    expect(a.days).toEqual([1, 3]);
+    expect(b.days).toBeUndefined();
+    expect(c.days).toBeUndefined();
+  });
   it('an item can be renamed and moved to chosen days; its id (so its ticks) stays', () => {
     st().addWarmup('Shadow box', 'as you feel');
     const [a] = warmupOf(st().cfg);
