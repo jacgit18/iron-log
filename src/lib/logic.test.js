@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { parseDate } from '../shared/dates.js';
+import { parseDate, ymd } from '../shared/dates.js';
 import { BUILTIN, slotsFor } from './data.js';
 import {
   DEFAULT_CFG, programFor, round, rxOf, lastSession, progressionOf, stallOf, backoffOf, targetOf, summarizeSets, setsOfEntry, describe as describeEntry,
@@ -272,11 +272,18 @@ describe('check-offs log the planned numbers', () => {
   it('notes the exercise’s current progression step on the entry, and nothing for an exercise without steps', () => {
     const prog = [{ n: 'Dead hang' }, { n: 'Negative pull-up' }, { n: 'Pull-up' }];
     const stepped = (progAt) => ({ ...cfg(), ex: { hack: { n: 'Hack squat', prog, ...(progAt ? { progAt } : {}) } } });
-    const tick = (c) => autoLogs(c, {}, slots, normWeek({}), normWeek({ done: { 'A-d3s1': true } }), '2026-09-20', '2026-09-22');
+    const today = ymd(new Date());
+    const tick = (c, d = today) => autoLogs(c, {}, slots, normWeek({}), normWeek({ done: { 'A-d3s1': true } }), '2026-09-20', d);
     expect(tick(stepped()).hack[0].stepName).toBe('Dead hang'); // on step 1 progAt is not stored
     expect(tick(stepped(2)).hack[0].stepName).toBe('Negative pull-up');
     expect(tick(stepped(9)).hack[0].stepName).toBe('Pull-up'); // a stray progAt is clamped, as the form reads it
     expect(tick(cfg()).hack[0]).not.toHaveProperty('stepName');
+  });
+  it('a check-off dated before today notes no step, one dated later still does (ADR 158)', () => {
+    const c = { ...cfg(), ex: { hack: { n: 'Hack squat', prog: [{ n: 'Dead hang' }, { n: 'Pull-up' }] } } };
+    const tick = (d) => autoLogs(c, {}, slots, normWeek({}), normWeek({ done: { 'A-d3s1': true } }), '2026-09-20', d);
+    expect(tick('2026-09-22').hack[0]).not.toHaveProperty('stepName');
+    expect(tick('2999-01-01').hack[0].stepName).toBe('Dead hang');
   });
   it('logs each half of a superset as it is checked', () => {
     const one = run({}, {}, { done: { 'A-d2s5#1': true } });
