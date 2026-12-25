@@ -10,6 +10,7 @@ import { movedFromLabel } from '../../lib/movedFromLabel.js';
 import { useTimerStore } from '../../store/useTimerStore.js';
 import { PHASES, PH_KEYS, exInfo } from '../../lib/data.js';
 import { eqName } from '../../lib/equipment.js';
+import { exerciseStepInfo, stepCaption } from '../../lib/exerciseStep.js';
 import { shownNote } from '../../lib/exerciseNote.js';
 import { parseDate, fmtShort } from '../../shared/dates.js';
 import ArmedButton from '../ArmedButton.jsx';
@@ -53,7 +54,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
   const week = useCardWeek(s);
   const wk = useAppStore(st => st.weekKey());
   const logs = useAppStore(useShallow((st: AppState) => cardLogs(st.logs, s)));
-  const { checkCard, checkItem, setPhase, quickLog, openModal, moveSlot, moveSupersetItem, unmoveSupersetItem, skipCard, skipItem, removeExtra } = useAppStore.getState();
+  const { checkCard, checkItem, setPhase, quickLog, openModal, moveSlot, moveSupersetItem, unmoveSupersetItem, skipCard, skipItem, removeExtra, moveExerciseStep } = useAppStore.getState();
   const startHold = useTimerStore(st => st.startHold);
   const putBack = useAppStore(st => (st.week.split || []).some(x => x.id === s.id)); // this card is an exercise moved out of a superset
   const [removing, setRemoving] = useState(false); // an experiment card's Remove was pressed once
@@ -122,6 +123,19 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
               {DAYS.map(d => <option key={d} value={d} disabled={restsOf(week).includes(d) || d === cur}>Day {d}{restsOf(week).includes(d) ? ' (rest)' : d === cur ? ' (here)' : ''}</option>)}
             </select>
           ))}
+          {s.items.map((it, idx) => {
+            const si = exerciseStepInfo(cfg, it.ex); if (!si) return null; const nm = exInfo(cfg, it.ex).n;
+            return (
+              <div key={`step-${idx}`} className="exstepmore" role="group" aria-label={`Progression step: ${nm}`}>
+                <div className="exsteptx">
+                  <span className="exstepcap" role="status">{stepCaption(si)}<span className="vh"> · {si.name}</span></span>
+                  <span className="exstepname">{si.name}</span>
+                </div>
+                <button type="button" className="exstepnav" id={`stepback-${s.id}-${idx}`} aria-disabled={si.first} aria-label={`Back one step, ${nm}`} onClick={() => { if (!si.first) moveExerciseStep(it.ex, -1); }}><Icon name="chevron-left" /></button>
+                <button type="button" className="exstepnav" id={`stepnext-${s.id}-${idx}`} aria-disabled={si.last} aria-label={`Next step, ${nm}`} onClick={() => { if (!si.last) moveExerciseStep(it.ex, 1); }}><Icon name="chevron-right" /></button>
+              </div>
+            );
+          })}
           {s.experiment && <ArmedButton className={`btn sm ${removing ? 'danger' : 'ghost'}`} id={`rm-${s.id}`} aria-label={`Remove ${cardName} from this week`} label="Remove" armedLabel="Tap again to remove" onArmedChange={setRemoving} onConfirm={() => removeExtra(s.id)} />}
         </div>
       )}
@@ -134,6 +148,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
         const isk = isItemSkipped(s, idx, week); // this exercise skipped on its own (superset)
         const editing = logButtonLabel(logs[it.ex], s.id, wk, isItemDone(s, idx, week), sk || isk) === 'Edit'; // checked off with a logged session: the button says Edit
         const rx = rxOf(cfg, it, ph);
+        const si = exerciseStepInfo(cfg, it.ex); // the exercise's progression step, when it has steps (brief board-exercise-step-line)
         const bo = backoffOf(cfg, logs, it, ph); const st = !bo && stallOf(cfg, logs, it.ex, ph);
         const hp = isTimed(ph) ? holdPlan(cfg, week, logs, s, idx) : null;
         return (
@@ -158,6 +173,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
                 <div className="exlabel">
                   <h4 className="exh" id={`h-${s.id}-${idx}`}>{ex.n}</h4>
                   {ex.url && <WatchLink url={ex.url} name={ex.n} size="compact" />}
+                  {si && <div className="exstep">{stepCaption(si)} · <b>{si.name}</b></div>}
                 </div>
               </div>
               {isk && <div className="iskiprow"><span className="skiptag">Skipped this week</span><button type="button" className="btn sm ghost" id={`undoskip-${s.id}-${idx}`} aria-label={`Undo skip for ${ex.n}`} onClick={() => skipItem(s.id, idx)}>Undo skip</button></div>}

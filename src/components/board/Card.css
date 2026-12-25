@@ -169,4 +169,64 @@
   flex-direction: column;
   gap: var(--sp-2);
 }
+/* The progression step of an exercise (brief board-exercise-step-line): one muted line inside the name's label, so it lines up with the name and adds no
+   target; a card whose exercise has no steps draws nothing here. Back and Next sit in the card's more panel. */
+.card .exstep {
+  /* inline-block, not block: a struck name (a done or skipped card) would otherwise pass its line-through down to this line */
+  display: inline-block;
+  width: 100%;
+  vertical-align: top;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.card .exstep b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.cardmore .exstepmore {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.cardmore .exsteptx {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cardmore .exstepcap {
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cardmore .exstepname {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cardmore .exstepnav {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cardmore .exstepnav[aria-disabled="true"] {
+  opacity: .35;
+  cursor: default;
+}
 }

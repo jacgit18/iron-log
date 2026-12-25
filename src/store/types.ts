@@ -118,6 +118,8 @@ export interface LibrarySlice {
   /** Saves a Note field's text as the exercise's own note (trimmed, up to 200 characters; '' removes it); no write when unchanged. */
   applyExerciseNote(ex: string, text: string | null | undefined): void;
   applyExerciseEq(ex: string, eq: EquipmentId | '' | null | undefined): void;
+  /** Moves the exercise's current progression step by `dir` (-1 back, 1 forward) for every card with it; stops at the ends, no write at an end or for an exercise without steps. */
+  moveExerciseStep(ex: string, dir: number): void;
   addEquipment(name: string): EquipmentId | null;
   removeEquipment(id: string): boolean;
   createExercise(d: { nn: string } & ExerciseExtras): string;
