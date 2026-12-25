@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { type ChildProcess, execFile, execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,6 +9,29 @@ const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.st
 // scripts/deploy-cloud-run.sh with a stand-in `gcloud` that records what it was asked to do, so the traffic handling (ADR 017) is checked
 // without touching Google: a candidate gets no traffic, promote moves it, and a plain deploy undoes any rollback pin.
 const SCRIPT = resolve('scripts/deploy-cloud-run.sh');
+
+// Ends a child's stdin with `input`. A command that never reads stdin can exit before the write lands; that EPIPE is expected and ignored.
+// Any other stdin error is returned (not thrown from the listener, where it would be an unattributed unhandled error) so the caller can fail its own test.
+function endStdin(child: ChildProcess, input: string): { error?: Error } {
+  const seen: { error?: Error } = {};
+  child.stdin?.on('error', (e: NodeJS.ErrnoException) => { if (e.code !== 'EPIPE') seen.error = e; });
+  child.stdin?.end(input);
+  return seen;
+}
+
+describe('endStdin', () => {
+  it('a command that exits without reading stdin leaves no unhandled EPIPE (the race that failed the Tests run on main)', async () => {
+    const errors: Error[] = [];
+    for (let i = 0; i < 100; i++) {
+      await new Promise<void>(done => {
+        const child = execFile('true', () => done());
+        const seen = endStdin(child, 'x');
+        child.on('close', () => { if (seen.error) errors.push(seen.error); });
+      });
+    }
+    expect(errors).toEqual([]);
+  });
+});
 
 describe('deploy-cloud-run.sh traffic commands', () => {
   let dir: string;
@@ -67,8 +90,10 @@ exit 0
   const run = (args: string[], env: Record<string, string> = {}, input = '') =>
     new Promise<{ status: number; stdout: string; stderr: string }>(done => {
       const child = execFile('bash', [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...ENV, PATH: `${dir}:${process.env.PATH}`, PROJECT_ID: 'p', CALLS_FILE: calls, BUILD_SA: 'b@p.iam.gserviceaccount.com', ...env } }, (err, stdout, stderr) =>
-        done({ status: err ? Number((err as { code?: number }).code ?? 1) : 0, stdout, stderr }));
-      child.stdin?.end(input);
+        done(stdinFailure.error
+          ? { status: 1, stdout, stderr: `${stderr}\nstdin error: ${stdinFailure.error.message}` }
+          : { status: err ? Number((err as { code?: number }).code ?? 1) : 0, stdout, stderr }));
+      const stdinFailure = endStdin(child, input);
     });
   const recorded = () => readFileSync(calls, 'utf8').trim().split('\n');
 
