@@ -27,6 +27,7 @@ export default function TodoGoalSheet({ id }: { id: string }) {
   const onText = (v: string) => { setName(v); if (pick && pick.kind !== 'create' && pickerKey(v) !== pickerKey(pick.kind === 'catalog' ? pick.item.name : exInfo(cfg, pick.id).n)) setPick(null); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!d.t.trim()) { setErr('Type a title for the goal.'); return; } // before a catalog pick joins the library
     let ex = '';
     if (name.trim()) {
       if (pick?.kind === 'catalog') {
