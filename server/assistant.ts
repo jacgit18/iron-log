@@ -172,6 +172,11 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     console.log(JSON.stringify({ msg: 'assistant message', model: s.model, rounds, ...total, usd: Math.round(usd * 10_000) / 10_000, tools: used, outcome: e.t === 'error' ? e.why : 'answer', drafts: draftsDone }));
     emit(e.t === 'error' && e.why === 'upstream' ? { ...e, counted: usd > 0 || keep } : e);
   };
+  /** When a draft can be asked again: the reset of the window(s) that lack the hold (the person's, the server's, or the later of the two), 60 s if neither has one. */
+  const retryForHold = () => {
+    const lackP = cap.left(person, s.userDailyUsd) < DRAFT_RESERVE_USD, lackS = cap.left('assistant', s.dailyUsd) < DRAFT_RESERVE_USD;
+    return Math.max(lackP ? cap.resetsInSec(person) : 0, lackS ? cap.resetsInSec('assistant') : 0) || 60;
+  };
   const roomFor = (usdNeeded: number) => cap.left(person, s.userDailyUsd) >= usdNeeded && cap.left('assistant', s.dailyUsd) >= usdNeeded;
   const askDraft: AskDraft = async (system, user) => {
     inFlight = true;
@@ -197,13 +202,16 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     const revising = body.revise === true && rawDays > 0;
     const original = body.draftRequest && typeof body.draftRequest === 'object' ? cleanRequest(body.draftRequest) : asked;
     const namesDays = /\b(\d+|two|three|four|five|six|fourth|fifth|sixth)[\s-]*(training[\s-]*)?days?\b/i.test(asked.changes ?? '');
+    // The model's day count overrides the draft's only when it actually sent a number, it differs, and the change names a day count; an omitted count would default to 3 and turn 4 days into 3.
+    const sentDays = !!input && typeof input === 'object' && typeof (input as { daysPerWeek?: unknown }).daysPerWeek === 'number';
+    const modelChangedDays = sentDays && namesDays && asked.daysPerWeek !== cleanRequest({ daysPerWeek: rawDays }).daysPerWeek;
     const req: DraftRequest = revising
-      ? { ...original, daysPerWeek: namesDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
+      ? { ...original, daysPerWeek: modelChangedDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
       : asked;
     const d = await (data ??= load(today));
     const allowed = allowedExercises(d.cfg, req.equipment, d.logs);
     if (allowed.length < DRAFT_LIMITS.minAllowed) return { final: { t: 'answer', text: NOT_ENOUGH, tools: used } };
-    if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: Math.max(cap.resetsInSec(person), cap.resetsInSec('assistant')) || 60 } };
+    if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: retryForHold() } };
     // The draft on screen comes back from the browser: it is checked like a new one and only used for a revision.
     const current = revising ? validateDraft(body.draft, new Set(allowed.map(a => a.id)), DRAFT_LIMITS.maxDays).draft ?? undefined : undefined;
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);

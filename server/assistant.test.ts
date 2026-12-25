@@ -178,3 +178,20 @@ describe('the pieces', () => {
     expect(cleanMessages([{ role: 'user', content: 5 }])).toBeNull();
   });
 });
+
+describe('a revision through the route keeps the original request', () => {
+  it('forwards draft, draftRequest and revise to the draft step', async () => {
+    const ex = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`e${i}`, { n: `Exercise ${i}`, eq: 'barbell' }]));
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [{ ex: `e${n}`, sets: 3, reps: 8, phase: 'strength' }] })) };
+    const draftReply = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(four) }], usage: { input_tokens: 10_000, output_tokens: 3000 } };
+    const m = fakeModel(toolUse('draft_program', { goal: 'g', daysPerWeek: 2, equipment: [], avoid: '', changes: 'make Day 3 shorter' }), draftReply, text('done'));
+    const { call } = await start({ key: 'k', fetch: m.fetch, load: async () => ({ ...data, cfg: cfgFrom({ ex }) }) });
+    const res = await call('boss', 'POST', '/chat', { messages: [{ role: 'user', content: 'make Day 3 shorter' }], draft: four, revise: true, draftsMade: 1, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' } });
+    const events = (await res.text()).trim().split('\n').map(l => JSON.parse(l) as Event);
+    const prompt = m.sent[1]!.messages[0].content as string;
+    expect(prompt).toContain('"trainingDays":4');
+    expect(prompt).toContain('overhead pressing');
+    expect(prompt).toContain('"equipmentTicked":["barbell"]');
+    expect(events.map(e => e.t)).toContain('draft');
+  });
+});

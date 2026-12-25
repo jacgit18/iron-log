@@ -219,4 +219,17 @@ describe('a revision keeps the original request (review of PR 1131)', () => {
     await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 } });
     expect(m.sent[1]!.messages[0].content as string).toContain('"trainingDays":5');
   });
+  it('an omitted day count in a revision never turns 4 days into 3, even when the change names days', async () => {
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+    const m = fakeModel(draftTool({ goal: 'g', changes: 'keep the last 2 days lighter' }), json(four), chat('ok'));
+    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 } });
+    expect(m.sent[1]!.messages[0].content as string).toContain('"trainingDays":4');
+  });
+  it('the retry time of a draft refusal is the reset of the window that lacks the hold', async () => {
+    const cap = spendCap(() => 0);
+    cap.add('assistant:u1', 0.9); // the person has 0.10 left, the server plenty
+    const m = fakeModel(draftTool());
+    const { events } = await run(m, { cap });
+    expect(events.at(-1)).toMatchObject({ t: 'error', why: 'cap', retryAfterSec: 86_400 });
+  });
 });
