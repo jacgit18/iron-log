@@ -68,7 +68,8 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     // Ids moved before are never added again (a deleted item stays deleted when an older build resends the old list); this move's ids are remembered with the empty list in one write.
     const moved = get().cfg.warmupMoved ?? [];
     if (adoptWarmup(get().stretches, old, moved) && !get().mutateStretches(x => { x.items = adoptWarmup(x.items, old, moved) ?? x.items; })) return false;
-    return get().mutateCfg(c => { c.warmup = []; c.warmupMoved = [...new Set([...(c.warmupMoved ?? []), ...old.map(w => w.id).filter(id => id.length <= 100)])].slice(-200); // the cleaner keeps ids up to 100 characters and the newest 200 });
+    // The cleaner keeps ids up to 100 characters and the newest 200, so only those are recorded.
+    return get().mutateCfg(c => { c.warmup = []; c.warmupMoved = [...new Set([...(c.warmupMoved ?? []), ...old.map(w => w.id).filter(id => id.length <= 100)])].slice(-200); });
   },
   setStretchesDone(day, ids, on) { get().mutateStrWeek(w => ids.forEach(id => { if (on) w.done[doneKey(day, id)] = true; else delete w.done[doneKey(day, id)]; })); },
 
