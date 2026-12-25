@@ -269,7 +269,7 @@ test('Supplement add sheet: the search asks the server and Library only keeps it
 test('the Supplement library is in Manage on Daily → Nutrition, not on the Program tab', async ({ page }) => {
   await openSynced(page);
   await page.click('#tab-program');
-  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs', 'Exercises', 'Saved', 'Compare']);
+  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs', 'Exercises', 'Saved', 'Compare', 'Tips']);
   await page.click('#tab-daily'); await page.click('#daily-supplements');
   await expect(page.locator('#suplib-h')).toHaveCount(0);
   await openSupplementEditor(page);
