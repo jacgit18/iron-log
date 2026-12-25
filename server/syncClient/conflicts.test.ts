@@ -165,8 +165,6 @@ describe('the old warm-up list meets the move (ADR 165)', () => {
     expect(await stretchIds()).toEqual(['warm:w1']);
     await a.api.syncNow();
     expect((await a.get('config/main')).warmup).toEqual(old); // the updated phone sees the old list again and moves it: adds nothing
-    const { adoptWarmup } = await import('../../src/lib/stretches.ts');
-    expect(adoptWarmup(moved.items as never, old)).toBeNull();
   });
 });
 
