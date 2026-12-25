@@ -65,6 +65,9 @@
     flex: 0 1 auto;
     color: var(--muted);
   }
+  .hist-stack td.c-step:empty {
+    display: none; /* an unstepped entry in a stepped lift: no empty item, so no extra gap before the phase */
+  }
   .hist-stack td.c-step {
     order: 5;
     flex: 0 1 auto;

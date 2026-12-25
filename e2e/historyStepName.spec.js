@@ -51,6 +51,7 @@ test('phone: the step sits on the second line of the entry card, before the phas
   expect(step.top).toBeGreaterThan(date.top);
   expect(Math.abs(step.top - phase.top)).toBeLessThan(6);
   expect(step.left).toBeLessThan(phase.left);
+  await expect(page.locator('.sheet table.hist tbody tr').nth(3).locator('td.c-step')).toBeHidden(); // an unstepped entry adds no empty item or gap
 });
 
 test('a lift with no stepped entry keeps today\'s table: no Step column, no empty cell', async ({ page }) => {
