@@ -9,5 +9,5 @@ export function otherPhaseHint(entries: readonly LogEntry[] | null | undefined, 
   if (mine.some(e => (e.ph || null) === (ph || null))) return null;
   const last = [...mine].reverse().find(e => Number(e.w) > 0 && (e.ph || null) !== (ph || null));
   if (!last) return null;
-  return `Last in ${last.ph ? PHASES[last.ph].label : 'no phase'}: ${Number(last.w)} lb`;
+  return last.ph ? `Last in ${PHASES[last.ph].label}: ${Number(last.w)} lb` : `Last logged with no phase: ${Number(last.w)} lb`;
 }

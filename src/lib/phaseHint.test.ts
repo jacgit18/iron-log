@@ -23,8 +23,8 @@ describe('otherPhaseHint', () => {
   it('skips sessions with no weight (bodyweight)', () => {
     expect(otherPhaseHint([e('2026-11-02', 'hyp', null)], 'strength')).toBeNull();
   });
-  it('says "no phase" for a session logged without one, and is silent for a phase-less card that has such a session', () => {
-    expect(otherPhaseHint([e('2026-11-02', null, 25)], 'strength')).toBe('Last in no phase: 25 lb');
+  it('reads "with no phase" for a session logged without one, and is silent for a phase-less card that has such a session', () => {
+    expect(otherPhaseHint([e('2026-11-02', null, 25)], 'strength')).toBe('Last logged with no phase: 25 lb');
     expect(otherPhaseHint([e('2026-11-02', null, 25)], null)).toBeNull();
   });
   it('is null with no history', () => {
