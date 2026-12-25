@@ -126,6 +126,8 @@ export interface WarmupItem {
 export interface ProgramCfg {
   ex?: Record<string, Partial<ExerciseInfo>>;
   warmup?: WarmupItem[];
+  /** Old warm-up ids already moved into the stretch list (ADR 165); keeps a deleted item from returning when an older build resends the old list. */
+  warmupMoved?: string[];
 }
 
 /** An exercise on a card. Cards from a program carry a weight; Experiment cards carry only the exercise and phase. */

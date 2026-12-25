@@ -210,6 +210,17 @@ describe('the old warm-up list moves into the stretch list (ADR 165)', () => {
     expect(warmIds()).toEqual(['warm:w2']);
     expect(st().cfg.warmup).toEqual([]);
   });
+  it('a deleted item stays deleted when an older build resends the old list (the real drain runs on the stale save)', () => {
+    put(old);
+    expect(st().cfg.warmupMoved).toEqual(['w1', 'w2']);
+    st().deleteStretch('warm:w1');
+    put(old); // the stale save: the older device did not know about the move or the delete
+    expect(warmIds()).toEqual(['warm:w2']);
+    expect(st().cfg.warmup).toEqual([]);
+    expect(saved('config/main').warmupMoved).toEqual(['w1', 'w2']);
+    put([...old, { id: 'w3', n: 'Hops', rx: '' }]); // a warm-up added on the older build afterwards is still moved
+    expect(warmIds()).toEqual(['warm:w3', 'warm:w2']);
+  });
   it('a stop between the two writes loses nothing and doubles nothing: the next run adds none and empties the old list', () => {
     const real = st().saveCfg; let boom = true;
     useAppStore.setState({ saveCfg: () => { if (boom) { boom = false; throw new Error('injected: second write failed'); } return real(); } });

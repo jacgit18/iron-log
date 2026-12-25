@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normConfigDoc, normWarmDays } from '../shared/config.js';
-import { HOW_OFTEN, OCCASIONAL, TIERS, adoptWarmup, dayTally, doneKey, groupsOf, isStretchDone, newStretchId, normStretchWeek, occasionalFold, occasionalTally, withoutStretch } from './stretches.js';
+import { HOW_OFTEN, OCCASIONAL, TIERS, adoptWarmup, dayTally, doneKey, groupsOf, isStretchDone, newStretchId, normStretchWeek, occasionalFold, occasionalTally, warmStretchId, withoutStretch } from './stretches.js';
 import { normStretchItem } from '../shared/listItems.js';
 import { mergeStretchWeek3 } from '../sync/merge.js';
 import type { Stretch, StretchWeek } from '../types.ts';
@@ -101,5 +101,31 @@ describe('Occasional', () => {
     const out = adoptWarmup(items, [{ id: 'w1', n: 'band', rx: '' }, { id: 'w2', n: 'Band', rx: '' }])!;
     expect(out.slice(0, 2).map(i => i.n)).toEqual(['band (warm-up)', 'Band (warm-up 2)']);
     expect(new Set(out.map(i => i.n.toLowerCase())).size).toBe(out.length);
+  });
+
+  it('the stretch id and the stored tick key agree for every old id the app made, and a longer hand-made id never merges with another', () => {
+    const real = `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    expect(warmStretchId(real)).toBe(`warm:${real}`);
+    const fiftyFive = 'x'.repeat(55); // the longest id whose stretch id still fits the 60 characters the cleaner keeps
+    expect(warmStretchId(fiftyFive)).toBe(`warm:${fiftyFive}`);
+    expect(normStretchItem({ id: warmStretchId(fiftyFive), n: 'A' })?.id).toBe(warmStretchId(fiftyFive));
+    const a = 'p'.repeat(70) + 'a'; const b = 'p'.repeat(70) + 'b';
+    expect(warmStretchId(a)).not.toBe(warmStretchId(b));
+    expect(warmStretchId(a).length).toBeLessThanOrEqual(60);
+    const out = adoptWarmup([], [{ id: a, n: 'One', rx: '' }, { id: b, n: 'Two', rx: '' }])!;
+    expect(out.map(i => i.n)).toEqual(['One', 'Two']);
+    expect(out.every(i => normStretchItem(i)?.id === i.id)).toBe(true);
+  });
+  it('an id already moved is not added again, and the cleaner keeps a clean list of moved ids', () => {
+    expect(adoptWarmup([], [{ id: 'w1', n: 'A', rx: '' }], ['w1'])).toBeNull();
+    expect(normConfigDoc({ warmupMoved: ['w1', 'w1', '', 7, 'w2'] })?.warmupMoved).toEqual(['w1', 'w2']);
+    expect(normConfigDoc({ warmupMoved: 'x' })?.warmupMoved).toBeUndefined();
+    expect(normConfigDoc({ rest: 90, warmup: [], warmupMoved: ['w1'] })?.warmupMoved).toEqual(['w1']); // the key survives with a full config, the way the server cleans it
+    expect(normConfigDoc({ warmupMoved: ['p'.repeat(500), 'w1'] })?.warmupMoved).toEqual(['w1']); // an overlong id is dropped, the same rule the drain records by
+  });
+  it('a long id already moved under the old truncated stretch id is not added a second time', () => {
+    const long = 'p'.repeat(70);
+    const legacy: Stretch = { id: `warm:${long}`.slice(0, 60), n: 'One', group: 'Warm-up', tier: 'primary' } as Stretch;
+    expect(adoptWarmup([legacy], [{ id: long, n: 'One', rx: '' }])).toBeNull();
   });
 });
