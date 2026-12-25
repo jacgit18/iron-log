@@ -1,6 +1,6 @@
 import type { CatalogItem, Stretch } from '../../types.ts';
 import { useEffect, useRef, useState } from 'react';
-import { HOW_OFTEN, WARM_GROUP, SHORT_DAY_NAMES, catalogStretchGroup, howOften, howToFields, orderPosition, pickDaysError, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
+import { HOW_OFTEN, SHORT_DAY_NAMES, catalogStretchGroup, groupChoices, howOften, howToFields, orderPosition, pickDaysError, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
 import { MAX_STEPS, MAX_STEP_LEN } from '../../shared/stretchSteps.js';
 import { StepRowsFields, useStepRows } from '../StepRows.jsx';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
@@ -46,7 +46,7 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
   const [err, setErr] = useState('');
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
-  const groups = [...new Set([...items.map(i => i.group), WARM_GROUP])]; // Warm-up is always offered: it is the group a warm-up item goes in
+  const groups = groupChoices(items.map(i => i.group)); // Warm-up is always offered, in one spelling: it is the group a warm-up item goes in
   return (
     <Sheet>
       <h2 className="cond">{cur ? (cur.catalogId ? cur.n : 'Edit stretch') : exp ? `Add ${exp.n} to my stretches` : 'New stretch'}</h2>
