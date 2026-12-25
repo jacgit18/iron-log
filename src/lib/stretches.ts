@@ -171,13 +171,18 @@ export const isWarmGroup = (g: string) => g.trim().toLowerCase() === WARM_GROUP.
 /** The old warm-up items as stretch items, put first in the list; null when there is nothing to add (every `warm:` id is already there). Repeat-safe: items are matched by id. */
 export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[]): Stretch[] | null {
   const have = new Set(items.map(i => i.id));
+  const names = new Set(items.map(i => i.n.trim().toLowerCase()));
   const fresh: Stretch[] = [];
   warmup.forEach(w => {
     const id = warmStretchId(w.id); const n = w.n.trim();
     if (!n || have.has(id)) return;
     have.add(id);
+    // Stretch names are unique across the list: a clash is renamed, never dropped, so the ticks and days stay.
+    let name = n.slice(0, 80); let k = 1;
+    while (names.has(name.toLowerCase())) name = `${n.slice(0, 70)} (warm-up${k > 1 ? ` ${k}` : ''})`, k++;
+    names.add(name.toLowerCase());
     const days = normStretchDays(w.days); const note = (w.rx || '').trim();
-    fresh.push({ id, n: n.slice(0, 80), group: WARM_GROUP, tier: 'primary', ...(days ? { days } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
+    fresh.push({ id, n: name, group: WARM_GROUP, tier: 'primary', ...(days ? { days } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
   });
   return fresh.length ? [...fresh, ...items] : null;
 }

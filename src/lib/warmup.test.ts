@@ -95,4 +95,11 @@ describe('Occasional', () => {
   it('the fold names itself once, with the count apart', () => {
     expect(occasionalFold({ done: 1, total: 3 })).toEqual({ text: 'Occasional', count: '1/3' });
   });
+
+  it('renames an old item whose name another stretch or warm-up item already has, so names stay unique', () => {
+    const items = [{ id: 'a', n: 'Band', group: 'Standing', tier: 'primary' }] as Stretch[];
+    const out = adoptWarmup(items, [{ id: 'w1', n: 'band', rx: '' }, { id: 'w2', n: 'Band', rx: '' }])!;
+    expect(out.slice(0, 2).map(i => i.n)).toEqual(['band (warm-up)', 'Band (warm-up 2)']);
+    expect(new Set(out.map(i => i.n.toLowerCase())).size).toBe(out.length);
+  });
 });
