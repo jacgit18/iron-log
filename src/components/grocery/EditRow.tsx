@@ -62,6 +62,7 @@ export default function EditRow({ item, g, have, onHave, adjust, open, onOpen, o
           </label>
         </div>
         <label className="gonetime"><input type="checkbox" className="chk" checked={!!item.oneTime} onChange={e => setErr(s.updateGroceryItem(item.id, { oneTime: e.target.checked }))} /> One-time item <span className="note">Leaves Inventory and next month’s list after you buy it.</span></label>
+        <label className="gonetime"><input type="checkbox" className="chk" checked={!!item.nonFood} onChange={e => setErr(s.updateGroceryItem(item.id, { nonFood: e.target.checked }))} /> Not a food <span className="note">Never made into a Food. It stays on your list.</span></label>
         <ReceiptNames item={item} />
         {split && (adjust || !!item.share) && <SharePicker name={item.n} people={allPeople(g)} parties={partiesFor(g, item)} own={!!item.share} onChange={sh => s.setGroceryItemShare(item.id, sh)} />}
         <ArmedButton className={`btn sm ${arming ? 'danger' : 'ghost'}`} aria-label={`Remove ${item.n} from your list`} label="Remove" armedLabel="Tap again to remove" onArmedChange={setArming} onConfirm={() => { setArming(false); onRemoved(item.id); onOpen(false); s.removeGroceryItem(item.id); }} />
