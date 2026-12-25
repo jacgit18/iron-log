@@ -2,6 +2,7 @@ import { catalogPickError, catalogSnapshot } from '../lib/catalogExercise.js';
 import { clearDone, dayAt, progName } from '../lib/logic.js';
 import { progFields, stepsError } from '../shared/stretchSteps.js';
 import { eqNameError, newEqId } from '../lib/equipment.js';
+import { exerciseStepMove } from '../lib/exerciseStep.js';
 import { exIdsInUse, usageOf } from '../lib/exerciseLibrary.js';
 import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, slotsFor, VIDEO_ERR, warmupOf } from '../lib/data.js';
 import { noteToSave } from '../lib/exerciseNote.js';
@@ -92,6 +93,13 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
     if (eq == null) return; // not offered by this caller: leave the saved equipment alone
     if (eq === (exInfo(get().cfg, ex).eq || '')) return;
     get().mutateCfg(c => setOverride(c, ex, { eq }));
+  },
+
+  // Moves an exercise's current progression step on the Board (brief board-exercise-step-line); stops at the first and last. The step is the
+  // exercise's, so every card with it follows. Stored like the form stores it: past step 1 only.
+  moveExerciseStep(ex, dir) {
+    const to = exerciseStepMove(get().cfg, ex, dir); if (to == null) return;
+    get().mutateCfg(c => { const f = progFields(exInfo(c, ex).prog, to); setOverride(c, ex, { prog: f.prog ?? null, progAt: f.progAt ?? null }); });
   },
 
   // A kind of equipment of your own for the Equipment menus. Returns its id, or null (and says why).
