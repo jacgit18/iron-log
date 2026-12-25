@@ -175,7 +175,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   const askDraft: AskDraft = async (system, user) => {
     inFlight = true;
     try {
-      const r = await askModelJson(s.ask, s.key, s.model, { system, user, schema: DRAFT_SCHEMA, maxTokens: DRAFT_MAX_TOKENS, timeoutMs: msLeft() + 500, signal, ...(takesEffort(s.model) ? { effort: s.draftEffort ?? DEFAULT_DRAFT_EFFORT } : {}) });
+      const r = await askModelJson(s.ask, s.key, s.model, { system, user, schema: DRAFT_SCHEMA, maxTokens: DRAFT_MAX_TOKENS, timeoutMs: Math.max(1000, msLeft() + 500), signal, ...(takesEffort(s.model) ? { effort: s.draftEffort ?? DEFAULT_DRAFT_EFFORT } : {}) });
       inFlight = false;
       count({ inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 });
       return r;

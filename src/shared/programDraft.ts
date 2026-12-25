@@ -42,9 +42,9 @@ export interface DraftRequest {
 }
 
 /** What was left out of a draft, and why, as counts. */
-export interface DraftLeft { unknown: number; repeats: number; invalid: number; emptyDays: number; extraDays: number }
-export const noneLeft = (): DraftLeft => ({ unknown: 0, repeats: 0, invalid: 0, emptyDays: 0, extraDays: 0 });
-export const totalLeft = (l: DraftLeft): number => l.unknown + l.repeats + l.invalid + l.emptyDays + l.extraDays;
+export interface DraftLeft { unknown: number; repeats: number; invalid: number; emptyDays: number; extraDays: number; /** Days asked for that the draft does not have (after the drops above). */ missingDays: number }
+export const noneLeft = (): DraftLeft => ({ unknown: 0, repeats: 0, invalid: 0, emptyDays: 0, extraDays: 0, missingDays: 0 });
+export const totalLeft = (l: DraftLeft): number => l.unknown + l.repeats + l.invalid + l.emptyDays + l.extraDays + l.missingDays;
 
 /** JSON schema for the draft call's structured output. The numeric ranges are not in the schema (the API does not enforce them): `validateDraft` checks them. */
 export const DRAFT_SCHEMA: Record<string, unknown> = {
@@ -95,11 +95,13 @@ export interface AllowedExercise { id: string; name: string; equipment: string; 
 /** The ids a draft may use: the keys of the person's own exercise library (`cfg.ex`), filtered by the equipment ticked (none ticked: all; bodyweight is always allowed; an exercise with no equipment counts as `other`).
  *  Sorted by sessions logged (when `logs` is given), then name, and cut to `cap` for the prompt. The browser passes no cap for its Save check. */
 export function allowedExercises(cfg: Cfg, equipment: readonly string[], logs?: Record<string, readonly unknown[]>, cap: number = DRAFT_LIMITS.allowed): AllowedExercise[] {
-  const ticked = new Set(equipment);
+  // The model's ids are normalised (case, spaces, a plural such as dumbbells) so a near miss does not empty the list.
+  const norm = (e: string) => e.trim().toLowerCase().replace(/s$/, '');
+  const ticked = new Set(equipment.map(norm));
   const rows = Object.keys(cfg.ex ?? {}).flatMap(id => {
     const info = exInfo(cfg, id);
     const eq = info.eq ?? 'other';
-    if (ticked.size && eq !== 'bodyweight' && !ticked.has(eq)) return [];
+    if (ticked.size && eq !== 'bodyweight' && !ticked.has(norm(eq))) return [];
     const t = tagsOf(cfg, id);
     const muscles = t?.mob ? ['mobility'] : [...(t?.p ?? []), ...(t?.s ?? [])].map(m => MUSCLES[m]?.n ?? m);
     return [{ id, name: info.n, equipment: eq, muscles, n: logs?.[id]?.length ?? 0 }];
@@ -170,7 +172,7 @@ export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, day
   if (left.repeats) problems.push(`${left.repeats} exercise${left.repeats === 1 ? ' was' : 's were'} repeated within one day.`);
   if (left.invalid) problems.push(`${left.invalid} exercise${left.invalid === 1 ? ' had' : 's had'} numbers or a phase out of range.`);
   if (days.length > daysAsked) { left.extraDays = days.length - daysAsked; days.length = daysAsked; problems.push(`${daysAsked} training days were asked for, more were given.`); }
-  else if (days.length < daysAsked) problems.push(`${daysAsked} training days were asked for, ${days.length} were valid.`);
+  else if (days.length < daysAsked) { left.missingDays = daysAsked - days.length; problems.push(`${daysAsked} training days were asked for, ${days.length} were valid.`); }
   const trusted = days.length > 0 && days.length * 2 >= daysAsked;
   const title = clean(src.title, DRAFT_LIMITS.title) || 'Drafted program';
   return { draft: days.length ? { title, days } : null, left, problems, trusted };
@@ -188,5 +190,6 @@ export function leftText(l: DraftLeft): string {
   if (l.invalid) parts.push(`${plural(l.invalid, 'exercise', 'exercises')} with numbers I could not use`);
   if (l.emptyDays) parts.push(`${plural(l.emptyDays, 'day', 'days')} with nothing usable`);
   if (l.extraDays) parts.push(`${plural(l.extraDays, 'extra day', 'extra days')}`);
+  if (l.missingDays && !l.emptyDays) parts.push(`${plural(l.missingDays, 'day', 'days')} you asked for that I could not make`);
   return parts.length ? `I left out ${parts.join(', ')}.` : '';
 }

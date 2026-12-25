@@ -112,3 +112,14 @@ describe('leftText and the schema', () => {
     expect(text).toContain('"additionalProperties":false');
   });
 });
+
+describe('review fixes (PR 1131)', () => {
+  it('matches equipment ids the model writes in another case or as a plural', () => {
+    expect(allowedExercises(cfg, ['Dumbbells']).map(e => e.id).sort()).toEqual(['curl', 'pushup']);
+  });
+  it('says so when fewer days than asked survive, with nothing else dropped', () => {
+    const c = validateDraft({ days: [day('A', item('bench'))] }, ids, 2);
+    expect(c.left.missingDays).toBe(1);
+    expect(leftText(c.left)).toBe('I left out 1 day you asked for that I could not make.');
+  });
+});

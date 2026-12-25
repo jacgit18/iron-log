@@ -176,7 +176,7 @@ describe('the policy and the system agree', () => {
     // brief ai-assistant-phase-2, ADR 163: a draft request sends library exercise names, the form answers and the things-to-avoid note; no version bump until release.
     expect(text).toContain('A draft request also sends the names of the exercises in your exercise library');
     expect(text).toContain('an optional note of things to avoid');
-    expect(read('server/assistantDraft.ts')).toContain('askDraft'.slice(0, 0) + 'makeDraft');
+    expect(text).toContain('changes nothing until you tap Save on a draft');
     expect(text).toContain('not stored by us');
     expect(text).toContain('never its words');
     expect(text).toContain('not medical advice');
