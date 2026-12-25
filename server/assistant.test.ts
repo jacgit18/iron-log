@@ -1,0 +1,168 @@
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Kysely } from 'kysely';
+import { createApp } from './app.ts';
+import type { DB } from './db/types.ts';
+import { cleanMessages, COULD_NOT_CHECK, costUsd, DEFAULT_MODEL, MAX_ROUNDS, spendCap, type AssistantDeps, type Event } from './assistant.ts';
+import { startTestDatabase } from './test/postgres.ts';
+import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
+
+// The assistant's route and loop (brief ai-assistant, ADR 162). No real model call: `fetch` is a stand-in that answers as the Messages API does.
+let db: Kysely<DB>;
+let stop: () => Promise<void>;
+let server: Server | undefined;
+beforeAll(async () => { ({ db, stop } = await startTestDatabase()); }, 120_000);
+afterAll(async () => { await stop?.(); });
+afterEach(() => new Promise<void>(done => (server ? server.close(() => done()) : done())));
+
+const usage = { input_tokens: 1000, output_tokens: 200 };
+const text = (t: string, u: Record<string, number> = usage) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: t }], usage: u });
+const toolUse = (name: string, input: unknown = {}, id = 'tu_1') => ({ stop_reason: 'tool_use', content: [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'tool_use', id, name, input }], usage });
+const data: AssistantData = { cfg: cfgFrom({}), programs: {}, today: '2026-12-20', logs: { legext: [{ d: '2026-11-30', ph: 'strength', w: 100, r: 3, s: 4, sets: Array(4).fill({ w: 100, r: 3 }) }, { d: '2026-12-07', ph: 'strength', w: 100, r: 3, s: 4, sets: Array(4).fill({ w: 100, r: 3 }) }, { d: '2026-12-14', ph: 'strength', w: 100, r: 3, s: 4, sets: Array(4).fill({ w: 100, r: 3 }) }] } };
+
+/** A stand-in for fetch: answers with each reply in turn (an Error or a number is a failed call) and keeps what was sent. */
+function fakeModel(...replies: (object | number)[]) {
+  const sent: Record<string, any>[] = []; // oxlint-disable-line no-explicit-any
+  const fn = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    sent.push(JSON.parse(String(init?.body)));
+    const r = replies[Math.min(sent.length - 1, replies.length - 1)]!;
+    return typeof r === 'number' ? new Response('{}', { status: r }) : new Response(JSON.stringify(r), { status: 200 });
+  });
+  return { fetch: fn as unknown as typeof fetch, sent, calls: () => fn.mock.calls.length };
+}
+
+async function start(assistant: AssistantDeps) {
+  server = createApp({ db, admins: new Set(['dev:boss']), assistant: { load: async () => data, ...assistant } }).listen(0);
+  await new Promise(done => server!.once('listening', done));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = (who: string, method: string, path: string, body?: unknown) =>
+    fetch(`${base}/api/assistant${path}`, { method, headers: { 'x-client-version': 'test-1', 'x-dev-user': who, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const ask = async (q: string, who = 'boss', history: { role: string; content: string }[] = []) => {
+    const res = await call(who, 'POST', '/chat', { messages: [...history, { role: 'user', content: q }] });
+    const raw = await res.text();
+    const events = res.headers.get('content-type')?.includes('ndjson') ? (raw.trim().split('\n').map(l => JSON.parse(l)) as Event[]) : [];
+    return { res, raw, events, json: events.length ? null : (JSON.parse(raw || '{}') as Record<string, any>) }; // oxlint-disable-line no-explicit-any
+  };
+  return { call, ask };
+}
+
+describe('who may ask, and when it is off', () => {
+  it('refuses an account that is not an admin', async () => {
+    const m = fakeModel(text('hi'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('hello', 'plain');
+    expect(r.res.status).toBe(403);
+    expect(m.calls()).toBe(0);
+  });
+  it('answers 503 with a plain message and no model call when there is no key, or ASSISTANT_OFF is set', async () => {
+    for (const deps of [{}, { key: 'k', off: true }]) {
+      const m = fakeModel(text('hi'));
+      const { ask, call } = await start({ ...deps, fetch: m.fetch });
+      const r = await ask('hello');
+      expect(r.res.status).toBe(503);
+      expect(r.json).toMatchObject({ ok: false, error: expect.stringContaining('not available') });
+      expect(m.calls()).toBe(0);
+      expect(await (await call('boss', 'GET', '/status')).json()).toMatchObject({ on: false });
+      await new Promise<void>(done => server!.close(() => done()));
+      server = undefined;
+    }
+  });
+  it('checks the messages: 1000 characters, 20 turns, the person speaks first and last', async () => {
+    const m = fakeModel(text('ok'));
+    const { ask, call } = await start({ key: 'k', fetch: m.fetch });
+    expect((await ask('x'.repeat(1001))).res.status).toBe(422);
+    expect((await call('boss', 'POST', '/chat', { messages: [] })).status).toBe(422);
+    expect((await call('boss', 'POST', '/chat', { messages: [{ role: 'assistant', content: 'hi' }] })).status).toBe(422);
+    const long = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'q' }));
+    const tooLong = await ask('one more', 'boss', long);
+    expect(tooLong.res.status).toBe(422);
+    expect(tooLong.json).toMatchObject({ why: 'long' });
+    expect(m.calls()).toBe(0);
+    const nineteen = await ask('last', 'boss', long.slice(0, 19).slice(0, 18)); // 18 earlier messages and this question: 19, inside the cap
+    expect(nineteen.res.status).toBe(200);
+  });
+});
+
+describe('the answer', () => {
+  it('runs a tool the app computes, sends its result back, and streams the tool then the answer', async () => {
+    const m = fakeModel(toolUse('get_stalled_exercises'), text('Your leg extension has stalled at 100 lb.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('which exercises have stalled?');
+    expect(r.res.headers.get('cache-control')).toBe('private, no-store');
+    expect(r.res.headers.get('content-encoding')).toBeNull(); // not compressed: each line leaves at once
+    expect(r.events).toEqual([{ t: 'tool', name: 'get_stalled_exercises' }, { t: 'answer', text: 'Your leg extension has stalled at 100 lb.', tools: ['get_stalled_exercises'] }]);
+    expect(m.sent[0]).toMatchObject({ model: DEFAULT_MODEL, max_tokens: 1500, output_config: { effort: 'low' } });
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('get_stalled_exercises');
+    const second = m.sent[1]!.messages;
+    expect(second[1].content[0]).toMatchObject({ type: 'thinking' }); // the model's blocks go back as they were
+    const result = second[2].content[0];
+    expect(result).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1' });
+    expect(JSON.parse(result.content).stalled[0]).toMatchObject({ id: 'legext', weightLb: 100 }); // the number is the app's own, not the model's
+  });
+  it('drops a tool the model invents, and an exercise id it was not shown, and says so honestly when it cannot answer', async () => {
+    const m = fakeModel(toolUse('delete_all_logs'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('delete my log');
+    expect(m.calls()).toBe(MAX_ROUNDS);
+    expect(m.sent[1]!.messages[2].content[0]).toMatchObject({ is_error: true });
+    expect(r.events.at(-1)).toEqual({ t: 'answer', text: COULD_NOT_CHECK, tools: [] });
+    const n = fakeModel(toolUse('get_exercise_history', { exercise_id: 'not-mine' }), text('I could not find that exercise.'));
+    server!.close();
+    const again = await start({ key: 'k', fetch: n.fetch });
+    await again.ask('history of not-mine');
+    expect(n.sent[1]!.messages[2].content[0]).toMatchObject({ is_error: true });
+  });
+  it('is not available, and not counted, when the model call fails', async () => {
+    const m = fakeModel(500);
+    const { ask, call } = await start({ key: 'k', fetch: m.fetch, userDailyUsd: 0.01 });
+    const r = await ask('hello');
+    expect(r.events).toEqual([{ t: 'error', why: 'upstream' }]);
+    expect(await (await call('boss', 'GET', '/status')).json()).not.toHaveProperty('capped'); // nothing was spent, so nothing is held against the person
+  });
+  it('counts what a reply that came back unusable cost', async () => {
+    const m = fakeModel({ stop_reason: 'max_tokens', content: [], usage: { input_tokens: 4_000_000, output_tokens: 0 } });
+    const { ask, call } = await start({ key: 'k', fetch: m.fetch, userDailyUsd: 1 });
+    expect((await ask('hello')).events).toEqual([{ t: 'error', why: 'upstream' }]);
+    expect(await (await call('boss', 'GET', '/status')).json()).toMatchObject({ capped: true });
+  });
+});
+
+describe('the dollar cap', () => {
+  it('refuses a question over the day\'s cap before any model call, says when it resets, and holds the server cap for everyone', async () => {
+    const m = fakeModel(text('ok', { input_tokens: 100_000, output_tokens: 10_000 })); // 0.2 + 0.1 = $0.30 on Sonnet
+    const { ask } = await start({ key: 'k', fetch: m.fetch, userDailyUsd: 0.25, dailyUsd: 0.4 });
+    expect((await ask('first')).events.at(-1)).toMatchObject({ t: 'answer' });
+    expect(m.calls()).toBe(1);
+    const second = await ask('second');
+    expect(second.res.status).toBe(503);
+    expect(second.json).toMatchObject({ why: 'cap', retryAfterSec: expect.any(Number) });
+    expect(second.json!.retryAfterSec).toBeGreaterThan(0);
+    expect(m.calls()).toBe(1); // refused before the model was asked
+  });
+});
+
+describe('the pieces', () => {
+  it('prices a reply from its tokens, the dearest model for one it does not know', () => {
+    const u = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheWriteTokens: 0, cacheReadTokens: 0 };
+    expect(costUsd('claude-sonnet-5-5', u)).toBeCloseTo(12);
+    expect(costUsd('claude-haiku-5-5', u)).toBeCloseTo(0.6);
+    expect(costUsd('claude-something-new', u)).toBeCloseTo(24);
+    expect(costUsd('claude-sonnet-5-5', { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 1_000_000, cacheReadTokens: 1_000_000 })).toBeCloseTo(2.7);
+  });
+  it('keeps a rolling day of spend per key', () => {
+    let t = 0;
+    const cap = spendCap(() => t);
+    cap.add('p', 0.6);
+    expect(cap.left('p', 1)).toBeCloseTo(0.4);
+    expect(cap.resetsInSec('p')).toBe(86_400);
+    t = 86_400_001;
+    expect(cap.left('p', 1)).toBe(1);
+  });
+  it('cleans messages', () => {
+    expect(cleanMessages([{ role: 'user', content: ' hi ' }])).toEqual([{ role: 'user', content: 'hi' }]);
+    expect(cleanMessages([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }])).toBeNull(); // must end with a question
+    expect(cleanMessages('nope')).toBeNull();
+    expect(cleanMessages([{ role: 'user', content: 5 }])).toBeNull();
+  });
+});

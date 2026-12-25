@@ -1,0 +1,21 @@
+import type { Scenario } from '../scenarios.ts';
+
+const scenario: Scenario = {
+  id: 'S-423', feature: 'AI assistant', title: 'Open the Assistant from the Ask chip on Program; it has its own address, Back goes up and a reload reopens it', persona: 'assistant-tester', brief: 'ai-assistant',
+  steps: [
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the Program tab and find the button "Ask the assistant" under the program header card.',
+    'Press "Ask the assistant" and look at the address bar and the page.',
+    'Read the grey note under the heading.',
+    'Reload the browser page.',
+    'Press "Back" at the top of the page.',
+  ],
+  expected: [
+    'Step 1: the button shows a spark icon and the words "Ask the assistant".',
+    'Step 2: the address ends in #/assistant and the page has the heading "Assistant" and a box labelled "Your question" with a Send button that is disabled while the box is empty. Under "Try one of these:" there are four buttons, the first "Which exercises have stalled?".',
+    'Step 3: the note says "It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It only reads: it cannot change anything. It is not medical advice."',
+    'Step 4: the Assistant page opens again (no empty or Board screen), with no conversation on it.',
+    'Step 5: you are back on the Program tab and the address ends in #/program.',
+  ],
+};
+
+export default scenario;

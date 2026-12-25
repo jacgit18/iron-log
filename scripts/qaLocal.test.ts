@@ -166,11 +166,11 @@ describe('the sign-in cache and clean-up', () => {
 
 describe('the picker on the scratch stack (brief: qa-runner-test-admin)', () => {
   it('the server accepts the mark this script puts on the scratch database', () => expect(QA_LOCAL_MARK).toBe(SCRATCH_MARK));
-  it('turns the picker on with exactly one admin, a test address that cannot be real, and the scratch database as the owner URL', () => {
+  it('turns the picker on with two admins, the test admin and the Assistant tester persona (brief ai-assistant), both on addresses that cannot be real, and the scratch database as the owner URL', () => {
     const env = pickerEnv('postgres://x@127.0.0.1:5433/iron_qa_run_0a1b2c3d');
-    expect(env).toEqual({ QA_PERSONAS: 'true', ADMIN_EMAILS: LOCAL_ADMIN_EMAIL, QA_OWNER_DATABASE_URL: 'postgres://x@127.0.0.1:5433/iron_qa_run_0a1b2c3d' });
+    expect(env).toEqual({ QA_PERSONAS: 'true', ADMIN_EMAILS: `${LOCAL_ADMIN_EMAIL},assistant-tester@qa.invalid`, QA_OWNER_DATABASE_URL: 'postgres://x@127.0.0.1:5433/iron_qa_run_0a1b2c3d' });
     expect(LOCAL_ADMIN_EMAIL).toMatch(/^[a-z0-9-]+@qa\.invalid$/);
-    expect(env.ADMIN_EMAILS).not.toContain(',');
+    for (const e of env.ADMIN_EMAILS.split(',')) expect(e).toMatch(/^[a-z0-9-]+@qa\.invalid$/); // every admin address is a .invalid one
     expect(LOCAL_ADMIN_ID).toMatch(/^[a-z0-9-]+$/); // matches the guard's persona id pattern, so `seed` of it is allowed
   });
 });

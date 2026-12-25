@@ -167,6 +167,19 @@ describe('the policy and the system agree', () => {
     expect(read('vite.config.js')).toContain('deleteAccountPage()');
   });
 
+  it('says what the assistant sends to Anthropic, that it only reads, and that it is not open to most accounts', () => {
+    // brief ai-assistant, ADR 162: a chat sends questions and workout data (never name, email or account id) to the vendor claudeApi.ts calls.
+    expect(read('server/assistant.ts')).toContain('askModelWithTools');
+    expect(text).toContain('The assistant (a test feature, not open to most accounts)');
+    expect(text).toContain('We do not send your name, email or account id');
+    expect(text).toContain('The assistant can only read');
+    expect(text).toContain('not stored by us');
+    expect(text).toContain('never its words');
+    expect(text).toContain('not medical advice');
+    // the line about automated decisions no longer says AI only ever reads a photo.
+    expect(text).toContain('Where the assistant (above) answers a question');
+  });
+
   it('names the AI provider the scan routes call, and says the photo is read by AI', () => {
     // claudeApi.ts is the only place that knows the vendor (the scans and the ingredient resolver call it); if its address changes, the policy has to name the new one.
     expect(read('server/claudeApi.ts')).toContain('https://api.anthropic.com/');

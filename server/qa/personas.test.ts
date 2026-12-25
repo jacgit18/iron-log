@@ -6,7 +6,7 @@ import { normStretchItem, normSupplementItem } from '../../src/shared/listItems.
 import { normRecipes } from '../../src/shared/recipes.ts';
 import { BUILTIN_EXERCISES } from './builtinExercises.ts';
 import { SEED_EXERCISE_IDS } from './seedPersona.ts';
-import { PERSONAS, personaAuthId, personaById, personaEmail } from './personas.ts';
+import { PERSONAS, adminPersonaEmails, personaAuthId, personaById, personaEmail } from './personas.ts';
 import { BUILTIN_PROGRAMS } from './builtinPrograms.ts';
 import { buildPersonaRows, cardsByExercise, DIET_TARGETS } from './seedPlan.ts';
 
@@ -26,12 +26,24 @@ describe('QA personas', () => {
     }
   });
 
-  it('describes every persona, with no admin among them', () => {
+  it('describes every persona; the only admin is the one made for the assistant', () => {
     for (const p of PERSONAS) {
       expect(p.scenario.length).toBeGreaterThan(10);
       expect(p.tryThis.length).toBeGreaterThan(10);
     }
     expect(PERSONAS.some(p => p.id.includes('admin'))).toBe(false);
+    expect(PERSONAS.filter(p => p.admin).map(p => p.id)).toEqual(['assistant-tester']);
+    expect(adminPersonaEmails()).toEqual(['assistant-tester@qa.invalid']);
+  });
+
+  it('gives the assistant tester one lift the app calls stalled: three weeks at 100 lb, never a full 4 x 6, no other strength entries', () => {
+    const p = personaById('assistant-tester')!;
+    const rows = buildPersonaRows(p, [...EXERCISES, 'cablecrunch'], TODAY);
+    expect(rows.logs).toHaveLength(p.data.logEntries);
+    expect(new Set(rows.logs.map(l => l.clientId)).size).toBe(rows.logs.length);
+    const strength = rows.logs.filter(l => l.exerciseId === 'legext' && l.phase === 'strength');
+    expect(strength.map(l => [l.weightLb, l.setsCount, l.reps])).toEqual([[100, 4, 4], [100, 4, 4], [100, 4, 4]]);
+    expect(new Set(strength.map(l => l.wk)).size).toBe(3);
   });
 
   it('builds exactly the rows each persona describes', () => {
@@ -149,9 +161,9 @@ describe('QA personas', () => {
     const rowsOf = (id: string) => buildPersonaRows(personaById(id)!, EXERCISES, TODAY);
     const sumOn = (rows: ReturnType<typeof rowsOf>, d: string, k: 'kcal' | 'p') => rows.dietEntries.filter(e => e.data.d === d).reduce((a, e) => a + e.data[k], 0);
 
-    it('has the eight diet accounts, and 20 in all', () => {
+    it('has the eight diet accounts, and 21 in all', () => {
       expect(PERSONAS.filter(p => p.group === 'Diet').map(p => p.id)).toEqual(['diet-on-target', 'diet-over-target', 'diet-fresh', 'meal-planner', 'recipes-full', 'vitamin-tracker', 'supplement-stack', 'recipe-collector']);
-      expect(PERSONAS).toHaveLength(20);
+      expect(PERSONAS).toHaveLength(21);
     });
 
     it('puts the on-target account at about 60% of its calories today, with 14 days logged and targets set', () => {

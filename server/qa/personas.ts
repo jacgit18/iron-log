@@ -21,6 +21,8 @@ export interface Persona {
   tryThis: string;
   /** How much to put in it. */
   data: PersonaData;
+  /** An admin account in QA and in the QA Runner's scratch stack, so a scenario can reach an admin-only screen (brief ai-assistant). The account is made an admin by ADMIN_EMAILS, never by a column: `adminPersonaEmails` is what the scratch stack adds to it, and QA's own ADMIN_EMAILS must list it too (ops/secrets-urls-and-domain-change.md). Never set on a persona the picker offers beyond the Features group. */
+  admin?: true;
 }
 
 export interface PersonaData {
@@ -47,6 +49,8 @@ export interface PersonaData {
   recipes?: number;
   /** An exercise id logged in two strength sessions in a row (3 and 1 days back), 4 sets of 6 at 100 lb, so its Board card shows "suggested, from 100 lb" (the Weight step scenarios). It has no other strength entries. */
   progressionReady?: string;
+  /** An exercise id logged in strength on three weeks in a row (22, 15 and 8 days back) at 100 lb, 4 sets of 4 (never the full 4 x 6), so the app flags it as stalled (brief ai-assistant). It has no other strength entries. */
+  stalledLift?: string;
   /** Brief qa-unblock: one more recipe with calories, protein and carbs and no fat figure ('Black bean rice'), for the Fat bar's missing-fat line (S-191). */
   noFatRecipe?: boolean;
   /** Brief qa-unblock: a video link on the first recipe, the first exercise of Program A and one stretch ('Hamstring stretch'), for the Watch link scenario (S-265). */
@@ -81,6 +85,7 @@ export const PERSONAS: readonly Persona[] = [
   { id: 'erased-account', name: 'Erased account', group: 'Limits', plan: 'free', planStatus: null, renewsInDays: null, scenario: 'Used Erase my data; the data epoch was bumped and nothing is left.', tryThis: 'A second device resetting after an erase.', data: { ...NONE, erased: true } },
   { id: 'heavy-logger', name: 'Heavy logger', group: 'Data volume', plan: 'free', planStatus: null, renewsInDays: null, scenario: 'About six months of daily logs, weekly body weight, two programs.', tryThis: 'Progress charts and history speed.', data: { programs: true, logDays: 183, logEntries: 1000, bodyWeeks: 26, groceryItems: 0, progressionReady: 'cablecrunch' } },
   { id: 'three-year-veteran', name: 'Three-year veteran', group: 'Data volume', plan: 'paid', planStatus: 'active', renewsInDays: 200, scenario: 'About 5,000 entries over three years.', tryThis: 'Slow screens, large exports and sync size.', data: { programs: true, logDays: 1095, logEntries: 5000, bodyWeeks: 156, groceryItems: 0 } },
+  { id: 'assistant-tester', name: 'Assistant tester', group: 'Features', plan: 'free', planStatus: null, renewsInDays: null, admin: true, scenario: 'An admin account with about six months of daily logs, two programs, one lift the app calls stalled (Leg extension, 100 lb for three weeks) and one it suggests going up on. The only test account that is an admin.', tryThis: 'The Assistant page (admin-only): Ask the assistant on Program and Progress, its answers about stalled lifts, sets by muscle and bests.', data: { programs: true, logDays: 183, logEntries: 1000, bodyWeeks: 26, groceryItems: 0, progressionReady: 'cablecrunch', stalledLift: 'legext' } },
   { id: 'superset-builder', name: 'Superset builder', group: 'Features', plan: 'free', planStatus: null, renewsInDays: null, scenario: 'Both programs are full of supersets across the week.', tryThis: 'Moving one exercise of a superset to another day.', data: { programs: true, logDays: 28, logEntries: 80, bodyWeeks: 4, groceryItems: 0 } },
   { id: 'grocery-shopper', name: 'Grocery shopper', group: 'Features', plan: 'paid', planStatus: 'active', renewsInDays: 20, scenario: 'A working grocery list: 60 items across 4 stores, some priced, and a sharing group (Home: Sam and Alex) that Costco splits with.', tryThis: 'Shopping, Bought and Inventory, prices and unpriced items, and splitting with people (Select items on Shopping or Bought).', data: { programs: true, logDays: 30, logEntries: 60, bodyWeeks: 4, groceryItems: 60, groceryGroup: true } },
   { id: 'diet-on-target', name: 'Diet, on target', group: 'Diet', plan: 'free', planStatus: null, renewsInDays: null, scenario: 'Targets set, 14 days logged, today about 60% of the calories.', tryThis: 'The Diet day view mid-day and the history on a steady week.', data: { programs: true, logDays: 14, logEntries: 20, bodyWeeks: 2, groceryItems: 0, diet: { targets: true, pastDays: 13, todayPct: 0.6, todayProteinPct: 0.6 } } },
@@ -93,6 +98,8 @@ export const PERSONAS: readonly Persona[] = [
   { id: 'recipe-collector', name: 'Recipe collector', group: 'Diet', plan: 'free', planStatus: null, renewsInDays: null, scenario: 'About 30 recipes with nutrition badges and a 30-item grocery list. Chicken and rice bowl and Baked salmon each go with Tuna salad (Goes with), and Lentil soup counts as Protein and Carb by hand. The first recipe, the first exercise of Program A and a Hamstring stretch each have a video link.', tryThis: 'Recipe search and filters, ingredient matches against At home, and the Maybe matches.', data: { programs: true, logDays: 14, logEntries: 20, bodyWeeks: 2, groceryItems: 30, recipes: 30, watchLinks: true } },
 ];
 
+/** The addresses of the admin personas (ADMIN_EMAILS of the QA Runner's scratch stack: server/qa/localAdmin.ts). */
+export const adminPersonaEmails = (): string[] => PERSONAS.filter(p => p.admin).map(p => personaEmail(p.id));
 export const personaById = (id: string): Persona | undefined => PERSONAS.find(p => p.id === id);
 export const personaByEmail = (email: string | null | undefined): Persona | undefined => (email ? PERSONAS.find(p => personaEmail(p.id) === email.toLowerCase()) : undefined);
 /** The auth.user id the seed script gives a persona. Fixed, so a re-run finds the same account. */

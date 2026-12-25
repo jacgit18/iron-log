@@ -1,0 +1,54 @@
+import { signIn } from '../sync/devUser.js';
+
+// The page's calls to /api/assistant (brief ai-assistant, ADR 162). The answer is a stream of JSON lines: a line for each tool being read, then the answer.
+// Nothing is stored here or on the server: the conversation is the page's own state. Every failure comes back as a plain reason, never a throw.
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+export type Status = { ok: true; on: boolean; why?: 'off' | 'no-key'; capped: boolean; retryAfterSec: number | null; maxQuestion: number; maxMessages: number } | { ok: false; reason: 'offline' | 'unavailable' };
+export type Reply =
+  | { ok: true; text: string; tools: string[] }
+  | { ok: false; reason: 'offline' | 'unavailable' | 'off' | 'cap' | 'long'; retryAfterSec: number | null };
+
+const headers = () => ({ 'content-type': 'application/json', 'x-client-version': __APP_VERSION__, ...signIn() });
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+export async function getStatus(): Promise<Status> {
+  let res: Response;
+  try { res = await fetch('/api/assistant/status', { headers: headers() }); } catch { return { ok: false, reason: 'offline' }; }
+  const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok || !b || b.ok !== true) return { ok: false, reason: 'unavailable' };
+  return { ok: true, on: b.on === true, ...(b.why === 'off' || b.why === 'no-key' ? { why: b.why } : {}), capped: b.capped === true, retryAfterSec: num(b.retryAfterSec), maxQuestion: num(b.maxQuestion) ?? 1000, maxMessages: num(b.maxMessages) ?? 20 };
+}
+
+/** Sends the conversation and waits for the answer; `onTool` hears each tool as the server reads it. */
+export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal): Promise<Reply> {
+  let res: Response;
+  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
+  if (!res.ok || !res.body) {
+    const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const why = b?.why;
+    return { ok: false, reason: why === 'cap' ? 'cap' : why === 'long' ? 'long' : why === 'off' || why === 'no-key' ? 'off' : 'unavailable', retryAfterSec: num(b?.retryAfterSec) };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  let reply: Reply | null = null;
+  const take = (line: string) => {
+    let e: Record<string, unknown>;
+    try { e = JSON.parse(line) as Record<string, unknown>; } catch { return; }
+    if (e.t === 'tool' && typeof e.name === 'string') onTool(e.name);
+    else if (e.t === 'answer' && typeof e.text === 'string') reply = { ok: true, text: e.text, tools: Array.isArray(e.tools) ? e.tools.filter((x): x is string => typeof x === 'string') : [] };
+    else if (e.t === 'error') reply = { ok: false, reason: e.why === 'cap' ? 'cap' : 'unavailable', retryAfterSec: num(e.retryAfterSec) };
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+      const lines = pending.split('\n');
+      pending = lines.pop() ?? '';
+      lines.filter(Boolean).forEach(take);
+    }
+    if (pending.trim()) take(pending);
+  } catch { return reply ?? { ok: false, reason: signal?.aborted ? 'unavailable' : 'offline', retryAfterSec: null }; }
+  return reply ?? { ok: false, reason: 'unavailable', retryAfterSec: null };
+}

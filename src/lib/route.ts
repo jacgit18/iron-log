@@ -9,6 +9,7 @@ export type FoodSectionKey = typeof FOOD_SECTION_KEYS[number];
 
 /** Every address the app knows, as a path with no `#/`. A tab is the first part. */
 export const PATHS: readonly string[] = [
+  'assistant',
   'board', 'board/stretches', 'board/workout',
   'daily', 'daily/grocery', 'daily/grocery/bought', 'daily/grocery/bought/history', 'daily/grocery/inventory', 'daily/grocery/receipts', 'daily/grocery/shopping', 'daily/medical', 'daily/recipes',
   'daily/recipes/form', 'daily/recipes/library', 'daily/recipes/library/item', 'daily/nutrition', 'daily/recipes/mine', 'daily/recipes/mine/sauce', 'daily/recipes/types',

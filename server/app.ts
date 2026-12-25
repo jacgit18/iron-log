@@ -9,6 +9,7 @@ import express from 'express';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { requireAdmin, type Admins } from './admin.ts';
 import { assetLinksRoute } from './assetLinks.ts';
+import { assistantRoutes, type AssistantDeps } from './assistant.ts';
 import { canonicalHost } from './canonicalHost.ts';
 import { isPaid, requirePaid } from './plan.ts';
 import { sessionAuth, devAuthAllowed, inUserTransaction, type Account } from './auth.ts';
@@ -91,6 +92,8 @@ export interface AppDeps {
   scan?: ScanDeps;
   /** Fill nutrition's ingredient resolver (brief recipe-auto-nutrition): the Anthropic and USDA keys, model and daily ceiling. Unset keys: the route answers 503. */
   ingredients?: IngredientDeps;
+  /** The assistant (brief ai-assistant, ADR 162): its own Anthropic key, model, kill switch and dollar caps. Unset key: the route answers 503. Admin only. */
+  assistant?: AssistantDeps;
   /** The most accounts that may exist (SIGNUP_CAP), shown on the admin accounts screen; unset means no cap. */
   signupCap?: number;
   /** Opens the sealed emails the admin accounts screen masks (ADR 046); unset in development, where they are stored in the clear. */
@@ -135,6 +138,8 @@ const LIMITS = {
   terms: { max: 20, windowMs: 60_000 } as Limit,
   // Fill nutrition (brief recipe-auto-nutrition): a person pressing Fill now and then, each uncached fill costs two model calls; the per-person and server daily caps are in ingredients.ts.
   ingredients: { max: 5, windowMs: 60_000 } as Limit,
+  // The assistant (brief ai-assistant, ADR 162): a person asking a question now and then, each answer costs money; the dollar caps are in assistant.ts.
+  assistant: { max: 10, windowMs: 60_000 } as Limit,
   // Saved receipt photos (brief receipt-save-photo): a person keeping a photo, reading the list, opening one; a loop is what this stops.
   receipts: { max: 30, windowMs: 60_000 } as Limit,
   // Server backup history (ADR 066): the app uploads once a day and reads the list in Settings; a loop is what this stops.
@@ -172,7 +177,7 @@ async function purgeCodesFor(auth: Auth, email: string): Promise<void> {
 }
 
 // The app is built here and listened on in index.ts, so tests can start it on a free port.
-export function createApp({ db, staticDir, minClientVersion = null, auth, admins, allowedOrigins, canonicalOrigin, trustProxy, authLimits = AUTH_LIMITS, limits: limitOverrides, push, billing, foods, supplementLabel, scan, ingredients, appLabel, signupCap, pii, usageKey }: AppDeps = {}) {
+export function createApp({ db, staticDir, minClientVersion = null, auth, admins, allowedOrigins, canonicalOrigin, trustProxy, authLimits = AUTH_LIMITS, limits: limitOverrides, push, billing, foods, supplementLabel, scan, ingredients, assistant, appLabel, signupCap, pii, usageKey }: AppDeps = {}) {
   const limits = { ...LIMITS, ...limitOverrides };
   const app = express();
   const recordIssue = db ? issueRecorder(db) : undefined;
@@ -181,7 +186,8 @@ export function createApp({ db, staticDir, minClientVersion = null, auth, admins
   app.use(canonicalHost(canonicalOrigin));
   app.use(securityHeaders(staticDir));
   // gzip/brotli for the app's scripts and the sync pages: Cloud Run does not compress, and the first load is on a phone's connection.
-  app.use(compression());
+  // The assistant answers as a stream of JSON lines, so it is not compressed: gzip would hold each line back until the answer ends.
+  app.use(compression({ filter: (req, res) => (req.path.startsWith('/api/assistant') ? false : compression.filter(req, res)) }));
   // Before Better Auth and every body parser: a cross-origin write is refused without being read.
   app.use('/api', originGuard(allowedOrigins));
   // Nothing under /api is stored by the browser or a proxy (sign-in answers carry the account's email and name; Back on a shared phone must not replay
@@ -282,6 +288,8 @@ export function createApp({ db, staticDir, minClientVersion = null, auth, admins
   if (db) app.use('/api/ingredients', rateLimit(limits.ingredients, undefined, byUser), ingredientRoutes(db, ingredients));
   // Saved receipt photos (brief receipt-save-photo): everyone signed in (owner, 2026-11-10), per-user limit, 200 receipts and 60 MB per account; the 2 MB body parser is on the POST route only, after sign-in (receipts.ts).
   if (db) app.use('/api/receipts', rateLimit(limits.receipts, undefined, byUser), receiptsRoutes({ db }));
+  // The assistant (brief ai-assistant, ADR 162): admin only (flag `assistant` in src/features.ts), read-only tools over the caller's own rows, dollar caps and the kill switch in assistant.ts; the app-wide 100 kb parser has read the body.
+  if (db) app.use('/api/assistant', requireAdmin, rateLimit(limits.assistant, undefined, byUser), assistantRoutes(db, assistant));
   if (db) app.use('/api/accounts', requireAdmin, rateLimit(limits.accounts, undefined, byUser), accountsRoutes({ db, pii, signupCap, deleteCustomer: billing ? id => billing.api.deleteCustomer(id) : undefined, purgeCodes: auth ? email => purgeCodesFor(auth, email) : undefined }));
   // Terms and Privacy acceptance (brief terms-acceptance, ADR 102): any signed-in account, including one that has not accepted yet; session guard only.
   if (db) app.use('/api/terms', rateLimit(limits.terms, undefined, byUser), termsRoutes({ db }));
