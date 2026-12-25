@@ -15,6 +15,7 @@ import { mealLine } from '../../lib/dietMeals.js';
 import { quickRows, savedMealsNote } from '../../lib/quickMeals.js';
 import { ADD_FLOWS, addFlows, addGroups, addMode, addingTo, mealFlows, mealGroups, shortDay, startMeal, type AddFlow } from '../../lib/nutritionBoard.js';
 import { stampMeal } from '../../lib/stampMeal.js';
+import { planStart } from '../../lib/plannedAmount.js';
 import { planMealFor, storedMealFor } from '../../lib/usualMeal.js';
 import { SLOT_LABEL } from '../../lib/weekBoard.js';
 import { PLAN_SLOTS } from '../../shared/diet.js';
@@ -136,10 +137,11 @@ function FlowBody({ flow, day, today, intoMeal, meal, explicit, scope, targets, 
   const plan = (kind: 'r' | 'm', id: string, name: string) => {
     const slot = planned(kind, id); // the meal named to the person
     const stored = kind === 'r' ? storedMealFor(recipes.find(r => r.id === id), meal, explicit) : slot; // a recipe following its usual meal is stored with no meal of its own
+    const start = kind === 'r' ? planStart(recipes.find(r => r.id === id)) : 1; // a food is planned at its usual amount (brief planned-card-unit-and-usual)
     const waits = (days: readonly string[]) => (kind === 'r' ? plannedWaitingNote(recipes.find(r => r.id === id), days, today, grocery, groceryMonths, recipes) : ''); // a food the board will tuck behind the chip says so
-    if (scope === 'one') { const e = st().addPlanItem(day, kind, id, stored); const marked = !e && !!st().cfg.diet?.plan?.[day]?.some(i => i.k === kind && i.id === id && i.s === stored && i.p === true); onMsg(e ?? (marked || kind === 'r' && drinkIdsOf(recipes).has(id) ? `Planned ${name} for ${SLOT_LABEL[slot]}.${waits([day])}` : `Added ${name} to ${SLOT_LABEL[slot]}. It is in the Available tray: the day holds 8 planned things.`)); return; }
+    if (scope === 'one') { const e = st().addPlanItem(day, kind, id, stored, start); const marked = !e && !!st().cfg.diet?.plan?.[day]?.some(i => i.k === kind && i.id === id && i.s === stored && i.p === true); onMsg(e ?? (marked || kind === 'r' && drinkIdsOf(recipes).has(id) ? `Planned ${name} for ${SLOT_LABEL[slot]}.${waits([day])}` : `Added ${name} to ${SLOT_LABEL[slot]}. It is in the Available tray: the day holds 8 planned things.`)); return; }
     if (!targets.length) { onMsg('Pick a day first.'); return; }
-    const r = st().addPlanItemToDays(kind, id, targets, stored);
+    const r = st().addPlanItemToDays(kind, id, targets, stored, start);
     onMsg(r.error ?? plannedText(name, SLOT_LABEL[slot], r.done, r.skipped, r.done.length ? waits(r.done) : ''));
   };
   const addFood = (f: Food) => {
