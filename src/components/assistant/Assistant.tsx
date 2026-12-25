@@ -58,8 +58,9 @@ export default function Assistant() {
     setProblem(''); setTools([]); setPending(q); setDraft('');
     const ctrl = new AbortController(); abort.current = ctrl;
     // The draft on screen goes back with a request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
-    const shown = [...turns].reverse().find(t => t.draft && !t.draft.gone)?.draft?.event.draft;
-    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...(shown ? { draft: shown } : {}), draftsMade });
+    const shownEvent = [...turns].reverse().find(t => t.draft && !t.draft.gone)?.draft?.event;
+    const shown = shownEvent?.draft;
+    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...(shown ? { draft: shown, ...(shownEvent?.request ? { draftRequest: shownEvent.request } : {}) } : {}), draftsMade });
     if (r.ok && r.draft) setDraftsMade(n => n + 1);
     if (ctrl.signal.aborted) return;
     setPending(null);
