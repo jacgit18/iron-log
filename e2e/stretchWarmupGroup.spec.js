@@ -57,6 +57,20 @@ test.describe('phone: one closed fold row', () => {
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await expect(fold).toContainText(/1\/\d+/); // the fold keeps the count when it closes
   });
+  test('an open fold stays open after a reload on this device, each day on its own, and a corrupt stored value means closed', async ({ page }) => {
+    const { d, fold } = await openPhone(page);
+    const other = (Number(d) + 1) % 7;
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await page.reload();
+    await page.click('#board-stretches');
+    await expect(page.locator(`#socc-btn-${d}`)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(`#socc-btn-${other}`)).toHaveAttribute('aria-expanded', 'false');
+    await page.evaluate(day => localStorage.setItem(`ironlog:occfold:${day}`, '{garbage'), d);
+    await page.reload();
+    await page.click('#board-stretches');
+    await expect(page.locator(`#socc-btn-${d}`)).toHaveAttribute('aria-expanded', 'false');
+  });
   test('the fold row is a 44px target and the open board has no accessibility violations', async ({ page }) => {
     const { fold } = await openPhone(page);
     const box = await fold.boundingBox();

@@ -6,6 +6,7 @@ import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dat
 import { groupsOf, dayTally, isStretchDone, extrasOn, occasionalFold, occasionalTally, onDay, tierLabel, weekProgress, OCCASIONAL, STRETCH_DAYS } from '../../lib/stretches.js';
 import { hasFilter, matchesQuery } from '../../lib/experimentFilter.js';
 import { motionOK } from '../../lib/motion.js';
+import { readOccOpen, writeOccOpen } from '../../lib/occFoldOpen.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
 import { useMountedDays } from '../board/useMountedDays.js';
 import { useSwipeCard } from '../board/useSwipeCard.js';
@@ -122,7 +123,8 @@ export default function Stretches() {
   // Same as the Board (lib/boardMount.ts): a phone draws the selected day's stretches at once and the other days on idle. That hook counts days from 1.
   const dayDrawn = useMountedDays(day + 1, wide);
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
-  const [occOpen, setOccOpen] = useState<Record<number, boolean>>({}); // the phone's Occasional fold, per day; closed on every visit
+  const [occOpen, setOccOpen] = useState<Record<number, boolean>>(readOccOpen); // the phone's Occasional fold, per day; remembered on this device (lib/occFoldOpen.ts)
+  const toggleOcc = (d: number) => { const next = !occOpen[d]; writeOccOpen(d, next); setOccOpen(v => ({ ...v, [d]: next })); };
   const secondary = groupsOf(items, 'secondary');
 
   const prog = wide ? weekProgress(items, week, thisWeek ? today.getDay() : null) : null; // only the desktop card shows it
@@ -183,7 +185,7 @@ export default function Stretches() {
               )}
               {secondary.length > 0 && (wide
                 ? secondary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="secondary" pill={OCCASIONAL} />)
-                : <OccasionalFold d={d} open={!!occOpen[d]} onToggle={() => setOccOpen(v => ({ ...v, [d]: !v[d] }))}>{secondary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="secondary" />)}</OccasionalFold>)}
+                : <OccasionalFold d={d} open={!!occOpen[d]} onToggle={() => toggleOcc(d)}>{secondary.map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="secondary" />)}</OccasionalFold>)}
               </>}
             </section>
           );
