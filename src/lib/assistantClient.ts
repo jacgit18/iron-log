@@ -1,11 +1,13 @@
 import { signIn } from '../sync/devUser.js';
+import type { DraftLeft, ProgramDraft } from '../shared/programDraft.js';
 
 // The page's calls to /api/assistant (brief ai-assistant, ADR 162). The answer is a stream of JSON lines: a line for each tool being read, then the answer.
 // Nothing is stored here or on the server: the conversation is the page's own state. Every failure comes back as a plain reason, never a throw.
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export type Status = { ok: true; on: boolean; why?: 'off' | 'no-key'; capped: boolean; retryAfterSec: number | null; maxQuestion: number; maxMessages: number } | { ok: false; reason: 'offline' | 'unavailable' };
+export interface DraftEvent { draft: ProgramDraft; left: DraftLeft; note: string }
 export type Reply =
-  | { ok: true; text: string; tools: string[] }
+  | { ok: true; text: string; tools: string[]; draft?: DraftEvent }
   | { ok: false; reason: 'offline' | 'unavailable' | 'off' | 'cap' | 'long'; retryAfterSec: number | null; counted?: boolean };
 
 const headers = () => ({ 'content-type': 'application/json', 'x-client-version': __APP_VERSION__, ...signIn() });
@@ -22,9 +24,10 @@ export async function getStatus(): Promise<Status> {
 }
 
 /** Sends the conversation and waits for the answer; `onTool` hears each tool as the server reads it. */
-export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal): Promise<Reply> {
+/** `extra.draft` is the draft on screen (sent back for a revision; the server re-checks it) and `extra.draftsMade` how many drafts this conversation has (3 at most). */
+export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal, extra: { draft?: ProgramDraft; draftsMade?: number } = {}): Promise<Reply> {
   let res: Response;
-  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday() }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
+  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday(), ...(extra.draft ? { draft: extra.draft } : {}), ...(extra.draftsMade ? { draftsMade: extra.draftsMade } : {}) }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
   if (!res.ok || !res.body) {
     const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     const why = b?.why;
@@ -34,10 +37,14 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
   const decoder = new TextDecoder();
   let pending = '';
   let reply: Reply | null = null;
+  let draft: DraftEvent | undefined;
+  // A draft that arrived is kept even when the stream then ends without its closing sentence.
+  const withDraft = (r: Reply | null): Reply | null => (draft && r?.ok ? { ...r, draft } : draft && !r ? { ok: true, text: 'Here is the draft.', tools: ['draft_program'], draft } : r);
   const take = (line: string) => {
     let e: Record<string, unknown>;
     try { e = JSON.parse(line) as Record<string, unknown>; } catch { return; }
     if (e.t === 'tool' && typeof e.name === 'string') onTool(e.name);
+    else if (e.t === 'draft' && e.draft && typeof e.draft === 'object') draft = { draft: e.draft as ProgramDraft, left: (e.left ?? {}) as DraftLeft, note: typeof e.note === 'string' ? e.note : '' };
     else if (e.t === 'answer' && typeof e.text === 'string') reply = { ok: true, text: e.text, tools: Array.isArray(e.tools) ? e.tools.filter((x): x is string => typeof x === 'string') : [] };
     else if (e.t === 'error') reply = { ok: false, reason: e.why === 'cap' ? 'cap' : 'unavailable', retryAfterSec: num(e.retryAfterSec), ...(e.counted === true ? { counted: true } : {}) };
   };
@@ -51,6 +58,6 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
       lines.filter(Boolean).forEach(take);
     }
     if (pending.trim()) take(pending);
-  } catch { return reply ?? { ok: false, reason: signal?.aborted ? 'unavailable' : 'offline', retryAfterSec: null }; }
-  return reply ?? { ok: false, reason: 'unavailable', retryAfterSec: null };
+  } catch { return withDraft(reply) ?? { ok: false, reason: signal?.aborted ? 'unavailable' : 'offline', retryAfterSec: null }; }
+  return withDraft(reply) ?? { ok: false, reason: 'unavailable', retryAfterSec: null };
 }

@@ -47,6 +47,7 @@ import RecipeFilters from '../recipes/RecipeFilters.js';
 import RowMenuSheet from '../program/RowMenuSheet.js';
 import QaPickerSheet from './QaPickerSheet.js';
 import { presetDays } from '../../lib/stretchAdd.js';
+import DraftForm from '../assistant/DraftForm.js';
 
 // The open sheet, if any (state.modal). Its own chunk: App loads it after the first screen.
 export default function Modal() {
@@ -74,6 +75,7 @@ export default function Modal() {
     case 'rowmenu': return <RowMenuSheet key={`rowmenu-${modal.idx}`} idx={modal.idx as number} />;
     case 'restdate': return <RestDateSheet key={modal.day as number} day={modal.day as number} />;
     case 'qapicker': return <QaPickerSheet />;
+    case 'draftform': return <DraftForm send={modal.send as (text: string) => void} />;
     case 'barcode': return <BarcodeSheet />;
     case 'boardfilter': return <BoardFilterSheet />;
     case 'bulkshare': return <BulkShareSheet />;

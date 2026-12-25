@@ -1,0 +1,62 @@
+@layer base, components;
+@layer components {
+.draftcard {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  overflow-wrap: anywhere;
+  padding: var(--sp-10);
+}
+.draftcard-h {
+  margin: 0;
+}
+.draftcard-left {
+  color: var(--ink);
+}
+.draftcard-day {
+  border-top: 1px solid var(--line);
+}
+.draftcard-dayh {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: var(--sp-8);
+  justify-content: space-between;
+  min-height: 44px;
+  padding: var(--sp-6) 0;
+  text-align: left;
+  width: 100%;
+}
+.draftcard-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  list-style: none;
+  margin: 0 0 var(--sp-8);
+  padding: 0;
+}
+.draftcard-rows li {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4) var(--sp-8);
+}
+.draftcard-name {
+  font-weight: 600;
+}
+.draftcard-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+.draftcard-actions p {
+  margin: 0;
+}
+}

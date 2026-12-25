@@ -1,0 +1,112 @@
+import { test, expect } from '@playwright/test';
+
+// Assistant Phase 2 (brief ai-assistant-phase-2, ADR 163): the request form, the draft card and Save. A unit test cannot catch the wiring this checks: the chip and the
+// sheet's focus, the form becoming one chat message, the card's folds, Save adding one program to the library while the Board stays as it was, and a draft that is gone
+// after a reload. There is no real API behind `vite preview`, so /api is scripted; no model is called.
+const json = (body, status = 200) => route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const me = { ok: true, userId: 'u1', account: { kind: 'session', email: 'boss@example.com', name: 'Boss', isAdmin: true, isPaid: false, plan: 'free' } };
+const lines = (...events) => events.map(e => JSON.stringify(e)).join('\n') + '\n';
+const draft = { title: 'Upper lower', days: [
+  { title: 'Upper', items: [{ ex: 'chestpress', sets: 3, reps: 8, phase: 'strength', suggestedLb: 90 }, { ex: 'latpd', sets: 3, reps: 10, phase: 'hyp' }] },
+  { title: 'Lower', items: [{ ex: 'legext', sets: 3, seconds: 30, phase: 'iso' }] },
+] };
+const reply = (extra = {}) => lines({ t: 'tool', name: 'draft_program' }, { t: 'draft', draft, left: { unknown: 1, repeats: 0, invalid: 0, emptyDays: 0, extraDays: 0 }, note: 'I left out 1 exercise that is not in your library.', ...extra }, { t: 'answer', text: 'Here is a two-day draft.', tools: ['draft_program'] });
+
+async function open(page, routes = async () => {}) {
+  await page.addInitScript(() => {
+    localStorage.setItem('ironlog:session/admin', 'true');
+    for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1');
+    localStorage.setItem('ironlog:flag:apiSync', 'true');
+    localStorage.setItem('ironlog:session/known', 'true');
+  });
+  await page.route('**/api/**', json({ ok: false }, 401));
+  const base = { client_updated_at: '2026-01-05T10:00:00Z', version: 1, deleted_at: null };
+  const ex = { chestpress: { n: 'Chest Press', eq: 'machine' }, latpd: { n: 'Lat Pulldown', eq: 'cable' }, legext: { n: 'Leg Extension ISO hold', eq: 'machine' } }; // the library the draft's ids must be in
+  await page.route('**/api/sync*', json({ rows: [{ table: 'config', key: 'main', data: { ex }, ...base, seq: '1' }], cursor: '1', more: false }));
+  await page.route('**/api/commands/**', json({ rows: [], cursor: '2' }));
+  await page.route('**/api/me', json(me));
+  await page.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
+  await routes();
+  await page.goto('/#/assistant');
+}
+
+test('the chip opens the form, which sends one normal message; the card folds, Save adds one program and Discard removes it', async ({ page }) => {
+  const sent = [];
+  await open(page, () => page.route('**/api/assistant/chat', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() }); }));
+  const chip = page.getByRole('button', { name: 'Draft a program' });
+  await chip.click();
+  const dlg = page.getByRole('dialog', { name: 'Draft a program' });
+  await expect(dlg).toBeVisible();
+  await expect(dlg.getByText('Sent to Anthropic with this request')).toBeVisible();
+  await dlg.getByLabel('Things to avoid (optional)').fill('x'.repeat(250));
+  await expect(dlg.getByLabel('Things to avoid (optional)')).toHaveValue('x'.repeat(200)); // stops at 200
+  await expect(dlg.getByText('0 characters left')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(chip).toBeFocused(); // focus goes back to the chip
+  await chip.click();
+  await dlg.getByLabel('Goal').fill('build muscle');
+  await dlg.getByLabel('Days a week').selectOption('2');
+  await dlg.getByRole('button', { name: 'Draft it' }).click();
+  expect(sent[0].messages).toHaveLength(1);
+  expect(sent[0].messages[0].content).toContain('Draft me a 2-day workout program. Goal: build muscle.');
+  expect(sent[0]).not.toHaveProperty('draft'); // a new request carries no draft
+  const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('I left out 1 exercise that is not in your library.')).toBeVisible();
+  await expect(card.getByText('3 × 8')).toBeVisible(); // Day 1 is open
+  await expect(card.getByText('suggested 90 lb, not saved')).toBeVisible();
+  await expect(card.getByText('3 × 30 s')).toHaveCount(0); // Day 2 is folded
+  await card.getByRole('button', { name: /Day 2: Lower/ }).click();
+  await expect(card.getByText('3 × 30 s')).toBeVisible();
+  await expect(card.getByRole('button', { name: /Day 1: Upper/ })).toHaveAttribute('aria-expanded', 'true');
+  await card.getByRole('button', { name: 'Discard' }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test('Save adds exactly one program to the library and the Board is as it was; the card then offers only Open in the editor', async ({ page }) => {
+  await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
+  const board = async () => { await page.goto('/#/board'); await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true'); return page.locator('.board, main').first().innerText(); };
+  const before = await board();
+  await page.goto('/#/assistant');
+  await page.getByRole('button', { name: 'Draft a program' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
+  const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
+  await card.getByRole('button', { name: 'Save as a new program' }).click();
+  await expect(card.getByText('Saved as “Upper lower (draft)”')).toBeVisible();
+  await expect(card.getByRole('button', { name: /^Load/ })).toHaveCount(0); // putting it on the Board is a separate step
+  await expect(card.getByRole('button', { name: 'Save as a new program' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Open in the editor' }).click();
+  await expect(page).toHaveURL(/#\/program/);
+  expect(await board()).toBe(before);
+});
+
+test('a reload loses the draft; a non-admin sees no chip', async ({ page, browser }) => {
+  await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
+  await page.getByRole('button', { name: 'Draft a program' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
+  await expect(page.getByRole('region', { name: 'Draft program: Upper lower' })).toBeVisible();
+  await expect(page.getByText('Not saved yet.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('region', { name: /Draft program/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Draft a program' })).toBeVisible();
+  const other = await (await browser.newContext()).newPage();
+  await other.addInitScript(() => { for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1'); localStorage.setItem('ironlog:flag:apiSync', 'true'); localStorage.setItem('ironlog:session/known', 'true'); });
+  await other.route('**/api/**', json({ ok: false }, 401));
+  await other.route('**/api/me', json({ ...me, account: { ...me.account, isAdmin: false } }));
+  await other.goto('/#/assistant');
+  await expect(other.getByRole('button', { name: 'Draft a program' })).toHaveCount(0);
+  await other.context().close();
+});
+
+test('at 320 px the form and the card do not run off the page', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await page.getByRole('button', { name: 'Draft a program' }).click();
+  await expect(page.getByRole('dialog', { name: 'Draft a program' })).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
+  await expect(page.getByRole('region', { name: 'Draft program: Upper lower' })).toBeVisible();
+  expect(await fits()).toBe(true);
+});

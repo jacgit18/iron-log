@@ -3,6 +3,7 @@ import { catalogName, catalogPickError, catalogSnapshot } from '../lib/catalogEx
 import { exIdsInUse } from '../lib/exerciseLibrary.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { setOverride } from './librarySlice.js';
+import { draftIssue, programFromDraft, savedName } from '../lib/draftProgram.js';
 import { buildStarter, starterById } from '../lib/starterPrograms.js';
 import { progName, dayAt, DAYS, colOf, currentLayout, isFinished } from '../lib/logic.js';
 import { progFields, stepsError } from '../shared/stretchSteps.js';
@@ -318,6 +319,19 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     if (Object.keys(built.newEx).length) get().mutateCfg(c => { Object.assign(c.ex!, built.newEx); c.muscleMap = { ...(c.muscleMap || {}), ...built.newTags }; });
     const it = get().libSnapshot(name.trim().slice(0, 60), built.program, 'A', false); it.created = true; delete it.from;
     reId(it.prog, slotsFor(built.program), 'P' + it.id.slice(-5), {}); // its own card ids, so nothing mixes with Program A's
+    set({ library: get().library.map(x => (x.id === it.id ? it : x)), edProg: 'L:' + it.id, edDay: 1 });
+    get().saveLibrary(); flag('Program created');
+    return null;
+  },
+
+  // A program the assistant drafted (ADR 163), saved as a NEW library program: never A or B, the Board, the log or the exercise library. Re-checked against the library at this moment.
+  createProgramFromDraft(draft, names) {
+    if (get().blocked()) return 'Wait a moment and try again.';
+    const issue = draftIssue(draft, get().cfg, names);
+    if (issue) return issue;
+    const built = programFromDraft(draft, get().logs, 'N', ymd(weekStartOf(new Date())));
+    const it = get().libSnapshot(savedName(draft.title), built, 'A', false); it.created = true; delete it.from;
+    reId(it.prog, slotsFor(built), 'P' + it.id.slice(-5), {}); // its own card ids, so nothing mixes with Program A's
     set({ library: get().library.map(x => (x.id === it.id ? it : x)), edProg: 'L:' + it.id, edDay: 1 });
     get().saveLibrary(); flag('Program created');
     return null;
