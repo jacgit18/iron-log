@@ -158,7 +158,7 @@ export interface LibrarySlice {
   /** Adds an idea to a day of this week and offers Undo (the sheet's This week only); Undo takes out only the card just added. */
   addIdeaToDay(entryId: string, col: number): boolean;
   removeExtra(slotId: string): void;
-  addWarmup(n: string, rx: string): boolean;
+  addWarmup(n: string, rx: string, days?: number[]): boolean;
   /** Changes an item's name, description or days (`days: undefined` = every day) in place: its id, so its ticks, stay. False when nothing changed or the name would be empty. */
   updateWarmup(id: string, patch: { n?: string; rx?: string; days?: number[] | undefined }): boolean;
   /** `d` is the Stretches day it was removed from, where its Undo shows. */
