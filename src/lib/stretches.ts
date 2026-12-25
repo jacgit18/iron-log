@@ -163,18 +163,6 @@ export const warmKey = (id: string) => `warm:${id}`;
 
 /** Does a warm-up item show on this day (0 = Sunday)? No `days` means every day. */
 export const warmOnDay = (w: WarmupItem, day: number) => !w.days || w.days.includes(day);
-/** The days of a warm-up item, always a list. */
-export const warmDaysOf = (w: WarmupItem): number[] => w.days ?? Array.from({ length: STRETCH_DAYS }, (_, d) => d);
-/** Tick or untick one day on an item's days. The last day cannot be unticked (an item on no day would be lost from view), and all seven days is stored as no list. */
-export function toggleWarmDay(w: WarmupItem, day: number): number[] | undefined {
-  const cur = warmDaysOf(w);
-  const next = cur.includes(day) ? cur.filter(d => d !== day) : [...cur, day].sort((a, b) => a - b);
-  if (!next.length) return w.days;
-  return next.length === STRETCH_DAYS ? undefined : next;
-}
-/** "Every day", or the short day names ("Mon, Wed, Fri"). */
-export const warmDaysLabel = (w: WarmupItem) => (w.days ? w.days.map(d => SHORT_DAYS[d]).join(', ') : 'Every day');
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const isStretchDone = (week: StretchWeek, day: number, id: string) => !!week.done[doneKey(day, id)];
 export const isDaySkipped = (week: StretchWeek, day: number) => !!week.skipped[day];
 /** Is a warm-up item shown ticked? A skipped day shows its whole warm-up done without writing anything, so Undo skip brings back exactly the ticks that were stored. */

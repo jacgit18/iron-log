@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normConfigDoc, normWarmDays } from '../shared/config.js';
-import { HOW_OFTEN, OCCASIONAL, TIERS, occasionalFold, occasionalTally, toggleWarmDay, warmChoiceOf, warmDaysFromChoice, warmDaysLabel, warmDaysOf, warmGroup, warmKey, warmOnDay, warmShownDone } from './stretches.js';
+import { HOW_OFTEN, OCCASIONAL, TIERS, occasionalFold, occasionalTally, warmChoiceOf, warmDaysFromChoice, warmGroup, warmKey, warmOnDay, warmShownDone } from './stretches.js';
 import type { Stretch, StretchWeek } from '../types.ts';
 import { WARMUP, warmupOf } from './data.js';
 
@@ -16,17 +16,6 @@ describe('warm-up days', () => {
   it('no days means every day; a list means those days only', () => {
     expect([0, 1, 2, 3, 4, 5, 6].every(d => warmOnDay(item(), d))).toBe(true);
     expect([0, 1, 2, 3, 4, 5, 6].filter(d => warmOnDay(item([1, 3]), d))).toEqual([1, 3]);
-    expect(warmDaysOf(item())).toEqual([0, 1, 2, 3, 4, 5, 6]);
-  });
-  it('ticking a day off the every-day list leaves the other six; the last day cannot be unticked; all seven is stored as nothing', () => {
-    expect(toggleWarmDay(item(), 3)).toEqual([0, 1, 2, 4, 5, 6]);
-    expect(toggleWarmDay(item([2]), 2)).toEqual([2]);
-    expect(toggleWarmDay(item([2]), 5)).toEqual([2, 5]);
-    expect(toggleWarmDay(item([0, 1, 2, 3, 4, 5]), 6)).toBeUndefined();
-  });
-  it('labels', () => {
-    expect(warmDaysLabel(item())).toBe('Every day');
-    expect(warmDaysLabel(item([1, 3, 5]))).toBe('Mon, Wed, Fri');
   });
   it('the stored days are cleaned: whole numbers 0 to 6, sorted, no repeats; nothing usable or all seven becomes no field', () => {
     expect(normWarmDays([5, 1, 1, 9, -1, 2.5, 'x'])).toEqual([1, 5]);

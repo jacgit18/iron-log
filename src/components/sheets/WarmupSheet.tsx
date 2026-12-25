@@ -17,6 +17,7 @@ export function WarmupSheet({ id, day }: { id?: string | null; day?: number | nu
   const [err, setErr] = useState('');
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const save = () => {
+    if (id && !cur) { s.closeModal(); return; } // the item was removed elsewhere while this sheet was open: do not add it back as a new one
     if (!d.n.trim()) { setErr('Enter a name.'); return; }
     const bad = pickDaysError(d.how, d.days); if (bad) { setErr(bad); return; }
     const days = warmDaysFromChoice(d.how, d.days);

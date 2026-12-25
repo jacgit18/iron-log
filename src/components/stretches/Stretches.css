@@ -113,6 +113,9 @@
   flex-direction: column;
   gap: var(--sp-8);
 }
+.strroot .occlist[hidden] {
+  display: none;
+}
 /* Desktop week card (Stretches.tsx, wide screens only; the phone keeps the joined WeekDayCard): one bordered card in the look of .wdc and .wsec.
    The week switcher at the left, the progress text with its bar at the right end of the row; under about 1000 px the progress wraps onto its own line inside the card. */
 .strroot .swk {

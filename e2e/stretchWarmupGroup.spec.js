@@ -21,6 +21,7 @@ test.describe('desktop (700 px and wider): a pill, nothing hidden', () => {
     await addOccasional(page, 'Hip Opener');
     const card = page.locator('#scol-1 article.card', { hasText: 'Hip Opener' });
     await expect(card.locator('.occpill')).toHaveText('Occasional');
+    await expect(card).toHaveAttribute('aria-label', 'Hip Opener, Occasional'); // the card is announced with the word on the screen, not the stored tier
     await expect(page.locator('#scol-1 .occfold')).toHaveCount(0);
     await expect(page.locator('#scol-1 .sect')).toHaveCount(0);
     await expect(page.getByText('Once in a while')).toHaveCount(0);
@@ -47,6 +48,7 @@ test.describe('phone: one closed fold row', () => {
     await expect(page.locator(`#scol-${d} .occpill`)).toHaveCount(0);
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(`#socc-btn-${(Number(d) + 1) % 7}`)).toHaveAttribute('aria-expanded', 'false'); // opening one day does not open the others
     await expect(list.locator('article.card').first()).toBeVisible();
     await expect(list.locator('.occpill')).toHaveCount(0);
     await list.locator('.strrow input.chk').first().check();
