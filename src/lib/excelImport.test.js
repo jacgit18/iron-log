@@ -152,6 +152,72 @@ describe('entries logged by check-offs', () => {
   });
 });
 
+describe('progression step column (ADR 158)', () => {
+  const withStep = (name = 'Assisted pistol') => { const s = S(); s.logs.hack[0].stepName = name; return s; };
+  // A workbook as an older export wrote it: 15 columns.
+  const dropStepColumn = bytes => {
+    const wb = X.read(bytes, { type: 'array' });
+    const ws = wb.Sheets.Sessions; const range = X.utils.decode_range(ws['!ref']);
+    for (let r = range.s.r; r <= range.e.r; r++) delete ws[X.utils.encode_cell({ r, c: 15 })];
+    range.e.c = 14; ws['!ref'] = X.utils.encode_range(range);
+    return toBytes(wb);
+  };
+  const setCell = (bytes, addr, v) => { const wb = X.read(bytes, { type: 'array' }); wb.Sheets.Sessions[addr] = { t: 's', v }; return toBytes(wb); };
+  it('Excel: export then import keeps stepName, and no entry is lost or doubled', async () => {
+    const d = await parseExcelExport(toBytes(buildOverallWorkbook(X, withStep(), {})), cfg());
+    expect(d.logs.hack).toEqual([withStep().logs.hack[0]]);
+    expect(d.logs.hack[0].stepName).toBe('Assisted pistol');
+    expect(d.logs.myhold).toHaveLength(1);
+    expect(d.logs.myhold[0]).not.toHaveProperty('stepName');
+    expect(d.excel.skipped).toBe(0);
+  });
+  it('Excel: an old 15-column workbook still imports, with no stepName', async () => {
+    const d = await parseExcelExport(dropStepColumn(toBytes(buildOverallWorkbook(X, withStep(), {}))), cfg());
+    expect(d.logs.hack).toHaveLength(1); expect(d.logs.myhold).toHaveLength(1);
+    expect(d.logs.hack[0]).not.toHaveProperty('stepName');
+  });
+  it('Excel: a blank or whitespace-only cell gives no stepName', async () => {
+    const bytes = toBytes(buildOverallWorkbook(X, withStep(), {}));
+    const blank = await parseExcelExport(setCell(bytes, 'P2', ''), cfg());
+    expect(blank.logs.hack[0]).not.toHaveProperty('stepName');
+    const spaces = await parseExcelExport(setCell(bytes, 'P2', '   '), cfg());
+    expect(spaces.logs.hack[0]).not.toHaveProperty('stepName');
+  });
+  it('Excel: the name is trimmed and cut to 60 characters', async () => {
+    const bytes = toBytes(buildOverallWorkbook(X, withStep(), {}));
+    expect((await parseExcelExport(setCell(bytes, 'P2', '  Box pistol  '), cfg())).logs.hack[0].stepName).toBe('Box pistol');
+    expect((await parseExcelExport(setCell(bytes, 'P2', 'x'.repeat(80)), cfg())).logs.hack[0].stepName).toBe('x'.repeat(60));
+  });
+  it('Excel: a formula-looking name round-trips unchanged', async () => {
+    const d = await parseExcelExport(toBytes(buildOverallWorkbook(X, withStep('=1+1'), {})), cfg());
+    expect(d.logs.hack[0].stepName).toBe('=1+1');
+  });
+  it('Excel: importing twice adds nothing more (entryKey ignores the step, so a stepped entry matches itself)', async () => {
+    const d = await parseExcelExport(toBytes(buildOverallWorkbook(X, withStep(), {})), cfg());
+    const have = new Set(Object.values(withStep().logs).flat().map(entryKey));
+    expect(Object.values(d.logs).flat().every(e => have.has(entryKey(e)))).toBe(true);
+  });
+  it('Excel: the exercise\'s progression steps in Config round-trip', async () => {
+    const s = withStep(); s.cfg.ex.myhold.prog = [{ n: 'Box pistol' }, { n: 'Assisted pistol' }]; s.cfg.ex.myhold.progAt = 2;
+    const d = await parseExcelExport(toBytes(buildOverallWorkbook(X, s, {})), cfg());
+    expect(d.config.ex.myhold.prog).toEqual(s.cfg.ex.myhold.prog);
+    expect(d.config.ex.myhold.progAt).toBe(2);
+  });
+  it('CSV: export then import keeps stepName, including one that looks like a formula', async () => {
+    for (const name of ['Assisted pistol', '=1+1', "'@x", 'Step, "two"']) {
+      const d = await parseCsvExport(buildCsv(withStep(name)), cfg());
+      expect(d.logs.hack[0].stepName).toBe(name);
+      expect(d.logs.myhold[0]).not.toHaveProperty('stepName');
+    }
+  });
+  it('CSV: an old file without the column still imports', async () => {
+    const old = buildCsv(withStep()).split('\r\n').map(l => l.slice(0, l.lastIndexOf(','))).join('\r\n');
+    expect(old.split('\r\n')[0].endsWith('week_of')).toBe(true);
+    const d = await parseCsvExport(old, cfg());
+    expect(d.logs.hack).toHaveLength(1); expect(d.logs.hack[0]).not.toHaveProperty('stepName');
+  });
+});
+
 describe('CSV import (fallback)', () => {
   it('reads back the sessions from the CSV export', async () => {
     const s = S(); s.logs.hack[0].n = 'Felt, "heavy"';

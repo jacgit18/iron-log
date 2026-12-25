@@ -75,7 +75,7 @@ function readSessions(X: XLSX, sessions: Rows, cfg: Cfg) {
 
   const logs: Record<string, any[]> = {}; const tags: Record<string, { prim: string; sec: string }> = {}; let skipped = 0;
   for (const r of sessions.slice(1)) {
-    const [d0, wk0, name, phase, w, s, reps, hold, detail, , prim, sec, note, slot, exId] = r.map(v => (typeof v === 'string' ? v.trim() : v));
+    const [d0, wk0, name, phase, w, s, reps, hold, detail, , prim, sec, note, slot, exId, stepRaw] = r.map(v => (typeof v === 'string' ? v.trim() : v));
     const d = dateText(X, d0), wk = dateText(X, wk0);
     if (!DATE_RE.test(String(d)) || !name) { skipped++; continue; }
     const id = exId ? adopt(String(exId)) : idFor(String(name));
@@ -84,6 +84,7 @@ function readSessions(X: XLSX, sessions: Rows, cfg: Cfg) {
     const sets = parseSetDetail(detail); if (sets) e.sets = sets;
     if (note === AUTO_NOTE) e.auto = true; else if (note === SKIPPED_NOTE) { e.auto = true; e.n = SKIPPED_NOTE; } else if (note) e.n = String(note);
     if (slot) e.slot = String(slot);
+    const stepName = typeof stepRaw === 'string' ? stepRaw : stepRaw == null ? '' : String(stepRaw); if (stepName) e.stepName = stepName; // trimmed above; normEntries below limits it to 60 characters and drops a blank
     if (WEEK_RE.test(String(wk))) e.wk = String(wk);
     if (UNSAFE_KEY.has(id)) { skipped++; continue; }
     (logs[id] = logs[id] || []).push(e);
@@ -251,7 +252,7 @@ export async function parseCsvExport(text: string, cfg: Cfg): Promise<ExcelImpor
   const at = (n: string) => head.indexOf(n);
   const sessions = [[], ...r.slice(1).map(c => {
     const g = (n: string) => (at(n) >= 0 ? (c[at(n)] ?? '').replace(/^'(?='*[=+\-@\t\r])/, '') : ''); // undo the formula guard added by buildCsv
-    return [g('date'), g('week_of'), g('exercise'), g('phase'), g('weight_lb'), g('sets'), g('reps'), g('hold_s'), g('set_detail'), '', g('primary_muscles'), g('secondary_muscles'), g('note'), g('program_slot'), ''];
+    return [g('date'), g('week_of'), g('exercise'), g('phase'), g('weight_lb'), g('sets'), g('reps'), g('hold_s'), g('set_detail'), '', g('primary_muscles'), g('secondary_muscles'), g('note'), g('program_slot'), '', g('progression_step')];
   })];
   const { logs, newEx, muscleMap, skipped } = readSessions(X, sessions, cfg);
   return { exportedAt: undefined, config: { rm: {}, ex: newEx, muscleMap, progNames: {} }, programs: {}, library: [], logs, weeks: {}, body: [], excel: { settings: {}, skipped, newExercises: Object.values(newEx).map(e => e.n), csv: true } };
