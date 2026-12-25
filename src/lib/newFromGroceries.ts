@@ -11,6 +11,9 @@ export const typeLabel = (t: FoodType | undefined): string => TYPE_CHOICES.find(
 /** The Foods made from the grocery list and not confirmed yet. */
 export const waitingFoods = (recipes: readonly Recipe[]): Recipe[] => recipes.filter(r => r.fromGroc === true);
 
+/** The words after Not a food on a waiting row: the Food is gone when it was still as it was made, kept when it has changes (brief grocery-not-food). */
+export const notAFoodNote = (name: string, removed: boolean): string => `${name} is not a food now. ${removed ? 'Its Food is gone.' : 'Its Food is kept: it has changes.'}`;
+
 /** The pill's text, or null when none wait. */
 export const pillText = (n: number): string | null => (n ? `${n} new from groceries` : null);
 
