@@ -29,6 +29,7 @@ function columns({ exerciseId, entry }: TickCardInput) {
     sets: entry.sets ? JSON.stringify(entry.sets) : null,
     note: entry.n ?? null,
     slot: entry.slot!,
+    ...(entry.stepName ? { step_name: entry.stepName } : {}), // left alone when the entry has none (ADR 158)
     wk: entry.wk!,
     auto: true,
     client_updated_at: entry.updatedAt ?? null,

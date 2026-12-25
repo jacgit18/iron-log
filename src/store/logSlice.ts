@@ -1,6 +1,6 @@
 import { exInfo } from '../lib/data.js';
-import { fmtShort, parseDate } from '../shared/dates.js';
-import { defaultLogDate, defaultPhase, describe, lastSession, newEntryId, phaseOf, setItemDone } from '../lib/logic.js';
+import { fmtShort, parseDate, ymd } from '../shared/dates.js';
+import { defaultLogDate, defaultPhase, describe, lastSession, newEntryId, phaseOf, setItemDone, stepNameField } from '../lib/logic.js';
 import { setExerciseDefault, setOverride } from './librarySlice.js';
 import { entryId, findEntry } from '../lib/entryMerge.js';
 import { bwSorted } from '../lib/body.js';
@@ -20,7 +20,8 @@ export const logSlice = (set: StoreSet, get: StoreGet, flag: Flag): LogSlice => 
       const ex = s.items[idx].ex;
       // Real numbers replace the planned ones a check-off logged for this card this week.
       const planned = (e: any) => e.auto && e.slot === entry.slot && e.wk === entry.wk;
-      const arr = [...(get().logs[ex] || []).filter(e => !planned(e)), { ...clean, id: clean.id || newEntryId(), updatedAt: nowStamp() }].sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO date strings
+      const arr = [...(get().logs[ex] || []).filter(e => !planned(e)), { ...(clean.id || clean.d < ymd(new Date()) ? {} : stepNameField(get().cfg, ex)), ...clean, // a back-dated session gets no step: today's step is not what it was done on (ADR 158)
+         id: clean.id || newEntryId(), updatedAt: nowStamp() }].sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO date strings
       set(state => ({ logs: { ...state.logs, [ex]: arr } })); get().saveLog(ex);
       // Ticked the way the board ticks: picking the other half of an either/or drops the first one's check-off, and it can finish a day.
       if (check) get().mutateChecks(w => setItemDone(w, s, idx, true));

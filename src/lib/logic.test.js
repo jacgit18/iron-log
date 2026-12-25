@@ -269,6 +269,15 @@ describe('check-offs log the planned numbers', () => {
     const out = run({}, {}, { done: { 'A-d3s1': true } });
     expect(out.hack).toEqual([{ id: expect.stringMatching(/^L/), d: '2026-09-22', ph: 'hyp', w: 270, s: 4, r: 15, sets: Array(4).fill({ w: 270, r: 15 }), slot: 'A-d3s1', wk: '2026-09-20', auto: true, updatedAt: expect.any(String) }]);
   });
+  it('notes the exercise’s current progression step on the entry, and nothing for an exercise without steps', () => {
+    const prog = [{ n: 'Dead hang' }, { n: 'Negative pull-up' }, { n: 'Pull-up' }];
+    const stepped = (progAt) => ({ ...cfg(), ex: { hack: { n: 'Hack squat', prog, ...(progAt ? { progAt } : {}) } } });
+    const tick = (c) => autoLogs(c, {}, slots, normWeek({}), normWeek({ done: { 'A-d3s1': true } }), '2026-09-20', '2026-09-22');
+    expect(tick(stepped()).hack[0].stepName).toBe('Dead hang'); // on step 1 progAt is not stored
+    expect(tick(stepped(2)).hack[0].stepName).toBe('Negative pull-up');
+    expect(tick(stepped(9)).hack[0].stepName).toBe('Pull-up'); // a stray progAt is clamped, as the form reads it
+    expect(tick(cfg()).hack[0]).not.toHaveProperty('stepName');
+  });
   it('logs each half of a superset as it is checked', () => {
     const one = run({}, {}, { done: { 'A-d2s5#1': true } });
     expect(Object.keys(one)).toEqual(['chestpress']);

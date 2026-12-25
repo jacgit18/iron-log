@@ -49,6 +49,11 @@ describe('normEntry', () => {
   it('keeps a good entry as it is', () => {
     expect(normEntry(good)).toEqual(good);
   });
+  it('keeps a progression step name (trimmed, 60 characters at most) and drops a blank or non-text one', () => {
+    expect(normEntry({ ...good, stepName: '  Negative pull-up ' })).toEqual({ ...good, stepName: 'Negative pull-up' });
+    expect(normEntry({ ...good, stepName: 'x'.repeat(90) }).stepName).toHaveLength(60);
+    [undefined, null, '', '   ', 7, {}, ['a']].forEach(stepName => expect(normEntry({ ...good, stepName })).toEqual(good)); // an older entry has none
+  });
   it('rejects only on a bad date or a non-object', () => {
     ['abc', '2026-02-31', undefined, 5].forEach(d => expect(normEntry({ ...good, d })).toBeNull());
     [null, 'x', 7, [], undefined].forEach(v => expect(normEntry(v)).toBeNull());
