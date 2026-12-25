@@ -67,7 +67,7 @@ async function fillEverything() {
   const wk = st().weekKey();
   const mine = structuredClone(st().programs.A); mine.days[0].title = 'Push day';
   useAppStore.setState({
-    cfg: { ...structuredClone(pristine.cfg as object), rest: 120, groceryBudget: 40000, bwGoal: { w: 175, d: wk }, profile: { birthYear: 1990, sex: 'male' }, diet: { kcal: 2200, protein: 150, pace: 'steady' }, equipment: { 'x:bands': 'Bands' }, freqGoals: { hack: 2 }, goalList: [{ id: 'G1', t: 'Strict pull-up', note: 'build to 3 negatives', by: '2027-03-01', ex: 'hack' }, { id: 'G2', t: 'Jump rope', done: '2026-12-01' }], injuryPrevention: false, hideKg: true, recipeChips: { hide: ['drinks'], order: ['sides'] }, ingredientLimits: { 'omega-3': { kind: 'cap', amount: 3000, unit: 'mg', name: 'Omega-3' } } },
+    cfg: { ...structuredClone(pristine.cfg as object), rest: 120, groceryBudget: 40000, bwGoal: { w: 175, d: wk }, profile: { birthYear: 1990, sex: 'male' }, diet: { kcal: 2200, protein: 150, pace: 'steady' }, equipment: { 'x:bands': 'Bands' }, freqGoals: { hack: 2 }, tipList: [{ id: 'T1', t: 'Rest', body: 'About 1 minute.', tag: 'strength', ex: 'hack', pin: true }, { id: 'T2', t: 'Breathing', body: 'Exhale on the lift.' }], goalList: [{ id: 'G1', t: 'Strict pull-up', note: 'build to 3 negatives', by: '2027-03-01', ex: 'hack' }, { id: 'G2', t: 'Jump rope', done: '2026-12-01' }], injuryPrevention: false, hideKg: true, recipeChips: { hide: ['drinks'], order: ['sides'] }, ingredientLimits: { 'omega-3': { kind: 'cap', amount: 3000, unit: 'mg', name: 'Omega-3' } } },
     recipes: [{ id: 'chili-ab12', n: 'Chili', cat: 'protein', tags: ['Meal prep'], ing: [{ n: 'beans' }], steps: ['Simmer.'], servings: 4, kcal: 400, p: 30, micro: { iron: 3 } }],
     diet: [{ id: 'f1', d: wk, n: 'Oats', kcal: 300, p: 10, c: 50, f: 5, t: 8, micro: { calcium: 120 } }],
     programs: { A: mine, B: st().programs.B },
@@ -93,6 +93,16 @@ describe('backup coverage', () => {
     expect((await exportData()).config.goalList).toBeUndefined();
     await st().pasteImport(JSON.stringify(first)); await st().applyImport('replace'); await tick();
     expect(st().cfg.goalList).toEqual(first.config.goalList);
+  });
+
+  it('the tips round trip through the data file', async () => {
+    await fillEverything();
+    const first = await exportData();
+    expect(first.config.tipList).toHaveLength(2);
+    useAppStore.setState({ ...structuredClone(pristine) }); clearStorage();
+    expect((await exportData()).config.tipList).toBeUndefined();
+    await st().pasteImport(JSON.stringify(first)); await st().applyImport('replace'); await tick();
+    expect(st().cfg.tipList).toEqual(first.config.tipList);
   });
 
   it('every kind of synced document is in the data file or on the exclusion list', () => {

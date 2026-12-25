@@ -171,6 +171,8 @@ export interface Cfg extends ProgramCfg {
   freqGoals?: Record<string, number>;
   /** To-do goals on Progress → Goals: things a weight cannot track, newest first (brief todo-goals). */
   goalList?: TodoGoal[];
+  /** Tips on Program → Tips: your own training reminders, newest first (brief tips-library). */
+  tipList?: Tip[];
   rest?: number; // rest timer, seconds
   /** Off (false) turns off the heads-up when a move puts the same muscles on back-to-back days (finishing a day raises no suggestion). On when unset. */
   injuryPrevention?: boolean;
@@ -190,6 +192,16 @@ export interface TodoGoal {
   by?: string;
   ex?: string;
   done?: string;
+}
+
+/** One tip: a title (`t`) and its text (`body`), an optional tag (a phase key or `gen` for General), exercise id (`ex`) and `pin` to keep it at the top. */
+export interface Tip {
+  id: string;
+  t: string;
+  body: string;
+  tag?: string;
+  ex?: string;
+  pin?: boolean;
 }
 
 /** An Experiment (or added) card on one week. */

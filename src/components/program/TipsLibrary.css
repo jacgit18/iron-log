@@ -1,0 +1,104 @@
+@layer base, components;
+@layer components {
+/* Program → Tips (TipsLibrary.tsx, TipSheet.tsx). */
+.tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.tips-head h2 {
+  margin: 0;
+}
+.tips-head .btn {
+  min-height: 44px;
+}
+.tips-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+}
+.tips-filters .filterbar {
+  flex: 1 1 240px;
+}
+.tips-sec {
+  margin: var(--sp-12) 0 var(--sp-4);
+  font-size: var(--fs-md);
+  color: var(--muted);
+}
+.tip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tip-row {
+  border-top: 1px solid var(--line);
+  padding: var(--sp-4) 0 var(--sp-8);
+}
+.tip-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.tip-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin: 0 0 var(--sp-4);
+}
+.tip-chip {
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: var(--sp-2) var(--sp-8);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.tip-preview {
+  margin: 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tip-text {
+  margin: var(--sp-4) 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.tip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+}
+.tip-actions .btn {
+  min-height: 44px;
+}
+.tip-actions .btn.on {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
+}
+.tipsheet-pin {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 44px;
+  margin-top: var(--sp-8);
+}
+}

@@ -25,6 +25,7 @@ import { boardSlice } from './boardSlice.js';
 import { goalListSlice } from './goalListSlice.js';
 import { librarySlice } from './librarySlice.js';
 import { logSlice } from './logSlice.js';
+import { tipListSlice } from './tipListSlice.js';
 import { programSlice, swapLayout } from './programSlice.js';
 import { backupSlice } from './backupSlice.js';
 import { startAutoBackup } from './autoBackupRunner.js';
@@ -175,6 +176,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   ...librarySlice(set, get, flag),
   ...logSlice(set, get, flag),
   ...programSlice(set, get, flag),
+  ...tipListSlice(set, get, flag),
   ...settingsSlice(set, get, flag),
   ...backupSlice(set, get, flag),
   ...wellnessSlice(set, get, flag),

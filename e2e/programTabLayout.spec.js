@@ -9,9 +9,9 @@ const tabs = page => page.getByRole('group', { name: 'Program tab view' });
 test.describe('on a computer', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('the strip has four tabs; Saved and Compare have addresses, Back goes up and a reload reopens them', async ({ page }) => {
+  test('the strip has five tabs; Saved and Compare have addresses, Back goes up and a reload reopens them', async ({ page }) => {
     await open(page);
-    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour weekly/, /^ExercisesEvery/, /^SavedPrograms you keep/, /^CompareTwo programs/]);
+    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour weekly/, /^ExercisesEvery/, /^SavedPrograms you keep/, /^CompareTwo programs/, /^TipsNotes to yourself/]);
     await tabs(page).getByRole('button', { name: /^Saved/ }).click();
     await expect(page).toHaveURL(/#\/program\/saved$/);
     await expect(page.getByRole('heading', { name: 'Saved programs' })).toBeVisible();
@@ -117,7 +117,7 @@ test.describe('on a phone', () => {
 
   test('the tabs are one word each, the stepper and dropdown stay, and Compare sits above Saved programs', async ({ page }) => {
     await open(page);
-    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour/, /^ExercisesEvery/]);
+    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour/, /^ExercisesEvery/, /^TipsNotes to yourself/]);
     await expect(page.getByRole('button', { name: 'Next day' })).toBeVisible();
     await expect(page.getByLabel('Day to edit')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Jump to day' })).toHaveCount(0);
