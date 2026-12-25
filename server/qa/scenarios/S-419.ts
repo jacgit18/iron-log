@@ -1,9 +1,9 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-408', feature: 'Nutrition board', title: 'Less and More on a planned unit card move in halves and the words follow', persona: 'meal-planner', brief: 'planned-card-unit-and-usual',
+  id: 'S-419', feature: 'Nutrition board', title: 'Less and More on a planned unit card move in halves and the words follow', persona: 'meal-planner', brief: 'planned-card-unit-and-usual',
   steps: [
-    'Use the "Rice cube" food from S-407 (usual 2, unit "cube") planned on tomorrow at Dinner; if it is not there, plan it as S-407 steps 2 and 3 do.',
+    'Use the "Rice cube" food from S-418 (usual 2, unit "cube") planned on tomorrow at Dinner; if it is not there, plan it as S-418 steps 2 and 3 do.',
     'Press the Rice cube card in tomorrow\'s column to open it.',
     'Press More Rice cube once, then again. Read the card name line each time.',
     'Press Less Rice cube three times. Read the card name line after each press.',

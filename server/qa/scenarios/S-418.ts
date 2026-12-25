@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-407', feature: 'Nutrition board', title: 'A food with a unit and a usual amount is planned at its usual and reads "2 cubes"', persona: 'meal-planner', brief: 'planned-card-unit-and-usual',
+  id: 'S-418', feature: 'Nutrition board', title: 'A food with a unit and a usual amount is planned at its usual and reads "2 cubes"', persona: 'meal-planner', brief: 'planned-card-unit-and-usual',
   steps: [
     'Open Foods, press + New, then Add a food. Type the Name "Rice cube", Calories per serving 200 and Protein per serving (g) 8. Type Usual amount, optional 2 and One serving is called, optional "cube". Press Save food.',
     'Open Nutrition. Press tomorrow\'s day name at the top of its column, press Add food and press Recipes.',
