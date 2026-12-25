@@ -31,6 +31,7 @@ function entryFrom(row: ServerRow): LogEntry {
   if (present(row.note)) e.n = String(row.note);
   if (present(row.slot)) e.slot = String(row.slot);
   if (present(row.wk)) e.wk = String(row.wk);
+  if (present(row.step_name)) e.stepName = String(row.step_name);
   e.id = String(row.client_id);
   if (row.auto === true) e.auto = true;
   if (present(row.client_updated_at)) e.updatedAt = new Date(String(row.client_updated_at)).toISOString();

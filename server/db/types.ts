@@ -171,6 +171,7 @@ export interface LogEntries {
   sets: Json | null;
   sets_count: number | null;
   slot: string | null;
+  step_name: string | null;
   updated_at: Generated<Timestamp>;
   user_id: Int8;
   version: Generated<number>;

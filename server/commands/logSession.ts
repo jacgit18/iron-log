@@ -25,6 +25,7 @@ function columns({ exerciseId, entry }: LogSessionInput) {
     sets: entry.sets ? JSON.stringify(entry.sets) : null,
     note: entry.n ?? null,
     slot: entry.slot ?? null,
+    ...(entry.stepName ? { step_name: entry.stepName } : {}), // left alone when the entry has none, so an older app's edit never wipes a stored name (ADR 158)
     wk: entry.wk ?? null,
     auto: false,
     client_updated_at: entry.updatedAt ?? null,

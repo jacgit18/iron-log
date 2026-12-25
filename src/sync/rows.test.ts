@@ -18,6 +18,16 @@ describe('fromServerRow', () => {
     });
   });
 
+  it('log entry: the step name column becomes stepName, and a null one leaves the entry as before', () => {
+    const fields = { client_id: 'L2', exercise_id: 'pullup', d: '2026-10-05', phase: 'hyp', weight_lb: null, sets_count: 3, reps: '6.00', hold_sec: null, sets: null, note: null, slot: 'A-d1s1', wk: '2026-10-04', auto: false };
+    const withStep = fromServerRow('log_entries', row({ ...fields, step_name: 'Negative pull-up' }));
+    expect(withStep.table === 'log_entries' && withStep.entry).toMatchObject({ id: 'L2', stepName: 'Negative pull-up' });
+    const without = fromServerRow('log_entries', row({ ...fields, step_name: null }));
+    expect(without.table === 'log_entries' && without.entry).not.toHaveProperty('stepName');
+    const older = fromServerRow('log_entries', row(fields)); // a row from before the column existed has no key at all
+    expect(older.table === 'log_entries' && older.entry).not.toHaveProperty('stepName');
+  });
+
   it('log entry: a check-off, a hold, and almost everything null', () => {
     const r = fromServerRow('log_entries', row({ client_id: 'T1', exercise_id: 'plank', d: '2026-10-06', phase: 'iso', weight_lb: null, sets_count: 3, reps: null, hold_sec: '30.00', sets: null, note: null, slot: 'A-d2s1', wk: '2026-10-04', auto: true }));
     expect(r.table === 'log_entries' && r.entry).toEqual({ d: '2026-10-06', ph: 'iso', s: 3, sec: 30, slot: 'A-d2s1', wk: '2026-10-04', id: 'T1', auto: true });

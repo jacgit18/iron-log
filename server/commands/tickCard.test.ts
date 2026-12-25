@@ -28,6 +28,19 @@ const hand = (clientId: string, entry: object) => send('commands/log-session', {
 const live = () => db.selectFrom('log_entries').selectAll().where('deleted_at', 'is', null).execute();
 
 describe('tick-card', () => {
+  it('stores the progression step name on the check-off, and null when the entry has none', async () => {
+    const res = await tick('t-step', { ...planned, stepName: 'Negative pull-up' });
+    expect(res.status).toBe(201);
+    expect(res.body.rows[0]).toMatchObject({ step_name: 'Negative pull-up' });
+    const none = await tick('t-none', { ...planned, slot: 's2' });
+    expect(none.body.rows[0].step_name).toBeNull();
+    // A restore of an unticked check-off from an older app (no step name) keeps the stored name.
+    await db.updateTable('log_entries').set({ deleted_at: new Date().toISOString() as never, version: 2 }).where('client_id', '=', 't-step').execute();
+    const restored = await send('commands/tick-card', { clientId: 't-step', baseVersion: 2, input: { exerciseId: 'squat', entry: planned } });
+    expect(restored.body.rows[0]).toMatchObject({ version: 3, deleted_at: null });
+    expect(restored.body.rows[0].step_name).toBe('Negative pull-up');
+  });
+
   it('saves one check-off row and bumps the cursor', async () => {
     const res = await tick();
     expect(res.status).toBe(201);

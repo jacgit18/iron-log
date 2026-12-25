@@ -61,6 +61,12 @@ export function progFields(steps: unknown, at: unknown): { prog?: StretchStep[];
   return f.steps ? { prog: f.steps, ...(f.step ? { progAt: f.step } : {}) } : {};
 }
 
+/** The name of an exercise's current progression step, or undefined when it has none (ADR 158): what a new log entry notes. */
+export function currentStepName(info: { prog?: unknown; progAt?: unknown } | undefined): string | undefined {
+  const i = info ? stepInfo({ steps: info.prog as StretchStep[] | undefined, step: info.progAt as number | undefined }) : null;
+  return i ? i.name : undefined;
+}
+
 /* ---------- The editor's rows: one per step, a name field and a link field (brief stretch-step-rows) ---------- */
 
 /** One editor row. `key` is its identity while the sheet is open (it survives moves and removals), never stored. */
