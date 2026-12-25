@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Type #/program/saved at the end of the address and open it.',
   ],
   expected: [
-    'The tabs read Programs, Exercises. The A | B switch is two equal halves. The day control is the arrows and the "Day N of 7" dropdown, as before; there are no Day tabs and + Add exercise is full width.',
+    'The tabs read Programs, Exercises, Tips. The A | B switch is two equal halves. The day control is the arrows and the "Day N of 7" dropdown, as before; there are no Day tabs and + Add exercise is full width.',
     'Compare programs (a collapsed strip) comes before Saved programs.',
     'The address opens Programs, since a phone has no Saved tab.',
   ],

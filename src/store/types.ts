@@ -120,6 +120,16 @@ export interface GoalListSlice {
   addTodoGoalToIdeas(id: string): boolean;
 }
 
+/** The tips on Program → Tips, kept in `cfg.tipList` (brief tips-library). Delete and pin or unpin offer Undo (noteRemoved scope `tip`). */
+export interface TipListSlice {
+  /** Saves the New or Edit sheet (a blank `id` adds at the top); an error message (missing title or text, too long, cap, tip gone), or null. */
+  saveTip(d: { id: string; t: string; body: string; tag: string; ex: string; pin: boolean }): string | null;
+  /** Pins a tip to the top or unpins it, with Undo. */
+  toggleTipPin(id: string): void;
+  /** Removes a tip and offers Undo. */
+  deleteTip(id: string): void;
+}
+
 /** The experiment list and the exercise library: exercises, equipment and warm-ups, and putting them on a day. */
 export interface LibrarySlice {
   setExperiments(experiments: Experiment[]): void;
@@ -602,6 +612,6 @@ export interface BackupSlice {
   restoreServerBackup(date: string): Promise<void>;
 }
 
-export type AppState = BackupSlice & BodySlice & CoreSlice & EditorSlice & ExportSlice & SettingsSlice & WellnessSlice & GrocerySlice & LibrarySlice & GoalListSlice & ProgramSlice & BoardSlice & LogSlice & RemovedSlice & RecipesSlice & DietSlice;
+export type AppState = BackupSlice & BodySlice & CoreSlice & EditorSlice & ExportSlice & SettingsSlice & WellnessSlice & GrocerySlice & LibrarySlice & GoalListSlice & TipListSlice & ProgramSlice & BoardSlice & LogSlice & RemovedSlice & RecipesSlice & DietSlice;
 export type StoreSet = StoreApi<AppState>['setState'];
 export type StoreGet = StoreApi<AppState>['getState'];
