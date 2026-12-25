@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { adoptWarmup } from '../../src/lib/stretches.ts';
 import { createApiDb } from '../../src/sync/apiDb.ts';
 import { createTransport, type Transport } from '../../src/sync/transport.ts';
 
@@ -146,25 +147,29 @@ describe('a card ticked elsewhere beats this phone\'s skip', () => {
   });
 });
 
-// ADR 165: the old warm-up list (config `warmup`) is moved into the stretch list by the first updated device. A device on an older app build that has not pulled yet
-// can still save its old config afterwards. The config is last writer wins, so the old list comes back in the config row; the stretch list keeps the moved items, and
-// moving again adds nothing (items are matched by id), so nothing is lost or doubled.
+// ADR 165: the old warm-up list (config `warmup`) is moved into the stretch list by the first updated device, which also records the moved ids in config `warmupMoved`.
+// A device on an older app build can still save its old config afterwards. The config is last writer wins, so the old list comes back in the config row; an older build
+// that pulled first keeps the unknown `warmupMoved` key it was given, so the updated device sees the ids already moved and re-adds none (a deleted item stays deleted).
+// An older build that saved before it pulled drops `warmupMoved` too: that narrow window is the one thing this cannot close (it needs the item deleted in the same window).
 describe('the old warm-up list meets the move (ADR 165)', () => {
   const old = [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }];
   const moved = { schema: 1, items: [{ id: 'warm:w1', n: 'Shadow box', group: 'Warm-up', tier: 'primary', note: 'as you feel' }], experiments: [] };
   const stretchIds = async () => (await db.selectFrom('list_items').select('client_id').where('list', '=', 'stretch').where('deleted_at', 'is', null).orderBy('position').execute()).map(r => r.client_id);
-  it('an older phone saving its stale config brings the old list back, and the moved items stay once', async () => {
+  it('an older phone resending the old list keeps the moved ids, so the updated phone adds nothing', async () => {
     const { a, b } = await twoPhones();
     await a.set('config/main', { warmup: old });
     await b.api.syncNow();
     await a.set('stretches/main', moved); // the updated phone: stretch list first,
-    await a.set('config/main', { warmup: [] }); // then the old list emptied
-    await b.set('config/main', { warmup: old, rest: 90 }); // the older phone, not yet pulled, saves its config
+    await a.set('config/main', { warmup: [], warmupMoved: ['w1'] }); // then the old list emptied and its id remembered
+    await b.api.syncNow(); // the older phone pulls (it keeps the key it does not know)
+    await b.set('config/main', { ...(await b.get('config/main')), warmup: old, rest: 90 });
     const cfg = await db.selectFrom('config').select('data').executeTakeFirstOrThrow();
     expect((cfg.data as any).warmup).toEqual(old); // last writer wins
+    expect((cfg.data as any).warmupMoved).toEqual(['w1']); // the memory survives the older build's save
     expect(await stretchIds()).toEqual(['warm:w1']);
     await a.api.syncNow();
-    expect((await a.get('config/main')).warmup).toEqual(old); // the updated phone sees the old list again and moves it: adds nothing
+    const c = await a.get('config/main');
+    expect(adoptWarmup(moved.items as never, c.warmup, c.warmupMoved)).toBeNull(); // moving again adds nothing
   });
 });
 

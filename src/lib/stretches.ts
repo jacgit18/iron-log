@@ -165,17 +165,25 @@ export const doneKey = (day: number, id: string) => `${day}:${id}`;
    `warm:<old id>`, so the stretch tick key "<day>:warm:<old id>" is the one already stored (no week is rewritten). A stretch id made by
    `newStretchId` is a slug and never holds a colon, so the two never clash. An older app build still reads these as plain stretches. */
 export const WARM_GROUP = 'Warm-up';
-export const warmStretchId = (id: string) => `warm:${id}`.slice(0, 60); // 60 is the length `normStretchItem` keeps of an id
-/** Is this the Warm-up group? A name match, any case, so a person's own "warm-up" group joins it. */
+/** The stretch id of an old warm-up item: `warm:<old id>`, so its stretch tick key `<day>:warm:<old id>` is the tick key already stored. The stretch cleaner keeps 60 characters,
+ *  so an old id over 55 (the app made ones of about 12; only a hand-made file has longer) gets `warm:<first 40>~<hash of the whole id>`: nothing merges, but its old ticks do not carry over. */
+export const warmStretchId = (id: string) => {
+  const plain = `warm:${id}`;
+  if (plain.length <= 60) return plain;
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  return `warm:${id.slice(0, 40)}~${h.toString(36)}`.slice(0, 60);
+};
 export const isWarmGroup = (g: string) => g.trim().toLowerCase() === WARM_GROUP.toLowerCase();
 /** The old warm-up items as stretch items, put first in the list; null when there is nothing to add (every `warm:` id is already there). Repeat-safe: items are matched by id. */
-export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[]): Stretch[] | null {
+export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[], moved: readonly string[] = []): Stretch[] | null {
+  const gone = new Set(moved);
   const have = new Set(items.map(i => i.id));
   const names = new Set(items.map(i => i.n.trim().toLowerCase()));
   const fresh: Stretch[] = [];
   warmup.forEach(w => {
     const id = warmStretchId(w.id); const n = w.n.trim();
-    if (!n || have.has(id)) return;
+    if (!n || gone.has(w.id) || have.has(id)) return;
     have.add(id);
     // Stretch names are unique across the list: a clash is renamed, never dropped, so the ticks and days stay.
     let name = n.slice(0, 80); let k = 1;

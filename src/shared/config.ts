@@ -71,9 +71,11 @@ export interface ConfigDoc extends Partial<Cfg> {
   waterMode?: 'weight' | 'fixed';
 }
 
-const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'tipList', 'rest', 'warmup', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
+const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'tipList', 'rest', 'warmup', 'warmupMoved', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
 const progKey = (v: unknown) => v === 'A' || v === 'B';
 const MAX_WARMUP = 50;
+/** Old warm-up ids already moved into the stretch list (ADR 165): a stale resend of the old list never re-adds one the user deleted. */
+const MAX_WARMUP_MOVED = 200;
 /** The days a warm-up item shows on, cleaned: whole numbers 0 to 6, sorted, no repeats. Nothing usable, or all seven days, means "every day" and the field is left out. */
 export function normWarmDays(v: unknown): number[] | undefined {
   if (!Array.isArray(v)) return undefined;
@@ -106,6 +108,11 @@ export function normConfigDoc(c: unknown): ConfigDoc | null {
     });
     if (Array.isArray(out.warmup)) out.warmup = items;
     else delete out.warmup;
+  }
+  if ('warmupMoved' in out) {
+    const ids = Array.isArray(out.warmupMoved) ? (out.warmupMoved as unknown[]).filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= LIMITS.text.id) : [];
+    if (Array.isArray(out.warmupMoved)) out.warmupMoved = [...new Set(ids)].slice(-MAX_WARMUP_MOVED);
+    else delete out.warmupMoved;
   }
   const goal = Number(raw.waterGoal);
   if (validGoal(goal)) out.waterGoal = Math.round(goal * 10) / 10;
