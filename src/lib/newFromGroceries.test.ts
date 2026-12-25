@@ -53,6 +53,13 @@ describe('sweepFoods', () => {
     expect(s.make.every(r => r.fromGroc)).toBe(true);
     expect(s.waiting).toBe(0);
   });
+  it('leaves an item flagged Not a food out of the candidates, the Foods and the waiting count', () => {
+    const items = [item('Whole milk'), item('Dish soap', { nonFood: true })];
+    const s = sweepFoods(items, []);
+    expect(s.candidates.map(c => c.item.n)).toEqual(['Whole milk']);
+    expect(s.make.map(r => r.n)).toEqual(['Whole milk']);
+    expect(s.waiting).toBe(0);
+  });
   it('makes Foods only for the ticked items; the unticked stay candidates', () => {
     const items = [item('Whole milk'), item('Dish soap'), item('Lasagna')];
     const s = sweepFoods(items, [], new Set([items[0]!.id, items[2]!.id]));

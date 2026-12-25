@@ -116,6 +116,25 @@ describe('confirm, type and the sweep', () => {
     expect(foodOf('Whole milk')).toMatchObject({ fromGroc: true, type: 'drink' });
     expect(st().makeFoodsFromItems()).toEqual({ made: 0, waiting: 0 });
   });
+  it('an item added with the Not a food tick makes no Food, and the sweep never lists it', () => {
+    expect(add('Dish soap', { nonFood: true })).toBeNull();
+    expect(foodOf('Dish soap')).toBeUndefined();
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(st().makeFoodsFromItems()).toEqual({ made: 0, waiting: 0 });
+    expect(foodOf('Dish soap')).toBeUndefined();
+  });
+  it('items unticked in the sweep preview are flagged Not a food, and the next sweep does not offer them', () => {
+    useAppStore.setState({ recipesLoaded: false });
+    add('Whole milk'); add('Dish soap'); add('Batteries');
+    useAppStore.setState({ recipesLoaded: true, recipes: [] });
+    const ids = (n: string) => itemOf(n).id;
+    expect(st().makeFoodsFromItems([ids('Whole milk')], [ids('Dish soap'), ids('Batteries')])).toEqual({ made: 1, waiting: 0 });
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(itemOf('Batteries').nonFood).toBe(true);
+    expect('nonFood' in itemOf('Whole milk')).toBe(false);
+    expect(foodOf('Dish soap')).toBeUndefined();
+    expect(st().makeFoodsFromItems()).toEqual({ made: 0, waiting: 0 });
+  });
   it('saving a waiting Food through the form keeps the marker; Looks right clears it', () => {
     add('Lasagna');
     const f = foodOf('Lasagna')!;
