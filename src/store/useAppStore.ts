@@ -632,6 +632,16 @@ const moveReady = (s: AppState) => allReady(s.ready) && s.recipesLoaded && (s.sy
 useAppStore.subscribe((s, prev) => {
   if (moveReady(s) && !moveReady(prev)) s.moveSavedMeals();
 });
+// The old warm-up list moves into the stretch list (ADR 165) once both are loaded and the first sync has landed, and again whenever the old list
+// gets items back: a device on an older app build, or a backup from before the move. Only a non-empty list triggers it, and it empties the list.
+const drainReady = (s: AppState) => allReady(s.ready) && (s.sync === null || s.sync.ready);
+let draining = false;
+useAppStore.subscribe((s, prev) => {
+  if (draining || !drainReady(s) || !Array.isArray(s.cfg.warmup) || !s.cfg.warmup.length) return;
+  if (drainReady(prev) && s.cfg.warmup === prev.cfg.warmup && s.stretches === prev.stretches) return;
+  draining = true;
+  try { s.drainWarmup(); } finally { draining = false; }
+});
 // An installed app left open past the end of the week moves on to the new week, but only if you
 // were looking at the week that just ended; browsing elsewhere stays put.
 useToday.subscribe((s, prev) => {

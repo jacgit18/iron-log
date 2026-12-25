@@ -52,7 +52,7 @@
   color: var(--accent);
   font-weight: 700;
 }
-/* The Warm-up is a group card like the others: its header holds the name, a small Add button and the count (which ticks the whole warm-up). */
+/* The Warm-up is the stretch group named Warm-up (ADR 165): its header holds the name, a small Add button and the count (which ticks the whole group). */
 .strroot .warmgrp .grphead .warmaddbtn {
   margin-left: auto;
   min-height: 44px;
@@ -60,18 +60,6 @@
 }
 .strroot .warmgrp .grphead .grpall {
   margin-left: 0;
-}
-/* A skipped day shows its warm-up done: dimmed, name struck, ticks locked (nothing is stored; Undo skip brings the old ticks back). */
-.strroot .warmskip {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.strroot .strrow.skipd {
-  opacity: .55;
-}
-.strroot .strrow.skipd .rmname {
-  text-decoration: line-through;
 }
 /* Occasional: a small pill beside the group name from 700 px; on a phone one closed fold row holds the groups (the label is the row, so no pill inside). */
 .strroot .occpill {

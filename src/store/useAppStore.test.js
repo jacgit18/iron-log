@@ -177,52 +177,53 @@ describe('muscle tags', () => {
   });
 });
 
-describe('warm-up list', () => {
-  it('starts empty (a new account has no warm-up of anyone else\'s), and items can be added and removed', () => {
+describe('the old warm-up list moves into the stretch list (ADR 165)', () => {
+  const old = [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }, { id: 'w2', n: 'Band', rx: '', days: [1, 3] }];
+  const warmIds = () => st().stretches.filter(i => i.group === 'Warm-up').map(i => i.id);
+  beforeEach(async () => { const { DEFAULT_STRETCHES } = await import('../lib/stretches.js'); useAppStore.setState({ stretches: structuredClone(DEFAULT_STRETCHES), stretchExps: [] }); });
+  const put = list => { useAppStore.setState(s => ({ cfg: { ...s.cfg, warmup: list } })); };
+
+  it('a new account has no warm-up, and nothing moves', () => {
     expect(warmupOf(st().cfg)).toEqual([]);
-    expect(st().addWarmup('  ', '')).toBe(false);
-    expect(st().addWarmup('Shadow box', 'as you feel')).toBe(true);
-    expect(st().addWarmup(' Band pull-aparts ', '2 × 15')).toBe(true);
-    const [a, b] = warmupOf(st().cfg);
-    expect(b).toMatchObject({ n: 'Band pull-aparts', rx: '2 × 15' });
-    expect(a.days).toBeUndefined(); // new items are on every day
-    st().removeWarmup(a.id);
-    expect(warmupOf(st().cfg).map(x => x.n)).toEqual(['Band pull-aparts']);
-    st().removeWarmup(b.id);
-    expect(warmupOf(st().cfg)).toEqual([]); // an emptied list stays empty
+    expect(st().drainWarmup()).toBe(false);
+    expect(warmIds()).toEqual([]);
   });
-  it('a new item can be added on chosen days; none or all seven means every day', () => {
-    expect(st().addWarmup('Jump rope', '', [3, 1])).toBe(true);
-    expect(st().addWarmup('Shadow box', '', [])).toBe(true);
-    expect(st().addWarmup('Band', '', [0, 1, 2, 3, 4, 5, 6])).toBe(true);
-    const [a, b, c] = warmupOf(st().cfg);
-    expect(a.days).toEqual([1, 3]);
-    expect(b.days).toBeUndefined();
-    expect(c.days).toBeUndefined();
+  it('moves the items first in the stretch list, empties the old list, and saves both', () => {
+    put(old); // the store drains on its own once data is in and cfg.warmup has items
+    expect(warmIds()).toEqual(['warm:w1', 'warm:w2']);
+    expect(st().stretches[0].id).toBe('warm:w1');
+    expect(st().cfg.warmup).toEqual([]);
+    expect(saved('config/main').warmup).toEqual([]);
+    expect(saved('stretches/main').items.slice(0, 2)).toEqual([
+      { id: 'warm:w1', n: 'Shadow box', group: 'Warm-up', tier: 'primary', note: 'as you feel' },
+      { id: 'warm:w2', n: 'Band', group: 'Warm-up', tier: 'primary', days: [1, 3] },
+    ]);
   });
-  it('an item can be renamed and moved to chosen days; its id (so its ticks) stays', () => {
-    st().addWarmup('Shadow box', 'as you feel');
-    const [a] = warmupOf(st().cfg);
-    expect(st().updateWarmup(a.id, { n: '  Jump rope ', rx: '3 min' })).toBe(true);
-    expect(warmupOf(st().cfg)[0]).toMatchObject({ id: a.id, n: 'Jump rope', rx: '3 min' });
-    expect(st().updateWarmup(a.id, { n: '   ' })).toBe(false); // an empty name is refused
-    expect(st().updateWarmup(a.id, { n: 'Jump rope' })).toBe(false); // nothing changed
-    expect(st().updateWarmup(a.id, { days: [3, 1, 1, 9] })).toBe(true);
-    expect(warmupOf(st().cfg)[0].days).toEqual([1, 3]);
-    expect(saved('config/main').warmup[0].days).toEqual([1, 3]);
-    expect(st().updateWarmup(a.id, { days: undefined })).toBe(true); // back to every day
-    expect(warmupOf(st().cfg)[0]).not.toHaveProperty('days');
-    expect(st().updateWarmup('nope', { n: 'x' })).toBe(false);
+  it('is repeat-safe: the same items coming back (an older device, an old backup) add no copy', () => {
+    put(old); put(old);
+    expect(warmIds()).toEqual(['warm:w1', 'warm:w2']);
+    expect(st().cfg.warmup).toEqual([]);
   });
-  it('Undo puts a removed item back in its place', () => {
-    st().addWarmup('Jumping jacks', ''); st().addWarmup('Band pull-aparts', '2 × 15');
-    st().updateWarmup(warmupOf(st().cfg)[1].id, { days: [1, 4] });
-    const before = warmupOf(st().cfg);
-    st().removeWarmup(before[1].id, 2); // the days come back with it
-    expect(st().removed).toMatchObject({ scope: 'warmup:2', text: 'Band pull-aparts from the warm-up' });
-    st().undoRemoved();
-    expect(warmupOf(st().cfg)).toEqual(before);
-    expect(saved('config/main').warmup).toEqual(before);
+  it('an item deleted after the move does not come back by itself', () => {
+    put(old);
+    st().deleteStretch('warm:w1');
+    expect(warmIds()).toEqual(['warm:w2']);
+    expect(st().cfg.warmup).toEqual([]);
+  });
+  it('a stop between the two writes loses nothing and doubles nothing: the next run adds none and empties the old list', () => {
+    const real = st().saveCfg; let boom = true;
+    useAppStore.setState({ saveCfg: () => { if (boom) { boom = false; throw new Error('injected: second write failed'); } return real(); } });
+    try { put(old); } catch { /* the injected failure */ }
+    expect(warmIds()).toEqual(['warm:w1', 'warm:w2']); // the stretch list was written first
+    useAppStore.setState({ saveCfg: real });
+    put(old); // the old list still held the items: the run after the stop
+    expect(warmIds()).toEqual(['warm:w1', 'warm:w2']);
+    expect(st().cfg.warmup).toEqual([]);
+  });
+  it('a stored tick keeps working: the item\'s stretch key is the old tick key', () => {
+    put(old);
+    st().setStretchDone(2, 'warm:w1', true);
+    expect(st().strWeek.done).toEqual({ '2:warm:w1': true });
   });
 });
 

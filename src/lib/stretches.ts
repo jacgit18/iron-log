@@ -103,10 +103,12 @@ export const stretchWeekEmpty = (w: StretchWeek) => !Object.keys(w.done).length 
 export function groupsOf(items: Stretch[], tier: StretchTier, day?: number) {
   const out: { name: string; items: Stretch[] }[] = [];
   items.filter(i => i.tier === tier && (day === undefined || tier !== 'primary' || onDay(i, day))).forEach(i => {
-    let g = out.find(x => x.name === i.group);
-    if (!g) { g = { name: i.group, items: [] }; out.push(g); }
+    const name = tier === 'primary' && isWarmGroup(i.group) ? WARM_GROUP : i.group; // any spelling of the warm-up group is one card
+    let g = out.find(x => x.name === name);
+    if (!g) { g = { name, items: [] }; out.push(g); }
     g.items.push(i);
   });
+  if (tier === 'primary') out.sort((a, b) => Number(b.name === WARM_GROUP) - Number(a.name === WARM_GROUP)); // the warm-up card is first of the day's groups
   return out;
 }
 const ALL_DAYS = Array.from({ length: STRETCH_DAYS }, (_, d) => d);
@@ -158,15 +160,35 @@ export function orderPosition(items: Stretch[], id: string): { pos: number; tota
   return { pos: pos!, total: total! };
 }
 export const doneKey = (day: number, id: string) => `${day}:${id}`;
-// A warm-up tick lives in the stretch week's `done` under "<day>:warm:<id>"; stretch ids are slugs, so they never clash.
-export const warmKey = (id: string) => `warm:${id}`;
+/* ---------- The warm-up is a group of the stretch list (ADR 165) ----------
+   A warm-up item is a stretch whose group is "Warm-up". Items that came from the old `cfg.warmup` list keep their tick keys: their id is
+   `warm:<old id>`, so the stretch tick key "<day>:warm:<old id>" is the one already stored (no week is rewritten). A stretch id made by
+   `newStretchId` is a slug and never holds a colon, so the two never clash. An older app build still reads these as plain stretches. */
+export const WARM_GROUP = 'Warm-up';
+export const warmStretchId = (id: string) => `warm:${id}`.slice(0, 60); // 60 is the length `normStretchItem` keeps of an id
+/** Is this the Warm-up group? A name match, any case, so a person's own "warm-up" group joins it. */
+export const isWarmGroup = (g: string) => g.trim().toLowerCase() === WARM_GROUP.toLowerCase();
+/** The old warm-up items as stretch items, put first in the list; null when there is nothing to add (every `warm:` id is already there). Repeat-safe: items are matched by id. */
+export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[]): Stretch[] | null {
+  const have = new Set(items.map(i => i.id));
+  const names = new Set(items.map(i => i.n.trim().toLowerCase()));
+  const fresh: Stretch[] = [];
+  warmup.forEach(w => {
+    const id = warmStretchId(w.id); const n = w.n.trim();
+    if (!n || have.has(id)) return;
+    have.add(id);
+    // Stretch names are unique across the list: a clash is renamed, never dropped, so the ticks and days stay.
+    let name = n.slice(0, 80); let k = 1;
+    while (names.has(name.toLowerCase())) { name = `${n.slice(0, 70)} (warm-up${k > 1 ? ` ${k}` : ''})`; k++; }
+    names.add(name.toLowerCase());
+    const days = normStretchDays(w.days); const note = (w.rx || '').trim();
+    fresh.push({ id, n: name, group: WARM_GROUP, tier: 'primary', ...(days ? { days } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
+  });
+  return fresh.length ? [...fresh, ...items] : null;
+}
 
-/** Does a warm-up item show on this day (0 = Sunday)? No `days` means every day. */
-export const warmOnDay = (w: WarmupItem, day: number) => !w.days || w.days.includes(day);
 export const isStretchDone = (week: StretchWeek, day: number, id: string) => !!week.done[doneKey(day, id)];
 export const isDaySkipped = (week: StretchWeek, day: number) => !!week.skipped[day];
-/** Is a warm-up item shown ticked? A skipped day shows its whole warm-up done without writing anything, so Undo skip brings back exactly the ticks that were stored. */
-export const warmShownDone = (week: StretchWeek, day: number, id: string) => isDaySkipped(week, day) || isStretchDone(week, day, warmKey(id));
 
 /** The Occasional stretches' ticks on one day, for the fold row's "done/total" (they are not part of dayTally). */
 export function occasionalTally(items: Stretch[], week: StretchWeek, day: number) {
@@ -177,17 +199,6 @@ export function occasionalTally(items: Stretch[], week: StretchWeek, day: number
 /** The fold row's visible text, "Occasional" and "1/3". Its accessible name is that text (plus a hidden "done"), so it holds the visible words. */
 export const occasionalFold = (t: { done: number; total: number }) => ({ text: OCCASIONAL, count: `${t.done}/${t.total}` });
 
-/** The Warm-up group card of one day: the items on that day as rows (id = the key their tick is stored under), what is shown ticked,
- *  and the count. A skipped day shows every item ticked without writing anything (`warmShownDone`). */
-export function warmGroup(all: WarmupItem[], week: StretchWeek, day: number) {
-  const rows = all.filter(w => warmOnDay(w, day)).map(w => ({ id: w.id, key: warmKey(w.id), n: w.n, note: w.rx, done: warmShownDone(week, day, w.id) }));
-  const done = rows.filter(r => r.done).length;
-  return { rows, done, total: rows.length, all: rows.length > 0 && done === rows.length, skipped: isDaySkipped(week, day) };
-}
-/** What the warm-up sheet saves as an item's days: Every day keeps none, Pick days keeps the list (the store drops a list of all seven). */
-export const warmDaysFromChoice = (how: HowOften, days: number[]): number[] | undefined => (how === 'days' ? [...days].sort((a, b) => a - b) : undefined);
-/** The sheet's How-often choice for an item (Every day, or Pick days with its days). */
-export const warmChoiceOf = (w: Pick<WarmupItem, 'days'> | undefined): { how: HowOften; days: number[] } => (w?.days?.length ? { how: 'days', days: [...w.days] } : { how: 'every', days: [] });
 
 export const extrasOn = (week: StretchWeek, day: number) => week.extra.filter(x => x.day === day);
 

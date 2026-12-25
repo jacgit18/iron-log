@@ -18,27 +18,13 @@ describe('stretches', () => {
     st().setStretchDone(2, 'scarecrow', false);
     expect(st().strWeek.done).toEqual({});
   });
-  it('skipping a day writes no warm-up ticks, so Undo skip brings back exactly the stored ones (the board shows a skipped day as done)', async () => {
-    const { warmKey, warmShownDone } = await import('../lib/stretches.js');
-    st().setStretchDone(2, warmKey('a'), true); // only a is ticked before the skip
+  it('skipping a day keeps the ticks of a moved warm-up item, and Undo skip brings them back', () => {
+    st().setStretchDone(2, 'warm:a', true);
     const before = structuredClone(st().strWeek.done);
     st().skipStretchDay(2, true);
-    expect(st().strWeek.done).toEqual(before); // the skip stored no tick for b
-    expect(warmShownDone(st().strWeek, 2, 'a')).toBe(true);
-    expect(warmShownDone(st().strWeek, 2, 'b')).toBe(true); // shown done only because the day is skipped
+    expect(st().strWeek.done).toEqual(before);
     st().skipStretchDay(2, false);
     expect(st().strWeek.done).toEqual(before);
-    expect(warmShownDone(st().strWeek, 2, 'a')).toBe(true);
-    expect(warmShownDone(st().strWeek, 2, 'b')).toBe(false);
-  });
-  it('ticks a warm-up item for one day without counting it toward the stretches', async () => {
-    const { warmKey, isStretchDone, dayTally } = await import('../lib/stretches.js');
-    st().setStretchDone(2, warmKey('shadow'), true);
-    expect(st().strWeek.done).toEqual({ '2:warm:shadow': true });
-    expect(isStretchDone(st().strWeek, 2, warmKey('shadow'))).toBe(true);
-    expect(isStretchDone(st().strWeek, 3, warmKey('shadow'))).toBe(false);
-    expect(dayTally(st().stretches, st().strWeek, 2).done).toBe(0);
-    st().setStretchDone(2, warmKey('shadow'), false);
   });
   it('adds, edits and deletes a library stretch, and rejects a duplicate name or bad link', () => {
     expect(st().saveStretch({ n: 'Cossack Squat', group: 'Squatting', tier: 'primary', url: 'https://youtu.be/x' })).toBeNull();

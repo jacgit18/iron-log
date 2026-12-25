@@ -305,3 +305,24 @@ test('erasing everything from one phone empties the database, and the other phon
   await a.close();
   await b.close();
 });
+
+// ADR 165: an account whose warm-up is still in the config document gets it moved into the stretch list by the first phone that loads, with its ticks;
+// the server holds the items as stretch rows and an empty old list, and a second phone shows each item once and does not move anything again.
+test('the old warm-up list moves into the stretch list once, and a second phone sees it as the Warm-up group', async ({ browser, user }) => {
+  await server.seedPrograms(user);
+  await server.seedOldWarmup(user);
+  const a = await newPhone(browser, user);
+  const page = await a.open();
+  await page.locator('#board-stretches').click();
+  const group = col => page.locator(`#scol-${col} article.warmgrp`);
+  await expect(group(3).locator('.strrow')).toHaveCount(2);
+  await expect(group(3).locator('.strrow input.chk').first()).toBeChecked(); // the tick stored as 3:warm:w1 still shows
+  await expect.poll(() => server.warmup(user), { message: 'the move reaches the database' }).toMatchObject({ cfgWarmup: [], ids: ['warm:w1', 'warm:w2'] });
+  const b = await newPhone(browser, user);
+  const second = await b.open();
+  await second.locator('#board-stretches').click();
+  await expect(second.locator('#scol-1 article.warmgrp .strrow')).toHaveCount(2);
+  await expect(second.locator('#scol-2 article.warmgrp .strrow')).toHaveCount(1);
+  expect(await server.warmup(user)).toMatchObject({ cfgWarmup: [], ids: ['warm:w1', 'warm:w2'] });
+  await a.close(); await b.close();
+});

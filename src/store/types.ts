@@ -130,7 +130,7 @@ export interface TipListSlice {
   deleteTip(id: string): void;
 }
 
-/** The experiment list and the exercise library: exercises, equipment and warm-ups, and putting them on a day. */
+/** The experiment list and the exercise library: exercises and equipment, and putting them on a day. */
 export interface LibrarySlice {
   setExperiments(experiments: Experiment[]): void;
   saveExperiment(d: ExperimentForm): string | null;
@@ -158,11 +158,8 @@ export interface LibrarySlice {
   /** Adds an idea to a day of this week and offers Undo (the sheet's This week only); Undo takes out only the card just added. */
   addIdeaToDay(entryId: string, col: number): boolean;
   removeExtra(slotId: string): void;
-  addWarmup(n: string, rx: string, days?: number[]): boolean;
   /** Changes an item's name, description or days (`days: undefined` = every day) in place: its id, so its ticks, stay. False when nothing changed or the name would be empty. */
-  updateWarmup(id: string, patch: { n?: string; rx?: string; days?: number[] | undefined }): boolean;
   /** `d` is the Stretches day it was removed from, where its Undo shows. */
-  removeWarmup(id: string, d?: number): void;
 }
 
 /** Rest days, day swaps, phases and the week's program, and moving a card to another day. */
@@ -476,6 +473,8 @@ export interface WellnessSlice {
   mutateSupp(fn: (s: Supplements) => void): boolean;
   setStretchDoc(doc: unknown): void;
   setStretchDone(day: number, id: string, on: boolean): void;
+  /** Moves the old warm-up list (cfg.warmup) into the stretch list as the Warm-up group (ADR 165). False when there was nothing to move or a write was refused. */
+  drainWarmup(): boolean;
   /** Moves a progression stretch's current step one back (-1) or forward (1); stops at the first and last. Nothing for a stretch without steps. */
   moveStretchStep(id: string, dir: number): void;
   setStretchesDone(day: number, ids: string[], on: boolean): void;
