@@ -24,7 +24,7 @@ describe('knownIds and programFacts with missing fields', () => {
   });
   it('says no program is saved, and defaults a card\'s section and kind', () => {
     expect(programFacts(base()).note).toBe('No program is saved yet.');
-    const d = base({ programs: { A: { key: 'A', days: [{ title: 'Day', slots: [{ id: 's', items: [{ ex: 'legext', ph: 'strength' }] }] }] } } });
+    const d = base({ programs: { A: { key: 'A', days: [{ title: 'Day', slots: [{ id: 's', items: [{ ex: 'legext', ph: 'strength', w: null }] }] }] } } });
     expect(programFacts(d).programs[0]!.days[0]!.cards[0]).toMatchObject({ section: null, kind: 'single' });
     expect(programFacts(d).programs[0]!.days[0]!.cards[0]!.exercises[0]).toMatchObject({ plannedWeightLb: null });
   });
