@@ -60,7 +60,7 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
                 onText={n => up({ n })}
                 onPick={c => {
                   if (c.kind === 'mine') s.openModal({ type: 'stretch', id: c.id }); // already yours: open it instead of making a second
-                  else if (c.kind === 'catalog') up({ cat: c.item, n: c.item.name, group: catalogStretchGroup(c.item) });
+                  else if (c.kind === 'catalog') up({ cat: c.item, n: c.item.name, group: group || catalogStretchGroup(c.item) });
                   else up({ cat: null });
                 }} />}
         {held && <p className="note">From the catalog. It will be added to your stretches when you save.</p>}
