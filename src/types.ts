@@ -169,6 +169,8 @@ export interface Cfg extends ProgramCfg {
   equipment?: Record<string, string>;
   /** Sessions a week you want to do an exercise, by exercise id (1 to 7). */
   freqGoals?: Record<string, number>;
+  /** To-do goals on Progress → Goals: things a weight cannot track, newest first (brief todo-goals). */
+  goalList?: TodoGoal[];
   rest?: number; // rest timer, seconds
   /** Off (false) turns off the heads-up when a move puts the same muscles on back-to-back days (finishing a day raises no suggestion). On when unset. */
   injuryPrevention?: boolean;
@@ -178,6 +180,16 @@ export interface Cfg extends ProgramCfg {
   recipeChips?: RecipeChips;
   /** Your own daily target or cap per active ingredient, by lowercase ingredient name (brief supplement-active-ingredients). */
   ingredientLimits?: Record<string, IngredientLimit>;
+}
+
+/** One to-do goal: a title, an optional note, target date (`by`), exercise id (`ex`) and the date it was ticked (`done`); dates are YYYY-MM-DD. */
+export interface TodoGoal {
+  id: string;
+  t: string;
+  note?: string;
+  by?: string;
+  ex?: string;
+  done?: string;
 }
 
 /** An Experiment (or added) card on one week. */

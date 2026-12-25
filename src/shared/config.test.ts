@@ -90,3 +90,12 @@ describe('normConfig progression steps on an exercise', () => {
     expect(normConfigDoc({ ex: { pull: { n: 'Pull-up', prog: PROG } } })!.ex).toEqual({ pull: { n: 'Pull-up', prog: PROG } });
   });
 });
+
+describe('goalList (brief todo-goals)', () => {
+  it('is cleaned in normConfig and kept in the config document', () => {
+    const doc = normConfigDoc({ goalList: [{ id: 'a', t: ' Pull-up ' }, { id: 'a', t: 'dup' }, { t: 'no id' }] }) as any;
+    expect(doc.goalList).toEqual([{ id: 'a', t: 'Pull-up' }]);
+    expect('goalList' in normConfig({ goalList: [{ t: 'x' }] })).toBe(false); // nothing usable: the key goes
+    expect('goalList' in (normConfigDoc({ goalList: 'nope' }) as any)).toBe(false);
+  });
+});
