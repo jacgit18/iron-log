@@ -21,15 +21,15 @@ test('type a title and press Enter: it is added at the top and survives a reload
 
 test('ticking moves a goal to Done with Undo; unticking reopens it', async ({ page }) => {
   await open(page); await add(page, 'Jump rope');
-  await panel(page).getByRole('checkbox', { name: 'Mark done: Jump rope' }).click();
+  await panel(page).getByRole('checkbox', { name: 'Jump rope', exact: true }).click();
   await expect(panel(page)).toContainText('Nothing open');
   await expect(panel(page).locator('.removednote')).toContainText('Jump rope');
   await panel(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(panel(page).getByRole('checkbox', { name: 'Mark done: Jump rope' })).toBeVisible();
-  await panel(page).getByRole('checkbox', { name: 'Mark done: Jump rope' }).click();
+  await expect(panel(page).getByRole('checkbox', { name: 'Jump rope', exact: true })).toBeVisible();
+  await panel(page).getByRole('checkbox', { name: 'Jump rope', exact: true }).click();
   await panel(page).locator('.tg-done summary').click();
   await expect(panel(page).locator('.tg-done summary')).toHaveText('Done (1)');
-  await panel(page).getByRole('checkbox', { name: 'Reopen: Jump rope' }).click();
+  await panel(page).getByRole('checkbox', { name: 'Jump rope', exact: true }).click();
   await expect(panel(page).locator('.tg-done')).toHaveCount(0);
 });
 
@@ -93,7 +93,7 @@ for (const scheme of ['light', 'dark']) {
     await panel(page).getByRole('button', { name: 'Edit: Jump rope' }).click();
     await page.getByLabel('Target date (optional)').fill('2020-01-01');
     await page.getByRole('button', { name: 'Save' }).click();
-    await panel(page).getByRole('checkbox', { name: 'Mark done: Strict pull-up' }).click();
+    await panel(page).getByRole('checkbox', { name: 'Strict pull-up', exact: true }).click();
     await panel(page).locator('.tg-done summary').click();
     const r = await new AxeBuilder({ page }).include('.goalsarea').analyze();
     expect(r.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);

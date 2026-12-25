@@ -42,6 +42,12 @@ describe('to-do goals store', () => {
     st().undoRemoved();
     expect(list().map(g => g.id)).toEqual([a.id, b.id]);
   });
+  it('deleting the last goal removes the key, so the saved config carries no list', () => {
+    st().addTodoGoal('Only');
+    st().deleteTodoGoal(list()[0].id);
+    expect('goalList' in st().cfg).toBe(false);
+    expect((saved('config/main') as Record<string, unknown>).goalList).toBeUndefined();
+  });
   it('Add to Ideas puts the exercise there once and Undo takes it out', () => {
     const ex = st().createExercise({ nn: 'Strict Pull-up', nu: '' });
     st().addTodoGoal('Pull-up');

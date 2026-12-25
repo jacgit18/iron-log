@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-398', feature: 'To-do goals', title: 'Tick a goal to move it to Done, Undo it, then untick it from the Done list', persona: 'new-user', brief: 'todo-goals',
   steps: [
     'Open Progress, then Goals. Add "Jump rope" and "Strict pull-up" to To-do goals (type the title, press Enter).',
-    'Press the tick box on "Jump rope" (Mark done: Jump rope).',
+    'Press the tick box on "Jump rope" (the checkbox named "Jump rope").',
     'In the notice that appears press Undo.',
     'Tick "Jump rope" again, then open the collapsed Done list.',
     'In the Done list untick "Jump rope".',

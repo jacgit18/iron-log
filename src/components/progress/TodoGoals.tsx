@@ -23,7 +23,7 @@ function Row({ g, today }: { g: TodoGoal; today: string }) {
   const done = !!g.done;
   return (
     <li className={`tg-row${done ? ' done' : ''}`}>
-      <button type="button" className="tg-tick" role="checkbox" aria-checked={done} aria-label={`${done ? 'Reopen' : 'Mark done'}: ${g.t}`} onClick={() => st.toggleTodoGoal(g.id)}>{done && <Icon name="check" />}</button>
+      <button type="button" className="tg-tick" role="checkbox" aria-checked={done} aria-label={g.t} onClick={() => st.toggleTodoGoal(g.id)}>{done && <Icon name="check" />}</button>
       <div className="tg-body">
         <div className="tg-title">{g.t}</div>
         <div className="tg-chips">
@@ -86,8 +86,8 @@ export default function GoalsArea({ byMuscle = false }: { byMuscle?: boolean }) 
   return (
     <div className={`goalsarea on-${tab}`}>
       <div className="seg tg-switch" role="group" aria-label="Goal type">
-        <button type="button" className={tab === 'weight' ? 'on' : ''} aria-pressed={tab === 'weight'} onClick={() => setTab('weight')}>Weight goals</button>
-        <button type="button" className={tab === 'todo' ? 'on' : ''} aria-pressed={tab === 'todo'} onClick={() => setTab('todo')}>To-do goals · {count}</button>
+        <button type="button" className={tab === 'weight' ? 'on' : ''} aria-pressed={tab === 'weight'} onClick={() => { useAppStore.getState().dismissRemoved('todogoal'); setTab('weight'); }}>Weight goals</button>
+        <button type="button" className={tab === 'todo' ? 'on' : ''} aria-pressed={tab === 'todo'} onClick={() => { useAppStore.getState().dismissRemoved('todogoal'); setTab('todo'); }}>To-do goals · {count}</button>
       </div>
       <div className="ga-weight"><GoalsPanel byMuscle={byMuscle} /></div>
       <div className="ga-todo"><TodoGoalsPanel /></div>
