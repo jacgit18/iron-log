@@ -125,8 +125,8 @@ describe('review fixes (PR 1131)', () => {
 });
 
 describe('namesDayCount', () => {
-  it.each(['make it a 5-day plan', 'five day split', 'add a fifth day', 'make it 5 days', 'train 4 days a week', 'go to 3 training days per week', 'drop a day'])('%s names a count', t => expect(namesDayCount(t)).toBe(true));
-  it.each(['keep the last 2 days lighter', 'make the fifth day shorter', 'make Day 3 shorter', 'swap the 2 days of legs', 'the first 3 days are too long', ''])('%s does not', t => expect(namesDayCount(t)).toBe(false));
+  it.each(['make it a 5-day plan', 'five day split', 'add a fifth day', 'make it 5 days', 'train 4 days a week', 'go to 3 training days per week', 'drop a day', 'change to 5 days', 'remove the fifth day', 'add another day', '5x a week'])('%s names a count', t => expect(namesDayCount(t)).toBe(true));
+  it.each(['keep the last 2 days lighter', 'make the fifth day shorter', 'make Day 3 shorter', 'swap the 2 days of legs', 'the first 3 days are too long', 'make it 2 days of legs heavier', 'drop a day of squats', 'cut a day short', ''])('%s does not', t => expect(namesDayCount(t)).toBe(false));
 });
 
 describe('reviseEquipment', () => {
@@ -135,4 +135,8 @@ describe('reviseEquipment', () => {
   it('matches a plural or another case, and does not double an id', () => expect(reviseEquipment(['Dumbbell'], ['dumbbell', 'Cables'], 'more Cable and dumbbells')).toEqual(['Dumbbell', 'Cables']));
   it('"only" or "just" means the named equipment alone', () => expect(reviseEquipment(['barbell', 'cable'], ['dumbbell'], 'I only have dumbbells now')).toEqual(['dumbbell']));
   it('ignores a malformed list, and an id the text does not name', () => { expect(reviseEquipment(['barbell'], 'cable', 'add cable')).toEqual(['barbell']); expect(reviseEquipment(['barbell'], ['machine'], 'make it harder')).toEqual(['barbell']); });
+  it('an empty original means all equipment and stays so when the change adds some', () => { expect(reviseEquipment([], ['cable'], 'add some cable work')).toEqual([]); expect(reviseEquipment([], ['cable'], 'cable only please')).toEqual(['cable']); });
+  it('"just" elsewhere in the sentence does not narrow', () => expect(reviseEquipment(['barbell', 'dumbbell'], ['cable'], 'just make Day 3 shorter and add some cable work')).toEqual(['barbell', 'dumbbell', 'cable']));
+  it('"only" next to the equipment, before or after, does', () => { expect(reviseEquipment(['barbell'], ['cable'], 'use only cable now')).toEqual(['cable']); expect(reviseEquipment(['barbell'], ['cable'], 'cables only')).toEqual(['cable']); });
+  it('an id of punctuation or one letter is skipped, a two-word id is named', () => { expect(reviseEquipment([], ['s'], 'add some cable work')).toEqual([]); expect(reviseEquipment(['barbell'], ['-', 'barbell', 'resistance band'], 'add resistance band work')).toEqual(['barbell', 'resistance band']); });
 });

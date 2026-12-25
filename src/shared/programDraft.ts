@@ -196,28 +196,45 @@ export function leftText(l: DraftLeft): string {
 
 const NUM = 'one|two|three|four|five|six|\\d+';
 const ORD = 'second|third|fourth|fifth|sixth|extra|another';
-/** Whether a revision's change text asks for a different number of training days: "make it a 5-day plan", "five day split", "4 days a week", "make it 5 days", "add a fifth day".
- *  Not "keep the last 2 days lighter" or "make the fifth day shorter": a number of days or an ordinal alone is about a day, not the count. */
+/** Whether a revision's change text asks for a different number of training days: "make it a 5-day plan", "five day split", "4 days a week", "make it 5 days", "change to 5 days", "add a fifth day", "remove the fifth day".
+ *  Not "keep the last 2 days lighter", "make the fifth day shorter", "make it 2 days of legs heavier" or "drop a day of squats": a number of days or an ordinal alone is about a day, not the count. A miss is the safe side (the draft keeps its days). */
 export function namesDayCount(changes: string): boolean {
   const t = changes.toLowerCase();
   const n = `(?:${NUM})`;
+  const notAbout = '(?!\\s+(?:of|short|shorter|longer|lighter|heavier|off|easier|harder))';
   return [
     new RegExp(`\\b${n}[\\s-]*(?:training[\\s-]*)?days?[\\s-]*(?:a|per|each|every|/)\\s*week\\b`),
+    new RegExp(`\\b${n}\\s*x\\s*(?:a|per|each|every|/)\\s*week\\b`),
     new RegExp(`\\b${n}[\\s-]*day[\\s-]*(?:plan|split|program|routine|schedule|week)\\b`),
-    new RegExp(`\\b(?:make it|turn it into|change it to|switch to|go to|up to|down to|cut it to|bump it to)\\s+(?:a\\s+)?${n}[\\s-]*(?:training[\\s-]*)?days?\\b`),
-    new RegExp(`\\b(?:add|drop|remove|cut)\\s+(?:a|an|one)\\s+(?:(?:${ORD})\\s+)?(?:training\\s+)?day\\b`),
+    new RegExp(`\\b(?:make it|turn it into|change it to|change to|switch to|go to|up to|down to|cut it to|bump it to)\\s+(?:a\\s+)?${n}[\\s-]*(?:training[\\s-]*)?days?\\b${notAbout}`),
+    new RegExp(`\\b(?:add|drop|remove|cut)\\s+(?:the\\s+|a\\s+|an\\s+|one\\s+)?(?:(?:${ORD})\\s+)?(?:training\\s+)?day\\b${notAbout}`),
   ].some(r => r.test(t));
 }
 
 const normEq = (e: string) => e.trim().toLowerCase().replace(/s$/, '');
-/** Equipment for a revision: the original request's, plus any equipment the model sent that the change text actually names ("add some cable work"); "only" or "just" in the text means the named equipment alone ("I only have dumbbells now"). The ids are checked against the library later, as ever. */
+const esc = (w: string) => w.replace(/[^a-z0-9]/g, '');
+/** Equipment for a revision: the original request's, plus any equipment the model sent that the change text actually names ("add some cable work").
+ *  "only" or "just" right next to a named piece ("I only have dumbbells now", "dumbbells only") means the named equipment alone; an empty original means all equipment and stays so unless then.
+ *  An id that is nothing but punctuation is never named. The ids are checked against the library later, as ever. */
 export function reviseEquipment(original: readonly string[], sent: unknown, changes: string | undefined): string[] {
   const text = (changes ?? '').toLowerCase();
-  const named = Array.isArray(sent)
-    ? [...new Set(sent.filter((e): e is string => typeof e === 'string').map(e => e.trim().slice(0, 40)).filter(Boolean))].filter(e => new RegExp(`\\b${normEq(e).replace(/[^a-z0-9]/g, '')}s?\\b`).test(text.replace(/[^a-z0-9\s]/g, ''))).slice(0, DRAFT_LIMITS.equipment)
-    : [];
+  const pattern = (e: string): string | null => {
+    const words = normEq(e).split(/[^a-z0-9]+/).map(esc).filter(Boolean);
+    return words.length ? words.join('[\\s-]*') + 's?' : null;
+  };
+  const named: { id: string; alone: boolean }[] = [];
+  if (Array.isArray(sent)) {
+    for (const raw of new Set(sent.filter((e): e is string => typeof e === 'string').map(e => e.trim().slice(0, 40)).filter(Boolean))) {
+      const p = pattern(raw);
+      if (!p || !new RegExp(`\\b${p}\\b`).test(text)) continue;
+      const alone = new RegExp(`\\b(?:only|just)\\b[^.,;!?]{0,25}\\b${p}\\b|\\b${p}\\b\\s+(?:only|alone)\\b`).test(text);
+      named.push({ id: raw, alone });
+    }
+  }
   if (!named.length) return [...original];
-  if (/\b(only|just)\b/.test(text) || !original.length) return named;
+  const some = named.slice(0, DRAFT_LIMITS.equipment);
+  if (some.some(x => x.alone)) return some.filter(x => x.alone).map(x => x.id);
+  if (!original.length) return [];
   const have = new Set(original.map(normEq));
-  return [...original, ...named.filter(e => !have.has(normEq(e)))].slice(0, DRAFT_LIMITS.equipment);
+  return [...original, ...some.map(x => x.id).filter(e => !have.has(normEq(e)))].slice(0, DRAFT_LIMITS.equipment);
 }
