@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ask, getStatus, type ChatMessage, type Status } from '../../lib/assistantClient.js';
+import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '../../lib/assistantClient.js';
 import { takeOpened } from '../../lib/assistantOpened.js';
 import { backTarget, blocksOf, checkingText, MESSAGES, ORIGIN_KEY, readChips, resetText, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
+import { namesOf } from '../../lib/draftProgram.js';
+import { DRAFT_LIMITS } from '../../shared/programDraft.js';
 import Icon from '../Icon.jsx';
+import DraftCard from './DraftCard.js';
 import { useOnline } from '../settings/useOnline.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { navigate } from '../useRoute.js';
@@ -10,7 +13,7 @@ import './Assistant.css';
 
 // The assistant page (brief ai-assistant, ADR 162, #/assistant): a chat about your own program, log and exercise library. Admin-only (features.ts `assistant`).
 // Nothing is saved: the conversation is this page's state and goes when the page is left or New conversation is pressed.
-interface Turn extends ChatMessage { read?: string[] }
+interface Turn extends ChatMessage { read?: string[]; draft?: { event: DraftEvent; names: Record<string, string>; gone?: boolean } }
 
 const inline = (parts: Inline[]) => parts.map((p, i) => (p.bold ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>));
 
@@ -32,6 +35,7 @@ export default function Assistant() {
   const [tools, setTools] = useState<string[]>([]);
   const [problem, setProblem] = useState('');
   const [capSec, setCapSec] = useState<number | null>(null);
+  const [draftsMade, setDraftsMade] = useState(0);
   const online = useOnline();
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -53,10 +57,13 @@ export default function Assistant() {
     if (!q || blocked) return;
     setProblem(''); setTools([]); setPending(q); setDraft('');
     const ctrl = new AbortController(); abort.current = ctrl;
-    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal);
+    // The draft on screen goes back with a request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
+    const shown = [...turns].reverse().find(t => t.draft && !t.draft.gone)?.draft?.event.draft;
+    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...(shown ? { draft: shown } : {}), draftsMade });
+    if (r.ok && r.draft) setDraftsMade(n => n + 1);
     if (ctrl.signal.aborted) return;
     setPending(null);
-    if (r.ok) { setTurns(t => [...t, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools) }]); return; }
+    if (r.ok) { setTurns(t => [...t, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(r.draft ? { draft: { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg) } } : {}) }]); return; }
     setDraft(q); // the question stays in the box to send again (usually not counted: see `counted`)
     if (r.reason === 'cap') { setCapSec(r.retryAfterSec ?? 0); return; }
     setProblem(r.counted ? MESSAGES.unavailableCounted : r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable);
@@ -69,8 +76,9 @@ export default function Assistant() {
     if (to !== 'board') navigate(to, 'replace');
     useAppStore.getState().setTab(to);
   };
+  const openForm = () => useAppStore.getState().openModal({ type: 'draftform', send: (text: string) => void send(text) });
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
-  const restart = () => { abort.current?.abort(); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
+  const restart = () => { abort.current?.abort(); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
 
   return (
     <div className="asst">
@@ -80,7 +88,7 @@ export default function Assistant() {
           <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>
           {(turns.length > 0 || pending !== null) && <button type="button" className="btn sm" onClick={restart}>New conversation</button>}
         </div>
-        <p className="note">It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It only reads: it cannot change anything. It is not medical advice.</p>
+        <p className="note">It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It can also draft a program from your own library, which you may save or discard; it changes nothing by itself. A draft request sends your library’s exercise names and the answers you give. It is not medical advice.</p>
         {status === null && <p role="status">Loading…</p>}
         {status && !status.ok && <p className="notice" role="alert">{status.reason === 'offline' ? MESSAGES.offline : MESSAGES.unavailable}</p>}
         {status?.ok && !status.on && <p className="notice" role="status">{status.why === 'off' ? MESSAGES.off : MESSAGES.unavailable}</p>}
@@ -88,7 +96,7 @@ export default function Assistant() {
         {on && turns.length === 0 && pending === null && (
           <div className="asst-empty">
             <p>Try one of these:</p>
-            <div className="asst-sugg">{SUGGESTIONS.map(s => <button type="button" key={s} className="btn sm" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}</div>
+            <div className="asst-sugg">{SUGGESTIONS.map(s => <button type="button" key={s} className="btn sm" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}<button type="button" className="btn sm" disabled={blocked || draftsMade >= DRAFT_LIMITS.perConversation} onClick={openForm}><Icon name="spark" /> Draft a program</button></div>
           </div>
         )}
         <div className="asst-log" role="log" aria-label="Conversation" aria-live="polite">
@@ -96,6 +104,7 @@ export default function Assistant() {
             <div key={i} className={`asst-msg ${t.role}`}>
               <span className="asst-who">{t.role === 'user' ? 'You' : 'Assistant'}</span>
               {t.role === 'user' ? <p>{t.content}</p> : <Reply text={t.content} />}
+              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onDiscard={() => setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x)))} />}
               {t.read && t.read.length > 0 && <div className="asst-read"><span className="note">Read:</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
             </div>
           ))}

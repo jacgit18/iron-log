@@ -1,0 +1,28 @@
+@layer base, components;
+@layer components {
+.draftform input[type='text'], .draftform textarea, .draftform select {
+  box-sizing: border-box;
+  font: inherit;
+  width: 100%;
+}
+.draftform-row {
+  display: grid;
+  gap: var(--sp-12);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.draftform-eq {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8) var(--sp-12);
+  margin: var(--sp-8) 0;
+  padding: var(--sp-8);
+}
+.draftform-tick {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--sp-6);
+  min-height: 44px;
+}
+}

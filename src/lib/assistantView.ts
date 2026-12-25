@@ -34,11 +34,12 @@ const TOOL_WORDS: Record<string, string> = {
   get_weekly_sets_by_muscle: 'sets by muscle',
   get_recent_personal_bests: 'your recent bests',
   get_training_frequency: 'how often you train',
+  draft_program: 'a draft program',
 };
 export const toolWords = (name: string): string => TOOL_WORDS[name] ?? 'your data';
 
 /** "Checking your program…" while the tools are read, the last one named. */
-export const checkingText = (tools: readonly string[]): string => (tools.length ? `Reading ${toolWords(tools[tools.length - 1]!)}…` : 'Checking your program…');
+export const checkingText = (tools: readonly string[]): string => (tools.length ? (tools[tools.length - 1] === 'draft_program' ? 'Drafting from your exercise library…' : `Reading ${toolWords(tools[tools.length - 1]!)}…`) : 'Checking your program…');
 
 /** The chips under an answer: what was read, each once. */
 export const readChips = (tools: readonly string[]): string[] => [...new Set(tools.map(toolWords))];
@@ -52,7 +53,30 @@ export function resetText(sec: number | null | undefined): string {
 
 export const SUGGESTIONS = ['Which exercises have stalled?', 'Is my weekly volume balanced?', 'How many sets did I do for back last month?', 'What did I lift for my last three sessions of leg extension?'] as const;
 
+/** The request form's limits and words (brief ai-assistant-phase-2). */
+export const DRAFT_FORM = { avoidMax: 200, goalMax: 120, days: [2, 3, 4, 5, 6], minutes: [30, 45, 60, 75, 90], cost: 'about $0.10', sent: 'Sent to Anthropic with this request: the names of the exercises in your library, your answers here and the note below. Nothing is stored.' } as const;
+
+export interface DraftForm { goal: string; days: number; minutes: number; equipment: string[]; equipmentNames: string[]; avoid: string }
+
+/** The form as one ordinary chat message (the model then calls the draft tool with the same facts); never over the question limit. */
+export function draftMessage(f: DraftForm, max = 1000): string {
+  const parts = [`Draft me a ${f.days}-day workout program.`, `Goal: ${f.goal.trim() || 'general fitness'}.`, `About ${f.minutes} minutes a session.`];
+  if (f.equipment.length) parts.push(`Equipment I have (ids): ${f.equipment.join(', ')}${f.equipmentNames.length ? ` (${f.equipmentNames.join(', ')})` : ''}.`);
+  const avoid = f.avoid.trim();
+  if (avoid) parts.push(`Things to avoid: ${avoid}.`);
+  return parts.join(' ').slice(0, max);
+}
+
+/** The equipment the person's library uses (a tick for each), by name; bodyweight first is not forced, the order is the library's names. */
+export function equipmentChoices(cfg: { ex?: Record<string, { eq?: string }> }, nameOf: (id: string) => string): { id: string; name: string }[] {
+  const ids = new Set<string>();
+  for (const info of Object.values(cfg.ex ?? {})) ids.add(info?.eq ?? 'other');
+  return [...ids].map(id => ({ id, name: nameOf(id) || id })).sort((a, b) => a.name.localeCompare(b.name)); // sort-ok: names
+}
+
 export const MESSAGES = {
+  drafting: 'Drafting from your exercise library…',
+  draftNotSaved: 'Not saved yet. Leaving this page or starting a new conversation loses it.',
   unavailable: 'The assistant is not available right now. That question was not counted.',
   unavailableCounted: 'The assistant stopped before it could answer. That question may have been counted toward today’s limit.',
   off: 'The assistant is switched off.',
