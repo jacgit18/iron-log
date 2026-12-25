@@ -5,6 +5,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { PHASES, exInfo } from '../../lib/data.js';
 import { parseDate, fmtShort } from '../../shared/dates.js';
 import { volText, AUTO_NOTE } from '../../lib/logic.js';
+import { showStepColumn, stepNameOf } from '../../lib/historyStep.js';
 import { entryId, findEntry } from '../../lib/entryMerge.js';
 import Sheet from '../Sheet.jsx';
 import ArmedButton from '../ArmedButton.jsx';
@@ -24,6 +25,7 @@ export default function DetailSheet({ exId }: { exId: string }) {
   const editOpen = editing && findEntry(L, editing) >= 0; // gone or changed meanwhile: the form closes
   const last = L[L.length - 1];
   const multi = new Set(L.map(e => e.ph || null)).size > 1;
+  const withStep = showStepColumn(L); // a Step column only on a lift that has stepped entries (ADR 158)
 
   return (
     <Sheet className="maxw-640">
@@ -40,16 +42,17 @@ export default function DetailSheet({ exId }: { exId: string }) {
       {editOpen && <EditEntry key={entryId(editing)} exId={exId} entry={editing} onDone={() => setEditing(null)} />}
       <RemovedNotice scope={'log:' + exId} />
       <table className="hist hist-stack" role="table">
-        <thead role="rowgroup"><tr role="row"><th role="columnheader">Date</th><th role="columnheader">Phase</th><th role="columnheader" className="num">Load</th><th role="columnheader" className="num">Volume</th><th role="columnheader">Note</th><th role="columnheader"><span className="sr">Edit or delete</span></th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" className="c-date">Date</th><th role="columnheader" className="c-ph">Phase</th>{withStep && <th role="columnheader" className="c-step">Step</th>}<th role="columnheader" className="num c-load">Load</th><th role="columnheader" className="num c-vol">Volume</th><th role="columnheader" className="c-note">Note</th><th role="columnheader"><span className="sr">Edit or delete</span></th></tr></thead>
         <tbody role="rowgroup">
           {L.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => (
             <tr role="row" key={`${entryId(e)}-${i}`} className={arming === `${entryId(e)}-${i}` ? 'removing' : undefined}>
-              <td role="cell" className="rmname">{fmtShort(parseDate(e.d))}</td>
-              <td role="cell">{e.ph ? PHASES[e.ph].label : '—'}</td>
-              <td role="cell" className="num">{e.w != null && (e.w as unknown) !== '' ? `${e.w} lb` : 'Bodyweight'}</td>
-              <td role="cell" className="num">{volText(e)}</td>
-              <td role="cell">{e.n || (e.auto ? AUTO_NOTE : '')}</td>
-              <td role="cell" className="nowrap">
+              <td role="cell" className="rmname c-date">{fmtShort(parseDate(e.d))}</td>
+              <td role="cell" className="c-ph">{e.ph ? PHASES[e.ph].label : '—'}</td>
+              {withStep && <td role="cell" className="c-step">{stepNameOf(e)}</td>}
+              <td role="cell" className="num c-load">{e.w != null && (e.w as unknown) !== '' ? `${e.w} lb` : 'Bodyweight'}</td>
+              <td role="cell" className="num c-vol">{volText(e)}</td>
+              <td role="cell" className="c-note">{e.n || (e.auto ? AUTO_NOTE : '')}</td>
+              <td role="cell" className="nowrap c-act">
                 <button type="button" className="btn sm ghost" aria-label={`Edit entry from ${fmtShort(parseDate(e.d))}`} onClick={() => setEditing(e)}>Edit</button>{' '}
                 <ArmedButton className={`btn sm ${arming === `${entryId(e)}-${i}` ? 'danger' : 'ghost'}`} aria-label={`Delete entry from ${fmtShort(parseDate(e.d))}`} label={<Icon name="close" />} armedLabel="Delete?" onArmedChange={a => setArming(a ? `${entryId(e)}-${i}` : null)} onConfirm={() => { setArming(null); setEditing(null); deleteLog(exId, e); }} />
               </td>
