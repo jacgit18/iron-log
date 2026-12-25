@@ -12,6 +12,7 @@ import type { Flag, StoreGet, StoreSet, WellnessSlice } from './types.ts';
 import { validOz, validGoal, normSupplements, MAX_TRAIN_MIN, fmtOz } from '../lib/water.js';
 import { goalMetNow, trackWater } from '../lib/waterReminder.js';
 import { ymd } from '../shared/dates.js';
+import { mergeWarmupMoved } from '../shared/config.js';
 
 // The same supplement: name and brand, any case (a catalog supplement has a brand; your own has none).
 
@@ -68,8 +69,9 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     // Ids moved before are never added again (a deleted item stays deleted when an older build resends the old list); this move's ids are remembered with the empty list in one write.
     const moved = get().cfg.warmupMoved ?? [];
     if (adoptWarmup(get().stretches, old, moved) && !get().mutateStretches(x => { x.items = adoptWarmup(x.items, old, moved) ?? x.items; })) return false;
-    // The cleaner keeps ids up to 100 characters and the newest 200, so only those are recorded.
-    return get().mutateCfg(c => { c.warmup = []; c.warmupMoved = [...new Set([...(c.warmupMoved ?? []), ...old.map(w => w.id).filter(id => id.length <= 100)])].slice(-200); });
+    // Same rule as the config cleaner (`mergeWarmupMoved`), so what is recorded is what persists. If this write fails after the stretch write, the next run adds none (matched by id)
+    // and records the ids then; a delete of the moved item in that narrow gap would bring it back once (accepted).
+    return get().mutateCfg(c => { c.warmup = []; c.warmupMoved = mergeWarmupMoved(c.warmupMoved ?? [], old.map(w => w.id)); });
   },
   setStretchesDone(day, ids, on) { get().mutateStrWeek(w => ids.forEach(id => { if (on) w.done[doneKey(day, id)] = true; else delete w.done[doneKey(day, id)]; })); },
 

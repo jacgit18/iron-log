@@ -174,6 +174,8 @@ export const warmStretchId = (id: string) => {
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
   return `warm:${id.slice(0, 40)}~${h.toString(36)}`.slice(0, 60);
 };
+/** The id 1135 gave (`warm:<id>` cut to 60): a device that already moved a long id holds this one, so `adoptWarmup` treats it as already moved. */
+const legacyWarmId = (id: string) => `warm:${id}`.slice(0, 60);
 export const isWarmGroup = (g: string) => g.trim().toLowerCase() === WARM_GROUP.toLowerCase();
 /** The old warm-up items as stretch items, put first in the list; null when there is nothing to add (every `warm:` id is already there). Repeat-safe: items are matched by id. */
 export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[], moved: readonly string[] = []): Stretch[] | null {
@@ -183,7 +185,7 @@ export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[], mov
   const fresh: Stretch[] = [];
   warmup.forEach(w => {
     const id = warmStretchId(w.id); const n = w.n.trim();
-    if (!n || gone.has(w.id) || have.has(id)) return;
+    if (!n || gone.has(w.id) || have.has(id) || have.has(legacyWarmId(w.id))) return;
     have.add(id);
     // Stretch names are unique across the list: a clash is renamed, never dropped, so the ticks and days stay.
     let name = n.slice(0, 80); let k = 1;

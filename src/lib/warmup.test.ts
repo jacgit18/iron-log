@@ -120,5 +120,12 @@ describe('Occasional', () => {
     expect(adoptWarmup([], [{ id: 'w1', n: 'A', rx: '' }], ['w1'])).toBeNull();
     expect(normConfigDoc({ warmupMoved: ['w1', 'w1', '', 7, 'w2'] })?.warmupMoved).toEqual(['w1', 'w2']);
     expect(normConfigDoc({ warmupMoved: 'x' })?.warmupMoved).toBeUndefined();
+    expect(normConfigDoc({ rest: 90, warmup: [], warmupMoved: ['w1'] })?.warmupMoved).toEqual(['w1']); // the key survives with a full config, the way the server cleans it
+    expect(normConfigDoc({ warmupMoved: ['p'.repeat(500), 'w1'] })?.warmupMoved).toEqual(['w1']); // an overlong id is dropped, the same rule the drain records by
+  });
+  it('a long id already moved under the old truncated stretch id is not added a second time', () => {
+    const long = 'p'.repeat(70);
+    const legacy: Stretch = { id: `warm:${long}`.slice(0, 60), n: 'One', group: 'Warm-up', tier: 'primary' } as Stretch;
+    expect(adoptWarmup([legacy], [{ id: long, n: 'One', rx: '' }])).toBeNull();
   });
 });

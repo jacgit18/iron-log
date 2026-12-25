@@ -149,6 +149,7 @@ describe('a card ticked elsewhere beats this phone\'s skip', () => {
 // ADR 165: the old warm-up list (config `warmup`) is moved into the stretch list by the first updated device, which also records the moved ids in config `warmupMoved`.
 // A device on an older app build can still save its old config afterwards. The config is last writer wins, so the old list comes back in the config row; an older build
 // that pulled first keeps the unknown `warmupMoved` key it was given, so the updated device sees the ids already moved and re-adds none (a deleted item stays deleted).
+// The server cleans config with `normConfigDoc`, whose key list includes `warmupMoved`: a server older than this change would strip it on every save, so deploy the server with (or before) the app (`src/lib/warmup.test.ts` checks the cleaner keeps it).
 // An older build that saved before it pulled drops `warmupMoved` too: that narrow window is the one thing this cannot close (it needs the item deleted in the same window).
 describe('the old warm-up list meets the move (ADR 165)', () => {
   const old = [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }];
