@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { pillText, sweepFoods, TYPE_CHOICES, typeLabel, waitingFoods } from '../../lib/newFromGroceries.js';
+import { notAFoodNote, notAFoodRefusedNote, pillText, sweepFoods, TYPE_CHOICES, typeLabel, waitingFoods } from '../../lib/newFromGroceries.js';
 import { useAppStore } from '../../store/useAppStore.js';
+import type { NotAFoodDone } from '../../store/types.ts';
 import { MAX_RECIPES } from '../../shared/recipes.js';
 import Icon from '../Icon.js';
 import './NewFromGroceries.css';
@@ -16,15 +17,30 @@ export default function NewFromGroceries({ onAddNutrition }: { onAddNutrition: (
   const items = useAppStore(s => s.grocery.items);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
+  const [undo, setUndo] = useState<NotAFoodDone | null>(null); // the last Not a food, until another action or Undo
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set()); // items unticked in the preview (dish soap is not a food)
   const [dismissed, setDismissed] = useState(dismissedBefore);
   const waiting = waitingFoods(recipes);
   const sweep = useMemo(() => sweepFoods(items, recipes), [items, recipes]);
   const label = pillText(waiting.length) ?? (sweep.candidates.length && !dismissed ? `${sweep.candidates.length} list ${sweep.candidates.length === 1 ? 'item has' : 'items have'} no Food` : null);
-  if (!label) return note ? <p className="note nfg-note" role="status">{note}</p> : null;
   const act = useAppStore.getState;
+  // The words stay in the live region; Undo sits beside it, outside it, so it is not read out with the note.
+  const noteRow = note ? (
+    <div className="nfg-noterow">
+      <p className="note nfg-note" role="status">{note}</p>
+      {undo && <button type="button" className="btn sm ghost" id="nfg-undo" onClick={() => { act().undoNotAFood(undo); setUndo(null); setNote(''); }}>Undo</button>}
+    </div>
+  ) : null;
+  if (!label) return noteRow;
+  const notAFood = (id: string, name: string) => {
+    const done = act().notAFood(id);
+    if (!done) { setUndo(null); setNote(notAFoodRefusedNote(name)); return; }
+    setUndo(done);
+    setNote(notAFoodNote(name, !!done.removed));
+  };
   const makeAll = () => {
-    const r = act().makeFoodsFromItems(sweep.candidates.filter(c => !skip.has(c.item.id)).map(c => c.item.id));
+    const r = act().makeFoodsFromItems(sweep.candidates.filter(c => !skip.has(c.item.id)).map(c => c.item.id), sweep.candidates.filter(c => skip.has(c.item.id)).map(c => c.item.id)); // unticked means not a food: remembered (brief grocery-not-food)
+    setUndo(null);
     setNote(`${r.made ? `Made ${r.made} ${r.made === 1 ? 'Food' : 'Foods'}.` : 'Nothing to make.'}${r.waiting ? ` Foods is full (${MAX_RECIPES}): ${r.waiting} ${r.waiting === 1 ? 'item is' : 'items are'} waiting.` : ''}`);
   };
   const ticked = sweep.candidates.filter(c => !skip.has(c.item.id)).length;
@@ -35,7 +51,7 @@ export default function NewFromGroceries({ onAddNutrition }: { onAddNutrition: (
         <span>{label}{waiting.length ? ' · Check' : ''}</span>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} />
       </button>
-      {note && <p className="note nfg-note" role="status">{note}</p>}
+      {noteRow}
       {open && (
         <div className="nfg-panel" id="nfg-panel">
           {waiting.length > 0 && (
@@ -50,6 +66,7 @@ export default function NewFromGroceries({ onAddNutrition }: { onAddNutrition: (
                     </div>
                     {f.kcal === undefined && <span className="nfg-nonut">No nutrition yet <button type="button" className="btn sm ghost" aria-label={`Scan or type nutrition for ${f.n}`} onClick={() => onAddNutrition(f.id)}>Scan or type</button></span>}
                     <button type="button" className="btn sm" aria-label={`Looks right for ${f.n}`} onClick={() => act().confirmGroceryFoods([f.id])}>Looks right</button>
+                    <button type="button" className="btn sm ghost" aria-label={`Not a food: ${f.n}`} onClick={() => notAFood(f.id, f.n)}>Not a food</button>
                   </li>
                 ))}
               </ul>
@@ -59,7 +76,7 @@ export default function NewFromGroceries({ onAddNutrition }: { onAddNutrition: (
           {sweep.candidates.length > 0 && (
             <div className="nfg-sweep">
               <h3 className="nfg-h">Make Foods from my existing items</h3>
-              <p className="note">These list items match no Food. Untick what is not a food (dish soap, batteries). Nothing is made until you tap the button.</p>
+              <p className="note">These list items match no Food. Untick what is not a food (dish soap, batteries): it is remembered as not a food. Nothing is made until you tap the button.</p>
               <ul className="nfg-preview">
                 {sweep.candidates.map(c => (
                   <li key={c.item.id}>

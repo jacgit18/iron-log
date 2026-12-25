@@ -4,6 +4,7 @@ import { amountText } from '../../../lib/foodUnit.js';
 import { macroLine } from '../../../lib/macroLine.js';
 import { cardVitamins } from '../../../lib/microLine.js';
 import { NEED_TO_BUY, isNeedFood, tickHeld } from '../../../lib/haveOnly.js';
+import { plannedAmount } from '../../../lib/plannedAmount.js';
 import { planForward } from '../../../lib/planForward.js';
 import { drinkIdsOf } from '../../../lib/recipeUses.js';
 import type { CardStock } from '../../../lib/boardStock.js';
@@ -88,7 +89,7 @@ export default function BoardCard({ item, day, today, open, stock, variant = 'pl
       {checkable && variant === 'plate' && <button type="button" role="checkbox" aria-checked={eaten} aria-disabled={held} disabled={held} className="nb-eatck" aria-label={tickLabel(r.name, drink, eaten)} onClick={tick}><i aria-hidden="true">✓</i></button>}
       <button type="button" className={`wb-card${open ? ' open' : ''}`} draggable={!item.virtual} aria-expanded={open} data-from={`${day}:${index}`} onClick={onOpen}
         onDragStart={e => { e.dataTransfer.setData('text/plain', JSON.stringify({ day, index })); e.dataTransfer.effectAllowed = 'move'; }}>
-        <span className="wb-ct">{name}{r.portion !== 1 ? ` × ${r.portion}` : ''}{planned && <span className="wb-planned">Planned{everyDay ? ' · every day' : ''}</span>}{stock && <span className={`wb-stock ${stock.kind}`}>{needFood ? NEED_TO_BUY : stock.text}</span>}</span>
+        <span className="wb-ct">{name}{plannedAmount(r.portion, r.recipe)}{planned && <span className="wb-planned">Planned{everyDay ? ' · every day' : ''}</span>}{stock && <span className={`wb-stock ${stock.kind}`}>{needFood ? NEED_TO_BUY : stock.text}</span>}</span>
         <span className="wb-cm">{r.gone ? 'Removed' : macroLine({ ...(r.kcal !== undefined ? { kcal: r.kcal } : {}), ...(r.p !== undefined ? { p: r.p } : {}) }) || 'Needs numbers'}</span>
         {vit && !r.gone && <MicroLine micro={vit.micro} factor={vit.factor} est={vit.est} />}
       </button>

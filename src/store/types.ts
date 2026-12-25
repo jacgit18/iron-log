@@ -311,8 +311,11 @@ export interface SettingsSlice {
   applyImport(mode: 'merge' | 'replace'): Promise<void>;
 }
 
+/** What Not a food did, so Undo can put it back (brief grocery-not-food): the item, the Food that was taken back (or null), and the kept Food that was confirmed (or null). */
+export interface NotAFoodDone { itemId: string; removed: Recipe | null; kept: string | null }
+
 /** The Grocery section's add-item form: what was typed. `price` is dollars as text; `every` makes it an Every-month item (else When out); `oneTime` (quick add on Shopping) makes a When-out item that is out, which is the only way `every` is read. */
-export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean }
+export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean; /** The receipt form's Not a food tick (brief grocery-not-food): the item is made already flagged, so it makes no Food. */ nonFood?: boolean }
 
 /** What the last single-item delete took out (or, with `verb`, what an add put in): `text` is the notice ("Removed <text>."), `restore` puts it back. */
 export interface Removed { id: number; scope: string; text: string; restore: () => boolean | void; /** The bold first word of the notice (default Removed); an Undo of an add says Added. */ verb?: string; /** The flag Undo shows (default Put back); an Undo of an add says Removed. */ undone?: string }
@@ -342,8 +345,8 @@ export interface DietSlice {
   moveSavedMeals(): number; // copies each saved meal not yet moved into Recipes as a meal, once; the old list is left as it is (brief saved-meals-into-recipes); how many were made
   copyDietEntries(id: string, days: string[], move?: boolean): BatchResult; // one eaten food to several days in one write: days up to today get an entry, days ahead a plan card (recipe-linked foods only); a full or invalid day is skipped and named; a move takes one day and offers Undo (brief nutrition-multi-day-picker)
   copyPlanItems(day: string, index: number, days: string[]): BatchResult; // a planned item to the same meal of several days in one plan write; days that can't take it are skipped and named
-  addPlanItemToDays(kind: 'r' | 'm', id: string, days: string[], slot?: PlanSlot): BatchResult; // one recipe or saved meal on several days in one plan write; days that can't take it are skipped and named (`message` is empty on success: the caller words it)
-  addPlanItem(day: string, kind: 'r' | 'm', id: string, slot?: PlanSlot): string | null; // puts a recipe or saved meal on a day of the plan, in a meal when given; an error text, or null
+  addPlanItemToDays(kind: 'r' | 'm', id: string, days: string[], slot?: PlanSlot, portion?: number): BatchResult; // one recipe or saved meal on several days in one plan write; days that can't take it are skipped and named (`message` is empty on success: the caller words it)
+  addPlanItem(day: string, kind: 'r' | 'm', id: string, slot?: PlanSlot, portion?: number): string | null; // puts a recipe or saved meal on a day of the plan, in a meal when given; an error text, or null
   movePlanItem(day: string, index: number, toDay: string, slot?: PlanSlot): string | null; // moves a planned item to a meal of a day (the same day changes only its meal); an error text, or null
   setFoodMeal(id: string, meal: PlanSlot | undefined): string | null; // sets a food's usual meal (a recipe's `meal`) and makes every planned copy of it follow it; an error text, or null
   followFoodMeal(id: string, meal: PlanSlot): void; // moves every hand-placed planned copy of the recipe to `meal`
@@ -399,7 +402,9 @@ export interface RecipesSlice {
   repinFoods(ids: string[], itemId: string): void; // Undo of an item's delete: the Foods unpinned a moment ago are pinned to it again (only those with no pin now)
   setGroceryFoodType(id: string, type: FoodType): void; // a type chip on a waiting Food: type changes, its labels follow, the Food stays flagged
   confirmGroceryFoods(ids?: string[]): number; // Looks right: the flag goes off these Foods (every waiting one when ids is left out); how many
-  makeFoodsFromItems(only?: string[]): { made: number; waiting: number }; // the opt-in sweep: a flagged Food for each list item that matches none (only the ids given, when given), up to the cap; `waiting` items had no room
+  notAFood(foodId: string): NotAFoodDone | null; // Not a food on a waiting row: the item behind the Food is flagged, the Food goes when it is still as it was made (else it stays, confirmed); null when the row has no item
+  undoNotAFood(done: NotAFoodDone): void; // the flag comes off the item; a Food that went comes back (room and a free id permitting) and a kept one waits again
+  makeFoodsFromItems(only?: string[], notFood?: string[]): { made: number; waiting: number }; // the opt-in sweep: a flagged Food for each list item that matches none (only the ids given, when given), up to the cap; `waiting` items had no room. `notFood`: the items unticked in the preview, which are flagged Not a food first (brief grocery-not-food) so the sweep never offers them again
   linkIngredient(id: string, index: number, home: string | null): void; // pin one ingredient to an At home item (null unpins)
   acceptSuggestions(id: string, month: string): number; // pin every "Maybe" suggestion of one recipe at once; how many were pinned
   addMissingToGrocery(id: string, month: string): { added: number; already: number; refused: string | null }; // new names go on the list; the rest are on To get already; `refused`: why an add was refused (a full list), else null
@@ -414,7 +419,8 @@ export interface GrocerySlice {
   addGrocery(data: GroceryData): void; // an import, or this device's old list reaching the account, adds what is missing
   addGroceryItem(d: GroceryForm): string | null;
   markGroceryFromReceipt(month: string, id: string): void;
-  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean }>): string | null;
+  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean }>): string | null;
+  flagNotFood(ids: string[]): void; // flags every listed item Not a food in one catalogue update (the sweep's unticked items)
   removeGroceryItem(id: string, opts?: { quiet?: boolean }): void;
   forgetGroceryAlias(id: string, text: string): void;
   addGroceryStore(name: string): string | null;

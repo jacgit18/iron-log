@@ -36,6 +36,12 @@ describe('planFoodForItem', () => {
   it('makes none for a one-time item', () => {
     expect(planFoodForItem(item('Rice', { oneTime: '2026-11' }), [])).toEqual({ kind: 'skip', reason: 'one-time' });
   });
+  it('makes none for an item flagged Not a food, even when a Food matches its name or Foods is full', () => {
+    expect(planFoodForItem(item('Dish soap', { nonFood: true }), [])).toEqual({ kind: 'skip', reason: 'non-food' });
+    expect(planFoodForItem(item('Rice', { nonFood: true }), [food('x', 'Rice')])).toEqual({ kind: 'skip', reason: 'non-food' });
+    const full = Array.from({ length: MAX_RECIPES }, (_, k) => food(`r${k}`, `Food ${k}`));
+    expect(planFoodForItem(item('Dish soap', { nonFood: true }), full)).toEqual({ kind: 'skip', reason: 'non-food' });
+  });
   it('links the pinned Food, then a name match, then an alias, and makes nothing', () => {
     const i = item('Greek yogurt');
     expect(planFoodForItem(i, [food('a', 'Anything', { home: i.id })])).toEqual({ kind: 'link', id: 'a' });
@@ -68,6 +74,7 @@ describe('foodNoticeText', () => {
     const i = item('Whole milk');
     expect(foodNoticeText(i, [madeFood(i, 'g-1')])).toBe('Made a Food: Drink.');
     expect(foodNoticeText(item('Rice', { oneTime: '2026-11' }), [])).toBe('');
+    expect(foodNoticeText(item('Dish soap', { nonFood: true }), [])).toBe('');
     expect(foodNoticeText(i, [food('x', 'Whole milk')])).toBe('');
   });
 });
