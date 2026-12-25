@@ -302,7 +302,7 @@ export interface SettingsSlice {
 }
 
 /** The Grocery section's add-item form: what was typed. `price` is dollars as text; `every` makes it an Every-month item (else When out); `oneTime` (quick add on Shopping) makes a When-out item that is out, which is the only way `every` is read. */
-export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean }
+export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean; /** The receipt form's Not a food tick (brief grocery-not-food): the item is made already flagged, so it makes no Food. */ nonFood?: boolean }
 
 /** What the last single-item delete took out (or, with `verb`, what an add put in): `text` is the notice ("Removed <text>."), `restore` puts it back. */
 export interface Removed { id: number; scope: string; text: string; restore: () => boolean | void; /** The bold first word of the notice (default Removed); an Undo of an add says Added. */ verb?: string; /** The flag Undo shows (default Put back); an Undo of an add says Removed. */ undone?: string }
@@ -404,7 +404,7 @@ export interface GrocerySlice {
   addGrocery(data: GroceryData): void; // an import, or this device's old list reaching the account, adds what is missing
   addGroceryItem(d: GroceryForm): string | null;
   markGroceryFromReceipt(month: string, id: string): void;
-  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean }>): string | null;
+  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean }>): string | null;
   removeGroceryItem(id: string, opts?: { quiet?: boolean }): void;
   forgetGroceryAlias(id: string, text: string): void;
   addGroceryStore(name: string): string | null;

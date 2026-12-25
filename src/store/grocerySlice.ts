@@ -215,7 +215,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         const used = usedOneTime(g, get().groceryMonths); // a used one-time item is out of the list, so it does not block the same name
         if (g.items.some(i => !used.has(i.id) && i.n.toLowerCase() === n.toLowerCase() && i.store === store)) return 'That item is already in this store’s list.';
         const full = ensureStore(g, store); if (full) return full;
-        const item: GroceryItem = { id: newGroceryId(g.items, n, Object.values(get().groceryMonths).flatMap(m => Object.keys(m.lines))), n, store, qty, cents, every: !d.oneTime, out: !!d.oneTime, ...(d.oneTime ? { oneTime: monthKey(new Date()) } : {}), ...(note ? { note } : {}), ...(unit ? { unit } : {}) };
+        const item: GroceryItem = { id: newGroceryId(g.items, n, Object.values(get().groceryMonths).flatMap(m => Object.keys(m.lines))), n, store, qty, cents, every: !d.oneTime, out: !!d.oneTime, ...(d.oneTime ? { oneTime: monthKey(new Date()) } : {}), ...(d.nonFood ? { nonFood: true as const } : {}), ...(note ? { note } : {}), ...(unit ? { unit } : {}) };
         g.items.unshift(item); made.it = item;
         return null;
       });
@@ -247,6 +247,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (patch.unit !== undefined) { const unit = UNITS.find(u => u === patch.unit); if (unit) it.unit = unit; else delete it.unit; }
         if (patch.aliases !== undefined) { const a = cleanAliases(patch.aliases); if (a) it.aliases = a; else delete it.aliases; } // receipt names (brief receipt-rename-memory); an empty list clears them
         if (patch.oneTime !== undefined) { if (patch.oneTime) it.oneTime = monthKey(new Date()); else delete it.oneTime; } // the Edit row's One-time item box
+        if (patch.nonFood !== undefined) { if (patch.nonFood) it.nonFood = true; else delete it.nonFood; } // the Edit row's Not a food box (brief grocery-not-food)
         if (patch.every !== undefined) { it.every = patch.every; if (it.every) it.out = false; }
         const used = usedOneTime(g, get().groceryMonths);
         if (g.items.some(i => i !== it && !used.has(i.id) && i.n.toLowerCase() === it.n.toLowerCase() && i.store === it.store)) return 'That item is already in this store’s list.';
