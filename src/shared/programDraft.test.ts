@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cfgFrom } from './assistantFacts.js';
-import { allowedExercises, cleanRequest, DRAFT_SCHEMA, leftText, needsRepair, noneLeft, rxText, validateDraft } from './programDraft.js';
+import { allowedExercises, cleanRequest, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
 
 // The draft's checks (brief ai-assistant-phase-2): an id outside the person's library, a repeat, bad numbers and too few days never reach the card or Save.
 const cfg = cfgFrom({ ex: { squat: { n: 'Back squat', eq: 'barbell' }, bench: { n: 'Bench press', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' }, pushup: { n: 'Push-up', eq: 'bodyweight' }, plank: { n: 'Plank' } } });
@@ -122,4 +122,17 @@ describe('review fixes (PR 1131)', () => {
     expect(c.left.missingDays).toBe(1);
     expect(leftText(c.left)).toBe('I left out 1 day you asked for that I could not make.');
   });
+});
+
+describe('namesDayCount', () => {
+  it.each(['make it a 5-day plan', 'five day split', 'add a fifth day', 'make it 5 days', 'train 4 days a week', 'go to 3 training days per week', 'drop a day'])('%s names a count', t => expect(namesDayCount(t)).toBe(true));
+  it.each(['keep the last 2 days lighter', 'make the fifth day shorter', 'make Day 3 shorter', 'swap the 2 days of legs', 'the first 3 days are too long', ''])('%s does not', t => expect(namesDayCount(t)).toBe(false));
+});
+
+describe('reviseEquipment', () => {
+  it('keeps the original when the change names no equipment', () => expect(reviseEquipment(['barbell'], ['dumbbell'], 'make Day 3 shorter')).toEqual(['barbell']));
+  it('adds equipment the change names', () => expect(reviseEquipment(['barbell'], ['barbell', 'cable'], 'add some cable work')).toEqual(['barbell', 'cable']));
+  it('matches a plural or another case, and does not double an id', () => expect(reviseEquipment(['Dumbbell'], ['dumbbell', 'Cables'], 'more Cable and dumbbells')).toEqual(['Dumbbell', 'Cables']));
+  it('"only" or "just" means the named equipment alone', () => expect(reviseEquipment(['barbell', 'cable'], ['dumbbell'], 'I only have dumbbells now')).toEqual(['dumbbell']));
+  it('ignores a malformed list, and an id the text does not name', () => { expect(reviseEquipment(['barbell'], 'cable', 'add cable')).toEqual(['barbell']); expect(reviseEquipment(['barbell'], ['machine'], 'make it harder')).toEqual(['barbell']); });
 });

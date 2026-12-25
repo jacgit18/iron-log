@@ -5,7 +5,7 @@ import { DRAFT_MAX_TOKENS, makeDraft, type AskDraft } from './assistantDraft.ts'
 import { DRAFT_TOOL, loadAssistantData, MAX_RESULT_CHARS, runTool, TOOLS } from './assistantTools.ts';
 import type { DB } from './db/types.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
-import { allowedExercises, cleanRequest, DRAFT_LIMITS, DRAFT_SCHEMA, leftText, validateDraft, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
+import { allowedExercises, cleanRequest, DRAFT_LIMITS, DRAFT_SCHEMA, leftText, namesDayCount, reviseEquipment, validateDraft, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
 // The assistant (brief ai-assistant, ADR 162): an admin-only chat over the signed-in person's own workout program, log and exercise library. The model asks for
 // read-only tools (assistantTools.ts); this file runs the loop, keeps a spend cap in dollars and answers as a stream of JSON lines. Nothing is stored: the
@@ -201,12 +201,12 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     // The page marks a free-text follow-up with `revise`; only then is this call a revision, whether or not the model filled `changes`. The day count stays the draft's unless the person's change names a number of days ("make it a 5-day plan").
     const revising = body.revise === true && rawDays > 0;
     const original = body.draftRequest && typeof body.draftRequest === 'object' ? cleanRequest(body.draftRequest) : asked;
-    const namesDays = /\b(\d+|two|three|four|five|six|fourth|fifth|sixth)[\s-]*(training[\s-]*)?days?\b/i.test(asked.changes ?? '');
+    const namesDays = namesDayCount(asked.changes ?? '');
     // The model's day count overrides the draft's only when it actually sent a number, it differs, and the change names a day count; an omitted count would default to 3 and turn 4 days into 3.
     const sentDays = !!input && typeof input === 'object' && typeof (input as { daysPerWeek?: unknown }).daysPerWeek === 'number';
     const modelChangedDays = sentDays && namesDays && asked.daysPerWeek !== cleanRequest({ daysPerWeek: rawDays }).daysPerWeek;
     const req: DraftRequest = revising
-      ? { ...original, daysPerWeek: modelChangedDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
+      ? { ...original, equipment: reviseEquipment(original.equipment, (input as { equipment?: unknown } | null)?.equipment, asked.changes), daysPerWeek: modelChangedDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
       : asked;
     const d = await (data ??= load(today));
     const allowed = allowedExercises(d.cfg, req.equipment, d.logs);
