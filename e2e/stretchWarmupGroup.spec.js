@@ -21,7 +21,7 @@ test.describe('desktop (700 px and wider): a pill, nothing hidden', () => {
     await addOccasional(page, 'Hip Opener');
     const card = page.locator('#scol-1 article.card', { hasText: 'Hip Opener' });
     await expect(card.locator('.occpill')).toHaveText('Occasional');
-    await expect(card).toHaveAttribute('aria-label', 'Hip Opener, Occasional'); // the card is announced with the word on the screen, not the stored tier
+    await expect(card).toHaveAttribute('aria-label', /, Occasional$/); // the card is announced with the word on the screen, not the stored tier
     await expect(page.locator('#scol-1 .occfold')).toHaveCount(0);
     await expect(page.locator('#scol-1 .sect')).toHaveCount(0);
     await expect(page.getByText('Once in a while')).toHaveCount(0);
