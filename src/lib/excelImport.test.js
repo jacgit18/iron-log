@@ -211,7 +211,11 @@ describe('progression step column (ADR 158)', () => {
     }
   });
   it('CSV: an old file without the column still imports', async () => {
-    const old = buildCsv(withStep()).split('\r\n').map(l => l.slice(0, l.lastIndexOf(','))).join('\r\n');
+    // Drop the column by header name, reading the CSV properly (a cell may hold commas or quotes).
+    const rows = (await import('xlsx')).utils.sheet_to_json(X.read(buildCsv(withStep()), { type: 'string', raw: true }).Sheets.Sheet1, { header: 1, defval: '' });
+    const at = rows[0].indexOf('progression_step'); expect(at).toBeGreaterThan(0);
+    const q = v => (/[",\n\r]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+    const old = rows.map(r => r.filter((_, i) => i !== at).map(q).join(',')).join('\r\n');
     expect(old.split('\r\n')[0].endsWith('week_of')).toBe(true);
     const d = await parseCsvExport(old, cfg());
     expect(d.logs.hack).toHaveLength(1); expect(d.logs.hack[0]).not.toHaveProperty('stepName');
