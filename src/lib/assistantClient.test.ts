@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ask, getStatus } from './assistantClient.js';
+
+// The page's calls to /api/assistant (brief ai-assistant): every failure comes back as a plain reason, never a throw. `fetch` is a stand-in.
+vi.stubGlobal('__APP_VERSION__', 'test');
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+afterEach(() => vi.unstubAllGlobals());
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const stream = (...lines: string[]) => new Response(new ReadableStream({ start(c) { for (const l of lines) c.enqueue(new TextEncoder().encode(l)); c.close(); } }), { status: 200 });
+const withFetch = (fn: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(fn));
+const q = [{ role: 'user' as const, content: 'hi' }];
+
+describe('getStatus', () => {
+  it('reads an on assistant', async () => {
+    vi.stubGlobal('__APP_VERSION__', 'test');
+    withFetch(async () => json({ ok: true, on: true, model: 'm', maxQuestion: 800, maxMessages: 10 }));
+    expect(await getStatus()).toEqual({ ok: true, on: true, capped: false, retryAfterSec: null, maxQuestion: 800, maxMessages: 10 });
+  });
+  it('reads off, a missing key, and a used-up day, with defaults for the limits', async () => {
+    withFetch(async () => json({ ok: true, on: false, why: 'off' }));
+    expect(await getStatus()).toMatchObject({ ok: true, on: false, why: 'off', maxQuestion: 1000, maxMessages: 20 });
+    withFetch(async () => json({ ok: true, on: false, why: 'no-key' }));
+    expect(await getStatus()).toMatchObject({ why: 'no-key' });
+    withFetch(async () => json({ ok: true, on: true, capped: true, retryAfterSec: 3600 }));
+    expect(await getStatus()).toMatchObject({ capped: true, retryAfterSec: 3600 });
+  });
+  it('is offline when fetch throws, unavailable on a bad answer', async () => {
+    withFetch(async () => { throw new TypeError('network'); });
+    expect(await getStatus()).toEqual({ ok: false, reason: 'offline' });
+    withFetch(async () => json({ ok: false }, 403));
+    expect(await getStatus()).toEqual({ ok: false, reason: 'unavailable' });
+    withFetch(async () => new Response('not json', { status: 200 }));
+    expect(await getStatus()).toEqual({ ok: false, reason: 'unavailable' });
+  });
+});
+
+describe('ask', () => {
+  it('sends the messages and the date, tells each tool as it comes, and returns the answer (lines may split anywhere)', async () => {
+    let body: { messages: unknown; today: string } | undefined;
+    vi.stubGlobal('fetch', vi.fn(async (_u: unknown, init?: RequestInit) => { body = JSON.parse(String(init?.body)); return stream('{"t":"tool","name":"get_progr', 'am"}\n{"t":"answer","text":"Done","tools":["get_program",3]}\n'); }));
+    const heard: string[] = [];
+    const r = await ask(q, n => heard.push(n));
+    expect(r).toEqual({ ok: true, text: 'Done', tools: ['get_program'] });
+    expect(heard).toEqual(['get_program']);
+    expect(body?.messages).toEqual(q);
+    expect(body?.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it('reads a last line with no newline, skips junk lines, and an answer without a tools list', async () => {
+    withFetch(async () => stream('junk\n', '{"t":"answer","text":"ok"}'));
+    expect(await ask(q, () => {})).toEqual({ ok: true, text: 'ok', tools: [] });
+  });
+  it('says capped, with when it ends, from the refusal before the stream or from an error line', async () => {
+    withFetch(async () => json({ ok: false, why: 'cap', retryAfterSec: 90 }, 503));
+    expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'cap', retryAfterSec: 90 });
+    withFetch(async () => stream('{"t":"error","why":"cap","retryAfterSec":5}\n'));
+    expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'cap', retryAfterSec: 5 });
+  });
+  it('maps the refusals: too long, off, no key, anything else unavailable', async () => {
+    for (const [why, reason] of [['long', 'long'], ['off', 'off'], ['no-key', 'off'], ['x', 'unavailable']] as const) {
+      withFetch(async () => json({ ok: false, why }, why === 'long' ? 422 : 503));
+      expect(await ask(q, () => {})).toEqual({ ok: false, reason, retryAfterSec: null });
+    }
+    withFetch(async () => new Response('', { status: 502 }));
+    expect(await ask(q, () => {})).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+  it('carries "counted" from an upstream error line, and is unavailable when the stream ends with nothing', async () => {
+    withFetch(async () => stream('{"t":"error","why":"upstream","counted":true}\n'));
+    expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'unavailable', retryAfterSec: null, counted: true });
+    withFetch(async () => stream(''));
+    expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'unavailable', retryAfterSec: null });
+  });
+  it('is offline when fetch throws, and unavailable when the person aborts mid-stream', async () => {
+    withFetch(async () => { throw new TypeError('network'); });
+    expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'offline', retryAfterSec: null });
+    const ctrl = new AbortController();
+    withFetch(async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"t":"tool","name":"a"}\n')); ctrl.abort(); c.error(new DOMException('aborted', 'AbortError')); } }), { status: 200 }));
+    expect(await ask(q, () => {}, ctrl.signal)).toEqual({ ok: false, reason: 'unavailable', retryAfterSec: null });
+    withFetch(async () => new Response(new ReadableStream({ start(c) { c.error(new TypeError('dropped')); } }), { status: 200 }));
+    expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'offline', retryAfterSec: null });
+  });
+});
