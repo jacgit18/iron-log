@@ -177,6 +177,8 @@ export const warmStretchId = (id: string) => {
 /** The id 1135 gave (`warm:<id>` cut to 60): a device that already moved a long id holds this one, so `adoptWarmup` treats it as already moved. */
 const legacyWarmId = (id: string) => `warm:${id}`.slice(0, 60);
 export const isWarmGroup = (g: string) => g.trim().toLowerCase() === WARM_GROUP.toLowerCase();
+/** The group names the stretch form offers: each name once, any spelling of the warm-up group as "Warm-up", and "Warm-up" always (it is where a warm-up item goes). */
+export const groupChoices = (groups: readonly string[]): string[] => [...new Set([...groups.map(g => (isWarmGroup(g) ? WARM_GROUP : g)), WARM_GROUP])];
 /** The old warm-up items as stretch items, put first in the list; null when there is nothing to add (every `warm:` id is already there). Repeat-safe: items are matched by id. */
 export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[], moved: readonly string[] = []): Stretch[] | null {
   const gone = new Set(moved);

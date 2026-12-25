@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normConfigDoc, normWarmDays } from '../shared/config.js';
-import { HOW_OFTEN, OCCASIONAL, TIERS, adoptWarmup, dayTally, doneKey, groupsOf, isStretchDone, newStretchId, normStretchWeek, occasionalFold, occasionalTally, warmStretchId, withoutStretch } from './stretches.js';
+import { HOW_OFTEN, OCCASIONAL, TIERS, adoptWarmup, dayTally, doneKey, groupChoices, groupsOf, isStretchDone, newStretchId, normStretchWeek, occasionalFold, occasionalTally, warmStretchId, withoutStretch } from './stretches.js';
 import { normStretchItem } from '../shared/listItems.js';
 import { mergeStretchWeek3 } from '../sync/merge.js';
 import type { Stretch, StretchWeek } from '../types.ts';
@@ -127,5 +127,14 @@ describe('Occasional', () => {
     const long = 'p'.repeat(70);
     const legacy: Stretch = { id: `warm:${long}`.slice(0, 60), n: 'One', group: 'Warm-up', tier: 'primary' } as Stretch;
     expect(adoptWarmup([legacy], [{ id: long, n: 'One', rx: '' }])).toBeNull();
+  });
+});
+
+describe('groupChoices (the group names the stretch form offers)', () => {
+  it('offers each name once and any spelling of the warm-up group as Warm-up', () => {
+    expect(groupChoices(['Hips', 'warm-up', 'Back', 'Hips', ' WARM-UP '])).toEqual(['Hips', 'Warm-up', 'Back']);
+  });
+  it('always offers Warm-up, even with no stretches yet', () => {
+    expect(groupChoices([])).toEqual(['Warm-up']);
   });
 });
