@@ -192,11 +192,15 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     // A revision keeps the original request (day count, equipment, avoid note) that the browser sends back, never what the chat model re-types: the history it sees is plain text, so the earlier tool inputs are not in it.
     const asked = cleanRequest(input);
     const rawDays = body.draft && typeof body.draft === 'object' && Array.isArray((body.draft as { days?: unknown }).days) ? (body.draft as { days: unknown[] }).days.length : 0;
-    const req: DraftRequest = asked.changes && rawDays > 0 ? { ...cleanRequest(body.draftRequest), daysPerWeek: cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes } : asked;
+    // A draft with days on screen makes this call a revision whether or not the model filled `changes`. The day count stays the draft's unless the person's change names a number of days ("make it 5 days").
+    const namesDays = /\b(\d+|two|three|four|five|six)\s*(training\s*)?days?\b/i.test(asked.changes ?? '');
+    const req: DraftRequest = rawDays > 0 && body.draftRequest && typeof body.draftRequest === 'object'
+      ? { ...cleanRequest(body.draftRequest), daysPerWeek: namesDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
+      : asked;
     const d = await (data ??= load(today));
     const allowed = allowedExercises(d.cfg, req.equipment, d.logs);
     if (allowed.length < DRAFT_LIMITS.minAllowed) return { final: { t: 'answer', text: NOT_ENOUGH, tools: used } };
-    if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: whenReset() || 60 } };
+    if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: Math.max(cap.resetsInSec(person), cap.resetsInSec('assistant')) || 60 } };
     // The draft on screen comes back from the browser: it is checked like a new one and only used for a revision.
     const current = req.changes ? validateDraft(body.draft, new Set(allowed.map(a => a.id)), DRAFT_LIMITS.maxDays).draft ?? undefined : undefined;
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);

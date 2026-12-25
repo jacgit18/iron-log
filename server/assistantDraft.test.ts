@@ -189,4 +189,18 @@ describe('a revision keeps the original request (review of PR 1131)', () => {
     const { events } = await run(m);
     expect(events.find(e => e.t === 'draft')).toMatchObject({ request: { goal: 'muscle', daysPerWeek: 2, avoid: 'knees' } });
   });
+  it('is still a revision when the model leaves `changes` empty', async () => {
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 3, equipment: [], avoid: '' }), json(four), chat('ok'));
+    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' }, draftsMade: 1 } });
+    const prompt = m.sent[1]!.messages[0].content as string;
+    expect(prompt).toContain('"trainingDays":4');
+    expect(prompt).toContain('overhead pressing');
+  });
+  it('lets a revision change the day count when the change names one', async () => {
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 5, equipment: [], avoid: '', changes: 'make it 5 days' }), json(four), chat('ok'));
+    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [], avoid: '' }, draftsMade: 1 } });
+    expect(m.sent[1]!.messages[0].content as string).toContain('"trainingDays":5');
+  });
 });
