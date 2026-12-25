@@ -589,7 +589,7 @@ exit 0
     });
 
     it('the assistant command refuses a value that is not an Anthropic key (wrong prefix, too short, empty) and stores nothing', async () => {
-      for (const bad of ['sk-ant-short', `sk-proj-${'x'.repeat(50)}`, '']) {
+      for (const bad of ['sk-ant-short', `sk-proj-${'x'.repeat(50)}`, `sk-ant-admin01-${'x'.repeat(50)}`, `sk-ant-oat01-${'x'.repeat(50)}`, '']) {
         writeFileSync(calls, '');
         const out = await run(['assistant'], {}, `${bad}\n`);
         expect(out.status, bad).not.toBe(0);
@@ -614,8 +614,24 @@ exit 0
       const untouched = await run(['secrets'], env);
       expect(untouched.stdout).toContain('iron-log-assistant-api-key: not touched');
       expect(recorded().join('\n')).not.toContain('secrets create iron-log-assistant-api-key');
+      writeFileSync(calls, '');
       const bad = await run(['secrets'], { ...env, ASSISTANT_API_KEY: 'not-a-key' });
       expect(bad.status).not.toBe(0);
+      expect(readFileSync(calls, 'utf8')).not.toContain('versions add'); // refused before any secret is stored
+      expect(readFileSync(calls, 'utf8')).not.toContain('secrets create');
+    });
+
+    it('the assistant command trims an exported key and accepts piped input that ends without a newline', async () => {
+      writeFileSync(calls, '');
+      const padded = await run(['assistant'], { ASSISTANT_API_KEY: `${GOOD_KEY}\n ` });
+      expect(padded.status, padded.stderr).toBe(0);
+      expect(padded.stderr).toContain(`Key length: ${GOOD_KEY.length} characters`);
+      writeFileSync(calls, '');
+      const noNewline = await run(['assistant'], {}, GOOD_KEY);
+      expect(noNewline.status, noNewline.stderr).toBe(0);
+      const partial = await run(['assistant'], {}, 'sk-ant-api03-part');
+      expect(partial.status).not.toBe(0);
+      expect(partial.stderr).toContain('Nothing was stored'); // a clear message, not a silent exit
     });
 
     it('the usda command stores only the key, lets the runtime account read it, never puts the value in an argument, and needs the key', async () => {

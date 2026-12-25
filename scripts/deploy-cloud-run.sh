@@ -153,13 +153,16 @@ anthropic_secret_wanted() { secret_wanted "$ANTHROPIC_SECRET" ANTHROPIC_API_KEY 
 # spend limit, never the Scan label key. Without it the route answers 503 no-key. Each environment has its own secret name.
 # ASSISTANT_OFF=1 is also the app's kill switch variable (server/assistant.ts). On a deploy it additionally stops the key being mounted, which is the
 # same outcome (the assistant answers 503 no-key), so the one name is kept on purpose: an owner who exports it to switch the assistant off gets it off.
+# The off is sticky for CI: once a deploy from your machine has left the mapping out, a CI deploy (which cannot read Secret Manager) sees no mapping on the
+# live service and keeps it out, even after the variable is cleared. Deploy again from your machine without ASSISTANT_OFF to map it back.
 ASSISTANT_SECRET="${SECRET_PREFIX}-assistant-api-key"
 assistant_secret_wanted() { secret_wanted "$ASSISTANT_SECRET" ASSISTANT_API_KEY ASSISTANT_OFF; }
 # Refuses a value that cannot be an Anthropic API key (a wrong paste stored for good would only show up as a failing route). Prints the length, never the value.
 check_assistant_key() {
   local key="$1"
   echo "  Key length: ${#key} characters." >&2
-  case "$key" in sk-ant-*) ;; *) echo "That does not look like an Anthropic API key (it should start with sk-ant-). Nothing was stored." >&2; return 1;; esac
+  # A regular API key starts sk-ant-api; admin keys (sk-ant-admin) and subscription tokens (sk-ant-oat) are not inference keys and would fail with 401.
+  case "$key" in sk-ant-api*) ;; *) echo "That does not look like an Anthropic API key (it should start with sk-ant-api). Nothing was stored." >&2; return 1;; esac
   if [ "${#key}" -lt 40 ]; then echo "That key is too short to be complete (under 40 characters). Nothing was stored." >&2; return 1; fi
 }
 
@@ -281,8 +284,10 @@ cmd_anthropic() {
 cmd_assistant() {
   local key="${ASSISTANT_API_KEY:-}"
   if [ -z "$key" ]; then
-    read -rsp "Paste the assistant API key (hidden), then press Enter: " key; echo >&2
+    # `|| true`: read returns 1 at end of input without a newline; check_assistant_key then refuses an empty or partial value with a clear message.
+    read -rsp "Paste the assistant API key (hidden), then press Enter: " key || true; echo >&2
   fi
+  key="${key//[[:space:]]/}" # an exported value may carry a trailing newline or space
   check_assistant_key "$key" || exit 1
   echo "Storing the assistant key in project $PROJECT_ID:"
   printf '%s' "$key" | put_secret "$ASSISTANT_SECRET"
@@ -313,6 +318,11 @@ cmd_secrets() {
   : "${APP_DATABASE_URL:?Export APP_DATABASE_URL: the POOLED Neon URL of the ${IRON_LOG_ENV} branch as ${DB_ROLE} (not the owner)}"
   : "${GOOGLE_CLIENT_ID:?Export GOOGLE_CLIENT_ID}"
   : "${GOOGLE_CLIENT_SECRET:?Export GOOGLE_CLIENT_SECRET}"
+  # Check the optional assistant key first, so a bad value stops the command before any secret is stored.
+  if [ -n "${ASSISTANT_API_KEY:-}" ]; then
+    ASSISTANT_API_KEY="${ASSISTANT_API_KEY//[[:space:]]/}"
+    check_assistant_key "$ASSISTANT_API_KEY" || exit 1
+  fi
   case "$APP_DATABASE_URL" in
     *127.0.0.1*|*localhost*) echo "APP_DATABASE_URL points at this machine. Use the Neon ${IRON_LOG_ENV} URL." >&2; exit 1;;
     postgres://${DB_ROLE}:*|postgresql://${DB_ROLE}:*) ;;
@@ -391,7 +401,6 @@ cmd_secrets() {
     echo "  $ANTHROPIC_SECRET: not touched (export ANTHROPIC_API_KEY to store it)"
   fi
   if [ -n "${ASSISTANT_API_KEY:-}" ]; then
-    check_assistant_key "$ASSISTANT_API_KEY" || exit 1
     printf '%s' "$ASSISTANT_API_KEY" | put_secret "$ASSISTANT_SECRET"
     secret_names+=("$ASSISTANT_SECRET")
   else
@@ -577,5 +586,5 @@ case "${1:-}" in
   promote) cmd_promote;;
   discard) cmd_discard;;
   restore) cmd_restore;;
-  *) sed -n '2,23p' "$0"; exit 2;;
+  *) sed -n '2,26p' "$0"; exit 2;;
 esac
