@@ -9,7 +9,7 @@ import { matchHome, nameWords } from './recipePantry.js';
 /** One constant turns auto-create off without touching data. */
 export const GROCERY_FOODS_ON = true;
 
-export type FoodPlan = { kind: 'link'; id: string } | { kind: 'make'; food: Recipe } | { kind: 'skip'; reason: 'one-time' | 'full' };
+export type FoodPlan = { kind: 'link'; id: string } | { kind: 'make'; food: Recipe } | { kind: 'skip'; reason: 'one-time' | 'full' | 'non-food' };
 
 /** Whether a ready-made Food is this item: its pin to the item, else (when it has no pin of its own) the same name by the At home name rules, else a receipt name of the item equal to the Food's name. A recipe or meal is never a store-bought item. */
 export function isFoodOfItem(r: Recipe, item: GroceryItem): boolean {
@@ -38,9 +38,10 @@ export function madeFood(item: Pick<GroceryItem, 'id' | 'n'>, id: string): Recip
   return { id, n: item.n, cat: 'ready', ...savedFromUses(suggestUses(item.n)), home: item.id, fromGroc: true, ing: [], steps: [] };
 }
 
-/** What adding `item` does to Foods: link the Food it matches, make one, or make none (a one-time item, or Foods is full). */
+/** What adding `item` does to Foods: link the Food it matches, make one, or make none (a one-time item, an item the person said is not a food, or Foods is full). */
 export function planFoodForItem(item: GroceryItem, recipes: readonly Recipe[]): FoodPlan {
   if (item.oneTime) return { kind: 'skip', reason: 'one-time' };
+  if (item.nonFood) return { kind: 'skip', reason: 'non-food' }; // brief grocery-not-food: before the name match, so a flagged item pins and makes nothing
   const have = foodOfItem(item, recipes);
   if (have) return { kind: 'link', id: have.id };
   if (recipes.length >= MAX_RECIPES) return { kind: 'skip', reason: 'full' };
@@ -49,7 +50,7 @@ export function planFoodForItem(item: GroceryItem, recipes: readonly Recipe[]): 
 
 /** The words after an add: the Food it made, or why none was made. Empty when nothing needs saying (a link, a one-time item). */
 export function foodNoticeText(item: GroceryItem, recipes: readonly Recipe[]): string {
-  if (item.oneTime) return '';
+  if (item.oneTime || item.nonFood) return '';
   const made = recipes.find(r => r.fromGroc && r.home === item.id);
   if (made) return `Made a Food: ${made.type === 'ingredient' ? 'Ingredient' : made.type === 'drink' ? 'Drink' : 'Ready to eat'}.`;
   return !foodOfItem(item, recipes) && recipes.length >= MAX_RECIPES ? `Foods is full (${MAX_RECIPES}): its Food waits.` : '';

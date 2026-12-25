@@ -50,6 +50,12 @@
   flex-wrap: wrap;
   gap: var(--sp-8);
 }
+.nfg-noterow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+}
 .nfg-nonut,
 .nfg-guess {
   color: var(--muted);

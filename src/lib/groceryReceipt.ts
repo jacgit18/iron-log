@@ -3,6 +3,7 @@ import type { GroceryForm } from '../store/types.ts';
 import type { Receipt, ReceiptLine, ReceiptUnit } from '../shared/receipt.js';
 import { MAX_ITEMS, MAX_PRICES, centsText, cleanQty, lineTotal, money, own, parseDollars } from './grocery.js';
 import { receiptKey } from './groceryLedger.js';
+import { looksNonFood } from './nonFoodGuess.js';
 import { groupOfStore } from './grocerySettle.js';
 
 export { applySavedNames } from './groceryAliases.js'; // saved receipt names map a scanned line to its item before any model guess (brief receipt-rename-memory)
@@ -21,7 +22,8 @@ export type Step =
 
 /** An item the person added from the sheet (brief receipt-add-item): it exists only in the sheet until Apply creates it. Its id starts with `new:` so a choice can point at it like any item. */
 /** `atNew`: the item goes to the store Apply is adding from this receipt, whatever name that store ends up with (the sheet swaps it for the name, or Anywhere when the store is not added). */
-export interface Staged { id: string; n: string; store: string; qty: number; cents: number | null; unit?: GroceryUnit; atNew?: true }
+/** `nonFood`: the Not a food tick on the Add to list form (brief grocery-not-food): the item is made flagged, so it makes no Food. */
+export interface Staged { id: string; n: string; store: string; qty: number; cents: number | null; unit?: GroceryUnit; atNew?: true; nonFood?: true }
 /** The Store choice in the Add to list form that means "the store this receipt is adding" (no real store name can contain it). */
 export const NEW_STORE = '\u0001new';
 /** A staged item with its store spelled out: `atNew` items take `newStore` (null: the store is not being added, so Anywhere). */
@@ -29,7 +31,7 @@ export const stagedAt = (x: Staged, newStore: string | null): Staged => (x.atNew
 export const STAGED_PREFIX = 'new:';
 export const isStaged = (id: string | null | undefined): boolean => !!id && id.startsWith(STAGED_PREFIX);
 /** The form's text fields for a new item: the draft the person edits before it is staged. `store` '' is Anywhere. */
-export interface ItemDraft { n: string; store: string; qty: string; price: string; unit: GroceryUnit | '' }
+export interface ItemDraft { n: string; store: string; qty: string; price: string; unit: GroceryUnit | ''; /** The Not a food tick: pre-ticked from the name (`looksNonFood`), the person can change it. */ nonFood?: boolean }
 
 /** An item Apply marks as bought at the receipt's store (brief receipt-bought-at). `from`: where it counts this month now ('' is Anywhere); `usual`: its usual store (what At home shows); `splitChanges`: the new store's sharing group is not the old one's, so the people it is split with change. */
 export interface Move { id: string; name: string; from: string; usual: string; to: string; splitChanges: boolean }
@@ -284,7 +286,8 @@ export function tidyName(text: string): string {
 export function proposeItem(line: ReceiptLine, receiptStore: string | undefined, stores: readonly string[], pickedStore = ''): ItemDraft {
   const qty = line.qty > 0 ? line.qty : 1;
   const net = netOf(line);
-  return { n: tidyName(line.text), store: matchStore(receiptStore, stores) ?? pickedStore, qty: String(qty), price: net > 0 ? centsText(Math.round(net / qty)) : '', unit: line.unit ?? '' };
+  const n = tidyName(line.text);
+  return { n, store: matchStore(receiptStore, stores) ?? pickedStore, qty: String(qty), price: net > 0 ? centsText(Math.round(net / qty)) : '', unit: line.unit ?? '', ...(looksNonFood(n) ? { nonFood: true } : {}) };
 }
 
 /** The draft as a staged item, or the plain message for what is wrong (the same words the Edit form uses). Nothing is written. */
@@ -300,7 +303,7 @@ export function stageDraft(d: ItemDraft, listItems: readonly GroceryItem[], stag
   if (listItems.length + staged.length >= MAX_ITEMS) return { ok: false, error: `The list is full (${MAX_ITEMS} items).` };
   const same = (x: { n: string; store: string }) => x.n.toLowerCase() === n.toLowerCase() && x.store.toLowerCase() === store.toLowerCase();
   if (listItems.some(same) || staged.some(same)) return { ok: false, error: 'That item is already in this store’s list. Pick it in the list instead.' };
-  return { ok: true, item: { id, n, store, qty, cents, ...(d.unit ? { unit: d.unit } : {}) } };
+  return { ok: true, item: { id, n, store, qty, cents, ...(d.unit ? { unit: d.unit } : {}), ...(d.nonFood ? { nonFood: true as const } : {}) } };
 }
 
 /** What `createStaged` needs from the store: the add action and a fresh read of the list (the new id is found by comparing before and after, since the action returns only an error text). */
@@ -314,7 +317,7 @@ export function createStaged(plan: Plan, staged: readonly Staged[], api: CreateA
   for (const st of staged) {
     if (!used.has(st.id)) continue;
     const before = new Set(api.items().map(i => i.id));
-    const err = api.addGroceryItem({ n: st.n, store: st.store, qty: String(st.qty), price: centsText(st.cents), every: true, unit: st.unit ?? '' });
+    const err = api.addGroceryItem({ n: st.n, store: st.store, qty: String(st.qty), price: centsText(st.cents), every: true, unit: st.unit ?? '', ...(st.nonFood ? { nonFood: true } : {}) });
     const made = err === null ? api.items().find(i => !before.has(i.id) && i.n.toLowerCase() === st.n.toLowerCase() && i.store.toLowerCase() === st.store.toLowerCase()) : undefined; // new, and the one just added (not a synced arrival)
     if (!made) { out.refused.push(`${st.n} (${err ?? 'it was not saved'})`); continue; }
     out.ids[st.id] = made.id; out.created.push(st);
