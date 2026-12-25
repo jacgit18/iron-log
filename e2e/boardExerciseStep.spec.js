@@ -61,12 +61,13 @@ test('every card with the exercise follows, and the step survives a reload', asy
 });
 
 test('a card whose exercise has no steps is unchanged: no line, no row, the same height', async ({ page }) => {
-  const lat = cardOf(page, 'A-d1s1');
-  const before = await lat.boundingBox();
+  // every other card on the day keeps its size when one card on it gains a step line (the stepped card itself grows)
+  const sizes = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#col-1 article.card')].map(c => [c.querySelector('[id^="more-"]')?.id, [c.getBoundingClientRect().width, c.getBoundingClientRect().height]])));
+  const before = await sizes();
   await seed(page, { grip: GRIP });
   await expect(cardOf(page, 'A-d1s8').locator('.exstep')).toHaveCount(1); // the seed took
-  const after = await cardOf(page, 'A-d1s1').boundingBox();
-  expect(after.height).toBe(before.height); expect(after.width).toBe(before.width);
+  const after = await sizes();
+  for (const k of Object.keys(before).filter(k => k !== 'more-A-d1s8')) expect(after[k], k).toEqual(before[k]);
   await expect(cardOf(page, 'A-d1s1').locator('.exstep')).toHaveCount(0);
   await cardOf(page, 'A-d1s1').locator('#more-A-d1s1').click();
   await expect(cardOf(page, 'A-d1s1').locator('.cardmore')).toBeVisible();
