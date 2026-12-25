@@ -21,6 +21,42 @@ describe('CSV export', () => {
   });
 });
 
+describe('progression step in the exports (ADR 158)', () => {
+  const stepped = () => { const s = snapshot(); s.logs.hack.push({ d: '2026-09-28', ph: 'hyp', w: 280, s: 3, r: 10, stepName: 'Assisted pistol' }); return s; };
+  it('CSV ends with progression_step: the name on a stepped entry, blank on one without', () => {
+    const [head, ...rows] = buildCsv(stepped()).split('\r\n');
+    expect(head.split(',').pop()).toBe('progression_step');
+    expect(head.split(',')[12]).toBe('week_of');
+    expect(rows.find(r => r.includes('2026-09-28')).endsWith(',Assisted pistol')).toBe(true);
+    expect(rows.find(r => r.includes('2026-09-21')).endsWith(',')).toBe(true);
+  });
+  it('CSV guards a step name that looks like a formula', () => {
+    const s = snapshot(); s.logs.hack[0].stepName = '=1+1';
+    expect(buildCsv(s)).toContain(",'=1+1");
+    s.logs.hack[0].stepName = '@SUM(A1)';
+    expect(buildCsv(s)).toContain(",'@SUM(A1)");
+  });
+  it('workbook Sessions and Logged sheets end with a Progression step column', () => {
+    const S = stepped();
+    const wb = buildOverallWorkbook(X, S, {});
+    const rows = X.utils.sheet_to_json(wb.Sheets.Sessions, { header: 1, defval: '' });
+    expect(rows[0]).toHaveLength(16);
+    expect(rows[0][15]).toBe('Progression step');
+    expect(rows[0][14]).toBe('Exercise id');
+    expect(rows.find(r => r[0] === '2026-09-28')[15]).toBe('Assisted pistol');
+    expect(rows.find(r => r[0] === '2026-09-21')[15]).toBe('');
+    const wk = X.utils.sheet_to_json(buildWeekWorkbook(X, S, '2026-09-27', {}).Sheets.Logged, { header: 1, defval: '' });
+    expect(wk[0][15]).toBe('Progression step');
+    expect(wk[1][15]).toBe('Assisted pistol');
+  });
+  it('a formula-looking step name stays a text cell in the workbook', () => {
+    const s = snapshot(); s.logs.hack[0].stepName = '=1+1';
+    const ws = buildOverallWorkbook(X, s, {}).Sheets.Sessions;
+    expect(ws.P2).toMatchObject({ t: 's', v: '=1+1' });
+    expect(ws.P2.f).toBeUndefined();
+  });
+});
+
 describe('JSON data file', () => {
   it('round-trips through build and parse', () => {
     const weeks = { '2026-09-20': { done: { 'A-d1s1': true } }, '2026-09-27': {}, junk: { done: { x: true } } };
