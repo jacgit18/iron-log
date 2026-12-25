@@ -147,29 +147,47 @@ describe('a card ticked elsewhere beats this phone\'s skip', () => {
 });
 
 // ADR 165: the old warm-up list (config `warmup`) is moved into the stretch list by the first updated device, which also records the moved ids in config `warmupMoved`.
-// A device on an older app build can still save its old config afterwards. The config is last writer wins, so the old list comes back in the config row; an older build
-// that pulled first keeps the unknown `warmupMoved` key it was given, so the updated device sees the ids already moved and re-adds none (a deleted item stays deleted).
-// The server cleans config with `normConfigDoc`, whose key list includes `warmupMoved`: a server older than this change would strip it on every save, so deploy the server with (or before) the app (`src/lib/warmup.test.ts` checks the cleaner keeps it).
-// An older build that saved before it pulled drops `warmupMoved` too: that narrow window is the one thing this cannot close (it needs the item deleted in the same window).
+// An older app build does not know that key: its config cleaner (`normConfigDoc`, DOC_KEYS without it) drops it on pull (src/sync/rows.ts) and on push (src/sync/documents.ts),
+// so every save from an older build erases `warmupMoved` from the config row, whether or not it pulled first. Owner accepted the gap (chat, 2026-12-25, "Take option A"):
+// a deleted warm-up can return once through an older build, and stays deleted once an updated device records it again. With only updated devices it stays deleted.
 describe('the old warm-up list meets the move (ADR 165)', () => {
   const old = [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }];
-  const moved = { schema: 1, items: [{ id: 'warm:w1', n: 'Shadow box', group: 'Warm-up', tier: 'primary', note: 'as you feel' }], experiments: [] };
+  const afterDelete = { schema: 1, items: [], experiments: [] }; // the updated phone moved the item and the user then deleted it
+  const notRecorded = (c: { warmup: { id: string }[]; warmupMoved?: string[] }) => c.warmup.filter(w => !(c.warmupMoved ?? []).includes(w.id)).map(w => w.id); // what the drain would add
   const stretchIds = async () => (await db.selectFrom('list_items').select('client_id').where('list', '=', 'stretch').where('deleted_at', 'is', null).orderBy('position').execute()).map(r => r.client_id);
-  it('an older phone resending the old list keeps the moved ids, so the updated phone adds nothing', async () => {
+  /** What an older build saves: the pulled config without the keys it does not know (both sync paths run its cleaner, which keeps only its DOC_KEYS). */
+  const olderBuildSaves = async (phoneOf: ReturnType<typeof phone>, over: object) => {
+    const { warmupMoved: _unknown, ...known } = await phoneOf.get('config/main');
+    await phoneOf.set('config/main', { ...known, ...over });
+  };
+  it('only updated devices: the old list resent with its ids recorded adds nothing, so a deleted item stays deleted', async () => {
     const { a, b } = await twoPhones();
     await a.set('config/main', { warmup: old });
     await b.api.syncNow();
-    await a.set('stretches/main', moved); // the updated phone: stretch list first,
-    await a.set('config/main', { warmup: [], warmupMoved: ['w1'] }); // then the old list emptied and its id remembered
-    await b.api.syncNow(); // the older phone pulls (it keeps the key it does not know)
-    await b.set('config/main', { ...(await b.get('config/main')), warmup: old, rest: 90 });
+    await a.set('stretches/main', afterDelete);
+    await a.set('config/main', { warmup: [], warmupMoved: ['w1'] });
+    await b.api.syncNow();
+    await b.set('config/main', { ...(await b.get('config/main')), warmup: old, warmupMoved: ['w1'] }); // an updated device keeps the key
+    const c = await a.get('config/main');
+    expect(notRecorded(c)).toEqual([]);
+    expect(await stretchIds()).toEqual([]);
+  });
+  it('through an older build the erased memory lets the deleted item return once; an updated device then records it again', async () => {
+    const { a, b } = await twoPhones();
+    await a.set('config/main', { warmup: old });
+    await b.api.syncNow();
+    await a.set('stretches/main', afterDelete);
+    await a.set('config/main', { warmup: [], warmupMoved: ['w1'] });
+    await b.api.syncNow();
+    await olderBuildSaves(b, { warmup: old, rest: 90 });
     const cfg = await db.selectFrom('config').select('data').executeTakeFirstOrThrow();
     expect((cfg.data as any).warmup).toEqual(old); // last writer wins
-    expect((cfg.data as any).warmupMoved).toEqual(['w1']); // the memory survives the older build's save
-    expect(await stretchIds()).toEqual(['warm:w1']);
+    expect('warmupMoved' in (cfg.data as any)).toBe(false); // the older build erased the memory
     await a.api.syncNow();
-    const c = await a.get('config/main');
-    expect(c.warmup.filter((w: { id: string }) => !c.warmupMoved.includes(w.id))).toEqual([]); // every id in the resent list is recorded as moved: the drain adds none (src/lib/warmup.test.ts)
+    expect(notRecorded(await a.get('config/main'))).toEqual(['w1']); // the drain would add the deleted item once
+    await a.set('config/main', { ...(await a.get('config/main')), warmup: [], warmupMoved: ['w1'] }); // the drain's write: recorded again
+    const row = await db.selectFrom('config').select('data').executeTakeFirstOrThrow();
+    expect((row.data as any).warmupMoved).toEqual(['w1']); // from here a resend by an older build is the only way it can return again
   });
 });
 
