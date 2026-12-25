@@ -68,6 +68,8 @@ exit 0
     new Promise<{ status: number; stdout: string; stderr: string }>(done => {
       const child = execFile('bash', [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...ENV, PATH: `${dir}:${process.env.PATH}`, PROJECT_ID: 'p', CALLS_FILE: calls, BUILD_SA: 'b@p.iam.gserviceaccount.com', ...env } }, (err, stdout, stderr) =>
         done({ status: err ? Number((err as { code?: number }).code ?? 1) : 0, stdout, stderr }));
+      // A command that never reads stdin can exit before this write lands; that EPIPE is expected and ignored, anything else is rethrown (an unhandled 'error' event would fail the whole run).
+      child.stdin?.on('error', (e: NodeJS.ErrnoException) => { if (e.code !== 'EPIPE') throw e; });
       child.stdin?.end(input);
     });
   const recorded = () => readFileSync(calls, 'utf8').trim().split('\n');
