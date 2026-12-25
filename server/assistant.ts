@@ -20,9 +20,15 @@ export const MAX_MESSAGES = 20;
 export const MAX_ROUNDS = 5;
 export const MAX_TOKENS = 1500;
 const REQUEST_MS = 90_000; // under the 120 s Cloud Run limit (scripts/deploy-cloud-run.sh)
+/** The spend map drops its expired days once it holds this many keys. */
+const PRUNE_AT = 500;
 const DAY_MS = 24 * 60 * 60_000;
 
 export const UNAVAILABLE = 'The assistant is not available right now. That question was not counted.';
+/** Held against both caps while a question runs, so questions sent at once cannot all pass the check before any is counted. It is given back at the end, except when a model call was cut off with no reply to measure (then it stands as that call's cost). */
+export const RESERVE_USD = 0.05;
+/** The browser's conversation, in all: a forged or bloated history is refused, not trimmed. */
+export const MAX_HISTORY_CHARS = 40_000;
 export const COULD_NOT_CHECK = 'I could not check that.';
 
 /** US dollars per million tokens, read from the Claude pricing page on 2026-12-25 (cache write is the 5-minute rate, cache read a tenth of input). A model not listed is priced as Opus, the dearest, so a cap never undercounts. */
@@ -42,7 +48,11 @@ export function spendCap(now: () => number = Date.now) {
   const day = (key: string) => { const d = days.get(key); return d && now() - d.start < DAY_MS ? d : undefined; };
   return {
     left: (key: string, max: number): number => Math.max(0, max - (day(key)?.usd ?? 0)),
-    add(key: string, usd: number): void { const d = day(key); if (d) d.usd += usd; else days.set(key, { start: now(), usd }); },
+    add(key: string, usd: number): void {
+      const d = day(key);
+      if (d) d.usd = Math.max(0, d.usd + usd);
+      else { if (days.size >= PRUNE_AT) for (const [k, v] of days) if (now() - v.start >= DAY_MS) days.delete(k); days.set(key, { start: now(), usd: Math.max(0, usd) }); }
+    },
     resetsInSec: (key: string): number => { const d = day(key); return d ? Math.max(1, Math.ceil((d.start + DAY_MS - now()) / 1000)) : 0; },
   };
 }
@@ -72,13 +82,23 @@ export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
     if (!text || text.length > (role === 'user' ? MAX_QUESTION : MAX_ANSWER_KEPT)) return null;
     out.push({ role: role as Msg['role'], content: text });
   }
+  if (out.reduce((n, m) => n + m.content.length, 0) > MAX_HISTORY_CHARS) return null;
   return out[out.length - 1]!.role === 'user' ? out : null;
+}
+
+/** The person's own calendar date, as the browser sends it. Log entries carry local dates, so "this week" must be the person's, not the server's (UTC). Accepted only when it is a real date within a day of the server's, which every time zone is; otherwise the server's date. */
+export function cleanToday(raw: unknown, nowMs: number): string {
+  const utc = new Date(nowMs).toISOString().slice(0, 10);
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return utc;
+  const t = Date.parse(`${raw}T00:00:00Z`);
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== raw) return utc;
+  return Math.abs(t - Date.parse(`${utc}T00:00:00Z`)) <= DAY_MS ? raw : utc;
 }
 
 export type Event =
   | { t: 'tool'; name: string }
   | { t: 'answer'; text: string; tools: string[] }
-  | { t: 'error'; why: 'upstream' | 'cap'; retryAfterSec?: number };
+  | { t: 'error'; why: 'upstream' | 'cap'; retryAfterSec?: number; counted?: boolean };
 
 export interface AssistantDeps {
   /** ASSISTANT_API_KEY: a key of its own, with its own monthly spend limit. Unset: the route answers 503. */
@@ -99,11 +119,11 @@ export interface AssistantDeps {
 interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number }
 
 /** Runs one question to an answer. `emit` hears each tool as it is read and then the answer or the error; spend is counted into `cap` as each model reply arrives. Never throws. */
-export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal): Promise<void> {
+export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string): Promise<void> {
   const person = `assistant:${userId}`;
   const room = () => cap.left(person, s.userDailyUsd) > 0 && cap.left('assistant', s.dailyUsd) > 0;
   const whenReset = () => Math.max(cap.resetsInSec(person) && cap.left(person, s.userDailyUsd) <= 0 ? cap.resetsInSec(person) : 0, cap.left('assistant', s.dailyUsd) <= 0 ? cap.resetsInSec('assistant') : 0);
-  const today = new Date(s.now()).toISOString().slice(0, 10);
+  const today = localToday ?? new Date(s.now()).toISOString().slice(0, 10);
   let data: Promise<AssistantData> | undefined;
   const signal = AbortSignal.any([AbortSignal.timeout(REQUEST_MS), abort]);
   const messages: unknown[] = history.map(m => ({ role: m.role, content: m.content }));
@@ -113,6 +133,9 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   let usd = 0;
   let budget = MAX_RESULT_CHARS;
   let rounds = 0;
+  let keep = false; // the hold stands as the cost of a call that was cut off
+  let inFlight = false; // a model call is out and has not answered
+  cap.add(person, RESERVE_USD); cap.add('assistant', RESERVE_USD);
   const count = (u: ModelUsage) => {
     const c = costUsd(s.model, u);
     usd += c; cap.add(person, c); cap.add('assistant', c);
@@ -121,17 +144,18 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   const finish = (e: Event) => {
     // Tokens and dollars only, never text.
     console.log(JSON.stringify({ msg: 'assistant message', model: s.model, rounds, ...total, usd: Math.round(usd * 10_000) / 10_000, tools: used, outcome: e.t === 'error' ? e.why : 'answer' }));
-    emit(e);
+    emit(e.t === 'error' && e.why === 'upstream' ? { ...e, counted: usd > 0 || keep } : e);
   };
   try {
     for (; rounds < MAX_ROUNDS;) {
       if (rounds > 0 && !room()) return finish({ t: 'error', why: 'cap', retryAfterSec: whenReset() });
-      rounds++;
+      rounds++; inFlight = true;
       const reply = await askModelWithTools(s.ask, s.key, s.model, { system: systemPrompt(today), messages, tools, maxTokens: MAX_TOKENS, signal }).catch((err: unknown) => {
         const spent = (err as { spent?: ModelUsage } | null)?.spent;
-        if (spent) count(spent); // a reply that came back was paid for, usable or not
+        if (spent) { inFlight = false; count(spent); } // a reply that came back was paid for, usable or not
         throw err;
       });
+      inFlight = false;
       count(reply.usage);
       if (reply.stopReason === 'end_turn') {
         const text = reply.content.filter(b => b.type === 'text' && typeof b.text === 'string').map(b => String(b.text)).join('\n').trim();
@@ -162,8 +186,12 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     finish({ t: 'answer', text: COULD_NOT_CHECK, tools: used }); // the model kept asking for tools: say so honestly rather than guess
   } catch (err) {
     // The error name or status only: never a message, a tool result or the key.
+    keep = inFlight && signal.aborted;
     console.warn(JSON.stringify({ msg: 'assistant failed', reason: err instanceof Error ? (err.name === 'Error' ? err.message : err.name) : 'unknown' }));
     finish({ t: 'error', why: 'upstream' });
+  } finally {
+    // Give the hold back, except for a call cut off with no reply to measure (timeout, the person leaving): that was paid for in part, so the hold stands as its cost.
+    if (!keep) { cap.add(person, -RESERVE_USD); cap.add('assistant', -RESERVE_USD); }
   }
 }
 
@@ -209,7 +237,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     await answerQuestion(
       { key, model, userDailyUsd, dailyUsd, ask, now }, cap,
       today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
-      userId, history, emit, ctrl.signal,
+      userId, history, emit, ctrl.signal, cleanToday((req.body as { today?: unknown } | undefined)?.today, now()),
     );
     res.end();
   });

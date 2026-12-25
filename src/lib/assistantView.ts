@@ -54,8 +54,14 @@ export const SUGGESTIONS = ['Which exercises have stalled?', 'Is my weekly volum
 
 export const MESSAGES = {
   unavailable: 'The assistant is not available right now. That question was not counted.',
+  unavailableCounted: 'The assistant stopped before it could answer. That question may have been counted toward today’s limit.',
   off: 'The assistant is switched off.',
   offline: 'The assistant needs a connection. That question was not counted.',
   long: 'This conversation is long enough. Start a new conversation.',
   tooLong: (max: number) => `A question can be up to ${max} characters.`,
 } as const;
+
+/** Where the chip was pressed (a screen name only, kept for this tab so Back works after a reload). */
+export const ORIGIN_KEY = 'ironlog:assistant-from';
+/** Back from the page when there is no step below it: Program or Progress if that is where it was opened, else the Board. */
+export const backTarget = (from: string | null): 'program' | 'progress' | 'board' => (from === 'program' || from === 'progress' ? from : 'board');

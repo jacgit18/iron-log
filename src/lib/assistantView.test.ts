@@ -34,3 +34,12 @@ describe('words', () => {
     expect(resetText(5 * 3600)).toBe('in about 5 hours');
   });
 });
+
+describe('Back from the Assistant', () => {
+  it('goes to Program or Progress when the chip was pressed there, else the Board', async () => {
+    const { backTarget } = await import('./assistantView.js');
+    expect(backTarget('program')).toBe('program');
+    expect(backTarget('progress')).toBe('progress');
+    for (const odd of [null, '', 'daily', 'assistant', 'progress/trends']) expect(backTarget(odd)).toBe('board');
+  });
+});

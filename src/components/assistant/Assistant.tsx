@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ask, getStatus, type ChatMessage, type Status } from '../../lib/assistantClient.js';
-import { blocksOf, checkingText, MESSAGES, readChips, resetText, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
+import { backTarget, blocksOf, checkingText, MESSAGES, ORIGIN_KEY, readChips, resetText, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
 import Icon from '../Icon.jsx';
 import { useOnline } from '../settings/useOnline.js';
-import { goUp } from '../useRoute.js';
+import { useAppStore } from '../../store/useAppStore.js';
+import { navigate } from '../useRoute.js';
 import './Assistant.css';
 
 // The assistant page (brief ai-assistant, ADR 162, #/assistant): a chat about your own program, log and exercise library. Admin-only (features.ts `assistant`).
@@ -55,17 +56,23 @@ export default function Assistant() {
     if (ctrl.signal.aborted) return;
     setPending(null);
     if (r.ok) { setTurns(t => [...t, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools) }]); return; }
-    setDraft(q); // not counted: the question stays in the box to send again
+    setDraft(q); // the question stays in the box to send again (usually not counted: see `counted`)
     if (r.reason === 'cap') { setCapSec(r.retryAfterSec ?? 0); return; }
-    setProblem(r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable);
+    setProblem(r.counted ? MESSAGES.unavailableCounted : r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable);
     field.current?.focus();
+  };
+  const back = () => {
+    if (history.state?.route) { history.back(); return; } // opened from a screen in this visit: Back is the step below
+    const to = backTarget(sessionStorage.getItem(ORIGIN_KEY)); // a reload or a pasted address: the screen it was opened from, else the Board
+    if (to !== 'board') navigate(to, 'replace');
+    useAppStore.getState().setTab(to);
   };
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
   const restart = () => { abort.current?.abort(); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
 
   return (
     <div className="asst">
-      <div className="hubback"><button type="button" className="btn sm" onClick={() => goUp('program')}><Icon name="chevron-left" /> Back</button></div>
+      <div className="hubback"><button type="button" className="btn sm" onClick={back}><Icon name="chevron-left" /> Back</button></div>
       <section className="panel" aria-labelledby="asst-h">
         <div className="inline spread">
           <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>

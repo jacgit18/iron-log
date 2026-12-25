@@ -47,6 +47,26 @@ test('an admin opens the page from Program, asks, reads the answer, and Back and
   await expect(page).toHaveURL(/#\/program$/);
 });
 
+test('Back returns to the screen the page was opened from: Progress here, also after a reload; a pasted address goes to the Board', async ({ page }) => {
+  await open(page, {}, '/#/progress');
+  await page.getByRole('button', { name: 'Ask the assistant' }).first().click();
+  await expect(page).toHaveURL(/#\/assistant$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/#\/progress$/);
+  await expect(page.locator('#tab-progress')).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Ask the assistant' }).first().click();
+  await page.reload(); // nothing below the page now: Back uses where the chip was pressed
+  await expect(page.getByRole('heading', { name: 'Assistant' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/#\/progress$/);
+  await expect(page.locator('#tab-progress')).toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto('/#/assistant');
+  await page.reload();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
+});
+
 test('Progress has the chip too, and the Board does not', async ({ page }) => {
   await open(page, {}, '/#/progress');
   await expect(page.getByRole('button', { name: 'Ask the assistant' })).toBeVisible();

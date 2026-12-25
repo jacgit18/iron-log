@@ -117,13 +117,13 @@ describe('the answer', () => {
     const m = fakeModel(500);
     const { ask, call } = await start({ key: 'k', fetch: m.fetch, userDailyUsd: 0.01 });
     const r = await ask('hello');
-    expect(r.events).toEqual([{ t: 'error', why: 'upstream' }]);
+    expect(r.events).toEqual([{ t: 'error', why: 'upstream', counted: false }]);
     expect(await (await call('boss', 'GET', '/status')).json()).not.toHaveProperty('capped'); // nothing was spent, so nothing is held against the person
   });
   it('counts what a reply that came back unusable cost', async () => {
     const m = fakeModel({ stop_reason: 'max_tokens', content: [], usage: { input_tokens: 4_000_000, output_tokens: 0 } });
     const { ask, call } = await start({ key: 'k', fetch: m.fetch, userDailyUsd: 1 });
-    expect((await ask('hello')).events).toEqual([{ t: 'error', why: 'upstream' }]);
+    expect((await ask('hello')).events).toEqual([{ t: 'error', why: 'upstream', counted: true }]);
     expect(await (await call('boss', 'GET', '/status')).json()).toMatchObject({ capped: true });
   });
 });
