@@ -1,6 +1,5 @@
 import type { Stretch, StretchTier } from '../../types.ts';
-import type { AppState } from '../../store/types.ts';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dates.js';
@@ -16,39 +15,14 @@ import ExperimentCard from '../ExperimentCard.jsx';
 import ExperimentSearch from '../ExperimentSearch.jsx';
 import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
-import WatchLink from '../WatchLink.jsx';
 import WeekDayCard from '../WeekDayCard.js';
-import StepMarker from './StepMarker.jsx';
+import { Link, Row } from './StretchRow.jsx';
 import WarmUp from './WarmUp.jsx';
 import StretchFirstRun from './StretchFirstRun.jsx';
 import './Stretches.css';
 import '../board/Experiments.css';
 
 const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
-
-function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'compact' | 'icon' }) {
-  return url ? <WatchLink url={url} name={n} size={size} /> : null;
-}
-
-function Row({ d, s, id, n, url, note, extra, removing, steps, onEdit }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>; onEdit?: () => void }) {
-  const week = useAppStore(x => x.strWeek);
-  const done = isStretchDone(week, d, id);
-  return (
-    <div className={`ex strrow${done ? ' idone' : ''}${removing ? ' removing' : ''}`}>
-      {removing && <span className="rmtag">Will be removed · tap Remove again</span>}
-      <div className="exname">
-        <input type="checkbox" className="chk" id={`schk-${d}-${id}`} checked={done} aria-label={`Mark ${n} done`} onChange={e => s.setStretchDone(d, id, e.target.checked)} />
-        {onEdit
-          ? <button type="button" className="exh rmname strname" id={`sedit-${d}-${id}`} aria-label={`Edit ${n}`} onClick={onEdit}>{n}</button>
-          : <span className="exh rmname">{n}</span>}
-        <Link n={n} url={url} size="icon" />
-        {extra}
-      </div>
-      {note && <div className="note">{note}</div>}
-      {steps?.steps && <StepMarker item={{ id, n, ...steps }} d={d} onMove={dir => s.moveStretchStep(id, dir)} />}
-    </div>
-  );
-}
 
 function GroupCard({ d, name, items, tier }: { d: number; name: string; items: Stretch[]; tier: StretchTier }) {
   const s = useAppStore.getState();
