@@ -1,6 +1,7 @@
 import { DEFAULT_CFG } from '../lib/logic.js';
 import type { Cfg, WarmupItem } from '../types.ts';
 import { normDietCfg } from './diet.js';
+import { cleanGoalList } from './goalList.js';
 import { cleanProfile } from './profile.js';
 import { normRecipeChips } from './recipes.js';
 import { UNSAFE } from './unknownKeys.js';
@@ -44,6 +45,7 @@ export function normConfig(c: any): Partial<Cfg> {
   if (out.liftGoals) out.liftGoals = own(out.liftGoals, (k, byKey) => (byKey && typeof byKey === 'object' && !Array.isArray(byKey) ? own(byKey, (_k, g) => (g && typeof g === 'object' && typeof g.w === 'number' && validLiftGoalLb(g.w) ? cleanGoal(g) : undefined)) : undefined));
   if (out.equipment) out.equipment = own(out.equipment, (k, v) => (/^x:[a-z0-9-]{1,40}$/.test(k) && typeof v === 'string' && v.trim() && v.length <= 30 ? v.trim() : undefined));
   if (out.freqGoals) out.freqGoals = own(out.freqGoals, (_k, n) => (validFreq(n) ? n : undefined));
+  if ('goalList' in out) { const gl = cleanGoalList(out.goalList); if (gl.length) out.goalList = gl; else delete out.goalList; }
   if ('injuryPrevention' in out && typeof out.injuryPrevention !== 'boolean') delete out.injuryPrevention;
   // hideKg is only ever true: absent means the kg figures are shown, so a false (or anything else) is dropped.
   if ('hideKg' in out && out.hideKg !== true) delete out.hideKg;
@@ -67,7 +69,7 @@ export interface ConfigDoc extends Partial<Cfg> {
   waterMode?: 'weight' | 'fixed';
 }
 
-const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'rest', 'warmup', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
+const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'rest', 'warmup', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
 const progKey = (v: unknown) => v === 'A' || v === 'B';
 const MAX_WARMUP = 50;
 /** The days a warm-up item shows on, cleaned: whole numbers 0 to 6, sorted, no repeats. Nothing usable, or all seven days, means "every day" and the field is left out. */

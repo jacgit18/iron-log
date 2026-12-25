@@ -15,7 +15,7 @@ import { describe, stallOf, backoffOf } from '../../lib/logic.js';
 import { WEEK_GOAL_DAYS } from '../../lib/trends.js';
 import { historyRows } from '../../lib/historyRows.js';
 import FreqGoals from './FreqGoals.jsx';
-import GoalsPanel from './GoalsPanel.jsx';
+import GoalsArea from './TodoGoals.jsx';
 import Trends from './Trends.jsx';
 import Muscles from '../muscles/Muscles.jsx';
 import LineChart from '../LineChart.js';
@@ -144,7 +144,7 @@ function ProgressMain() {
       overview: <Overview />,
       history: <History />,
       muscles: <><Muscles /><MuscleChip /></>,
-      goals: <GoalsPanel byMuscle />,
+      goals: <GoalsArea byMuscle />,
       lifts: <><h2 className="pone-h">Exercises</h2><LiftList byMuscle /></>,
       freq: <FreqGoals />,
       trends: <><h2 className="pone-h">Training trends</h2><Trends part="trends" /></>,
@@ -154,7 +154,7 @@ function ProgressMain() {
   if (page) return (
     <>
       <div className="hubback"><button type="button" className="btn sm" onClick={() => goUp('progress')}><Icon name="chevron-left" /> Progress</button></div>
-      {page === 'goals' && <GoalsPanel />}
+      {page === 'goals' && <GoalsArea />}
       {page === 'hist' && <History />}
       {page === 'freq' && <FreqGoals />}
       {page === 'lifts' && <LiftList />}

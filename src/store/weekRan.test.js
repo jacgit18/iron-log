@@ -83,8 +83,8 @@ describe('this week’s record follows its program until the week is over', () =
   });
 
   it('a mode change moves the record to the week’s new program', () => {
-    const even = (new Date().getMonth() + 1) % 2 === 0;
-    useAppStore.setState(s => ({ cfg: { ...s.cfg, m2Even: even ? 'B' : 'A' } })); // mode 2 gives this month B
+    const even = (weekStartOf(new Date()).getMonth() + 1) % 2 === 0;
+    useAppStore.setState(s => ({ cfg: { ...s.cfg, m2Even: even ? 'B' : 'A' } })); // mode 2 gives this week’s month B
     st().checkCard(firstCard().id, true);
     expect(saved('weeks/' + st().weekKey()).ran.prog).toBe('A');
     st().setMode(2);

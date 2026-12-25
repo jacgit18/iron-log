@@ -106,6 +106,20 @@ export interface BodySlice {
   deleteBodyWeight(wk: string): void;
 }
 
+/** The to-do goals on Progress → Goals, kept in `cfg.goalList` (brief todo-goals). Each change that can be taken back offers Undo (noteRemoved scope `todogoal`). */
+export interface GoalListSlice {
+  /** Adds a goal at the top of the list; an error message, or null when added. */
+  addTodoGoal(title: string): string | null;
+  /** Ticks an open goal (today's date, with Undo) or reopens a done one. */
+  toggleTodoGoal(id: string): void;
+  /** Saves the edit sheet; an error message (empty title, goal gone), or null. */
+  saveTodoGoal(d: { id: string; t: string; note: string; by: string; ex: string }): string | null;
+  /** Removes a goal and offers Undo. */
+  deleteTodoGoal(id: string): void;
+  /** Puts the goal's exercise on Ideas to try once (with Undo); false when it has none, is already there or data is not ready. */
+  addTodoGoalToIdeas(id: string): boolean;
+}
+
 /** The experiment list and the exercise library: exercises, equipment and warm-ups, and putting them on a day. */
 export interface LibrarySlice {
   setExperiments(experiments: Experiment[]): void;
@@ -588,6 +602,6 @@ export interface BackupSlice {
   restoreServerBackup(date: string): Promise<void>;
 }
 
-export type AppState = BackupSlice & BodySlice & CoreSlice & EditorSlice & ExportSlice & SettingsSlice & WellnessSlice & GrocerySlice & LibrarySlice & ProgramSlice & BoardSlice & LogSlice & RemovedSlice & RecipesSlice & DietSlice;
+export type AppState = BackupSlice & BodySlice & CoreSlice & EditorSlice & ExportSlice & SettingsSlice & WellnessSlice & GrocerySlice & LibrarySlice & GoalListSlice & ProgramSlice & BoardSlice & LogSlice & RemovedSlice & RecipesSlice & DietSlice;
 export type StoreSet = StoreApi<AppState>['setState'];
 export type StoreGet = StoreApi<AppState>['getState'];

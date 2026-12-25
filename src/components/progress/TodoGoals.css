@@ -1,0 +1,156 @@
+@layer base, components;
+@layer components {
+/* To-do goals on Progress → Goals (TodoGoals.tsx, TodoGoalSheet.tsx): the switch below 1000 px, two columns from it. */
+.goalsarea {
+  display: block;
+}
+.goalsarea .tg-switch {
+  margin: 0 0 var(--sp-8);
+}
+.goalsarea .tg-switch button {
+  min-height: 44px;
+}
+.goalsarea.on-weight .ga-todo,
+.goalsarea.on-todo .ga-weight {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .goalsarea {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: var(--sp-12);
+    align-items: start;
+  }
+  .goalsarea .tg-switch {
+    display: none;
+  }
+  .goalsarea.on-weight .ga-todo,
+  .goalsarea.on-todo .ga-weight {
+    display: block;
+  }
+}
+.todogoals h2 {
+  margin: 0 0 var(--sp-8);
+}
+.tg-add {
+  display: flex;
+  gap: var(--sp-8);
+}
+.tg-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+}
+.tg-add .btn {
+  min-height: 44px;
+}
+.tg-list {
+  list-style: none;
+  margin: var(--sp-8) 0 0;
+  padding: 0;
+}
+.tg-row {
+  display: flex;
+  gap: var(--sp-10);
+  padding: var(--sp-10) 0;
+  border-top: 1px solid var(--line);
+}
+.tg-tick {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  padding: 0;
+}
+.tg-tick::before {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--field-line);
+  border-radius: var(--r-sm);
+}
+.tg-tick {
+  position: relative;
+}
+.tg-row.done .tg-tick::before {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+.tg-tick .icon {
+  position: relative;
+}
+.tg-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tg-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tg-row.done .tg-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.tg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+  margin-top: var(--sp-4);
+}
+.tg-chips:empty {
+  display: none;
+}
+.tg-chip {
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: var(--sp-2) var(--sp-8);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.tg-chip.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.tg-chip.ok {
+  color: var(--accent-ink);
+  border-color: var(--accent-fill);
+}
+.tg-step {
+  margin: var(--sp-4) 0 0;
+}
+.tg-note {
+  margin: var(--sp-4) 0 0;
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.tg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-top: var(--sp-6);
+}
+.tg-actions .btn {
+  min-height: 44px;
+}
+.tg-done {
+  margin-top: var(--sp-8);
+}
+.tg-done summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.tgsheet .newgoal {
+  margin-top: var(--sp-8);
+}
+}

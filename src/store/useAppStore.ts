@@ -22,6 +22,7 @@ import { HistoryIncompleteError } from './historyIncomplete.js';
 import { editorSlice } from './editorSlice.js';
 import { exportSlice } from './exportSlice.js';
 import { boardSlice } from './boardSlice.js';
+import { goalListSlice } from './goalListSlice.js';
 import { librarySlice } from './librarySlice.js';
 import { logSlice } from './logSlice.js';
 import { programSlice, swapLayout } from './programSlice.js';
@@ -170,6 +171,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   ...boardSlice(set, get, flag),
   ...editorSlice(set, get, flag),
   ...exportSlice(set, get, flag),
+  ...goalListSlice(set, get, flag),
   ...librarySlice(set, get, flag),
   ...logSlice(set, get, flag),
   ...programSlice(set, get, flag),

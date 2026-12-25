@@ -16,6 +16,7 @@ import StepField from '../StepField.jsx';
 import Kg, { KgAfter } from '../Kg.jsx';
 import Sheet from '../Sheet.jsx';
 import { liftGoalsStatus, liftGoalNote } from '../../lib/liftGoal.js';
+import { otherPhaseHint } from '../../lib/phaseHint.js';
 import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
 import { editModeText, sheetEntryFor } from '../../lib/loggedEntry.js';
 import { setError } from '../../shared/validate.js';
@@ -56,6 +57,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
   const t = targetOf(cfg, logs, it, phv);
   const rx = rxOf(cfg, it, phv);
   const last = lastSession(logs, it.ex, phv);
+  const otherHint = otherPhaseHint(logs[it.ex], phv);
   const hist = (logs[it.ex] || []).slice(-6).reverse();
   const goals = liftGoalsStatus(cfg, it.ex, logs[it.ex], today, phv, body);
 
@@ -89,6 +91,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
         <span>Target<br /><b>{t.w != null ? <>{t.w} lb <KgAfter lb={t.w} /></> : (t.src || '—')}</b></span>
         <span>Prescription<br /><b>{rx || '—'}</b></span>
         {t.w != null && <span className="note self-end">{t.src}</span>}
+        {otherHint && <span className="note self-end">{otherHint}</span>}
         {goals.map(g => <span key={g.key} className="note self-end">{liftGoalNote(g)}</span>)}
       </div>
       <div className="fields">
