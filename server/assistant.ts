@@ -134,7 +134,8 @@ export interface AssistantDeps {
 interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number; draftEffort?: string; requestMs?: number }
 
 /** What the browser sends along for a draft (ADR 163): the draft on screen (re-checked here, never trusted) and how many it has made in this conversation. */
-export interface DraftBody { draft?: unknown; draftRequest?: unknown; draftsMade?: unknown }
+/** `revise` is true only when the page sends the card on screen for a free-text follow-up; the request form never sets it, so a second form answer is always a fresh draft. */
+export interface DraftBody { draft?: unknown; draftRequest?: unknown; revise?: unknown; draftsMade?: unknown }
 
 /** Runs one question to an answer. `emit` hears each tool as it is read and then the answer or the error; spend is counted into `cap` as each model reply arrives. Never throws. */
 export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string, body: DraftBody = {}): Promise<void> {
@@ -192,17 +193,19 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     // A revision keeps the original request (day count, equipment, avoid note) that the browser sends back, never what the chat model re-types: the history it sees is plain text, so the earlier tool inputs are not in it.
     const asked = cleanRequest(input);
     const rawDays = body.draft && typeof body.draft === 'object' && Array.isArray((body.draft as { days?: unknown }).days) ? (body.draft as { days: unknown[] }).days.length : 0;
-    // A draft with days on screen makes this call a revision whether or not the model filled `changes`. The day count stays the draft's unless the person's change names a number of days ("make it 5 days").
-    const namesDays = /\b(\d+|two|three|four|five|six)\s*(training\s*)?days?\b/i.test(asked.changes ?? '');
-    const req: DraftRequest = rawDays > 0 && body.draftRequest && typeof body.draftRequest === 'object'
-      ? { ...cleanRequest(body.draftRequest), daysPerWeek: namesDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
+    // The page marks a free-text follow-up with `revise`; only then is this call a revision, whether or not the model filled `changes`. The day count stays the draft's unless the person's change names a number of days ("make it a 5-day plan").
+    const revising = body.revise === true && rawDays > 0;
+    const original = body.draftRequest && typeof body.draftRequest === 'object' ? cleanRequest(body.draftRequest) : asked;
+    const namesDays = /\b(\d+|two|three|four|five|six|fourth|fifth|sixth)[\s-]*(training[\s-]*)?days?\b/i.test(asked.changes ?? '');
+    const req: DraftRequest = revising
+      ? { ...original, daysPerWeek: namesDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
       : asked;
     const d = await (data ??= load(today));
     const allowed = allowedExercises(d.cfg, req.equipment, d.logs);
     if (allowed.length < DRAFT_LIMITS.minAllowed) return { final: { t: 'answer', text: NOT_ENOUGH, tools: used } };
     if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: Math.max(cap.resetsInSec(person), cap.resetsInSec('assistant')) || 60 } };
     // The draft on screen comes back from the browser: it is checked like a new one and only used for a revision.
-    const current = req.changes ? validateDraft(body.draft, new Set(allowed.map(a => a.id)), DRAFT_LIMITS.maxDays).draft ?? undefined : undefined;
+    const current = revising ? validateDraft(body.draft, new Set(allowed.map(a => a.id)), DRAFT_LIMITS.maxDays).draft ?? undefined : undefined;
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);
     try {
       const out = await makeDraft(askDraft, req, allowed, current, msLeft);
@@ -324,7 +327,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
       { key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs }, cap,
       today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
       userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
-      { draft: (req.body as DraftBody | undefined)?.draft, draftsMade: (req.body as DraftBody | undefined)?.draftsMade },
+      { draft: (req.body as DraftBody | undefined)?.draft, draftRequest: (req.body as DraftBody | undefined)?.draftRequest, revise: (req.body as DraftBody | undefined)?.revise, draftsMade: (req.body as DraftBody | undefined)?.draftsMade },
     );
     res.end();
   });

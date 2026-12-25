@@ -157,7 +157,7 @@ describe('the draft tool in the chat', () => {
   it('re-checks the draft the browser sends back for a revision, and ignores it for a new draft', async () => {
     const forged = { title: 'x', days: [{ title: 'A', items: [item('ghost'), item('e0')] }] };
     const rev = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, changes: 'shorter' }), json(goodDraft), chat('ok'));
-    await run(rev, { body: { draft: forged, draftsMade: 1 } });
+    await run(rev, { body: { draft: forged, revise: true, draftsMade: 1 } });
     const prompt = rev.sent[1]!.messages[0].content as string;
     expect(prompt).toContain('Current draft');
     expect(prompt).not.toContain('ghost');
@@ -175,7 +175,7 @@ describe('a revision keeps the original request (review of PR 1131)', () => {
   it('takes the day count, equipment and avoid note from what the browser sends back, not from what the chat model re-types', async () => {
     const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: [], avoid: '', changes: 'make Day 3 shorter' }), json(four), chat('ok'));
-    const { events } = await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' }, draftsMade: 1 } });
+    const { events } = await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' }, revise: true, draftsMade: 1 } });
     const prompt = m.sent[1]!.messages[0].content as string;
     expect(prompt).toContain('"trainingDays":4');
     expect(prompt).toContain('overhead pressing');
@@ -192,7 +192,7 @@ describe('a revision keeps the original request (review of PR 1131)', () => {
   it('is still a revision when the model leaves `changes` empty', async () => {
     const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 3, equipment: [], avoid: '' }), json(four), chat('ok'));
-    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' }, draftsMade: 1 } });
+    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' }, revise: true, draftsMade: 1 } });
     const prompt = m.sent[1]!.messages[0].content as string;
     expect(prompt).toContain('"trainingDays":4');
     expect(prompt).toContain('overhead pressing');
@@ -200,7 +200,23 @@ describe('a revision keeps the original request (review of PR 1131)', () => {
   it('lets a revision change the day count when the change names one', async () => {
     const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 5, equipment: [], avoid: '', changes: 'make it 5 days' }), json(four), chat('ok'));
-    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [], avoid: '' }, draftsMade: 1 } });
+    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 } });
+    expect(m.sent[1]!.messages[0].content as string).toContain('"trainingDays":5');
+  });
+  it('a draft request made from the form is fresh even with a card on screen', async () => {
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+    const m = fakeModel(draftTool({ goal: 'strength', daysPerWeek: 5, equipment: [], avoid: 'knees', changes: 'x' }), json(four), chat('ok'));
+    const { events } = await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: '' }, draftsMade: 1 } });
+    const prompt = m.sent[1]!.messages[0].content as string;
+    expect(prompt).toContain('"trainingDays":5');
+    expect(prompt).toContain('knees');
+    expect(prompt).not.toContain('"equipmentTicked":["barbell"]');
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ request: { goal: 'strength', daysPerWeek: 5 } });
+  });
+  it.each(['make it a 5-day plan', 'five day split', 'add a fifth day'])('a change that names the day count (%s) uses the model\'s count', async changes => {
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 5, equipment: [], avoid: '', changes }), json(four), chat('ok'));
+    await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 } });
     expect(m.sent[1]!.messages[0].content as string).toContain('"trainingDays":5');
   });
 });
