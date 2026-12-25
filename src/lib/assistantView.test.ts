@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { blocksOf, checkingText, inlineOf, readChips, resetText, toolWords } from './assistantView.js';
+
+describe('blocksOf', () => {
+  it('draws paragraphs, lists and bold, and nothing else', () => {
+    expect(blocksOf('Two lifts **stalled**:\n- Leg extension\n- Bench\n\nKeep going.')).toEqual([
+      { kind: 'p', lines: [[{ text: 'Two lifts ', bold: false }, { text: 'stalled', bold: true }, { text: ':', bold: false }]] },
+      { kind: 'ul', items: [[{ text: 'Leg extension', bold: false }], [{ text: 'Bench', bold: false }]] },
+      { kind: 'p', lines: [[{ text: 'Keep going.', bold: false }]] },
+    ]);
+  });
+  it('keeps consecutive lines in one paragraph and drops empty ones', () => {
+    expect(blocksOf('a\nb\n\n\n')).toEqual([{ kind: 'p', lines: [[{ text: 'a', bold: false }], [{ text: 'b', bold: false }]] }]);
+    expect(blocksOf('')).toEqual([]);
+  });
+  it('shows html and links as plain text (it is drawn as text, never as markup)', () => {
+    expect(blocksOf('<b>x</b> [a](http://e)')[0]).toEqual({ kind: 'p', lines: [[{ text: '<b>x</b> [a](http://e)', bold: false }]] });
+  });
+  it('leaves an unclosed bold alone', () => {
+    expect(inlineOf('a **b')).toEqual([{ text: 'a **b', bold: false }]);
+  });
+});
+
+describe('words', () => {
+  it('names the tool being read, and falls back', () => {
+    expect(checkingText([])).toBe('Checking your program…');
+    expect(checkingText(['get_program', 'get_stalled_exercises'])).toBe('Reading which lifts have stalled…');
+    expect(toolWords('invented')).toBe('your data');
+    expect(readChips(['get_program', 'get_program', 'list_exercises'])).toEqual(['your program', 'your exercises']);
+  });
+  it('says when the allowance comes back', () => {
+    expect(resetText(null)).toBe('later today');
+    expect(resetText(600)).toBe('in about 10 minutes');
+    expect(resetText(5 * 3600)).toBe('in about 5 hours');
+  });
+});
+
+describe('Back from the Assistant', () => {
+  it('goes to Program or Progress when the chip was pressed there, else the Board', async () => {
+    const { backTarget } = await import('./assistantView.js');
+    expect(backTarget('program')).toBe('program');
+    expect(backTarget('progress')).toBe('progress');
+    for (const odd of [null, '', 'daily', 'assistant', 'progress/trends']) expect(backTarget(odd)).toBe('board');
+  });
+});

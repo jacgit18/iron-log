@@ -80,3 +80,38 @@ export async function askModelJson(ask: typeof fetch, key: string, model: string
   if (typeof first?.text !== 'string') throw paidFor('no text in reply');
   return { text: first.text, ...spent };
 }
+
+export interface ModelUsage { inputTokens: number; outputTokens: number; cacheWriteTokens: number; cacheReadTokens: number }
+export interface ContentBlock { type: string; [key: string]: unknown }
+export interface ToolsReply { content: ContentBlock[]; stopReason: 'end_turn' | 'tool_use'; usage: ModelUsage }
+
+const usageOf = (body: { usage?: Record<string, unknown> }): ModelUsage => {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  return { inputTokens: n(body.usage?.input_tokens), outputTokens: n(body.usage?.output_tokens), cacheWriteTokens: n(body.usage?.cache_creation_input_tokens), cacheReadTokens: n(body.usage?.cache_read_input_tokens) };
+};
+
+/** One turn of a conversation that may call tools (the assistant, ADR 162): `messages` in the API's own shape, `tools` as definitions. Returns the reply's content blocks to be sent back as they are
+ *  (thinking blocks carry a signature) and why it stopped: `tool_use` (run the tools, ask again) or `end_turn`. Throws on any failure or a cut-off reply (`stopped: max_tokens`, a refusal); an error for a reply
+ *  that did come back has `spent` (its tokens, paid for even when unusable). The system prompt is cached (a five-minute prefix); effort is `low` where the model takes it. */
+export async function askModelWithTools(ask: typeof fetch, key: string, model: string, p: { system: string; messages: unknown[]; tools: unknown[]; maxTokens: number; signal: AbortSignal }): Promise<ToolsReply> {
+  const r = await ask(API_URL, {
+    method: 'POST',
+    signal: p.signal,
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': API_VERSION },
+    body: JSON.stringify({
+      model,
+      max_tokens: p.maxTokens,
+      system: [{ type: 'text', text: p.system, cache_control: { type: 'ephemeral' } }],
+      ...(takesEffort(model) ? { output_config: { effort: 'low' } } : {}),
+      tools: p.tools,
+      messages: p.messages,
+    }),
+  });
+  if (!r.ok) throw new Error(`upstream ${r.status}`);
+  const body = (await r.json()) as { stop_reason?: unknown; content?: ContentBlock[]; usage?: Record<string, unknown> };
+  const usage = usageOf(body);
+  const paidFor = (message: string) => Object.assign(new Error(message), { spent: usage });
+  if (body.stop_reason !== 'end_turn' && body.stop_reason !== 'tool_use') throw paidFor(`stopped: ${typeof body.stop_reason === 'string' ? body.stop_reason : 'unknown'}`);
+  if (!Array.isArray(body.content)) throw paidFor('no content in reply');
+  return { content: body.content, stopReason: body.stop_reason, usage };
+}

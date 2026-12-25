@@ -30,7 +30,7 @@ const PUBLIC_WITH_AUTH: Record<string, string> = {
 // its check, push/fire.ts) and its token and limit tests live in the push tests.
 
 /** Mounted routers (app.use with a prefix) cannot be listed from the router, so each prefix is probed by hand. */
-const PREFIXES = ['account', 'accounts', 'backups', 'billing', 'catalog', 'commands', 'foods', 'ingredients', 'issues', 'me', 'push', 'receipts', 'scan', 'supplement-barcode', 'supplement-label', 'sync', 'terms', 'usage-admin'];
+const PREFIXES = ['account', 'accounts', 'assistant', 'backups', 'billing', 'catalog', 'commands', 'foods', 'ingredients', 'issues', 'me', 'push', 'receipts', 'scan', 'supplement-barcode', 'supplement-label', 'sync', 'terms', 'usage-admin'];
 
 let db: Kysely<DB>;
 let auth: ReturnType<typeof createAuth>;
@@ -119,6 +119,8 @@ describe('role guards: a plain signed-in account', () => {
   const plain = { 'x-dev-user': 'plain' };
   it('is refused the admin and paid routes', async () => {
     const url = await listen(createApp({ db }));
+    expect((await fetch(`${url}/api/assistant/status`, { headers: plain })).status).toBe(403);
+    expect((await fetch(`${url}/api/assistant/chat`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
     expect((await fetch(`${url}/api/issues`, { headers: plain })).status).toBe(403);
     expect((await fetch(`${url}/api/accounts`, { headers: plain })).status).toBe(403);
     expect((await fetch(`${url}/api/scan/label`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(422); // open to everyone signed in (2026-11-08): an empty body reaches the route's own check, a restored admin check would give 403

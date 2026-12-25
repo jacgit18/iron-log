@@ -11,6 +11,7 @@ import { slotSummary } from '../../lib/programMove.js';
 import { itemFacts, rolePill, sectionNote, supersetRuns, SUPERSET_NOTE } from '../../lib/programRowFacts.js';
 import { fmtShort, parseDate, weekStartOf, ymd } from '../../shared/dates.js';
 import ArmedButton from '../ArmedButton.jsx';
+import AskChip from '../assistant/AskChip.jsx';
 import CommitInput from '../CommitInput.jsx';
 import DaySummary from './DaySummary.jsx';
 import Icon from '../Icon.jsx';
@@ -115,6 +116,7 @@ function ProgramEditor() {
     <>
       <ProgramGuide />
       <ProgramHeader k={k} name={edName} prog={prog} lib={lib} />
+      <AskChip />
       <div className="edtop">
         {wide ? (
           <div className="dtabs" role="group" aria-label="Jump to day">

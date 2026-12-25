@@ -24,6 +24,7 @@ import ErrorBoundary from './components/ErrorBoundary.js';
 import { appTitle } from './lib/envName.js';
 import { useQa } from './sync/qaState.js';
 import { escapeOrAsk, startBackNav } from './lib/backNav.js';
+import { useFeature } from './features.js';
 import { lazyTab, mapChunkError } from './lib/lazyTab.js';
 import { parseRoute, routeHash } from './lib/route.js';
 import { ROUTE_EVENT } from './components/useRoute.js';
@@ -39,6 +40,7 @@ const Progress = lazyTab(() => import('./components/progress/Progress.js'));
 const Editor = lazyTab(() => import('./components/program/Editor.js'));
 const PlansTab = lazyTab(() => import('./components/plans/PlansTab.js'));
 const Settings = lazyTab(() => import('./components/settings/Settings.js'));
+const AssistantPage = lazyTab(() => import('./components/assistant/Assistant.js'));
 // The sync cards (sign in, other account, upload this device's data) only exist while syncing is on, so their code (and the sync
 // planner behind it) loads only then. They draw nothing until they are needed, so waiting for the chunk moves nothing.
 // The QA banner and the QA deep link only ever draw on a QA service (/api/me sends `qa` only there), so they are fetched only once that answer says
@@ -72,7 +74,7 @@ function Modal() {
   return open ? <ErrorBoundary where="view"><Suspense fallback={null}><LazyModal /></Suspense></ErrorBoundary> : null;
 }
 
-const TABS: [string, string, ComponentType][] = [['board', 'Board', BoardTab], ['daily', 'Daily', Daily], ['progress', 'Progress', Progress], ['program', 'Program', Editor], ['plans', 'Plans', PlansTab], ['settings', 'Settings', Settings]];
+const TABS: [string, string, ComponentType][] = [['board', 'Board', BoardTab], ['daily', 'Daily', Daily], ['progress', 'Progress', Progress], ['program', 'Program', Editor], ['plans', 'Plans', PlansTab], ['settings', 'Settings', Settings], ['assistant', 'Assistant', AssistantPage]];
 
 const APP_TITLE = appTitle(window.location.hostname); // "Loadbearer - QA" on the QA host, "Loadbearer - Staging" on staging
 
@@ -100,7 +102,7 @@ export default function App() {
   // The Plans tab is for a signed-in free account on a wide screen (src/lib/plansTab.ts); everyone else's bar is as before.
   const [inApp] = useState(inAndroidApp); // asked once: the Play build shows no prices, whatever the screen width (ADR 065 point 8)
   const plansShown = showPlansTab(useWide(), who, inApp);
-  const tabs = TABS.filter(([k]) => (k !== 'settings' || badgeName === null && !badgePending) && (k !== 'plans' || plansShown));
+  const tabs = TABS.filter(([k]) => (k !== 'settings' || badgeName === null && !badgePending) && (k !== 'plans' || plansShown) && k !== 'assistant'); // the Assistant is a page reached from an Ask chip (admin-only), not a tab
   const tabDrawn = tabs.some(([k]) => k === tab); // false on Settings reached through the badge
   const label = TABS.find(([k]) => k === tab)![1];
   useEffect(() => { document.title = `${label} · ${APP_TITLE}`; }, [label]);
@@ -150,7 +152,11 @@ export default function App() {
   // Plans reached after it stopped applying (the window narrowed, a plan was bought, signed out): back to the Board.
   const plansGone = tab === 'plans' && !plansShown;
   useEffect(() => { if (plansGone && !badgePending) setTab('board'); }, [plansGone, badgePending, setTab]);
-  const View = TABS.find(([k]) => k === (plansGone ? 'board' : tab))![2];
+  // The Assistant page for an account that is not an admin (a typed address): back to the Board.
+  const assistantOn = useFeature('assistant');
+  const assistantGone = tab === 'assistant' && !assistantOn;
+  useEffect(() => { if (assistantGone && !badgePending) setTab('board'); }, [assistantGone, badgePending, setTab]);
+  const View = TABS.find(([k]) => k === (plansGone || assistantGone ? 'board' : tab))![2];
   return (
     <WhoContext.Provider value={ask}>
       <a className="skip" href="#view" onClick={e => { e.preventDefault(); document.getElementById('view')?.focus(); }}>Skip to content</a>
