@@ -733,6 +733,14 @@ describe('copyDietEntries and copyPlanItems (brief nutrition-multi-day-picker)',
     expect(st().copyPlanItems(today, 9, [at(1)]).error).toBe('That is gone.');
     expect(st().cfg.diet!.plan).toEqual(before);
   });
+  it('a portion given to addPlanItem and addPlanItemToDays is stored as x; 1 or none stores nothing (brief planned-card-unit-and-usual)', () => {
+    expect(st().addPlanItem(at(1), 'r', 'rc', 'lunch', 2)).toBeNull();
+    expect(st().cfg.diet!.plan![at(1)]).toEqual([{ k: 'r', id: 'rc', x: 2, s: 'lunch', p: true }]);
+    expect(st().addPlanItemToDays('r', 'rc', [at(2), at(3)], 'dinner', 2.5).error).toBeNull();
+    expect(st().cfg.diet!.plan![at(3)]).toEqual([{ k: 'r', id: 'rc', x: 2.5, s: 'dinner', p: true }]);
+    expect(st().addPlanItem(at(4), 'r', 'rc', 'lunch', 1)).toBeNull();
+    expect(st().cfg.diet!.plan![at(4)]).toEqual([{ k: 'r', id: 'rc', s: 'lunch', p: true }]);
+  });
   it('addPlanItemToDays plans one recipe on several days in one write, skipping duplicates and days out of reach', () => {
     expect(st().addPlanItem(at(2), 'r', 'rc', 'lunch')).toBeNull();
     const r = st().addPlanItemToDays('r', 'rc', [at(1), at(2), at(3), at(365)], 'lunch');

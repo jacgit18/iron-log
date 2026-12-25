@@ -149,8 +149,27 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     return n;
   },
 
-  makeFoodsFromItems(only) {
+  notAFood(foodId) {
+    const st = get(), food = st.recipes.find(r => r.id === foodId);
+    const item = food?.fromGroc && food.home ? st.grocery.items.find(i => i.id === food.home) : undefined;
+    if (!food || !item) return null;
+    const drop = untouchedFood(food, item, isFoodReferenced(food.id, { entries: st.diet, diet: st.cfg.diet, recipes: st.recipes })); // judged before the flag, from the item as it was
+    if (get().updateGroceryItem(item.id, { nonFood: true })) return null;
+    set({ recipes: drop ? get().recipes.filter(r => r.id !== foodId) : confirmed(get().recipes, [foodId]) });
+    get().saveRecipes();
+    return { itemId: item.id, removed: drop ? food : null, kept: drop ? null : food.id };
+  },
+
+  undoNotAFood(done) {
+    get().updateGroceryItem(done.itemId, { nonFood: false });
+    const list = get().recipes;
+    if (done.removed && get().recipesLoaded && !list.some(r => r.id === done.removed!.id) && list.length < MAX_RECIPES) { set({ recipes: [...list, done.removed] }); get().saveRecipes(); }
+    else if (done.kept && list.some(r => r.id === done.kept && !r.fromGroc)) { set({ recipes: list.map(r => (r.id === done.kept ? { ...r, fromGroc: true as const } : r)) }); get().saveRecipes(); }
+  },
+
+  makeFoodsFromItems(only, notFood) {
     if (!get().recipesLoaded) return { made: 0, waiting: 0 };
+    if (notFood?.length) get().flagNotFood(notFood); // an unticked item in the preview is not a food (brief grocery-not-food)
     const s = sweepFoods(get().grocery.items, get().recipes, only ? new Set(only) : undefined);
     const make = s.make.map(normRecipe).filter((r): r is Recipe => !!r);
     if (make.length) { set({ recipes: [...get().recipes, ...make] }); get().saveRecipes(); }

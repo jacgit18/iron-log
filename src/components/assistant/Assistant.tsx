@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ask, getStatus, type ChatMessage, type Status } from '../../lib/assistantClient.js';
+import { takeOpened } from '../../lib/assistantOpened.js';
 import { backTarget, blocksOf, checkingText, MESSAGES, ORIGIN_KEY, readChips, resetText, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
 import Icon from '../Icon.jsx';
 import { useOnline } from '../settings/useOnline.js';
@@ -61,9 +62,10 @@ export default function Assistant() {
     setProblem(r.counted ? MESSAGES.unavailableCounted : r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable);
     field.current?.focus();
   };
+  // Back returns to the screen the chip was on (the browser's own Back, once for each opening; the tab change rewrites history.state, so its route flag cannot say). From a reload or a typed address nothing is below: it goes to the screen the chip was pressed on, else the Board.
   const back = () => {
-    if (history.state?.route) { history.back(); return; } // opened from a screen in this visit: Back is the step below
-    const to = backTarget(sessionStorage.getItem(ORIGIN_KEY)); // a reload or a pasted address: the screen it was opened from, else the Board
+    if (takeOpened()) { history.back(); return; }
+    const to = backTarget(sessionStorage.getItem(ORIGIN_KEY));
     if (to !== 'board') navigate(to, 'replace');
     useAppStore.getState().setTab(to);
   };

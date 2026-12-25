@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answerQuestion, cleanMessages, cleanToday, MAX_HISTORY_CHARS, RESERVE_USD, spendCap, type Event } from './assistant.ts';
+import { answerQuestion, cleanMessages, pickToday, MAX_HISTORY_CHARS, RESERVE_USD, spendCap, type Event } from './assistant.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
 
 // The review fixes of PR 1128 (brief ai-assistant): the person's own date, a hold against parallel questions, a cut-off call still counted, a spend map that is pruned, a bounded history.
@@ -12,11 +12,11 @@ const q = [{ role: 'user' as const, content: 'hi' }];
 describe('the person\'s own date', () => {
   const noon = Date.parse('2026-12-20T12:00:00Z');
   it('takes the browser\'s date when it is real and within a day of the server\'s', () => {
-    expect(cleanToday('2026-12-19', noon)).toBe('2026-12-19'); // a US evening is already the 21st in UTC: the person is a day behind
-    expect(cleanToday('2026-12-21', noon)).toBe('2026-12-21');
+    expect(pickToday('2026-12-19', noon)).toBe('2026-12-19'); // a US evening is already the 21st in UTC: the person is a day behind
+    expect(pickToday('2026-12-21', noon)).toBe('2026-12-21');
   });
   it('falls back to the server\'s date for anything else', () => {
-    for (const bad of [undefined, 5, '', 'yesterday', '2026-02-30', '2026-12-25', '2026-12-17', '2026-12-20T00:00']) expect(cleanToday(bad, noon)).toBe('2026-12-20');
+    for (const bad of [undefined, 5, '', 'yesterday', '2026-02-30', '2026-12-25', '2026-12-17', '2026-12-20T00:00']) expect(pickToday(bad, noon)).toBe('2026-12-20');
   });
   it('tells the model that date, so "this week" is the person\'s', async () => {
     const sent: string[] = [];

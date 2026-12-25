@@ -9,6 +9,8 @@ export type Reply =
   | { ok: false; reason: 'offline' | 'unavailable' | 'off' | 'cap' | 'long'; retryAfterSec: number | null; counted?: boolean };
 
 const headers = () => ({ 'content-type': 'application/json', 'x-client-version': __APP_VERSION__, ...signIn() });
+/** The browser's own date (YYYY-MM-DD): the server's clock is UTC, so weeks and "last N days" would shift for an evening in the Americas. */
+const localToday = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export async function getStatus(): Promise<Status> {
@@ -20,12 +22,9 @@ export async function getStatus(): Promise<Status> {
 }
 
 /** Sends the conversation and waits for the answer; `onTool` hears each tool as the server reads it. */
-/** The person's own calendar date (YYYY-MM-DD): the log's dates are local, so the server needs it to know what "this week" is. */
-export const localDate = (d: Date = new Date()): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
 export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal): Promise<Reply> {
   let res: Response;
-  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localDate() }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
+  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday() }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
   if (!res.ok || !res.body) {
     const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     const why = b?.why;

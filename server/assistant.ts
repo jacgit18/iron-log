@@ -86,13 +86,13 @@ export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
   return out[out.length - 1]!.role === 'user' ? out : null;
 }
 
-/** The person's own calendar date, as the browser sends it. Log entries carry local dates, so "this week" must be the person's, not the server's (UTC). Accepted only when it is a real date within a day of the server's, which every time zone is; otherwise the server's date. */
-export function cleanToday(raw: unknown, nowMs: number): string {
+/** The person's own date for "today": the browser's local YYYY-MM-DD, trusted only when it is a real date within two days of the server's (every time zone is within one). Anything else falls back to the server's UTC date. */
+export function pickToday(raw: unknown, nowMs: number): string {
   const utc = new Date(nowMs).toISOString().slice(0, 10);
   if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return utc;
   const t = Date.parse(`${raw}T00:00:00Z`);
   if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== raw) return utc;
-  return Math.abs(t - Date.parse(`${utc}T00:00:00Z`)) <= DAY_MS ? raw : utc;
+  return Math.abs(t - Date.parse(`${utc}T00:00:00Z`)) <= 2 * DAY_MS ? raw : utc;
 }
 
 export type Event =
@@ -123,7 +123,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   const person = `assistant:${userId}`;
   const room = () => cap.left(person, s.userDailyUsd) > 0 && cap.left('assistant', s.dailyUsd) > 0;
   const whenReset = () => Math.max(cap.resetsInSec(person) && cap.left(person, s.userDailyUsd) <= 0 ? cap.resetsInSec(person) : 0, cap.left('assistant', s.dailyUsd) <= 0 ? cap.resetsInSec('assistant') : 0);
-  const today = localToday ?? new Date(s.now()).toISOString().slice(0, 10);
+  const today = pickToday(localToday, s.now());
   let data: Promise<AssistantData> | undefined;
   const signal = AbortSignal.any([AbortSignal.timeout(REQUEST_MS), abort]);
   const messages: unknown[] = history.map(m => ({ role: m.role, content: m.content }));
@@ -237,7 +237,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     await answerQuestion(
       { key, model, userDailyUsd, dailyUsd, ask, now }, cap,
       today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
-      userId, history, emit, ctrl.signal, cleanToday((req.body as { today?: unknown } | undefined)?.today, now()),
+      userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
     );
     res.end();
   });

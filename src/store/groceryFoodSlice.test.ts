@@ -116,6 +116,73 @@ describe('confirm, type and the sweep', () => {
     expect(foodOf('Whole milk')).toMatchObject({ fromGroc: true, type: 'drink' });
     expect(st().makeFoodsFromItems()).toEqual({ made: 0, waiting: 0 });
   });
+  it('an item added with the Not a food tick makes no Food, and the sweep never lists it', () => {
+    expect(add('Dish soap', { nonFood: true })).toBeNull();
+    expect(foodOf('Dish soap')).toBeUndefined();
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(st().makeFoodsFromItems()).toEqual({ made: 0, waiting: 0 });
+    expect(foodOf('Dish soap')).toBeUndefined();
+  });
+  it('items unticked in the sweep preview are flagged Not a food, and the next sweep does not offer them', () => {
+    useAppStore.setState({ recipesLoaded: false });
+    add('Whole milk'); add('Dish soap'); add('Batteries');
+    useAppStore.setState({ recipesLoaded: true, recipes: [] });
+    const ids = (n: string) => itemOf(n).id;
+    expect(st().makeFoodsFromItems([ids('Whole milk')], [ids('Dish soap'), ids('Batteries')])).toEqual({ made: 1, waiting: 0 });
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(itemOf('Batteries').nonFood).toBe(true);
+    expect('nonFood' in itemOf('Whole milk')).toBe(false);
+    expect(foodOf('Dish soap')).toBeUndefined();
+    expect(st().makeFoodsFromItems()).toEqual({ made: 0, waiting: 0 });
+  });
+  it('Not a food on a waiting row flags the item and takes back the untouched Food; Undo brings both back', () => {
+    add('Dish soap');
+    const id = foodOf('Dish soap')!.id, before = foodOf('Dish soap')!;
+    const done = st().notAFood(id)!;
+    expect(done).toMatchObject({ itemId: itemOf('Dish soap').id, kept: null });
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(foodOf('Dish soap')).toBeUndefined();
+    st().undoNotAFood(done);
+    expect('nonFood' in itemOf('Dish soap')).toBe(false);
+    expect(foodOf('Dish soap')).toEqual(before);
+  });
+  it('a Food with changes, or one something refers to, stays (confirmed) and Undo makes it wait again', () => {
+    add('Dish soap'); add('Lasagna');
+    st().setGroceryFoodType(foodOf('Dish soap')!.id, 'drink'); // a type change is a change: it no longer matches how it was made
+    const kept = st().notAFood(foodOf('Dish soap')!.id)!;
+    expect(kept.removed).toBeNull();
+    expect(foodOf('Dish soap')).toMatchObject({ type: 'drink' });
+    expect(foodOf('Dish soap')!.fromGroc).toBeUndefined();
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    st().undoNotAFood(kept);
+    expect(foodOf('Dish soap')!.fromGroc).toBe(true);
+    expect('nonFood' in itemOf('Dish soap')).toBe(false);
+    useAppStore.setState({ diet: [{ from: foodOf('Lasagna')!.id } as never] }); // logged once: referenced
+    expect(st().notAFood(foodOf('Lasagna')!.id)!.removed).toBeNull();
+    expect(foodOf('Lasagna')).toBeDefined();
+  });
+  it('flagNotFood flags every listed item in one update and ignores unknown ids', () => {
+    add('Dish soap'); add('Batteries'); add('Rice');
+    st().flagNotFood([itemOf('Dish soap').id, itemOf('Batteries').id, 'nope']);
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(itemOf('Batteries').nonFood).toBe(true);
+    expect('nonFood' in itemOf('Rice')).toBe(false);
+  });
+  it('Not a food does nothing for a Food that is not waiting or has no item', () => {
+    add('Rice');
+    st().confirmGroceryFoods();
+    expect(st().notAFood(foodOf('Rice')!.id)).toBeNull();
+    expect('nonFood' in itemOf('Rice')).toBe(false);
+    expect(st().notAFood('nope')).toBeNull();
+  });
+  it('Undo does not bring a Food back over a taken id or a full list', () => {
+    add('Dish soap');
+    const done = st().notAFood(foodOf('Dish soap')!.id)!;
+    useAppStore.setState({ recipes: Array.from({ length: MAX_RECIPES }, (_, k) => ready(`r${k}`, `Food ${k}`)) });
+    st().undoNotAFood(done);
+    expect(st().recipes).toHaveLength(MAX_RECIPES);
+    expect('nonFood' in itemOf('Dish soap')).toBe(false); // the flag alone is restored
+  });
   it('saving a waiting Food through the form keeps the marker; Looks right clears it', () => {
     add('Lasagna');
     const f = foodOf('Lasagna')!;
