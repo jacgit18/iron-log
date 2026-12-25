@@ -164,6 +164,21 @@
 .rcnew select {
   min-height: 44px;
 }
+.rcnotfood {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 44px;
+}
+.rcnotfood .note {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+.rcnotfood input {
+  min-height: 0; /* the label is the 44px target; the box keeps its own size */
+}
 .rcqty {
   font-variant-numeric: tabular-nums;
 }

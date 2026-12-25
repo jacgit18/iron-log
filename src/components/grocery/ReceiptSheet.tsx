@@ -326,6 +326,7 @@ export default function ReceiptSheet() {
                   </label>
                   <label className="field">{form.draft.unit ? `Weight (${form.draft.unit})` : 'Count'}<input id="rc-new-qty" inputMode="decimal" value={form.draft.qty} onChange={e => setDraft({ qty: e.target.value })} /></label>
                   <label className="field">{form.draft.unit ? `Price per ${form.draft.unit} (dollars)` : 'Price (dollars)'}<input id="rc-new-price" inputMode="decimal" value={form.draft.price} onChange={e => setDraft({ price: e.target.value })} /></label>
+                  <label className="rcnotfood"><input id="rc-new-notfood" type="checkbox" className="chk" checked={!!form.draft.nonFood} onChange={e => setDraft({ nonFood: e.target.checked })} /> Not a food <span className="note">Never made into a Food. It stays on your list and this receipt.</span></label>
                   {form.error && <p className="note rcwarn rcformerr" role="alert">{form.error}</p>}
                   <div className="actions">
                     <button type="button" className="btn ghost" id="rc-new-cancel" onClick={() => setForm(null)}>Not now</button>

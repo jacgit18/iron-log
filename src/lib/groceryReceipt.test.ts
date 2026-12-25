@@ -209,6 +209,21 @@ describe('proposeItem and tidyName', () => {
   it('fills a plain count line with the receipt store when it is on the list', () => {
     expect(proposeItem(line(), 'BJS WHOLESALE CLUB', ["BJ's", 'Aldi'])).toEqual({ n: 'Zevia soda 12pk', store: "BJ's", qty: '1', price: '8.99', unit: '' });
   });
+  it('pre-ticks Not a food from the name only: dish soap yes, a soda no', () => {
+    expect(proposeItem(line({ text: 'DAWN DISH SOAP' }), undefined, []).nonFood).toBe(true);
+    expect('nonFood' in proposeItem(line(), undefined, [])).toBe(false);
+  });
+  it('stageDraft carries the tick and createStaged passes it to the add', () => {
+    const d = { ...proposeItem(line({ text: 'DISH SOAP' }), undefined, []) };
+    const ok = stageDraft(d, [], [], 'new:1');
+    expect(ok.ok && ok.item.nonFood).toBe(true);
+    const off = stageDraft({ ...d, nonFood: false }, [], [], 'new:2');
+    expect(off.ok && 'nonFood' in off.item).toBe(false);
+    const sent: unknown[] = [];
+    const api = { addGroceryItem: (f: unknown) => { sent.push(f); return null; }, items: () => [{ id: 'g1', n: 'Dish soap', store: '', qty: 1, cents: null, every: true, out: false }] };
+    createStaged({ steps: [{ kind: 'single', id: 'new:1', qty: 1, cents: 100 }] } as never, ok.ok ? [ok.item] : [], api as never);
+    expect(sent[0]).toMatchObject({ n: 'Dish soap', nonFood: true });
+  });
   it('uses the picked store, or Anywhere, when the receipt store is not on the list', () => {
     expect(proposeItem(line(), 'SAMS CLUB', ["BJ's"], 'Aldi').store).toBe('Aldi');
     expect(proposeItem(line(), 'SAMS CLUB', ["BJ's"]).store).toBe('');
