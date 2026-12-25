@@ -99,3 +99,14 @@ describe('goalList (brief todo-goals)', () => {
     expect('goalList' in (normConfigDoc({ goalList: 'nope' }) as any)).toBe(false);
   });
 });
+
+describe('tipList (brief tips-library)', () => {
+  it('is cleaned in normConfig: bad rows, unknown tags and extra tips go, the key goes when nothing is left', () => {
+    const doc = normConfigDoc({ tipList: [{ id: 'a', t: ' Rest ', body: ' 1 min ', tag: 'strength', pin: true, ex: 'pull' }, { id: 'b', t: 'x', body: 'y', tag: 'bogus', pin: 'yes' }, { id: 'a', t: 'dup', body: 'dup' }, { id: 'c', t: 'no text' }, { t: 'no id', body: 'x' }] }) as any;
+    expect(doc.tipList).toEqual([{ id: 'a', t: 'Rest', body: '1 min', tag: 'strength', ex: 'pull', pin: true }, { id: 'b', t: 'x', body: 'y' }]);
+    const many = Array.from({ length: 130 }, (_, i) => ({ id: 'i' + i, t: 't', body: 'b' }));
+    expect((normConfigDoc({ tipList: many }) as any).tipList).toHaveLength(100);
+    expect('tipList' in normConfig({ tipList: [{ t: 'x' }] })).toBe(false);
+    expect('tipList' in (normConfigDoc({ tipList: 'nope' }) as any)).toBe(false);
+  });
+});

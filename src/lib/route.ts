@@ -14,7 +14,7 @@ export const PATHS: readonly string[] = [
   'daily/recipes/form', 'daily/recipes/library', 'daily/recipes/library/item', 'daily/nutrition', 'daily/recipes/mine', 'daily/recipes/mine/sauce', 'daily/recipes/types',
   ...FOOD_SECTION_KEYS.filter(k => k !== 'library').map(k => `daily/recipes/${k}`),
   'plans',
-  'program', 'program/a', 'program/b', 'program/compare', 'program/exercises', 'program/saved',
+  'program', 'program/a', 'program/b', 'program/compare', 'program/exercises', 'program/saved', 'program/tips',
   'progress', ...PROGRESS_PAGES.map(p => `progress/${p}`),
   'settings', 'settings/accounts',
 ];
