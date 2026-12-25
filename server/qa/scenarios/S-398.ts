@@ -13,7 +13,7 @@ const scenario: Scenario = {
     'After the first tick "Jump rope" leaves the open list and a notice with an Undo button appears.',
     'Undo puts "Jump rope" back in the open list, unticked.',
     'After the second tick the Done list shows "Done (1)"; opened, it holds "Jump rope" with today\'s date.',
-    'Unticking in Done moves "Jump rope" back to the open list and the Done list is empty again.',
+    'Unticking in Done moves "Jump rope" back to the open list and the Done (n) list disappears (it only exists while a goal is done).',
     '"Strict pull-up" stays open throughout.',
   ],
 };

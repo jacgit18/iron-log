@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-397', feature: 'To-do goals', title: 'Type a to-do goal, press Enter, and it is still there after a reload', persona: 'new-user', brief: 'todo-goals',
   steps: [
-    'Open Progress, then Goals (on a phone use the switch at the top: To-do goals).',
+    'Open Progress, then Goals (below 1000 px, phone or narrow window, press the To-do goals · n button in the Goal type switch; from 1000 px both panels sit side by side).',
     'In the To-do goals panel type "Jump rope" in the add box and press Enter.',
     'Type "Strict pull-up" and press Enter.',
     'Reload the page and open Progress, then Goals again.',
