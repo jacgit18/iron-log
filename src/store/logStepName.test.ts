@@ -82,6 +82,18 @@ describe('step name on log entries', () => {
     expect(st().logs[other].find((e: any) => e.auto)).not.toHaveProperty('stepName');
   });
 
+  it('a check-off in a past week notes no step; this week and a later week still do (ADR 158)', () => {
+    const ex = exOf('A-d3s1'); withSteps(ex);
+    st().gotoWeek('prev');
+    st().checkCard('A-d3s1', true);
+    expect(st().logs[ex].find((e: any) => e.auto)).toBeTruthy(); // the check-off still logs, only the step is left off
+    expect(st().logs[ex].find((e: any) => e.auto)).not.toHaveProperty('stepName');
+    st().gotoWeek('today'); st().checkCard('A-d3s1', true);
+    expect(st().logs[ex].find((e: any) => e.auto && e.wk === st().weekKey()).stepName).toBe('Dead hang');
+    st().gotoWeek('next'); st().checkCard('A-d3s1', true);
+    expect(st().logs[ex].find((e: any) => e.auto && e.wk === st().weekKey()).stepName).toBe('Dead hang');
+  });
+
   it('an older entry with no step name stays valid and is untouched by a later save', () => {
     const ex = exOf('A-d1s1');
     useAppStore.setState({ logs: { [ex]: [{ id: 'L-old', d: st().weekKey(), w: 45, r: 12, slot: 'A-d1s1', wk: st().weekKey() }] } });
