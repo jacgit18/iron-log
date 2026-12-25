@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { notAFoodNote, pillText, sweepFoods, TYPE_CHOICES, typeLabel, waitingFoods } from '../../lib/newFromGroceries.js';
+import { notAFoodNote, notAFoodRefusedNote, pillText, sweepFoods, TYPE_CHOICES, typeLabel, waitingFoods } from '../../lib/newFromGroceries.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import type { NotAFoodDone } from '../../store/types.ts';
 import { MAX_RECIPES } from '../../shared/recipes.js';
@@ -34,7 +34,7 @@ export default function NewFromGroceries({ onAddNutrition }: { onAddNutrition: (
   if (!label) return noteRow;
   const notAFood = (id: string, name: string) => {
     const done = act().notAFood(id);
-    if (!done) return;
+    if (!done) { setUndo(null); setNote(notAFoodRefusedNote(name)); return; }
     setUndo(done);
     setNote(notAFoodNote(name, !!done.removed));
   };

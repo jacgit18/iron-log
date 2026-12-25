@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_RECIPES } from '../shared/recipes.js';
 import type { GroceryItem, Recipe } from '../types.ts';
 import { madeFood } from './foodFromItem.js';
-import { confirmed, notAFoodNote, pillText, sweepFoods, untouchedFood, waitingFoods, withFoodType } from './newFromGroceries.js';
+import { confirmed, notAFoodNote, notAFoodRefusedNote, pillText, sweepFoods, untouchedFood, waitingFoods, withFoodType } from './newFromGroceries.js';
 
 const item = (n: string, over: Partial<GroceryItem> = {}): GroceryItem => ({ id: `i-${n.toLowerCase().replace(/\W+/g, '-')}${over.store ?? ''}`, n, store: '', qty: 1, cents: null, every: true, out: false, ...over });
 const own = (id: string, n: string): Recipe => ({ id, n, cat: 'ready', ing: [], steps: [] });
@@ -27,6 +27,12 @@ describe('the pill', () => {
   it('Looks right on some ids leaves the others waiting', () => {
     const a = madeFood(item('Rice'), 'g-a'), b = madeFood(item('Oats'), 'g-b');
     expect(waitingFoods(confirmed([a, b], ['g-a'])).map(r => r.id)).toEqual(['g-b']);
+  });
+});
+
+describe('notAFoodRefusedNote', () => {
+  it('says the name and that nothing changed, so a refused tap is never silent', () => {
+    expect(notAFoodRefusedNote('Dish soap')).toBe('Dish soap could not be changed. Try again, or use Edit on your list.');
   });
 });
 

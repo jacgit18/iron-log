@@ -38,6 +38,18 @@ describe('matchStore', () => {
   });
 });
 
+describe('a Not a food item on a receipt', () => {
+  it('gives the same plan, totals and check as the same item unflagged (the flag only keeps it out of Foods)', () => {
+    const flagged = items.map(i => (i.id === 'towels' ? { ...i, nonFood: true as const } : i));
+    const a = planReceipt(receipt, matched, items, null), b = planReceipt(receipt, matched, flagged, null);
+    expect(b.items).toBe(a.items);
+    expect(b.itemsCents).toBe(a.itemsCents);
+    expect(b.check).toEqual(a.check);
+    expect(b.steps).toEqual(a.steps);
+    expect(checkText(b.check)).toEqual(checkText(a.check));
+  });
+});
+
 describe('checkTotals and checkText', () => {
   it('explains the whole total when lines and tax add up', () => {
     const c = checkTotals(receipt);

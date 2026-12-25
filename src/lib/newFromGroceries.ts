@@ -12,6 +12,8 @@ export const typeLabel = (t: FoodType | undefined): string => TYPE_CHOICES.find(
 export const waitingFoods = (recipes: readonly Recipe[]): Recipe[] => recipes.filter(r => r.fromGroc === true);
 
 /** The words after Not a food on a waiting row: the Food is gone when it was still as it was made, kept when it was changed or is in use (brief grocery-not-food). */
+/** What the row says when Not a food was refused (the Food has no item behind it, or the list refused the change): the tap is never silent. */
+export const notAFoodRefusedNote = (name: string): string => `${name} could not be changed. Try again, or use Edit on your list.`;
 export const notAFoodNote = (name: string, removed: boolean): string => `${name} is not a food now. ${removed ? 'Its Food is gone.' : 'Its Food is kept: it was changed or is in use.'}`;
 
 /** The pill's text, or null when none wait. */

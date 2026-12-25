@@ -161,6 +161,13 @@ describe('confirm, type and the sweep', () => {
     expect(st().notAFood(foodOf('Lasagna')!.id)!.removed).toBeNull();
     expect(foodOf('Lasagna')).toBeDefined();
   });
+  it('flagNotFood flags every listed item in one update and ignores unknown ids', () => {
+    add('Dish soap'); add('Batteries'); add('Rice');
+    st().flagNotFood([itemOf('Dish soap').id, itemOf('Batteries').id, 'nope']);
+    expect(itemOf('Dish soap').nonFood).toBe(true);
+    expect(itemOf('Batteries').nonFood).toBe(true);
+    expect('nonFood' in itemOf('Rice')).toBe(false);
+  });
   it('Not a food does nothing for a Food that is not waiting or has no item', () => {
     add('Rice');
     st().confirmGroceryFoods();

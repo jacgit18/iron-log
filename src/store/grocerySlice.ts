@@ -259,6 +259,12 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       return err;
     },
 
+    flagNotFood(ids) {
+      const want = new Set(ids);
+      if (!want.size) return;
+      mutateCatalogue(g => { for (const it of g.items) if (want.has(it.id)) it.nonFood = true; return null; });
+    },
+
     // Undo puts it back in its place (its ticks in each month were never removed), and its store if that went meanwhile.
     removeGroceryItem(id, opts) {
       const i = get().grocery.items.findIndex(x => x.id === id); if (i < 0) return;

@@ -27,6 +27,19 @@ test('Not a food on a waiting row takes the Food back, and Undo brings it back',
   await expect(page.getByText('is not a food now')).toHaveCount(0);
 });
 
+test('the Not a food box in the Edit row also takes back a Food that still waits', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await addItem(page, 'Dish soap');
+  await page.click('#daily-grocery');
+  await page.click('#groc-view-inventory');
+  await page.click('#groc-edit');
+  await page.getByRole('button', { name: 'Expand Dish soap' }).click();
+  await page.getByRole('checkbox', { name: /^Not a food/ }).check();
+  await page.click('#tab-daily'); await foods(page);
+  await page.click('#recipes-group-store');
+  await expect(page.locator('#nfg-pill')).toHaveCount(0);
+});
+
 test('the Not a food box in the Edit row takes the item out of the sweep', async ({ page }) => {
   await page.addInitScript(() => { if (localStorage.getItem('ironlog:grocery/main') === null) localStorage.setItem('ironlog:grocery/main', JSON.stringify({ stores: [''], items: [{ id: 'old-1', n: 'Batteries', store: '', qty: 1, cents: null, every: true, out: false }] })); });
   await page.reload();

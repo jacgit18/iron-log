@@ -410,6 +410,7 @@ export interface GrocerySlice {
   addGroceryItem(d: GroceryForm): string | null;
   markGroceryFromReceipt(month: string, id: string): void;
   updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean }>): string | null;
+  flagNotFood(ids: string[]): void; // flags every listed item Not a food in one catalogue update (the sweep's unticked items)
   removeGroceryItem(id: string, opts?: { quiet?: boolean }): void;
   forgetGroceryAlias(id: string, text: string): void;
   addGroceryStore(name: string): string | null;

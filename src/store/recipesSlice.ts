@@ -169,7 +169,7 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
 
   makeFoodsFromItems(only, notFood) {
     if (!get().recipesLoaded) return { made: 0, waiting: 0 };
-    for (const id of notFood ?? []) get().updateGroceryItem(id, { nonFood: true }); // an unticked item in the preview is not a food (brief grocery-not-food)
+    if (notFood?.length) get().flagNotFood(notFood); // an unticked item in the preview is not a food (brief grocery-not-food)
     const s = sweepFoods(get().grocery.items, get().recipes, only ? new Set(only) : undefined);
     const make = s.make.map(normRecipe).filter((r): r is Recipe => !!r);
     if (make.length) { set({ recipes: [...get().recipes, ...make] }); get().saveRecipes(); }
