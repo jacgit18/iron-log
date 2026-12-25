@@ -5,7 +5,7 @@ import { DRAFT_MAX_TOKENS, makeDraft, type AskDraft } from './assistantDraft.ts'
 import { DRAFT_TOOL, loadAssistantData, MAX_RESULT_CHARS, runTool, TOOLS } from './assistantTools.ts';
 import type { DB } from './db/types.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
-import { allowedExercises, cleanRequest, DRAFT_LIMITS, DRAFT_SCHEMA, leftText, validateDraft, type DraftLeft, type ProgramDraft } from '../src/shared/programDraft.ts';
+import { allowedExercises, cleanRequest, DRAFT_LIMITS, DRAFT_SCHEMA, leftText, validateDraft, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
 // The assistant (brief ai-assistant, ADR 162): an admin-only chat over the signed-in person's own workout program, log and exercise library. The model asks for
 // read-only tools (assistantTools.ts); this file runs the loop, keeps a spend cap in dollars and answers as a stream of JSON lines. Nothing is stored: the
@@ -29,7 +29,7 @@ const DAY_MS = 24 * 60 * 60_000;
 export const UNAVAILABLE = 'The assistant is not available right now. That question was not counted.';
 /** Held against both caps while a question runs, so questions sent at once cannot all pass the check before any is counted. It is given back at the end, except when a model call was cut off with no reply to measure (then it stands as that call's cost). */
 export const RESERVE_USD = 0.05;
-/** Held on top of RESERVE_USD while a draft is made (a draft is about $0.08 to $0.15 on Sonnet, ADR 163): a draft needs this much room under both caps or it is refused before any model call. Given back at its end, except when its call was cut off. */
+/** Held on top of RESERVE_USD (the question's own $0.05 hold, already taken when this is checked) while a draft is made (a draft is about $0.08 to $0.15 on Sonnet, ADR 163): a draft needs this much room left under both caps, so about $0.20 free when a question starts, or it is refused before any model call. Given back at its end, except when its call was cut off. */
 export const DRAFT_RESERVE_USD = 0.15;
 /** Effort of the draft call (`ASSISTANT_DRAFT_EFFORT`); the chat call stays `low`. */
 export const DEFAULT_DRAFT_EFFORT = 'medium';
@@ -107,7 +107,7 @@ export function pickToday(raw: unknown, nowMs: number): string {
 
 export type Event =
   | { t: 'tool'; name: string }
-  | { t: 'draft'; draft: ProgramDraft; left: DraftLeft; note: string }
+  | { t: 'draft'; draft: ProgramDraft; left: DraftLeft; note: string; request: DraftRequest }
   | { t: 'answer'; text: string; tools: string[] }
   | { t: 'error'; why: 'upstream' | 'cap'; retryAfterSec?: number; counted?: boolean };
 
@@ -134,7 +134,7 @@ export interface AssistantDeps {
 interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number; draftEffort?: string; requestMs?: number }
 
 /** What the browser sends along for a draft (ADR 163): the draft on screen (re-checked here, never trusted) and how many it has made in this conversation. */
-export interface DraftBody { draft?: unknown; draftsMade?: unknown }
+export interface DraftBody { draft?: unknown; draftRequest?: unknown; draftsMade?: unknown }
 
 /** Runs one question to an answer. `emit` hears each tool as it is read and then the answer or the error; spend is counted into `cap` as each model reply arrives. Never throws. */
 export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string, body: DraftBody = {}): Promise<void> {
@@ -182,13 +182,17 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     } catch (err) {
       const spent = (err as { spent?: { inputTokens: number; outputTokens: number } } | null)?.spent;
       if (spent) { inFlight = false; count({ ...spent, cacheWriteTokens: 0, cacheReadTokens: 0 }); }
+      else if (!signal.aborted) inFlight = false; // a failed call that was not cut off (a status error before the repair, say) no longer holds the hold
       throw err;
     }
   };
   /** The draft tool: checks the limits, makes the draft in its own call and sends it to the page as its own event. Writes nothing. `final` ends the question with that event (the refusals and the limits); `text` goes back to the model. */
   const runDraft = async (input: unknown): Promise<{ final: Event } | { final?: undefined; text: string }> => {
     if (madeBefore + draftsDone >= DRAFT_LIMITS.perConversation) return { final: { t: 'answer', text: DRAFT_LIMIT_TEXT, tools: used } };
-    const req = cleanRequest(input);
+    // A revision keeps the original request (day count, equipment, avoid note) that the browser sends back, never what the chat model re-types: the history it sees is plain text, so the earlier tool inputs are not in it.
+    const asked = cleanRequest(input);
+    const rawDays = body.draft && typeof body.draft === 'object' && Array.isArray((body.draft as { days?: unknown }).days) ? (body.draft as { days: unknown[] }).days.length : 0;
+    const req: DraftRequest = asked.changes && rawDays > 0 ? { ...cleanRequest(body.draftRequest), daysPerWeek: cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes } : asked;
     const d = await (data ??= load(today));
     const allowed = allowedExercises(d.cfg, req.equipment, d.logs);
     if (allowed.length < DRAFT_LIMITS.minAllowed) return { final: { t: 'answer', text: NOT_ENOUGH, tools: used } };
@@ -200,7 +204,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       const out = await makeDraft(askDraft, req, allowed, current, msLeft);
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
-      emit({ t: 'draft', draft: out.draft, left: out.left, note: leftText(out.left) });
+      emit({ t: 'draft', draft: out.draft, left: out.left, note: leftText(out.left), request: { ...req, changes: undefined } as DraftRequest });
       // The model sees only that a draft was shown and how big it is, never the program (so it is not paid for again each turn).
       return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: out.draft.days.reduce((n, day) => n + day.items.length, 0) }) };
     } catch (err) {

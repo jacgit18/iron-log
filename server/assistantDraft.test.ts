@@ -170,3 +170,23 @@ describe('the draft tool in the chat', () => {
     expect((await run(m)).events.at(-1)).toMatchObject({ t: 'answer', text: 'Your squat is (cut short)' });
   });
 });
+
+describe('a revision keeps the original request (review of PR 1131)', () => {
+  it('takes the day count, equipment and avoid note from what the browser sends back, not from what the chat model re-types', async () => {
+    const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: [], avoid: '', changes: 'make Day 3 shorter' }), json(four), chat('ok'));
+    const { events } = await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'overhead pressing' }, draftsMade: 1 } });
+    const prompt = m.sent[1]!.messages[0].content as string;
+    expect(prompt).toContain('"trainingDays":4');
+    expect(prompt).toContain('overhead pressing');
+    expect(prompt).toContain('"equipmentTicked":["barbell"]');
+    expect(prompt).not.toContain('Exercise 8'); // the dumbbell exercises are filtered out, as in the first draft
+    expect(prompt).toContain('make Day 3 shorter');
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ request: { daysPerWeek: 4, avoid: 'overhead pressing', equipment: ['barbell'] } });
+  });
+  it('sends the request with a new draft so the page can send it back', async () => {
+    const m = fakeModel(draftTool({ goal: 'muscle', daysPerWeek: 2, avoid: 'knees' }), json(goodDraft), chat('ok'));
+    const { events } = await run(m);
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ request: { goal: 'muscle', daysPerWeek: 2, avoid: 'knees' } });
+  });
+});
