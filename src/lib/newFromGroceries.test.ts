@@ -33,7 +33,7 @@ describe('the pill', () => {
 describe('notAFoodNote', () => {
   it('says whether the Food went or was kept', () => {
     expect(notAFoodNote('Dish soap', true)).toBe('Dish soap is not a food now. Its Food is gone.');
-    expect(notAFoodNote('Rice', false)).toBe('Rice is not a food now. Its Food is kept: it has changes.');
+    expect(notAFoodNote('Rice', false)).toBe('Rice is not a food now. Its Food is kept: it was changed or is in use.');
   });
 });
 

@@ -6,7 +6,7 @@ describe('looksNonFood', () => {
     for (const n of ['Dish soap', 'DAWN DISH SOAP', 'Paper towels', 'Trash bags, 30 ct', 'Aluminum foil', 'AA batteries', 'Toothpaste', 'Laundry detergent', 'Light bulbs']) expect(looksNonFood(n), n).toBe(true);
   });
   it('leaves foods alone, including names that only contain a household word inside another word', () => {
-    for (const n of ['Chicken thighs', 'Sponge cake', 'Garlic bulb', 'Tortilla wrap', 'Foiled again pasta', 'Soapberry tea', 'Whole milk', 'Rice']) expect(looksNonFood(n), n).toBe(false);
+    for (const n of ['Chicken thighs', 'Sponge cake', 'Garlic bulb', 'Tortilla wrap', 'Foiled again pasta', 'Razor clams', 'Soapberry tea', 'Whole milk', 'Rice']) expect(looksNonFood(n), n).toBe(false);
   });
   it('is false for an empty name', () => {
     expect(looksNonFood('')).toBe(false);
