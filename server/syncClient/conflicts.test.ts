@@ -146,6 +146,30 @@ describe('a card ticked elsewhere beats this phone\'s skip', () => {
   });
 });
 
+// ADR 165: the old warm-up list (config `warmup`) is moved into the stretch list by the first updated device. A device on an older app build that has not pulled yet
+// can still save its old config afterwards. The config is last writer wins, so the old list comes back in the config row; the stretch list keeps the moved items, and
+// moving again adds nothing (items are matched by id), so nothing is lost or doubled.
+describe('the old warm-up list meets the move (ADR 165)', () => {
+  const old = [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }];
+  const moved = { schema: 1, items: [{ id: 'warm:w1', n: 'Shadow box', group: 'Warm-up', tier: 'primary', note: 'as you feel' }], experiments: [] };
+  const stretchIds = async () => (await db.selectFrom('list_items').select('client_id').where('list', '=', 'stretch').where('deleted_at', 'is', null).orderBy('position').execute()).map(r => r.client_id);
+  it('an older phone saving its stale config brings the old list back, and the moved items stay once', async () => {
+    const { a, b } = await twoPhones();
+    await a.set('config/main', { warmup: old });
+    await b.api.syncNow();
+    await a.set('stretches/main', moved); // the updated phone: stretch list first,
+    await a.set('config/main', { warmup: [] }); // then the old list emptied
+    await b.set('config/main', { warmup: old, rest: 90 }); // the older phone, not yet pulled, saves its config
+    const cfg = await db.selectFrom('config').select('data').executeTakeFirstOrThrow();
+    expect((cfg.data as any).warmup).toEqual(old); // last writer wins
+    expect(await stretchIds()).toEqual(['warm:w1']);
+    await a.api.syncNow();
+    expect((await a.get('config/main')).warmup).toEqual(old); // the updated phone sees the old list again and moves it: adds nothing
+    const { adoptWarmup } = await import('../../src/lib/stretches.ts');
+    expect(adoptWarmup(moved.items as never, old)).toBeNull();
+  });
+});
+
 describe('delete meets edit (FM-05)', () => {
   it('a delete of an entry the other phone edited since is not applied: the edit is kept, and the phone is told', async () => {
     const { a, b } = await twoPhones();

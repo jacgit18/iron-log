@@ -108,7 +108,7 @@ test.describe('the first-run prompt', () => {
     await expect(page.getByRole('region', { name: 'Build your first workout' })).toHaveCount(0);
     await page.locator('#board-stretches').click();
     await expect(page.getByText('Shadow box')).toHaveCount(0); // and nobody starts with one: the warm-up is empty until the account adds its own
-    await expect(page.getByText('No warm-up yet').first()).toBeVisible();
+    await expect(page.locator('.warmgrp')).toHaveCount(0);
   });
 });
 

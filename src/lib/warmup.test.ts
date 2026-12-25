@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { normConfigDoc, normWarmDays } from '../shared/config.js';
-import { HOW_OFTEN, OCCASIONAL, TIERS, occasionalFold, occasionalTally, warmChoiceOf, warmDaysFromChoice, warmGroup, warmKey, warmOnDay, warmShownDone } from './stretches.js';
+import { HOW_OFTEN, OCCASIONAL, TIERS, adoptWarmup, dayTally, doneKey, groupsOf, isStretchDone, newStretchId, normStretchWeek, occasionalFold, occasionalTally, withoutStretch } from './stretches.js';
+import { normStretchItem } from '../shared/listItems.js';
+import { mergeStretchWeek3 } from '../sync/merge.js';
 import type { Stretch, StretchWeek } from '../types.ts';
 import { WARMUP, warmupOf } from './data.js';
+
+const warmKey = (id: string) => `warm:${id}`; // the old tick key, written out here on purpose: it is what is stored
 
 const item = (days?: number[]) => ({ id: 'w1', n: 'Shadow box', rx: 'as you feel', ...(days ? { days } : {}) });
 
@@ -12,10 +16,6 @@ describe('warm-up days', () => {
     expect(warmupOf({})).toEqual([]);
     expect(warmupOf({ warmup: [item()] })).toEqual([item()]);
     expect(warmupOf({ warmup: [] })).toEqual([]);
-  });
-  it('no days means every day; a list means those days only', () => {
-    expect([0, 1, 2, 3, 4, 5, 6].every(d => warmOnDay(item(), d))).toBe(true);
-    expect([0, 1, 2, 3, 4, 5, 6].filter(d => warmOnDay(item([1, 3]), d))).toEqual([1, 3]);
   });
   it('the stored days are cleaned: whole numbers 0 to 6, sorted, no repeats; nothing usable or all seven becomes no field', () => {
     expect(normWarmDays([5, 1, 1, 9, -1, 2.5, 'x'])).toEqual([1, 5]);
@@ -27,50 +27,53 @@ describe('warm-up days', () => {
   });
 });
 
-describe('a skipped day shows its warm-up done', () => {
+describe('the warm-up moves into the stretch list (ADR 165)', () => {
   const week = (done: Record<string, true>, skipped: Record<string, true> = {}): StretchWeek => ({ done, skipped, extra: [] }) as StretchWeek;
-  it('shows the stored tick on a day that is not skipped', () => {
-    const w = week({ [`1:${warmKey('a')}`]: true });
-    expect(warmShownDone(w, 1, 'a')).toBe(true);
-    expect(warmShownDone(w, 1, 'b')).toBe(false);
-    expect(warmShownDone(w, 2, 'a')).toBe(false);
-  });
-  it('shows every item done on a skipped day, and only that day', () => {
-    const w = week({}, { 1: true });
-    expect(warmShownDone(w, 1, 'a')).toBe(true);
-    expect(warmShownDone(w, 2, 'a')).toBe(false);
-  });
-});
+  const S = (id: string, group = 'Back', extra: Partial<Stretch> = {}): Stretch => ({ id, n: id, group, tier: 'primary', ...extra }) as Stretch;
+  const old = [item(), { id: 'w2', n: ' Band pull-aparts ', rx: '2 × 15', days: [1, 3] }];
 
-describe('the Warm-up group card', () => {
-  const week = (done: Record<string, true>, skipped: Record<string, true> = {}): StretchWeek => ({ done, skipped, extra: [] }) as StretchWeek;
-  const all = [item(), { id: 'w2', n: 'Band pull-aparts', rx: '2 × 15', days: [1] }];
-  it('lists the items on that day as rows keyed by their tick key, with the description as the note', () => {
-    const g = warmGroup(all, week({}), 1);
-    expect(g.rows.map(r => [r.key, r.n, r.note])).toEqual([['warm:w1', 'Shadow box', 'as you feel'], ['warm:w2', 'Band pull-aparts', '2 × 15']]);
-    expect(warmGroup(all, week({}), 2).rows.map(r => r.id)).toEqual(['w1']);
+  it('makes a stretch per item: group Warm-up, tier primary, the description as the note, days kept, put first', () => {
+    const next = adoptWarmup([S('scarecrow')], old)!;
+    expect(next.map(i => i.id)).toEqual(['warm:w1', 'warm:w2', 'scarecrow']);
+    expect(next[0]).toEqual({ id: 'warm:w1', n: 'Shadow box', group: 'Warm-up', tier: 'primary', note: 'as you feel' });
+    expect(next[1]).toEqual({ id: 'warm:w2', n: 'Band pull-aparts', group: 'Warm-up', tier: 'primary', days: [1, 3], note: '2 × 15' });
   });
-  it('counts what is ticked, and is "all" only when every item shown is ticked', () => {
-    const w = week({ [`1:${warmKey('w1')}`]: true });
-    const g = warmGroup(all, w, 1);
-    expect([g.done, g.total, g.all]).toEqual([1, 2, false]);
-    expect(warmGroup(all, week({ [`1:${warmKey('w1')}`]: true, [`1:${warmKey('w2')}`]: true }), 1).all).toBe(true);
+  it('is repeat-safe: a second run, or items already there, add nothing; a partial earlier run adds only what is missing', () => {
+    const once = adoptWarmup([], old)!;
+    expect(adoptWarmup(once, old)).toBeNull();
+    expect(adoptWarmup(once.slice(1), old)!.map(i => i.id)).toEqual(['warm:w1', 'warm:w2']);
+    expect(adoptWarmup([S('x')], [])).toBeNull();
+    expect(adoptWarmup([], [{ id: 'blank', n: '  ', rx: '' }])).toBeNull();
   });
-  it('has no rows and is never "all" when nothing is on that day', () => {
-    const g = warmGroup([], week({}), 1);
-    expect([g.rows.length, g.total, g.all]).toEqual([0, 0, false]);
+  it('the stretch tick key is the stored warm-up tick key, so no stored tick is rewritten', () => {
+    const [w1] = adoptWarmup([], old)!;
+    expect(doneKey(3, w1!.id)).toBe('3:warm:w1');
+    expect(doneKey(3, w1!.id)).toBe(`3:${warmKey('w1')}`);
+    const w = normStretchWeek({ done: { '3:warm:w1': true } });
+    expect(isStretchDone(w, 3, w1!.id)).toBe(true);
+    expect(withoutStretch(w, w1!.id).done).toEqual({});
+    expect(withoutStretch(w, 'other').done).toEqual({ '3:warm:w1': true });
   });
-  it('a skipped day shows every item done and says so, without any stored tick', () => {
-    const g = warmGroup(all, week({}, { 1: true }), 1);
-    expect([g.done, g.total, g.all, g.skipped]).toEqual([2, 2, true, true]);
-    expect(warmGroup(all, week({}, { 1: true }), 2).skipped).toBe(false);
+  it('a migrated item passes the unchanged stretch cleaner as it is (an older app build keeps it) and a made id never holds a colon', () => {
+    adoptWarmup([], old)!.forEach(i => expect(normStretchItem(i)).toEqual(i));
+    expect(newStretchId([], 'Warm: up!')).not.toContain(':');
   });
-  it('the sheet saves Every day as no days and Pick days as the sorted list; an item reads back to its choice', () => {
-    expect(warmDaysFromChoice('every', [3])).toBeUndefined();
-    expect(warmDaysFromChoice('days', [5, 1])).toEqual([1, 5]);
-    expect(warmChoiceOf(item())).toEqual({ how: 'every', days: [] });
-    expect(warmChoiceOf(item([1, 3]))).toEqual({ how: 'days', days: [1, 3] });
-    expect(warmChoiceOf(undefined)).toEqual({ how: 'every', days: [] });
+  it('merges a tick made on each device on the same key', () => {
+    const base = week({}); const a = week({ '3:warm:w1': true }); const b = week({ '3:warm:w2': true });
+    expect(mergeStretchWeek3(base, a, b).week.done).toEqual({ '3:warm:w1': true, '3:warm:w2': true });
+  });
+  it('the Warm-up group is one card first among the daily groups, whatever its spelling or place in the list', () => {
+    const items = [S('a', 'Back'), S('b', 'warm-up'), S('c', 'Standing'), S('d', 'Warm-up')];
+    const g = groupsOf(items, 'primary', 1);
+    expect(g.map(x => x.name)).toEqual(['Warm-up', 'Back', 'Standing']);
+    expect(g[0]!.items.map(i => i.id)).toEqual(['b', 'd']);
+    expect(groupsOf([S('o', 'Warm-up', { tier: 'secondary' })], 'secondary').map(x => x.name)).toEqual(['Warm-up']);
+  });
+  it('warm-ups are stretches: they count in the day tally on their days, and a skipped day counts nothing', () => {
+    const items = adoptWarmup([S('a')], old)!; // warm:w1 every day, warm:w2 Mon and Wed, a
+    expect(dayTally(items, week({ '1:warm:w1': true }), 1)).toMatchObject({ done: 1, total: 3 });
+    expect(dayTally(items, week({}), 2).total).toBe(2);
+    expect(dayTally(items, week({ '1:warm:w1': true }, { 1: true }), 1)).toMatchObject({ skipped: true, total: 0 });
   });
 });
 

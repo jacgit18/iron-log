@@ -39,6 +39,25 @@ export const server = {
       await c.query('commit');
     } catch (err) { await c.query('rollback'); throw err; } finally { c.release(); }
   },
+  /** Gives a user (call after seedPrograms) the warm-up list as it was stored before ADR 165: two items in the config document and a tick of the first on Wednesday of the test week. */
+  async seedOldWarmup(user) {
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      const { rows: [u] } = await c.query('select id, change_seq from users where auth_user_id = $1', [`dev:${user}`]);
+      let seq = Number(u.change_seq);
+      await c.query('insert into config (user_id, seq, data) values ($1, $2, $3)', [u.id, ++seq, JSON.stringify({ warmup: [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }, { id: 'w2', n: 'Band', rx: '', days: [1, 3] }] })]);
+      await c.query('insert into stretch_weeks (user_id, seq, week_start, data) values ($1, $2, $3, $4)', [u.id, ++seq, '2026-09-20', JSON.stringify({ done: { '3:warm:w1': true }, skipped: {}, extra: [] })]);
+      await c.query('update users set change_seq = $2 where id = $1', [u.id, seq]);
+      await c.query('commit');
+    } catch (err) { await c.query('rollback'); throw err; } finally { c.release(); }
+  },
+  /** The old warm-up list in the config document, and the live stretch ids in order. */
+  async warmup(user) {
+    const { rows: [cfg] } = await pool.query('select c.data from config c join users u on u.id = c.user_id where u.auth_user_id = $1 and c.deleted_at is null', [`dev:${user}`]);
+    const { rows: ids } = await pool.query(`select li.client_id from list_items li join users u on u.id = li.user_id where u.auth_user_id = $1 and li.list = 'stretch' and li.deleted_at is null order by li.position`, [`dev:${user}`]);
+    return { cfgWarmup: cfg?.data?.warmup, ids: ids.map(r => r.client_id) };
+  },
   /** The grocery list the account holds (ADR 039): live item and store ids in order, and each live month's document. */
   async grocery(user) {
     const { rows: lists } = await pool.query(

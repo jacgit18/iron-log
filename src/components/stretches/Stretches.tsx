@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dates.js';
-import { groupsOf, dayTally, isStretchDone, extrasOn, occasionalFold, occasionalTally, onDay, tierLabel, weekProgress, OCCASIONAL, STRETCH_DAYS } from '../../lib/stretches.js';
+import { groupsOf, dayTally, isStretchDone, extrasOn, occasionalFold, occasionalTally, onDay, tierLabel, weekProgress, OCCASIONAL, STRETCH_DAYS, WARM_GROUP } from '../../lib/stretches.js';
 import { hasFilter, matchesQuery } from '../../lib/experimentFilter.js';
 import { motionOK } from '../../lib/motion.js';
 import { readOccOpen, writeOccOpen } from '../../lib/occFoldOpen.js';
@@ -18,7 +18,6 @@ import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
 import WeekDayCard from '../WeekDayCard.js';
 import { Link, Row } from './StretchRow.jsx';
-import WarmUp from './WarmUp.jsx';
 import StretchFirstRun from './StretchFirstRun.jsx';
 import './Stretches.css';
 import '../board/Experiments.css';
@@ -28,14 +27,16 @@ const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 function GroupCard({ d, name, items, tier, pill }: { d: number; name: string; items: Stretch[]; tier: StretchTier; pill?: string }) {
   const s = useAppStore.getState();
   const week = useAppStore(x => x.strWeek);
+  const warm = tier === 'primary' && name === WARM_GROUP; // the Warm-up group, a stretch group like the others (ADR 165) with an Add button that starts a stretch in it
   const ids = items.map((i) => i.id); const all = ids.every((id) => isStretchDone(week, d, id)); const nDone = ids.filter(id => isStretchDone(week, d, id)).length;
   // Swipe right ticks the whole group, either way puts a done group back: the group's tick-all button's own action. No skip: that is per day.
   const sw = useSwipeCard({ state: all ? 'done' : 'open', canDone: true, canSkip: false, act: a => s.setStretchesDone(d, ids, a === 'done') });
   return (
-    <article className={`card${all ? ' done' : ''}${sw.className}`} aria-label={`${name}, ${tierLabel(tier)}`} {...sw.data} style={sw.style} {...sw.props}>
+    <article className={`card${warm ? ' warmgrp' : ''}${all ? ' done' : ''}${sw.className}`} aria-label={warm ? name : `${name}, ${tierLabel(tier)}`} {...sw.data} style={sw.style} {...sw.props}>
       <div className="row1 grphead">
         <span className="tag">{name}</span>
         {pill && <span className="occpill">{pill}</span>}
+        {warm && <button type="button" className="btn sm ghost warmaddbtn" id={`warmadd-${d}`} onClick={() => s.openModal({ type: 'stretch', group: WARM_GROUP })}>Add</button>}
         {/* The count is also the group's tick-all button (no second tick box beside the name): pressed when every stretch in it is done. */}
         <button type="button" className="btn sm ghost grpall" id={`sgrp-${d}-${tier}-${name}`} aria-pressed={all} aria-label={`${nDone}/${ids.length} of ${name} done`} aria-describedby={`sgrph-${d}-${tier}-${name}`} onClick={() => s.setStretchesDone(d, ids, !all)}>
           <span className="count" aria-hidden="true">{nDone}/{ids.length}</span>
@@ -172,7 +173,6 @@ export default function Stretches() {
                 <SkipBox d={d} skipped={!!t.skipped} onSkip={() => s.skipStretchDay(d, !t.skipped)} />
               </div>
               <RemovedNotice scope={`sday:${wk}:${d}`} />
-              {drawn && <WarmUp d={d} />}
               {!drawn ? null : t.skipped ? <p className="note">Skipped. It doesn’t count for or against this week.</p> : <>
               {!groupsOf(items, 'primary', d).length && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + New stretch.</p>}
               {groupsOf(items, 'primary', d).map(g => <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier="primary" />)}

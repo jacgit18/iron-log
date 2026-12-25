@@ -1,6 +1,6 @@
 import { isVideoUrl, VIDEO_ERR } from '../lib/data.js';
 import { DAY_NAMES } from '../shared/dates.js';
-import { DEFAULT_STRETCHES, DEFAULT_GROUP, doneKey, moveStretchIn, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
+import { DEFAULT_STRETCHES, DEFAULT_GROUP, adoptWarmup, doneKey, moveStretchIn, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
 import { SLOTS, newSupplementId, sameSupplement } from '../lib/supplements.js';
 import { ingredientsOf, isCatalogId, normSupplementItem, nutrientsOf } from '../shared/listItems.js';
 import { MAX_INGREDIENT_LIMITS, checkLimit, ingredientKey, ingredientName } from '../shared/supplementIngredients.js';
@@ -59,6 +59,14 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     const cur = get().stretches.find(x => x.id === id); const info = cur && stepInfo(cur); if (!cur || !info) return;
     const to = movedStep(cur, dir); if (to === info.step) return;
     get().mutateStretches(x => { const i = x.items.findIndex(y => y.id === id); if (i >= 0) { const { step: _s, ...rest } = x.items[i]; x.items[i] = { ...rest, ...stepFields(rest.steps, to) }; } });
+  },
+  // ADR 165: the old warm-up list (cfg.warmup) moves into the stretch list as the Warm-up group. The stretch list is saved first, then the old list is emptied, so a
+  // stop between the two writes only repeats the first step, which adds nothing (items are matched by id). cfg.warmup stays a key: a device on an older app build
+  // still adds to it, and a backup from before the move still carries it; the next run adopts those.
+  drainWarmup() {
+    const old = get().cfg.warmup; if (!Array.isArray(old) || !old.length) return false;
+    if (adoptWarmup(get().stretches, old) && !get().mutateStretches(x => { x.items = adoptWarmup(x.items, old) ?? x.items; })) return false;
+    return get().mutateCfg(c => { c.warmup = []; });
   },
   setStretchesDone(day, ids, on) { get().mutateStrWeek(w => ids.forEach(id => { if (on) w.done[doneKey(day, id)] = true; else delete w.done[doneKey(day, id)]; })); },
 

@@ -4,10 +4,9 @@ import { progFields, stepsError } from '../shared/stretchSteps.js';
 import { eqNameError, newEqId } from '../lib/equipment.js';
 import { exerciseStepMove } from '../lib/exerciseStep.js';
 import { exIdsInUse, usageOf } from '../lib/exerciseLibrary.js';
-import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, slotsFor, VIDEO_ERR, warmupOf } from '../lib/data.js';
+import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, slotsFor, VIDEO_ERR } from '../lib/data.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { MUSCLE_MAP } from '../lib/muscles.js';
-import { normWarmDays } from '../shared/config.js';
 import { validRm, validStep } from '../shared/validate.js';
 import type { Cfg, LibraryItem, PhaseKey, Program } from '../types.ts';
 import type { Flag, LibrarySlice, StoreGet, StoreSet } from './types.ts';
@@ -37,7 +36,7 @@ export function setExerciseDefault(c: Cfg, exId: string, ph: PhaseKey | null | '
 
 const sameTags = (a: Record<string, any>, b: Record<string, any>) => JSON.stringify([[...(a.p || [])].sort(), [...(a.s || [])].sort(), !!a.mob]) === JSON.stringify([[...(b.p || [])].sort(), [...(b.s || [])].sort(), !!b.mob]);
 
-// The experiment list and the exercise library: add, edit and delete exercises, equipment and warm-ups, and put them on a day.
+// The experiment list and the exercise library: add, edit and delete exercises, equipment, and put them on a day.
 export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibrarySlice => ({
   // Experiment board: a list of exercises to try, added to a day of the viewed week as a card for that week.
   setExperiments(experiments) { set({ experiments }); get().saveExperiments(); },
@@ -263,27 +262,5 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
       if (ticks.length) get().mutateChecks(w => { ticks.forEach(([k]) => { w.done[k] = true; }); });
       return true;
     });
-  },
-  addWarmup(n, rx, days) {
-    const name = String(n || '').trim().slice(0, 60); if (!name) return false;
-    const picked = normWarmDays(days); // Pick days; none, or all seven, means every day
-    return get().mutateCfg(c => { c.warmup = [...warmupOf(c), { id: `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, n: name, rx: String(rx || '').trim().slice(0, 40), ...(picked ? { days: picked } : {}) }]; });
-  },
-  updateWarmup(id, patch) {
-    const cur = warmupOf(get().cfg).find(x => x.id === id); if (!cur) return false;
-    const next = { ...cur };
-    if (patch.n !== undefined) { const n = String(patch.n).trim().slice(0, 60); if (!n) return false; next.n = n; }
-    if (patch.rx !== undefined) next.rx = String(patch.rx).trim().slice(0, 40);
-    if ('days' in patch) { const days = normWarmDays(patch.days); if (days) next.days = days; else delete next.days; }
-    if (next.n === cur.n && next.rx === cur.rx && JSON.stringify(next.days) === JSON.stringify(cur.days)) return false;
-    return get().mutateCfg(c => { c.warmup = warmupOf(c).map(x => (x.id === id ? next : x)); });
-  },
-  removeWarmup(id, d) {
-    const L = warmupOf(get().cfg); const i = L.findIndex(x => x.id === id); if (i < 0) return;
-    const x0 = L[i];
-    if (!get().mutateCfg(c => { c.warmup = warmupOf(c).filter(x => x.id !== id); })) return;
-    get().noteRemoved(`warmup:${d ?? ''}`, `${x0.n} from the warm-up`, () => !warmupOf(get().cfg).some(x => x.id === id) && get().mutateCfg(c => {
-      const l = [...warmupOf(c)]; l.splice(Math.min(i, l.length), 0, x0); c.warmup = l;
-    }));
   },
 });

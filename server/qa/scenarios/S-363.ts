@@ -1,16 +1,16 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-363', feature: 'Stretches warm-up', title: 'A new account has no warm-up and the card says how to add one', persona: 'new-user', brief: 'stretches-board-consistency',
+  id: 'S-363', feature: 'Stretches warm-up', title: 'A new account has no Warm-up card; a stretch in the group Warm-up starts it', persona: 'new-user', brief: 'stretch-warmup-into-stretch-list',
   steps: [
-    'Sign in, open Board and press Stretches. Look at the Warm-up card at the top of a day, above the stretch groups.',
-    'Press Add in the Warm-up card header.',
-    'Press Cancel and look at the card again.',
+    'Sign in with a new account, open Board and press Stretches. Look at the top of a day for a Warm-up card.',
+    'Press + New stretch. Type a Name, then look at the Group box and its suggestions. Set Group to Warm-up and press Save.',
+    'Look at the top of every day, then press Add in the Warm-up card header.',
   ],
   expected: [
-    'There is no Shadow box or any other warm-up item. The card says "No warm-up yet. Use Add to add one." and has an Add button; there is no count button.',
-    'A sheet titled Add warm-up opens with Name, Description (optional) and How often (Every day). Nothing is ticked or listed until it is saved.',
-    'The sheet closes and the card still says "No warm-up yet. Use Add to add one." with no item added.',
+    'There is no Shadow box or any other warm-up item and no Warm-up card; the day shows only the stretch groups.',
+    'The Group box offers Warm-up among its suggestions. After Save the stretch is saved.',
+    'The Warm-up card is the first card on every day, with the new item, a count such as 0/1 and an Add button. Add opens the New stretch sheet with Group already set to Warm-up.',
   ],
 };
 
