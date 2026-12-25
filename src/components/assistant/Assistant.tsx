@@ -52,15 +52,16 @@ export default function Assistant() {
   const blocked = pending !== null || !on || capped || full || !online;
   const left = max - draft.length;
 
-  const send = async (text: string) => {
+  /** `followUp` is true only for text typed in the box: the card on screen goes back and the server treats the call as a revision. The request form and the suggestion buttons never send the card, so they always make a fresh draft or a plain question. */
+  const send = async (text: string, followUp = false) => {
     const q = text.trim();
     if (!q || blocked) return;
     setProblem(''); setTools([]); setPending(q); setDraft('');
     const ctrl = new AbortController(); abort.current = ctrl;
     // The draft on screen goes back with a request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
-    const shownEvent = [...turns].reverse().find(t => t.draft && !t.draft.gone)?.draft?.event;
+    const shownEvent = followUp ? [...turns].reverse().find(t => t.draft && !t.draft.gone)?.draft?.event : undefined;
     const shown = shownEvent?.draft;
-    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...(shown ? { draft: shown, ...(shownEvent?.request ? { draftRequest: shownEvent.request } : {}) } : {}), draftsMade });
+    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...(shown ? { draft: shown, revise: true, ...(shownEvent?.request ? { draftRequest: shownEvent.request } : {}) } : {}), draftsMade });
     if (r.ok && r.draft) setDraftsMade(n => n + 1);
     if (ctrl.signal.aborted) return;
     setPending(null);
@@ -78,7 +79,7 @@ export default function Assistant() {
     useAppStore.getState().setTab(to);
   };
   const openForm = () => useAppStore.getState().openModal({ type: 'draftform', send: (text: string) => void send(text) });
-  const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
+  const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft, true); };
   const restart = () => { abort.current?.abort(); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
 
   return (
@@ -123,7 +124,7 @@ export default function Assistant() {
           <textarea id="asst-q" ref={field} rows={3} maxLength={max} value={draft} disabled={!on || capped || full || !online} readOnly={pending !== null} aria-describedby="asst-count"
             placeholder={online ? 'Ask about your program or your log' : 'The assistant needs a connection'}
             onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(draft); } }} />
+            onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(draft, true); } }} />
           <div className="asst-foot">
             <span id="asst-count" className={`note${left < 50 ? ' low' : ''}`}>{left} characters left</span>
             <button type="submit" className="btn primary" disabled={blocked || !draft.trim()}>Send</button>

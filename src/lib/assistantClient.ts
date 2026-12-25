@@ -25,9 +25,9 @@ export async function getStatus(): Promise<Status> {
 
 /** Sends the conversation and waits for the answer; `onTool` hears each tool as the server reads it. */
 /** `extra.draft` is the draft on screen (sent back for a revision; the server re-checks it) and `extra.draftsMade` how many drafts this conversation has (3 at most). */
-export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal, extra: { draft?: ProgramDraft; draftRequest?: DraftRequest; draftsMade?: number } = {}): Promise<Reply> {
+export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal, extra: { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade?: number } = {}): Promise<Reply> {
   let res: Response;
-  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday(), ...(extra.draft ? { draft: extra.draft, ...(extra.draftRequest ? { draftRequest: extra.draftRequest } : {}) } : {}), ...(extra.draftsMade ? { draftsMade: extra.draftsMade } : {}) }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
+  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday(), ...(extra.draft ? { draft: extra.draft, ...(extra.revise ? { revise: true } : {}), ...(extra.draftRequest ? { draftRequest: extra.draftRequest } : {}) } : {}), ...(extra.draftsMade ? { draftsMade: extra.draftsMade } : {}) }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
   if (!res.ok || !res.body) {
     const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     const why = b?.why;
