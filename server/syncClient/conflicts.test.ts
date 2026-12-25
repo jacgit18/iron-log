@@ -2,7 +2,6 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { adoptWarmup } from '../../src/lib/stretches.ts';
 import { createApiDb } from '../../src/sync/apiDb.ts';
 import { createTransport, type Transport } from '../../src/sync/transport.ts';
 
@@ -169,7 +168,7 @@ describe('the old warm-up list meets the move (ADR 165)', () => {
     expect(await stretchIds()).toEqual(['warm:w1']);
     await a.api.syncNow();
     const c = await a.get('config/main');
-    expect(adoptWarmup(moved.items as never, c.warmup, c.warmupMoved)).toBeNull(); // moving again adds nothing
+    expect(c.warmup.filter((w: { id: string }) => !c.warmupMoved.includes(w.id))).toEqual([]); // every id in the resent list is recorded as moved: the drain adds none (src/lib/warmup.test.ts)
   });
 });
 
