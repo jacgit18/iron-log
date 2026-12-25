@@ -1,19 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-415', feature: 'Tips library', title: 'Link a tip to an exercise: the name shows on the row, and a name not in the list is refused', persona: 'superset-builder', brief: 'tips-library',
+  id: 'S-415', feature: 'Tips library', title: 'On a phone-width screen the Program view switch fits Tips without clipping the day tabs', persona: 'paid-monthly', brief: 'tips-library',
   edge: true,
   steps: [
-    'Open Program, then Tips, and press New tip.',
-    'Type the Title "Grip check" and the Tip "Squeeze the bar hard."',
-    'In Exercise (optional) type "zzzz" and press Save.',
-    'Clear the Exercise (optional) field, type a few letters of an exercise in your library, pick it from the list that opens, and press Save.',
-    'Reload the page and open Program, then Tips.',
+    'Make the window phone width (375 px) and open Program.',
+    'Look at the view switch and the day tabs below it.',
+    'Press Tips, then press Programs.',
+    'Widen the window to a desktop width (1280 px).',
   ],
   expected: [
-    'With "zzzz" the sheet stays open and shows "Pick an exercise from the list, or clear the field."',
-    'With a picked exercise the sheet closes and the row "Grip check" shows a chip with that exercise\'s name.',
-    'After the reload the row still shows the chip.',
+    'The view switch shows its buttons (Programs, Exercises and Tips on a phone) with no clipping, overlap or sideways scroll.',
+    'The Program day tabs and stepper below look the same as before the feature.',
+    'Tips opens the Tips view and Programs brings the editor back.',
+    'On a desktop the switch shows Programs, Exercises, Saved, Compare, Tips, with Tips last.',
   ],
 };
 

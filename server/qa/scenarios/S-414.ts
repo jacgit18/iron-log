@@ -1,19 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-414', feature: 'Tips library', title: 'On a phone-width screen the Program view switch fits Tips without clipping the day tabs', persona: 'paid-monthly', brief: 'tips-library',
+  id: 'S-414', feature: 'Tips library', title: 'First run: the empty Tips view says what tips are for and that an exercise cue belongs in the exercise note', persona: 'new-user', brief: 'tips-library',
   edge: true,
   steps: [
-    'Make the window phone width (375 px) and open Program.',
-    'Look at the view switch and the day tabs below it.',
-    'Press Tips, then press Programs.',
-    'Widen the window to a desktop width (1280 px).',
+    'Open Program, then Tips on an account that has never added a tip.',
+    'Read the empty state.',
+    'Press New tip, add a tip with a Title and Text, and save.',
   ],
   expected: [
-    'The view switch shows its buttons (Programs, Exercises and Tips on a phone) with no clipping, overlap or sideways scroll.',
-    'The Program day tabs and stepper below look the same as before the feature.',
-    'Tips opens the Tips view and Programs brings the editor back.',
-    'On a desktop the switch shows Programs, Exercises, Saved, Compare, Tips, with Tips last.',
+    'The view shows an empty state that says what Tips are for (your own training reminders) and that a cue for one exercise (grip, bar height) belongs in that exercise\'s note instead.',
+    'There is no search box and no Tag filter, and a New tip button is available.',
+    'After saving, the empty state is replaced by the new tip\'s row.',
   ],
 };
 

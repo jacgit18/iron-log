@@ -1,20 +1,18 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-412', feature: 'Tips library', title: 'The Tag filter appears above six tips and combines with search', persona: 'new-user', brief: 'tips-library',
+  id: 'S-412', feature: 'Tips library', title: 'Search tips by title and text, read the "n of m" count, and Clear', persona: 'new-user', brief: 'tips-library',
   edge: true,
   steps: [
-    'Open Program, then Tips. Add six tips titled "Tip 1" to "Tip 6", each with the Tag General and any text.',
-    'Look for a Tag filter above the list.',
-    'Add a seventh tip "Tip 7" with the Tag Hypertrophy (the Tag options are General, Strength, Isometric, Hypertrophy, Explosive, Mobility), any text.',
-    'Pick Hypertrophy in the select labelled Tag (first option All tags).',
-    'With the filter still set, type "Tip" in the search box, then clear the filter.',
+    'Open Program, then Tips. Add "Rest times" with the Text "Two minutes between heavy sets", "Breathing" with the Text "Exhale on the push", and "Bands" with the Text "Use a band for rest-pause".',
+    'Type "rest" in the Search box.',
+    'Type "zzzz" in the search box.',
+    'Press Clear (beside the search box) or Clear filters (in the note).',
   ],
   expected: [
-    'With six tips there is no Tag filter.',
-    'With seven tips a Tag filter shows above the list.',
-    'Filtering by Hypertrophy lists only "Tip 7".',
-    'Search and the Tag filter combine: with both set the list is "Tip 7" and the count reads "1 of 7 tips"; choosing All tags lists all seven tips that match "Tip". Searching a word no tip has ("kettle") with the filter set shows "No tips match." and Clear filters resets both.',
+    'With "rest" the list shows "Rest times" (title) and "Bands" (text), and the count reads "2 of 3 tips".',
+    'With "zzzz" the list shows the note "No tips match." with a "Clear filters" button, and the count reads "0 of 3 tips".',
+    'Clear empties the search box and all three tips are listed again, with the count back to "3 tips".',
   ],
 };
 

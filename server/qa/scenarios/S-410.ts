@@ -1,17 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-410', feature: 'Tips library', title: 'Pin a tip and it moves to the Pinned section; unpin puts it back; a reload keeps it', persona: 'new-user', brief: 'tips-library',
+  id: 'S-410', feature: 'Tips library', title: 'Delete a tip in two taps and bring it back with Undo', persona: 'new-user', brief: 'tips-library',
   steps: [
-    'Open Program, then Tips. Add three tips titled "Alpha", "Bravo" and "Charlie" (any text).',
-    'Open "Charlie", press Edit: Charlie, tick "Pin to the top" and save (or open the row and press Pin).',
-    'Reload the page and open Program, then Tips.',
-    'Open "Charlie", press Edit: Charlie, untick "Pin to the top" and save.',
+    'Open Program, then Tips. Add a tip with the Title "Breathe out on the way up" and the Text "Exhale while pushing."',
+    'Open the tip and press Edit, then press Delete once.',
+    'Press the button, now reading "Tap again to delete".',
+    'Press Undo in the notice that appears.',
+    'Delete the tip again (two taps), then open a different Program view and come back to Tips.',
   ],
   expected: [
-    'After pinning, a "Pinned" heading at the top holds "Charlie" and the other two tips are listed under an "All tips" heading (newest first).',
-    'After the reload "Charlie" is still under Pinned.',
-    'After unpinning there is no Pinned or All tips heading and "Charlie" is back in the ordinary list.',
+    'The first Delete tap does not remove the tip; the button changes to "Tap again to delete".',
+    'The second tap closes the sheet, the row is gone, and a notice offers Undo (and Dismiss).',
+    'Undo puts "Breathe out on the way up" back with its text unchanged.',
+    'After the second delete and a change of view, the Undo notice is gone and the tip stays deleted.',
   ],
 };
 

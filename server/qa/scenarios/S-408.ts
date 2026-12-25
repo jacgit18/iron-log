@@ -1,22 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-408', feature: 'Tips library', title: 'Add a tip with a title and text, then edit it; both survive a reload', persona: 'new-user', brief: 'tips-library',
+  id: 'S-408', feature: 'Tips library', title: 'Open Tips from the Program view buttons and by its address; Back and a reload keep you there', persona: 'new-user', brief: 'tips-library',
   steps: [
-    'Open Program, then Tips, and press New tip.',
-    'Leave Title and Tip empty and press Save.',
-    'Type the Title "Rest 2 minutes" and leave Tip empty, then press Save.',
-    'Type in Tip "Rest two minutes between heavy sets." and pick the Tag General, then press Save.',
-    'Reload the page and open Program, then Tips.',
-    'Press the row\'s title to open it, press Edit: Rest 2 minutes, change the Title to "Rest 3 minutes" and save.',
-    'Reload again.',
+    'Open Program.',
+    'Press the Tips button in the view switch (next to Programs and Exercises).',
+    'Look at the address bar.',
+    'Press the browser Back button.',
+    'Type the address #/program/tips after the app\'s web address and press Enter, then reload the page.',
   ],
   expected: [
-    'An empty Title is refused with "Type a title for the tip."; the sheet stays open.',
-    'A Title with no Tip text is refused with "Type the text of the tip."',
-    'With both filled the sheet closes and "Rest 2 minutes" is a row with a one-line preview of its text.',
-    'After the reload the row is still there.',
-    'After the edit and a reload the row reads "Rest 3 minutes" and its text is unchanged.',
+    'Tips opens with its one-line description "Notes to yourself" on the button, and the address ends in #/program/tips.',
+    'Back leaves the Program tab for the screen before it (a view button replaces the address, so Back does not step to Programs); the day tabs and steppers look as before.',
+    'Opening the address shows the Tips view, and after the reload it is still the Tips view.',
+    'The other view buttons (Programs, Exercises, and on a desktop Saved and Compare) still open their own views.',
   ],
 };
 

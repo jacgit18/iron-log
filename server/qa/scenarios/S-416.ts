@@ -1,20 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-416', feature: 'Tips library', title: 'A web address in a tip is a link that opens in a new tab; a long tip shows one line closed and all of it open', persona: 'new-user', brief: 'tips-library',
+  id: 'S-416', feature: 'Tips library', title: 'Link a tip to an exercise: the name shows on the row, and a name not in the list is refused', persona: 'superset-builder', brief: 'tips-library',
   edge: true,
   steps: [
     'Open Program, then Tips, and press New tip.',
-    'Type the Title "Rest times" and, in Tip, a long text of several lines that ends with https://example.com/rest, then press Save.',
-    'Look at the row, then press the row\'s title to open it.',
-    'Press the web address in the opened tip.',
-    'Press the row\'s title again.',
+    'Type the Title "Grip check" and the Tip "Squeeze the bar hard."',
+    'In Exercise (optional) type "zzzz" and press Save.',
+    'Clear the Exercise (optional) field, type a few letters of an exercise in your library, pick it from the list that opens, and press Save.',
+    'Reload the page and open Program, then Tips.',
   ],
   expected: [
-    'The closed row shows the text as one line (line breaks collapsed) under the title.',
-    'The opened row shows the whole text with https://example.com/rest as a link, and the Pin and Edit buttons.',
-    'The link opens https://example.com/rest in a new tab and the app stays where it was.',
-    'The second press closes the row back to its one-line preview.',
+    'With "zzzz" the sheet stays open and shows "Pick an exercise from the list, or clear the field."',
+    'With a picked exercise the sheet closes and the row "Grip check" shows a chip with that exercise\'s name.',
+    'After the reload the row still shows the chip.',
   ],
 };
 
