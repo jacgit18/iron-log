@@ -95,6 +95,20 @@ test('search narrows with an announced count and Clear; the Tag filter shows abo
   await expect(titles(page)).toHaveText(['Tip 3']);
 });
 
+test('a Tag choice is dropped when the filter goes away, so no tip stays hidden', async ({ page }) => {
+  await open(page);
+  for (let i = 1; i <= 6; i++) await add(page, `Tip ${i}`, 'plain');
+  await add(page, 'Tip 7', 'plain', { tag: 'hyp' });
+  await panel(page).getByLabel('Tag').selectOption('hyp');
+  await expect(titles(page)).toHaveText(['Tip 7']);
+  await panel(page).getByRole('button', { name: 'Tip 7' }).click();
+  await panel(page).getByRole('button', { name: 'Edit: Tip 7' }).click();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Tap again to delete' }).click();
+  await expect(panel(page).getByLabel('Tag')).toHaveCount(0);
+  await expect(titles(page)).toHaveCount(6);
+});
+
 test('on a phone Tips is the third view button and Programs still shows its day tabs', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/#/program');

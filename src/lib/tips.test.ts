@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atTipCap, cleanTag, filterTips, groupTips, showTagFilter, tagLabel, tagsPresent, tipExercise, tipPreview, tipTitle, TIP_MAX, TIP_TAG_OPTIONS, TIP_TITLE_MAX } from './tips.js';
+import { activeTag, atTipCap, cleanTag, filterTips, groupTips, showTagFilter, tagLabel, tagsPresent, tipExercise, tipPreview, tipTitle, TIP_MAX, TIP_TAG_OPTIONS, TIP_TITLE_MAX } from './tips.js';
 import type { Tip } from '../types.ts';
 
 const tips: Tip[] = [
@@ -29,6 +29,13 @@ describe('tips', () => {
   it('the Tag filter shows above six tips only, and offers the tags in use', () => {
     expect(showTagFilter(6)).toBe(false); expect(showTagFilter(7)).toBe(true);
     expect(tagsPresent(tips).map(o => o.value)).toEqual(['gen', 'strength', 'exp']);
+  });
+  it('a tag choice applies only while the Tag filter shows and some tip has the tag', () => {
+    const many: Tip[] = Array.from({ length: 7 }, (_, i) => ({ id: 'i' + i, t: 't' + i, body: 'b', ...(i === 0 ? { tag: 'hyp' } : {}) }));
+    expect(activeTag(many, 'hyp')).toBe('hyp');
+    expect(activeTag(many, 'gen')).toBe(''); // no tip has it
+    expect(activeTag(many.slice(0, 6), 'hyp')).toBe(''); // filter hidden at six tips
+    expect(activeTag(many, '')).toBe('');
   });
   it('tags are General and the phases', () => {
     expect(TIP_TAG_OPTIONS[0]).toEqual({ value: 'gen', label: 'General' });

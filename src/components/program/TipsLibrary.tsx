@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { exInfo } from '../../lib/data.js';
-import { atTipCap, filterTips, groupTips, noteParts, showTagFilter, tagLabel, tagsPresent, tipExercise, tipPreview, TIP_MAX } from '../../lib/tips.js';
+import { activeTag, atTipCap, filterTips, groupTips, noteParts, showTagFilter, tagLabel, tagsPresent, tipExercise, tipPreview, TIP_MAX } from '../../lib/tips.js';
 import type { Tip } from '../../types.ts';
 import ExperimentSearch from '../ExperimentSearch.jsx';
 import FilterSelect from '../FilterSelect.jsx';
@@ -21,9 +21,9 @@ function Row({ tip, open, onToggle }: { tip: Tip; open: boolean; onToggle: () =>
     <li className={`tip-row${open ? ' open' : ''}`}>
       <button type="button" className="tip-head" aria-expanded={open} onClick={onToggle}>
         <span className="tip-title">{tip.t}</span>
-        {(tag || ex) && <span className="tip-chips">{tag && <span className={`tip-chip t-${tip.tag}`}>{tag}</span>}{ex && <span className="tip-chip">{exInfo(cfg, ex).n}</span>}</span>}
         <Icon name={open ? 'chevron-up' : 'chevron-down'} />
       </button>
+      {(tag || ex) && <div className="tip-chips">{tag && <span className={`tip-chip t-${tip.tag}`}>{tag}</span>}{ex && <span className="tip-chip">{exInfo(cfg, ex).n}</span>}</div>}
       {open ? (
         <div className="tip-open">
           <Body text={tip.body} />
@@ -40,7 +40,8 @@ function Row({ tip, open, onToggle }: { tip: Tip; open: boolean; onToggle: () =>
 // Tips: your own training reminders (brief tips-library), stored in cfg.tipList. Rows open to the full text; Pinned tips come first.
 export default function TipsLibrary() {
   const list = useAppStore(s => s.cfg.tipList) || [];
-  const [q, setQ] = useState(''); const [tag, setTag] = useState('');
+  const [q, setQ] = useState(''); const [chosen, setTag] = useState('');
+  const tag = activeTag(list, chosen);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpenIds(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const shown = filterTips(list, q, tag); const { pinned, rest } = groupTips(shown);
@@ -56,7 +57,7 @@ export default function TipsLibrary() {
       <RemovedNotice scope="tip" />
       {list.length > 0 && (
         <div className="tips-filters">
-          <ExperimentSearch id="tip-q" q={q} onQ={setQ} shown={shown.length} total={list.length} what="tips" placeholder="Title or text" />
+          <ExperimentSearch id="tip-q" q={q} onQ={setQ} shown={shown.length} total={list.length} what={list.length === 1 ? 'tip' : 'tips'} placeholder="Title or text" />
           {showTagFilter(list.length) && (
             <FilterSelect label="Tag" value={tag} onChange={setTag}>
               <option value="">All tags</option>

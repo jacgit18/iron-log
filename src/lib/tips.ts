@@ -36,6 +36,9 @@ export function groupTips(shown: readonly Tip[]): { pinned: Tip[]; rest: Tip[] }
 /** The Tag filter shows above six tips, like Ideas to try. */
 export const showTagFilter = (total: number) => hasFilter(total);
 
+/** The tag filter that applies: the chosen tag only while the Tag filter is shown (above six tips) and some tip still has it; otherwise '' so a hidden or stale choice never hides tips. */
+export const activeTag = (list: readonly Tip[], tag: string) => (showTagFilter(list.length) && list.some(t => t.tag === tag) ? tag : '');
+
 /** The tags a filter can offer: only those some tip has, in the order of the sheet's choices, so the list does not jump as you type. */
 export const tagsPresent = (list: readonly Tip[]) => TIP_TAG_OPTIONS.filter(o => list.some(t => t.tag === o.value));
 
