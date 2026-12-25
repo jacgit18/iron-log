@@ -10,7 +10,7 @@ const scenario: Scenario = {
   ],
   expected: [
     'The Warm-up card lists the items with the first one ticked and the second not.',
-    'The header box reads "Skipped" and the Warm-up card header shows "Skipped with the day". Every warm-up item is ticked, dimmed and its name crossed out. The day shows "Skipped. It doesn\u2019t count for or against this week."',
+    'The header box reads "Skipped" and the Warm-up card header shows "Skipped with the day". Every warm-up item is ticked, dimmed and its name crossed out. The day shows "Skipped. It doesn’t count for or against this week."',
     'The warm-up ticks cannot be changed, and the count button is disabled.',
     'The warm-up goes back to exactly what you had: the first item ticked and the second not, and the "Skipped with the day" text is gone.',
   ],

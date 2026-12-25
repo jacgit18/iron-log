@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-373', feature: 'Stretches skip and links', title: 'Skipped day edge cases: a day with no warm-up items, and the warm-up sheet on a skipped day', persona: 'superset-builder', brief: 'stretch-skip-links-steps', edge: true,
   steps: [
-    'Open Board, Stretches. On a day that has warm-up items, tap one item\'s name, set How often to Pick days, press every day except Sat, and press Save.',
+    'Open Board, Stretches. On a day that has warm-up items, tap one item\'s name, set How often to Pick days, make sure every day except Sat is pressed and Sat is not (press or clear days as needed), and press Save.',
     'Go to Saturday and tick its Skip box.',
     'On the first day (which has warm-up items), tick Skip, then tap a warm-up item\'s name.',
     'Press Cancel, then untick Skip.',
