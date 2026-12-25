@@ -492,10 +492,10 @@ export const newEntryId = () => 'L' + Date.now().toString(36) + Math.random().to
 // The planned numbers a check-off logs for item i of card s.
 export function autoEntry(cfg: Cfg, logs: Logs, s: Slot, i: number, week: WeekIn, wk: string, date: string): LogEntry {
   const it = s.items[i]; const ph = phaseOf(cfg, week, s, i);
-  return { id: newEntryId(), d: date, ph, ...summarizeSets(planRows(cfg, logs, it, ph), isTimed(ph)), slot: s.id, wk, ...stepNameField(cfg, it.ex), auto: true, updatedAt: nowStamp() };
+  return { id: newEntryId(), d: date, ph, ...summarizeSets(planRows(cfg, logs, it, ph), isTimed(ph)), slot: s.id, wk, ...stepNameField(cfg, it.ex, date), auto: true, updatedAt: nowStamp() };
 }
-/** `{ stepName }` for an exercise that is on a progression step, else `{}` (ADR 158). */
-export const stepNameField = (cfg: Cfg, ex: string): { stepName?: string } => { const stepName = currentStepName(exInfo(cfg, ex)); return stepName ? { stepName } : {}; };
+/** `{ stepName }` for an exercise that is on a progression step, else `{}` (ADR 158). Given the entry's date `d`, a past date gets `{}`: today's step is not what it was done on. */
+export const stepNameField = (cfg: Cfg, ex: string, d?: string): { stepName?: string } => { if (d && d < ymd(new Date())) return {}; const stepName = currentStepName(exInfo(cfg, ex)); return stepName ? { stepName } : {}; };
 export function autoLogs(cfg: Cfg, logs: Logs, slots: Slot[], before: WeekIn, after: WeekIn, wk: string, date: string, { removeLogged = false } = {}): Logs {
   const out: Logs = {};
   slots.forEach(s => {
