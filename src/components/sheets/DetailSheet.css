@@ -42,35 +42,40 @@
     border: 0;
     overflow-wrap: anywhere;
   }
-  .hist-stack td:nth-child(1) {
+  .hist-stack td.c-date {
     order: 1;
     flex: 1 1 auto;
     font-size: var(--fs-md);
     font-weight: 600;
   }
-  .hist-stack td:nth-child(3) {
+  .hist-stack td.c-load {
     order: 2;
     flex: 0 0 auto;
     min-width: 5rem;
     text-align: right;
   }
-  .hist-stack td:nth-child(4) {
+  .hist-stack td.c-vol {
     order: 3;
     flex: 0 0 auto;
     min-width: 3.5rem;
     text-align: right;
   }
-  .hist-stack td:nth-child(2) {
-    order: 5;
+  .hist-stack td.c-ph {
+    order: 6;
     flex: 0 1 auto;
     color: var(--muted);
   }
-  .hist-stack td:nth-child(5) {
+  .hist-stack td.c-step {
+    order: 5;
+    flex: 0 1 auto;
+    font-weight: 600;
+  }
+  .hist-stack td.c-note {
     order: 6;
     flex: 1 1 8rem;
     color: var(--muted);
   }
-  .hist-stack td:nth-child(6) {
+  .hist-stack td.c-act {
     order: 7;
     flex: 0 0 auto;
     margin-left: auto;
