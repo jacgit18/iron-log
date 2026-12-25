@@ -16,6 +16,7 @@ describe('planStart', () => {
     expect(planStart(food())).toBe(1);
     expect(planStart(undefined)).toBe(1);
   });
+  it('rounds a usual under 0.5 up to 0.5 (the smallest planned portion)', () => { expect(planStart(food({ usual: 0.25 }))).toBe(0.5); });
   it('rounds an odd usual to a half step', () => { expect(planStart(food({ usual: 2.3 }))).toBe(2.5); });
 });
 
