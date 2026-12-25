@@ -14,6 +14,7 @@ import SupplementAddSheet from '../supplements/SupplementAddSheet.js';
 import SupplementBarcodeSheet from '../supplements/SupplementBarcodeSheet.js';
 import SupplementSheet, { type SupplementDraft } from './SupplementSheet.js';
 import ExperimentSheet from './ExperimentSheet.js';
+import TodoGoalSheet from './TodoGoalSheet.js';
 import MoveSheet from './MoveSheet.js';
 import NewProgramSheet from './NewProgramSheet.js';
 import ImportSheet from './ImportSheet.js';
@@ -54,6 +55,7 @@ export default function Modal() {
     case 'detail': return <DetailSheet exId={modal.exId} />;
     case 'tags': return <TagSheet key={modal.exId} exId={modal.exId} />;
     case 'slot': return <SlotSheet key={`slot-${modal.idx}`} idx={modal.idx} col={modal.col} target={modal.target} fromExp={modal.fromExp} />;
+    case 'todogoal': return <TodoGoalSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'experiment': return <ExperimentSheet key={modal.id || 'new'} id={modal.id} />;
     case 'stretch': return <StretchSheet key={modal.id || (modal.fromExp ? `exp-${modal.fromExp}` : 'new')} id={modal.id} fromExp={modal.fromExp} />;
     case 'stretchexp': return <StretchExpSheet key={modal.id || 'new'} id={modal.id} />;
