@@ -75,6 +75,15 @@ export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
   return out[out.length - 1]!.role === 'user' ? out : null;
 }
 
+/** The person's own date for "today": the browser's local YYYY-MM-DD, trusted only when it is a real date within two days of the server's (every time zone is within one). Anything else falls back to the server's UTC date. */
+export function pickToday(raw: unknown, nowMs: number): string {
+  const utc = new Date(nowMs).toISOString().slice(0, 10);
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return utc;
+  const t = Date.parse(`${raw}T00:00:00Z`);
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== raw) return utc;
+  return Math.abs(t - Date.parse(`${utc}T00:00:00Z`)) <= 2 * DAY_MS ? raw : utc;
+}
+
 export type Event =
   | { t: 'tool'; name: string }
   | { t: 'answer'; text: string; tools: string[] }
@@ -99,11 +108,11 @@ export interface AssistantDeps {
 interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number }
 
 /** Runs one question to an answer. `emit` hears each tool as it is read and then the answer or the error; spend is counted into `cap` as each model reply arrives. Never throws. */
-export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal): Promise<void> {
+export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string): Promise<void> {
   const person = `assistant:${userId}`;
   const room = () => cap.left(person, s.userDailyUsd) > 0 && cap.left('assistant', s.dailyUsd) > 0;
   const whenReset = () => Math.max(cap.resetsInSec(person) && cap.left(person, s.userDailyUsd) <= 0 ? cap.resetsInSec(person) : 0, cap.left('assistant', s.dailyUsd) <= 0 ? cap.resetsInSec('assistant') : 0);
-  const today = new Date(s.now()).toISOString().slice(0, 10);
+  const today = pickToday(localToday, s.now());
   let data: Promise<AssistantData> | undefined;
   const signal = AbortSignal.any([AbortSignal.timeout(REQUEST_MS), abort]);
   const messages: unknown[] = history.map(m => ({ role: m.role, content: m.content }));
@@ -209,7 +218,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     await answerQuestion(
       { key, model, userDailyUsd, dailyUsd, ask, now }, cap,
       today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
-      userId, history, emit, ctrl.signal,
+      userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
     );
     res.end();
   });

@@ -1,4 +1,5 @@
 import { useFeature } from '../../features.js';
+import { markOpened } from '../../lib/assistantOpened.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
 import { navigate } from '../useRoute.js';
@@ -8,5 +9,5 @@ import './Assistant.css';
 export default function AskChip() {
   const on = useFeature('assistant');
   if (!on) return null;
-  return <div className="askchip"><button type="button" className="btn sm" onClick={() => { navigate('assistant', 'push'); useAppStore.getState().setTab('assistant'); }}><Icon name="spark" /> Ask the assistant</button></div>;
+  return <div className="askchip"><button type="button" className="btn sm" onClick={() => { markOpened(); navigate('assistant', 'push'); useAppStore.getState().setTab('assistant'); }}><Icon name="spark" /> Ask the assistant</button></div>;
 }

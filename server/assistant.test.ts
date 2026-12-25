@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { Kysely } from 'kysely';
 import { createApp } from './app.ts';
 import type { DB } from './db/types.ts';
-import { cleanMessages, COULD_NOT_CHECK, costUsd, DEFAULT_MODEL, MAX_ROUNDS, spendCap, type AssistantDeps, type Event } from './assistant.ts';
+import { cleanMessages, COULD_NOT_CHECK, costUsd, DEFAULT_MODEL, MAX_ROUNDS, pickToday, spendCap, type AssistantDeps, type Event } from './assistant.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
 
@@ -139,6 +139,18 @@ describe('the dollar cap', () => {
     expect(second.json).toMatchObject({ why: 'cap', retryAfterSec: expect.any(Number) });
     expect(second.json!.retryAfterSec).toBeGreaterThan(0);
     expect(m.calls()).toBe(1); // refused before the model was asked
+  });
+});
+
+describe('the person\'s date', () => {
+  const at = Date.parse('2026-12-26T02:00:00Z'); // 9 pm on the 25th in New York
+  it('uses the browser\'s own date when it is real and close to the server\'s', () => {
+    expect(pickToday('2026-12-25', at)).toBe('2026-12-25');
+    expect(pickToday('2026-12-27', at)).toBe('2026-12-27');
+  });
+  it('falls back to the server\'s UTC date for anything else', () => {
+    for (const bad of [undefined, null, 5, '', '2026-12-2', '2026-13-40', '2026-02-30', '2026-12-30', '2025-12-25', '2026-12-25T00:00'])
+      expect(pickToday(bad, at)).toBe('2026-12-26');
   });
 });
 

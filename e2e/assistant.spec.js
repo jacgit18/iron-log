@@ -49,6 +49,10 @@ test('an admin opens the page from Program, asks, reads the answer, and Back and
 
 test('Progress has the chip too, and the Board does not', async ({ page }) => {
   await open(page, {}, '/#/progress');
+  await page.getByRole('button', { name: 'Ask the assistant' }).click();
+  await expect(page).toHaveURL(/#\/assistant$/);
+  await page.getByRole('button', { name: 'Back', exact: true }).click(); // goes back to where it was opened, not always Program
+  await expect(page).toHaveURL(/#\/progress/);
   await expect(page.getByRole('button', { name: 'Ask the assistant' })).toBeVisible();
   await page.goto('/#/board');
   await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
