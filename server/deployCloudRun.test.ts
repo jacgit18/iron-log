@@ -43,6 +43,8 @@ case "$*" in
   *"secrets describe"*usda-api-key*) [ "$HAS_USDA_KEY" = 1 ] && exit 0; exit 1;;
   # HAS_ANTHROPIC_KEY=1: the Scan label key is stored (separate, like the USDA one).
   *"secrets describe"*anthropic-api-key*) [ "$HAS_ANTHROPIC_KEY" = 1 ] && exit 0; exit 1;;
+  # HAS_ASSISTANT_KEY=1: the AI assistant key is stored (separate, like the others).
+  *"secrets describe"*assistant-api-key*) [ "$HAS_ASSISTANT_KEY" = 1 ] && exit 0; exit 1;;
   # HAS_PII_KEY=1: the database encryption key is already stored (separate again, so the Resend and Push cases stay about themselves).
   *"secrets describe iron-log-pii"*) [ "$HAS_PII_KEY" = 1 ] && exit 0; exit 1;;
   *"secrets describe"*) [ "$SECRETS_READABLE" = 1 ] && exit 0; exit 1;;
@@ -53,6 +55,7 @@ case "$*" in
     [ "$DESCRIBE_FAIL" = 1 ] && { echo "ERROR: (gcloud.run.services.describe) UNAVAILABLE: network error" >&2; exit 1; }
     [ "$DESCRIBE_NOTFOUND" = 1 ] && { echo "ERROR: (gcloud.run.services.describe) NOT_FOUND: Cannot find service [iron-log-staging]" >&2; exit 1; }
     [ "$LIVE_STAGING_PII" = 1 ] && env='[{"name":"PII_ENCRYPTION_KEY","valueFrom":{"secretKeyRef":{"name":"iron-log-staging-pii-key","key":"latest"}}}]'
+    [ "$LIVE_ASSISTANT" = 1 ] && env='[{"name":"ASSISTANT_API_KEY","valueFrom":{"secretKeyRef":{"name":"iron-log-assistant-api-key","key":"latest"}}}]'
     [ "$LIVE_PII" = 1 ] && env='[{"name":"PII_ENCRYPTION_KEY","valueFrom":{"secretKeyRef":{"name":"iron-log-pii-key","key":"latest"}}}]'
     [ "$LIVE_STRIPE" = 1 ] && env='[{"name":"STRIPE_SECRET_KEY","valueFrom":{"secretKeyRef":{"name":"iron-log-stripe-secret-key","key":"latest"}}}]'
     [ "$LIVE_PUSH" = 1 ] && env='[{"name":"VAPID_PRIVATE_KEY","valueFrom":{"secretKeyRef":{"name":"iron-log-vapid-private-key","key":"latest"}}}]'
@@ -60,10 +63,12 @@ case "$*" in
 esac
 exit 0
 `;
-  const run = (args: string[], env: Record<string, string> = {}) =>
+  // `input` is what a person would type at a prompt (a hidden `read -rsp` reads it from stdin); stdin is closed after it, so a prompt never hangs.
+  const run = (args: string[], env: Record<string, string> = {}, input = '') =>
     new Promise<{ status: number; stdout: string; stderr: string }>(done => {
-      execFile('bash', [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...ENV, PATH: `${dir}:${process.env.PATH}`, PROJECT_ID: 'p', CALLS_FILE: calls, BUILD_SA: 'b@p.iam.gserviceaccount.com', ...env } }, (err, stdout, stderr) =>
+      const child = execFile('bash', [SCRIPT, ...args], { cwd: dir, encoding: 'utf8', env: { ...ENV, PATH: `${dir}:${process.env.PATH}`, PROJECT_ID: 'p', CALLS_FILE: calls, BUILD_SA: 'b@p.iam.gserviceaccount.com', ...env } }, (err, stdout, stderr) =>
         done({ status: err ? Number((err as { code?: number }).code ?? 1) : 0, stdout, stderr }));
+      child.stdin?.end(input);
     });
   const recorded = () => readFileSync(calls, 'utf8').trim().split('\n');
 
@@ -531,6 +536,86 @@ exit 0
       const none = await run(['anthropic'], {});
       expect(none.status).not.toBe(0);
       expect(none.stderr).toContain('ANTHROPIC_API_KEY');
+    });
+
+    // The AI assistant's own key (brief ai-assistant): same pattern as the scan key, with a hidden prompt and a shape check on top.
+    const GOOD_KEY = `sk-ant-api03-${'x'.repeat(40)}`;
+    it('the assistant key is mapped as ASSISTANT_API_KEY only when its secret exists or the live service already maps it, and ASSISTANT_OFF=1 leaves it out', async () => {
+      writeFileSync(calls, '');
+      const on = await run(['deploy'], { HAS_ASSISTANT_KEY: '1' });
+      expect(on.status).toBe(0);
+      expect(secretsOf('run deploy')).toEqual([...FOUR, 'ASSISTANT_API_KEY=iron-log-assistant-api-key:latest']);
+      expect(on.stdout).toContain('AI assistant: ASSISTANT_API_KEY is passed');
+      writeFileSync(calls, '');
+      // A CI deploy cannot read Secret Manager (no HAS_ASSISTANT_KEY, no SECRETS_READABLE) but sees the live service: --set-secrets replaces the whole list, so the mapping must survive.
+      const ci = await run(['candidate'], { LIVE_ASSISTANT: '1' });
+      expect(ci.status).toBe(0);
+      expect(secretsOf('run deploy')).toEqual([...FOUR, 'ASSISTANT_API_KEY=iron-log-assistant-api-key:latest']);
+      writeFileSync(calls, '');
+      const none = await run(['deploy'], {});
+      expect(secretsOf('run deploy')).toEqual(FOUR);
+      expect(none.stdout).toContain('no ASSISTANT_API_KEY');
+      writeFileSync(calls, '');
+      const off = await run(['deploy'], { HAS_ASSISTANT_KEY: '1', LIVE_ASSISTANT: '1', ASSISTANT_OFF: '1' });
+      expect(secretsOf('run deploy')).toEqual(FOUR);
+      expect(off.stdout).toContain('ASSISTANT_OFF=1');
+    });
+
+    it('the assistant key has its own name in staging and QA', async () => {
+      for (const [env, name] of [['staging', 'iron-log-staging-assistant-api-key'], ['qa', 'iron-log-qa-assistant-api-key']] as const) {
+        writeFileSync(calls, '');
+        const out = await run(['assistant'], { IRON_LOG_ENV: env, ASSISTANT_API_KEY: GOOD_KEY });
+        expect(out.status, out.stderr).toBe(0);
+        const all = recorded().join('\n');
+        expect(all).toContain(`secrets create ${name}`);
+        expect(all).toContain(`secrets add-iam-policy-binding ${name}`);
+      }
+    });
+
+    it('the assistant command asks for the key at a hidden prompt, prints only its length, and never puts the value in an argument', async () => {
+      writeFileSync(calls, '');
+      const out = await run(['assistant'], {}, `${GOOD_KEY}\n`);
+      expect(out.status, out.stderr).toBe(0);
+      const all = recorded().join('\n');
+      expect(all).toContain('secrets create iron-log-assistant-api-key');
+      expect(all).toContain('secrets add-iam-policy-binding iron-log-assistant-api-key');
+      expect(all).toContain('--role roles/secretmanager.secretAccessor');
+      expect(all).not.toContain(GOOD_KEY);
+      expect(all).not.toContain('iron-log-app-database-url');
+      expect(out.stdout + out.stderr).not.toContain(GOOD_KEY);
+      // bash shows a read -p prompt only on a terminal, so the hidden prompt itself is checked in the source (a bare `read -rs` is not allowed)
+      expect(readFileSync(SCRIPT, 'utf8')).toMatch(/read -rsp "Paste the assistant API key \(hidden\)/);
+      expect(out.stderr).toContain(`Key length: ${GOOD_KEY.length} characters`);
+    });
+
+    it('the assistant command refuses a value that is not an Anthropic key (wrong prefix, too short, empty) and stores nothing', async () => {
+      for (const bad of ['sk-ant-short', `sk-proj-${'x'.repeat(50)}`, '']) {
+        writeFileSync(calls, '');
+        const out = await run(['assistant'], {}, `${bad}\n`);
+        expect(out.status, bad).not.toBe(0);
+        expect(out.stderr).toContain('Nothing was stored');
+        expect(recorded().join('\n')).not.toContain('secrets create');
+        expect(recorded().join('\n')).not.toContain('versions add');
+      }
+      writeFileSync(calls, '');
+      const exported = await run(['assistant'], { ASSISTANT_API_KEY: 'sk-ant-short' });
+      expect(exported.status).not.toBe(0);
+      expect(recorded().join('\n')).not.toContain('versions add');
+    });
+
+    it('the secrets command stores the assistant key only when ASSISTANT_API_KEY is exported, and checks its shape first', async () => {
+      writeFileSync(calls, '');
+      const env = { APP_DATABASE_URL: 'postgres://ironlog_app:pw@db.example.com/x', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'gs', HAS_PII_KEY: '1' };
+      const out = await run(['secrets'], { ...env, ASSISTANT_API_KEY: GOOD_KEY });
+      expect(out.status, out.stderr).toBe(0);
+      expect(recorded().join('\n')).toContain('secrets create iron-log-assistant-api-key');
+      expect(recorded().join('\n')).not.toContain(GOOD_KEY);
+      writeFileSync(calls, '');
+      const untouched = await run(['secrets'], env);
+      expect(untouched.stdout).toContain('iron-log-assistant-api-key: not touched');
+      expect(recorded().join('\n')).not.toContain('secrets create iron-log-assistant-api-key');
+      const bad = await run(['secrets'], { ...env, ASSISTANT_API_KEY: 'not-a-key' });
+      expect(bad.status).not.toBe(0);
     });
 
     it('the usda command stores only the key, lets the runtime account read it, never puts the value in an argument, and needs the key', async () => {

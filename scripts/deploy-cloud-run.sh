@@ -8,6 +8,8 @@
 #             With VAPID_SUBJECT exported (mailto:you@example.com) it also stores the Web Push keys, making the pair once; see push-setup (ADR 044)
 #             With USDA_API_KEY exported it also stores the food-search key (optional: without it the lookup in Quick add says it is not available)
 #             With ANTHROPIC_API_KEY exported it also stores the Scan label key (optional: without it Scan label says it is not available)
+#             With ASSISTANT_API_KEY exported it also stores the AI assistant key (optional: without it the assistant answers 503 no-key)
+#   assistant put only the AI assistant's own Claude API key (ASSISTANT_API_KEY) in Secret Manager and let the service read it; it asks for the key at a hidden prompt
 #   usda      put only the USDA food-search key (USDA_API_KEY) in Secret Manager and let the service read it
 #   anthropic put only the Claude API key for Scan label (ANTHROPIC_API_KEY) in Secret Manager and let the service read it
 #   stripe    put only the four Stripe billing settings in Secret Manager (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY; ADR 065)
@@ -147,6 +149,19 @@ usda_secret_wanted() { secret_wanted "$USDA_SECRET" USDA_API_KEY USDA_OFF; }
 # The optional Claude API key for Scan label (brief label-photo-scan, ADR 099): an API key from console.anthropic.com, not a Claude subscription token. Without it the scan says it is not available. Each environment has its own secret name; give each its own key (own spend limit) or store one key in all three.
 ANTHROPIC_SECRET="${SECRET_PREFIX}-anthropic-api-key"
 anthropic_secret_wanted() { secret_wanted "$ANTHROPIC_SECRET" ANTHROPIC_API_KEY ANTHROPIC_OFF; }
+# The optional key of the AI assistant (brief ai-assistant, server/assistant.ts): a key of its own from its own Anthropic workspace, with its own monthly
+# spend limit, never the Scan label key. Without it the route answers 503 no-key. Each environment has its own secret name.
+# ASSISTANT_OFF=1 is also the app's kill switch variable (server/assistant.ts). On a deploy it additionally stops the key being mounted, which is the
+# same outcome (the assistant answers 503 no-key), so the one name is kept on purpose: an owner who exports it to switch the assistant off gets it off.
+ASSISTANT_SECRET="${SECRET_PREFIX}-assistant-api-key"
+assistant_secret_wanted() { secret_wanted "$ASSISTANT_SECRET" ASSISTANT_API_KEY ASSISTANT_OFF; }
+# Refuses a value that cannot be an Anthropic API key (a wrong paste stored for good would only show up as a failing route). Prints the length, never the value.
+check_assistant_key() {
+  local key="$1"
+  echo "  Key length: ${#key} characters." >&2
+  case "$key" in sk-ant-*) ;; *) echo "That does not look like an Anthropic API key (it should start with sk-ant-). Nothing was stored." >&2; return 1;; esac
+  if [ "${#key}" -lt 40 ]; then echo "That key is too short to be complete (under 40 characters). Nothing was stored." >&2; return 1; fi
+}
 
 # QA only (brief qa-picker-access): the owner URL of the QA branch, so the in-app Reset can run the seed (the app's own role cannot delete rows or
 # set plans). Never stored or mapped for staging or production; the server also opens it only after the QA-mark check. QA_OWNER_OFF=1 removes it.
@@ -261,6 +276,20 @@ cmd_anthropic() {
   echo "Done. Next: deploy (Actions, Deploy to Cloud Run, or scripts/deploy-cloud-run.sh deploy): it passes the key to the service."
 }
 
+# Only the AI assistant's key, stored and made readable to the service. The key is never a command-line argument and is never echoed: it comes from
+# ASSISTANT_API_KEY when that is exported, otherwise from a hidden prompt (read -rsp), and only its length is printed.
+cmd_assistant() {
+  local key="${ASSISTANT_API_KEY:-}"
+  if [ -z "$key" ]; then
+    read -rsp "Paste the assistant API key (hidden), then press Enter: " key; echo >&2
+  fi
+  check_assistant_key "$key" || exit 1
+  echo "Storing the assistant key in project $PROJECT_ID:"
+  printf '%s' "$key" | put_secret "$ASSISTANT_SECRET"
+  gc secrets add-iam-policy-binding "$ASSISTANT_SECRET" --member "serviceAccount:${RUNTIME_SA}@${PROJECT_ID}.iam.gserviceaccount.com" --role roles/secretmanager.secretAccessor >/dev/null
+  echo "Done. Next: deploy (Actions, Deploy to Cloud Run, or scripts/deploy-cloud-run.sh deploy): it passes the key to the service."
+}
+
 # Only the USDA food-search key, stored and made readable to the service without the database and Google values `secrets` also needs.
 cmd_usda() {
   : "${USDA_API_KEY:?Export USDA_API_KEY (the free key from https://fdc.nal.usda.gov/api-key-signup)}"
@@ -361,6 +390,13 @@ cmd_secrets() {
   else
     echo "  $ANTHROPIC_SECRET: not touched (export ANTHROPIC_API_KEY to store it)"
   fi
+  if [ -n "${ASSISTANT_API_KEY:-}" ]; then
+    check_assistant_key "$ASSISTANT_API_KEY" || exit 1
+    printf '%s' "$ASSISTANT_API_KEY" | put_secret "$ASSISTANT_SECRET"
+    secret_names+=("$ASSISTANT_SECRET")
+  else
+    echo "  $ASSISTANT_SECRET: not touched (export ASSISTANT_API_KEY to store it, or run the assistant command)"
+  fi
   # Optional: the Web Push keys. VAPID_SUBJECT (a mailto: address the push services can reach) says to store them. The key pair is made once
   # here and never shown; an existing pair is kept (a new one would orphan every device that already subscribed).
   if [ "$IRON_LOG_ENV" != production ]; then
@@ -432,6 +468,7 @@ deploy_image() {
   if resend_secret_wanted; then secrets+=",RESEND_API_KEY=${RESEND_SECRET}:latest"; echo "Email sign-in code: RESEND_API_KEY is passed to the service."; else echo "Email sign-in code: no RESEND_API_KEY, so the feature stays off${RESEND_OFF:+ (RESEND_OFF=1: any mapping is removed)}."; fi
   if usda_secret_wanted; then secrets+=",USDA_API_KEY=${USDA_SECRET}:latest"; echo "Food search: USDA_API_KEY is passed to the service."; else echo "Food search: no USDA_API_KEY, so the lookup says it is not available${USDA_OFF:+ (USDA_OFF=1: any mapping is removed)}."; fi
   if anthropic_secret_wanted; then secrets+=",ANTHROPIC_API_KEY=${ANTHROPIC_SECRET}:latest"; echo "Scan label: ANTHROPIC_API_KEY is passed to the service."; else echo "Scan label: no ANTHROPIC_API_KEY, so the scan says it is not available${ANTHROPIC_OFF:+ (ANTHROPIC_OFF=1: any mapping is removed)}."; fi
+  if assistant_secret_wanted; then secrets+=",ASSISTANT_API_KEY=${ASSISTANT_SECRET}:latest"; echo "AI assistant: ASSISTANT_API_KEY is passed to the service."; else echo "AI assistant: no ASSISTANT_API_KEY, so the assistant answers 503 no-key${ASSISTANT_OFF:+ (ASSISTANT_OFF=1: any mapping is removed)}."; fi
   if pii_secret_wanted; then secrets+=",PII_ENCRYPTION_KEY=${PII_SECRET}:latest"; echo "Database encryption: PII_ENCRYPTION_KEY is passed to the service."; else
     # Production refuses to start without the key (server/auth/piiBootCheck.ts): this revision will exit at boot and, as a candidate, get no traffic.
     echo "Database encryption: no PII_ENCRYPTION_KEY is available ($PII_SECRET does not exist and the live service does not map it). The server refuses to start in production without it, so this revision will fail its start-up check. Make the key first: PII_KEY_CREATE=1 $0 secrets (runbook section 20)." >&2
@@ -532,6 +569,7 @@ case "${1:-}" in
   stripe) cmd_stripe;;
   usda) cmd_usda;;
   anthropic) cmd_anthropic;;
+  assistant) cmd_assistant;;
   push-setup) cmd_push_setup;;
   url) public_base_url;;
   deploy) cmd_deploy;;
@@ -539,5 +577,5 @@ case "${1:-}" in
   promote) cmd_promote;;
   discard) cmd_discard;;
   restore) cmd_restore;;
-  *) sed -n '2,21p' "$0"; exit 2;;
+  *) sed -n '2,23p' "$0"; exit 2;;
 esac
