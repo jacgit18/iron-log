@@ -4,6 +4,8 @@ import type { CatalogItem, Stretch, StretchExperiment, StretchPhase, StretchTier
 import { MUSCLES } from './muscles.js';
 
 export { DEFAULT_GROUP, STRETCH_DAYS, normStretchDays, normStretchWeek };
+/** The seven stretch days, 0 (Sunday) to 6. */
+export const DAYS7: number[] = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 
 /** The group a catalog stretch goes in: its main muscle's name, or the default group (ADR 026). */
 export const catalogStretchGroup = (c: CatalogItem) => { const main = c.data.muscles?.p?.[0]; return main && MUSCLES[main] ? MUSCLES[main].n : DEFAULT_GROUP; };
