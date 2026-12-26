@@ -49,7 +49,7 @@ test('an account with the old warm-up list sees it first on each day, with its t
 test('Add on the card starts a stretch in the Warm-up group; the count ticks the whole group; Delete has Undo', async ({ page }) => {
   await seedOld(page);
   await open(page);
-  await page.locator('#warmadd-1').click();
+  await page.locator('#warmadd-dynamic-1').click();
   await expect(dlg(page).getByLabel('Group')).toHaveValue('Warm-up');
   await dlg(page).getByRole('combobox', { name: 'Name' }).fill('Arm circles');
   await dlg(page).getByRole('combobox', { name: 'Name' }).press('Tab');

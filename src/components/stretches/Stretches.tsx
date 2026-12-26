@@ -36,7 +36,7 @@ function GroupCard({ d, name, items, tier, phase, pill }: { d: number; name: str
       <div className="row1 grphead">
         <span className="tag">{name}</span>
         {pill && <span className="occpill">{pill}</span>}
-        {warm && <button type="button" className="btn sm ghost warmaddbtn" id={`warmadd-${d}`} onClick={() => s.openModal({ type: 'stretch', group: WARM_GROUP })}>Add</button>}
+        {warm && <button type="button" className="btn sm ghost warmaddbtn" id={`warmadd-${phase}-${d}`} onClick={() => s.openModal({ type: 'stretch', group: WARM_GROUP, phase })}>Add</button>}
         {/* The count is also the group's tick-all button (no second tick box beside the name): pressed when every stretch in it is done. */}
         <button type="button" className="btn sm ghost grpall" id={`sgrp-${d}-${tier}-${phase}-${name}`} aria-pressed={all} aria-label={`${nDone}/${ids.length} of ${name} done`} aria-describedby={`sgrph-${d}-${tier}-${phase}-${name}`} onClick={() => s.setStretchesDone(d, ids, !all)}>
           <span className="count" aria-hidden="true">{nDone}/{ids.length}</span>

@@ -49,9 +49,8 @@ test.describe('desktop', () => {
     await expect(dlg(page).getByRole('group', { name: 'Phase' }).getByRole('button', { name: 'Static', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('the Warm-up group is first in Pre-workout and an old stretch in it reads Dynamic', async ({ page }) => {
+  test('the Warm-up group is first in Pre-workout and a stretch added to it reads Dynamic', async ({ page }) => {
     await openBoard(page);
-    await page.locator('#scol-1 [id^="sgrp-1-primary-static-"]').first().waitFor();
     await page.click('#stretch-add');
     await dlg(page).getByRole('combobox', { name: 'Name' }).fill('Arm Swings');
     await dlg(page).getByRole('combobox', { name: 'Name' }).press('Tab');
@@ -59,6 +58,34 @@ test.describe('desktop', () => {
     await dlg(page).getByRole('button', { name: 'Save' }).click();
     await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
     await expect(pre(page).locator('.strrow').filter({ hasText: 'Arm Swings' })).toHaveCount(1);
+  });
+
+  test('Warm-up in both phases is two cards with their own Add buttons, and Add starts a stretch in the section it was pressed in', async ({ page }) => {
+    await openBoard(page);
+    for (const [name, phase] of [['Arm Swings', 'Dynamic'], ['Leg Kicks', 'Static']]) {
+      await page.click('#stretch-add');
+      await dlg(page).getByRole('combobox', { name: 'Name' }).fill(name);
+      await dlg(page).getByRole('combobox', { name: 'Name' }).press('Tab');
+      await dlg(page).getByLabel('Group').fill('Warm-up');
+      await dlg(page).getByRole('group', { name: 'Phase' }).getByRole('button', { name: phase, exact: true }).click();
+      await dlg(page).getByRole('button', { name: 'Save' }).click();
+      await expect(dlg(page)).toHaveCount(0);
+    }
+    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
+    await expect(post(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
+    await expect(page.locator('#warmadd-dynamic-1')).toHaveCount(1);
+    await page.locator('#warmadd-static-1').click();
+    await expect(dlg(page).getByLabel('Group')).toHaveValue('Warm-up');
+    await expect(dlg(page).getByRole('group', { name: 'Phase' }).getByRole('button', { name: 'Static', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('an old stretch moved to the Warm-up group without touching Phase reads Dynamic (nothing was stored for it)', async ({ page }) => {
+    await openBoard(page);
+    await post(page).getByRole('button', { name: /^Edit / }).first().click();
+    await dlg(page).getByLabel('Group').fill('Warm-up');
+    await dlg(page).getByRole('button', { name: 'Save' }).click();
+    await expect(dlg(page)).toHaveCount(0);
+    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
   });
 
   test("a section's count ticks that section only, and the day count follows", async ({ page }) => {

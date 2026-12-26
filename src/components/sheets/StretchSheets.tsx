@@ -17,9 +17,10 @@ const mineOf = (items: Stretch[], syncing: boolean): MineOption[] =>
 
 // Add or edit a stretch: name, video link, note, the group it sits in, and how often it shows on the board (every day, occasional, or picked days).
 // `group`: the group a new stretch starts in (the Warm-up card's Add button).
+// `phase`: the phase a new stretch starts with (the Add button of a Warm-up card in Post-workout), Dynamic when not given.
 // `fromExp`: opened from a Stretches to try card, filled with that card's name, group, link and note; saving moves it off that list.
 // Adding, the name is the item picker (ADR 036): picking one of yours opens it, picking a catalog stretch is saved with its catalog id.
-export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromExp?: string | null; group?: string | null }) {
+export function StretchSheet({ id, fromExp, group, phase }: { id?: string | null; fromExp?: string | null; group?: string | null; phase?: StretchPhase }) {
   const s = useAppStore.getState();
   const items = useAppStore(x => x.stretches);
   const syncing = useAppStore(x => x.sync !== null);
@@ -40,9 +41,10 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
     (root?.querySelector('[data-f]:not(:disabled)') as HTMLElement | null)?.focus();
   }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = (dir: number) => { if (cur && stretchMoveTarget(items, cur.id, dir) >= 0) { orderMoved.current = dir; s.moveStretch(cur.id, dir); } };
-  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; phase: StretchPhase; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || group || 'Standing', phase: cur ? phaseOf(cur) : NEW_PHASE, how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
+  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; phase?: StretchPhase; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || group || 'Standing', phase: cur ? cur.phase : phase ?? NEW_PHASE, how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
   // The steps are rows, one per step (shared with the exercise forms, `StepRows`).
   const sr = useStepRows('stretch-steprows', (cur ?? exp)?.steps, (cur ?? exp)?.step);
+  const shownPhase = d.phase ?? phaseOf({ group: d.group }); // an old stretch has none stored: the field shows what its group reads as, and it is saved only once the person presses a button
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
   const [err, setErr] = useState('');
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
@@ -72,7 +74,7 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
         <fieldset className="field phasefield" id="stretch-phase">
           <legend>Phase</legend>
           <div className="phasebtns">
-            {PHASE_FIELD.map(([k, l]) => <button type="button" key={k} className={`btn sm${d.phase === k ? ' primary' : ''}`} aria-pressed={d.phase === k} onClick={() => up({ phase: k })}>{l}</button>)}
+            {PHASE_FIELD.map(([k, l]) => <button type="button" key={k} className={`btn sm${shownPhase === k ? ' primary' : ''}`} aria-pressed={shownPhase === k} onClick={() => up({ phase: k })}>{l}</button>)}
           </div>
         </fieldset>
         <label className="field">How often

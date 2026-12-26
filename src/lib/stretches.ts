@@ -124,10 +124,12 @@ export function groupsOf(items: Stretch[], tier: StretchTier, day?: number, phas
   if (tier === 'primary') out.sort((a, b) => Number(b.name === WARM_GROUP) - Number(a.name === WARM_GROUP)); // the warm-up card is first of the day's groups
   return out;
 }
+/** The group as the board draws it: any spelling of the Warm-up group is one group, so the move rules agree with the cards. */
+const groupKey = (g: string) => (isWarmGroup(g) ? WARM_GROUP : g);
 const ALL_DAYS = Array.from({ length: STRETCH_DAYS }, (_, d) => d);
 /** Do two stretches sit together on the board? Same tier, phase and group (the same group in two phases is two cards), and (every day or picked days) at least one day in common, so a swap between them always shows. */
 export const sitTogether = (a: Stretch, b: Stretch) =>
-  a.tier === b.tier && a.group === b.group && phaseOf(a) === phaseOf(b) && (a.tier !== 'primary' || (a.days ?? ALL_DAYS).some(d => (b.days ?? ALL_DAYS).includes(d)));
+  a.tier === b.tier && groupKey(a.group) === groupKey(b.group) && phaseOf(a) === phaseOf(b) && (a.tier !== 'primary' || (a.days ?? ALL_DAYS).some(d => (b.days ?? ALL_DAYS).includes(d)));
 /** The array index of the nearest stretch that sits together with this one in that direction (-1 up, +1 down); -1 when there is none. */
 function neighbourIndex(items: Stretch[], id: string, dir: number): number {
   const i = items.findIndex(y => y.id === id); if (i < 0 || !dir) return -1;
@@ -137,7 +139,7 @@ function neighbourIndex(items: Stretch[], id: string, dir: number): number {
 }
 /** The list with that stretch rotated past the neighbour at index j: only the stretches of its own tier and group take part, among the places they already hold. */
 function rotated(items: Stretch[], id: string, j: number): Stretch[] {
-  const me = items.find(y => y.id === id)!; const slots = items.flatMap((y, k) => (y.tier === me.tier && y.group === me.group && phaseOf(y) === phaseOf(me) ? [k] : []));
+  const me = items.find(y => y.id === id)!; const slots = items.flatMap((y, k) => (y.tier === me.tier && groupKey(y.group) === groupKey(me.group) && phaseOf(y) === phaseOf(me) ? [k] : []));
   const seq = slots.map(k => items[k]!); const from = seq.findIndex(y => y.id === id); const to = slots.indexOf(j);
   const [moved] = seq.splice(from, 1); seq.splice(to, 0, moved!);
   const out = items.slice(); slots.forEach((k, n) => { out[k] = seq[n]!; });
@@ -165,7 +167,7 @@ export function orderPosition(items: Stretch[], id: string): { pos: number; tota
   const daysOf = (s: Stretch) => (s.tier === 'primary' ? s.days ?? ALL_DAYS : [-1]); // occasional ones are not day-bound
   const seen = new Set<string>();
   daysOf(me).forEach(d => {
-    const col = items.filter(y => y.tier === me.tier && y.group === me.group && phaseOf(y) === phaseOf(me) && daysOf(y).includes(d));
+    const col = items.filter(y => y.tier === me.tier && groupKey(y.group) === groupKey(me.group) && phaseOf(y) === phaseOf(me) && daysOf(y).includes(d));
     seen.add(`${col.findIndex(y => y.id === id) + 1}/${col.length}`);
   });
   if (seen.size !== 1) return null;

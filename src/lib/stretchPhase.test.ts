@@ -70,6 +70,15 @@ describe('move rules never cross a phase', () => {
   });
 });
 
+describe('the Warm-up spelling merge in the move rules', () => {
+  it('Warm-up and warm-up items sit together, as their one card shows them', () => {
+    const l = [S('a', 'Warm-up'), S('b', 'warm-up')];
+    expect(sitTogether(l[0]!, l[1]!)).toBe(true);
+    expect(ids(moveStretchIn(l, 'b', -1))).toEqual(['b', 'a']);
+    expect(orderPosition(l, 'b')).toEqual({ pos: 2, total: 2 });
+  });
+});
+
 describe('tallies with phases', () => {
   const items = [S('w', 'Warm-up'), S('h', 'Hips'), S('o', 'Hips', { tier: 'secondary' }), S('p', 'Hips', { tier: 'secondary', phase: 'dynamic' }), S('d', 'Back', { days: [2] })];
   it("a section's count covers its own every-day stretches on that day", () => {
