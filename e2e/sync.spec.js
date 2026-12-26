@@ -106,7 +106,6 @@ test.describe('the first-run prompt', () => {
     await openSynced(page);
     await expect(page.locator('#chk-A-d1s1')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('region', { name: 'Build your first workout' })).toHaveCount(0);
-    await page.locator('#board-stretches').click();
     await expect(page.getByText('Shadow box')).toHaveCount(0); // and nobody starts with one: the warm-up is empty until the account adds its own
     await expect(page.locator('.warmgrp')).toHaveCount(0);
   });
@@ -115,7 +114,6 @@ test.describe('the first-run prompt', () => {
 test.describe('the stretch routine of a new account (ADR 016)', () => {
   test('is empty with a prompt, and the button opens the new-stretch sheet', async ({ page }) => {
     await openSynced(page, undefined, signedInAsDev, emptyPull);
-    await page.locator('#board-stretches').click();
     const prompt = page.getByRole('region', { name: 'Build your stretch routine' });
     await expect(prompt).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Scarecrow')).toHaveCount(0); // none of the owner's default routine
@@ -127,7 +125,6 @@ test.describe('the stretch routine of a new account (ADR 016)', () => {
 
   test('an account that has saved stretches sees them, with no prompt', async ({ page }) => {
     await openSynced(page);
-    await page.locator('#board-stretches').click();
     await expect(page.getByText('Scarecrow').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('region', { name: 'Build your stretch routine' })).toHaveCount(0);
   });

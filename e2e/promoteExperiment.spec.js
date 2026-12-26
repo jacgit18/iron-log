@@ -1,6 +1,8 @@
 import { test, expect, seedExperiments } from './fixtures.js';
 
 // Ideas to try: Add, then Every week (program) and a day, opens the add-to-program sheet from the entry, and saving it takes the entry off the list; Undo puts it back.
+const sCards = page => page.locator('section.experiments:has(#sexp-h) .expcard'); // Stretches to try sits under Ideas to try on the Board, so its cards are scoped to its own section
+
 test('To program on a workout experiment adds it to the program and takes it off the list', async ({ page }) => {
   await page.goto('/');
   await seedExperiments(page, ['hack']);
@@ -24,11 +26,10 @@ test('To program on a workout experiment adds it to the program and takes it off
 
 test('To my stretches moves a stretch experiment into your stretches', async ({ page }) => {
   await page.goto('/');
-  await page.click('#board-stretches');
   await page.click('#sexp-add');
   await page.fill('#sexp-name', 'Frog Stretch');
   await page.keyboard.press('Enter'); // nothing highlighted in the picker, so Enter submits the sheet
-  const card = page.locator('.explist .expcard');
+  const card = sCards(page);
   await expect(card).toHaveCount(1);
   await card.getByRole('button', { name: /to my stretches/ }).click();
   await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Name' })).toHaveValue('Frog Stretch'); // the form opens filled in; saving picks How often

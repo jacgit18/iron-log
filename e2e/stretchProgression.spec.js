@@ -12,8 +12,7 @@ const seed = (page, steps = FIVE, step) => page.addInitScript(([steps, step]) =>
 const open = async (page, width = 390) => {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
   await page.reload();
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await expect(page.locator('.col.sel .strrow').first()).toBeVisible();
+  await expect(page.locator('.col.sel .stretchday .strrow').first()).toBeVisible();
 };
 const marker = page => page.locator('.col.sel .stepmark');
 
@@ -30,7 +29,6 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     await next.click();
     await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     await page.reload();
-    await page.getByText('Stretches', { exact: true }).first().click();
     await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     await next.click(); await next.click();
     await expect(marker(page).locator('.stepcap')).toHaveText('Step 5 of 5 · Barbell Pistol Squat');
@@ -59,7 +57,7 @@ test('All steps lists every step with the current one marked, and the marker has
   const items = marker(page).locator('ol li .steptx');
   await expect(items).toHaveText(FIVE.map((n, i) => (i < 3 ? 'Done: ' : '') + n)); // steps before the current one carry hidden "Done: " text for screen readers
   await expect(marker(page).locator('li[aria-current="step"] .steptx')).toHaveText('TRX Assisted Pistol Squat');
-  await expect(page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('input.chk')).toHaveCount(0);
+  await expect(page.locator('.col.sel .stretchday .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('input.chk')).toHaveCount(0);
   await expect(marker(page).locator('.stepcap')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat');
   const axe = await new AxeBuilder({ page }).include('.col.sel').analyze();
   expect(axe.violations).toEqual([]);
@@ -74,8 +72,7 @@ test('a stretch without steps looks as it did: no marker, no extra controls', as
 test('the stretch editor takes a row per step, rejects one step, and the board shows them', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await page.click('#stretch-add');
+  await page.locator('#sday-add-dynamic-1').click(); // Monday's Pre-workout section on the Board; the form opens with that phase
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('combobox', { name: 'Name' }).fill('Pistol Squat Program');
   await dlg.getByRole('combobox', { name: 'Name' }).press('Tab'); // closes the picker's list, which would take the first tap
@@ -89,11 +86,11 @@ test('the stretch editor takes a row per step, rejects one step, and the board s
   }
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
-  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
+  await page.click('#tab-program'); // the Board rows have no edit button: edit in the Program tab's Stretches section (Sunday shows an every-day stretch)
+  await page.locator('.pstr .pstr-row').filter({ hasText: 'Pistol Squat Program' }).getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
   const again = page.getByRole('dialog');
   for (const [i, n] of FIVE.entries()) await expect(again.getByLabel(`Step ${i + 1} name`)).toHaveValue(n);
   await again.getByRole('button', { name: 'Cancel' }).click();
   await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
   await expect(page.locator('.col.sel .stepmark .stepcap')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
 });

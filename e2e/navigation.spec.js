@@ -249,8 +249,8 @@ test.describe('on a phone', () => {
   });
 });
 
-test('the retired Program, Stretches address opens the Stretches board and the bar shows its new address', async ({ page }) => {
+test('the retired Program, Stretches address opens the Board and the bar shows its new address', async ({ page }) => {
   await page.goto('/#/program/stretches');
-  await expect(page.locator('#board-stretches')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => hash(page)).toBe('#/board/stretches');
+  await expect(page.locator('.boardroot')).toBeVisible();
+  await expect.poll(() => hash(page)).toBe('#/board/workout');
 });

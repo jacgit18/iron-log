@@ -23,8 +23,10 @@ import Icon from '../Icon.jsx';
 import ProgramSwitch from './ProgramSwitch.js';
 import RemovedNotice from '../RemovedNotice.jsx';
 import StretchDay from './StretchDay.jsx';
+import StretchExperiments from '../stretches/StretchExperiments.jsx';
 import StretchFirstRun from '../stretches/StretchFirstRun.jsx';
 import WeekDayCard from '../WeekDayCard.js';
+import { weekdayOfCol } from '../../lib/mergedDay.js';
 import { useBoardFilter } from './useBoardFilter.js';
 import { useMountedDays } from './useMountedDays.js';
 import { useStretchSections } from './useStretchSections.js';
@@ -112,6 +114,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
 
   // A phone draws the selected day's cards first and the other days one per idle slice (lib/boardMount.ts); a wide screen draws all seven.
   const dayDrawn = useMountedDays(day, wide);
+  const stretchDay = weekdayOfCol(day ?? 1) ?? 0; // Stretches to try offers the selected day's weekday first (column d is weekday d-1)
 
   // A rest on an empty day takes its place and asks nothing. One workout that no longer fits is skipped with a message (the store).
   // Two or more ask first: skip them for the week, or cancel and move them yourself.
@@ -225,6 +228,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         <Icon name="filter" /><span aria-hidden="true">Sort</span>{boardFilterCount(filter) > 0 && <span className="filterbadge" aria-hidden="true">{boardFilterCount(filter)}</span>}
       </button>
       <InjurySwitch />
+      <ModeSelect />
       {boardFilterCount(filter) > 0 && (
         <div className="filtersummary" role="status">
           <span>{boardFilterSummary(muscleName, eqLabel)}</span>
@@ -357,6 +361,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         })}
       </div>
       <Experiments onDragStart={onDragStart} onDragEnd={onDragEnd} />
+      <StretchExperiments day={stretchDay} />
     </div>
   );
 }
