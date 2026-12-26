@@ -4,6 +4,7 @@ import { DAY_NAMES } from '../../shared/dates.js';
 import { groupsOf, emptyPhaseNote, phaseTally, OCCASIONAL, PHASE_HEAD } from '../../lib/stretches.js';
 import GroupCard from './GroupCard.jsx';
 import OccasionalFold from './OccasionalFold.jsx';
+import './Stretches.css';
 
 // One half of a day: Pre-workout (Dynamic) or Post-workout (Static). Its header carries the section's own count, which also ticks the section; Occasional sits at the foot
 // (a closed fold on a phone, pills from 700 px). An empty section is one line, never hidden.

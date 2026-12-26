@@ -3,6 +3,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { isStretchDone, tierLabel, WARM_GROUP } from '../../lib/stretches.js';
 import { useSwipeCard } from '../board/useSwipeCard.js';
 import { Row } from './StretchRow.jsx';
+import './Stretches.css';
 
 export default function GroupCard({ d, name, items, tier, phase, pill }: { d: number; name: string; items: Stretch[]; tier: StretchTier; phase: StretchPhase; pill?: string }) {
   const s = useAppStore.getState();

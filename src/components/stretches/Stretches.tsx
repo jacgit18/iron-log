@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { weekStartOf, ymd, addDays, fmtShort, DAY_NAMES } from '../../shared/dates.js';
-import { dayTally, extrasOn, onDay, weekProgress, PHASES, STRETCH_DAYS } from '../../lib/stretches.js';
+import { dayTally, extrasOn, onDay, weekProgress, PHASES, DAYS7 } from '../../lib/stretches.js';
 import { motionOK } from '../../lib/motion.js';
 import { occKey, readOccOpen, writeOccOpen } from '../../lib/occFoldOpen.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
@@ -20,8 +20,6 @@ import StretchExperiments from './StretchExperiments.jsx';
 import StretchFirstRun from './StretchFirstRun.jsx';
 import './Stretches.css';
 import '../board/Experiments.css';
-
-const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 
 export default function Stretches() {
   const items = useAppStore(x => x.stretches);

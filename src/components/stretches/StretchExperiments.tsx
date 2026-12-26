@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { DAY_NAMES } from '../../shared/dates.js';
-import { STRETCH_DAYS } from '../../lib/stretches.js';
+import { DAYS7 } from '../../lib/stretches.js';
 import { hasFilter, matchesQuery } from '../../lib/experimentFilter.js';
 import ExperimentCard from '../ExperimentCard.jsx';
 import ExperimentSearch from '../ExperimentSearch.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
 import { Link } from './StretchRow.jsx';
-
-const DAYS7 = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
+import './Stretches.css';
+import '../board/Experiments.css';
 
 export default function StretchExperiments({ day }: { day: number }) {
   const items = useAppStore(x => x.stretchExps);

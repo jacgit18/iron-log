@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { occasionalFold, occasionalTally } from '../../lib/stretches.js';
 import Icon from '../Icon.jsx';
+import './Stretches.css';
 
 // Occasional on a phone: one closed fold row ("Occasional 1/3") that opens the groups; its label is the row, so the cards inside carry no pill.
 export default function OccasionalFold({ d, phase, open, onToggle, children }: { d: number; phase: StretchPhase; open: boolean; onToggle: () => void; children: ReactNode }) {
