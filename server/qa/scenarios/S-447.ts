@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Untick Skip again.',
   ],
   expected: [
-    'Sunday shows the Pre-workout header with the line "Nothing pre-workout on Sunday" under it and no card. Post-workout shows its groups.',
+    'Sunday shows the Pre-workout header with the line "Nothing pre-workout on Sunday" under it, with no Warm-up or Leg Swings card. Only the Occasional Lunge Reach shows there (a card with an Occasional pill on a desktop-width window, a closed Occasional row on a phone). Post-workout shows its groups.',
     'The header reads Skipped, and Sunday shows "Skipped. It doesn’t count for or against this week." with neither Pre-workout nor Post-workout.',
     'Both sections come back as they were.',
   ],
