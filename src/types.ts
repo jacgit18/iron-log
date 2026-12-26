@@ -349,7 +349,9 @@ export type StretchTier = 'primary' | 'secondary' | '';
 export interface StretchStep { n: string; url?: string }
 /** `steps`: a progression, easiest first (2 to 12 steps); `step`: the current one, 1-based, stored only past step 1 (ADR 154). */
 /** `days`: with tier 'primary', the days it shows on (0 = Sunday, at least one and fewer than seven, sorted); none means every day. Old code ignores it and shows the stretch every day (brief stretch-board-add-no-library). */
-export interface Stretch { id: string; n: string; group: string; tier: StretchTier; days?: number[]; url?: string; note?: string; catalogId?: string; steps?: StretchStep[]; step?: number }
+/** When a stretch is done: before the workout (dynamic, drawn as Pre-workout) or after it (static, Post-workout). Optional: a stretch with none is read by `phaseOf` (lib/stretches.ts), never rewritten. */
+export type StretchPhase = 'dynamic' | 'static';
+export interface Stretch { id: string; n: string; group: string; tier: StretchTier; phase?: StretchPhase; days?: number[]; url?: string; note?: string; catalogId?: string; steps?: StretchStep[]; step?: number }
 /** `group`: the group a catalog stretch belongs to (its main muscle), kept so promoting the experiment files it there. */
 /** `fromLibrary`: it was a Library only stretch that moved here when that choice was retired; shown with a small tag. `catalogId`, `steps` and `step` come along from that stretch so nothing is lost, and go back onto it when it is added to your stretches. */
 export interface StretchExperiment { id: string; n: string; url?: string; note?: string; group?: string; fromLibrary?: true; catalogId?: string; steps?: StretchStep[]; step?: number }

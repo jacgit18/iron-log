@@ -37,7 +37,7 @@ test.describe('phone: one closed fold row', () => {
     await openBoard(page);
     await expect(page.locator('.col.sel')).toHaveCount(1);
     const d = await page.evaluate(() => document.querySelector('.col.sel').id.replace('scol-', ''));
-    return { d, fold: page.locator(`#socc-btn-${d}`), list: page.locator(`#socc-${d}`) };
+    return { d, fold: page.locator(`#socc-btn-static-${d}`), list: page.locator(`#socc-static-${d}`) };
   };
   test('the groups sit behind an Occasional row that shows done/total, opens and closes, and carries no pill inside', async ({ page }) => {
     const { d, fold, list } = await openPhone(page);
@@ -48,7 +48,7 @@ test.describe('phone: one closed fold row', () => {
     await expect(page.locator(`#scol-${d} .occpill`)).toHaveCount(0);
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator(`#socc-btn-${(Number(d) + 1) % 7}`)).toHaveAttribute('aria-expanded', 'false'); // opening one day does not open the others
+    await expect(page.locator(`#socc-btn-static-${(Number(d) + 1) % 7}`)).toHaveAttribute('aria-expanded', 'false'); // opening one day does not open the others
     await expect(list.locator('article.card').first()).toBeVisible();
     await expect(list.locator('.occpill')).toHaveCount(0);
     await list.locator('.strrow input.chk').first().check();
@@ -64,12 +64,12 @@ test.describe('phone: one closed fold row', () => {
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
     await page.reload();
     await page.click('#board-stretches');
-    await expect(page.locator(`#socc-btn-${d}`)).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator(`#socc-btn-${other}`)).toHaveAttribute('aria-expanded', 'false');
-    await page.evaluate(day => localStorage.setItem(`ironlog:occfold:${day}`, '{garbage'), d);
+    await expect(page.locator(`#socc-btn-static-${d}`)).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(`#socc-btn-static-${other}`)).toHaveAttribute('aria-expanded', 'false');
+    await page.evaluate(day => localStorage.setItem(`ironlog:occfold:static:${day}`, '{garbage'), d);
     await page.reload();
     await page.click('#board-stretches');
-    await expect(page.locator(`#socc-btn-${d}`)).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator(`#socc-btn-static-${d}`)).toHaveAttribute('aria-expanded', 'false');
   });
   test('the fold row is a 44px target and the open board has no accessibility violations', async ({ page }) => {
     const { fold } = await openPhone(page);

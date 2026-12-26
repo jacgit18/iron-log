@@ -49,19 +49,19 @@ test('an account with the old warm-up list sees it first on each day, with its t
 test('Add on the card starts a stretch in the Warm-up group; the count ticks the whole group; Delete has Undo', async ({ page }) => {
   await seedOld(page);
   await open(page);
-  await page.locator('#warmadd-1').click();
+  await page.locator('#warmadd-dynamic-1').click();
   await expect(dlg(page).getByLabel('Group')).toHaveValue('Warm-up');
   await dlg(page).getByRole('combobox', { name: 'Name' }).fill('Arm circles');
   await dlg(page).getByRole('combobox', { name: 'Name' }).press('Tab');
   await dlg(page).getByRole('button', { name: 'Save' }).click();
   await expect(dlg(page)).toHaveCount(0);
   await expect(rows(page, 5)).toContainText(['Arm circles']);
-  const all = page.locator('#sgrp-1-primary-Warm-up');
+  const all = page.locator('#sgrp-1-primary-dynamic-Warm-up');
   await expect(all).toContainText('0/3');
   await all.click();
   await expect(all).toContainText('3/3');
   await expect(all).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#sgrp-2-primary-Warm-up')).toContainText('0/2'); // another day is not touched
+  await expect(page.locator('#sgrp-2-primary-dynamic-Warm-up')).toContainText('0/2'); // another day is not touched
   await all.click();
   await expect(all).toContainText('0/3');
   // Delete in the stretch form, then Undo from the notice

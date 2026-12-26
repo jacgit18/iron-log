@@ -59,7 +59,7 @@ export default function Modal() {
     case 'tip': return <TipSheet key={String(modal.id ?? 'new')} id={String(modal.id ?? '')} />;
     case 'todogoal': return <TodoGoalSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'experiment': return <ExperimentSheet key={modal.id || 'new'} id={modal.id} />;
-    case 'stretch': return <StretchSheet key={modal.id || (modal.fromExp ? `exp-${modal.fromExp}` : `new-${modal.group ?? ''}`)} id={modal.id} fromExp={modal.fromExp} group={modal.group} />;
+    case 'stretch': return <StretchSheet key={modal.id || (modal.fromExp ? `exp-${modal.fromExp}` : `new-${modal.group ?? ''}-${modal.phase ?? ''}`)} id={modal.id} fromExp={modal.fromExp} group={modal.group} phase={modal.phase === 'static' ? 'static' : modal.phase === 'dynamic' ? 'dynamic' : undefined} />;
     case 'stretchexp': return <StretchExpSheet key={modal.id || 'new'} id={modal.id} />;
     case 'suppadd': return <SupplementAddSheet backToManage={modal.from === 'manage'} found={modal.found as ProductName | undefined} listing={modal.listing as CatalogItem | undefined} startQ={modal.q as string | undefined} />;
     case 'suppscan': return <SupplementBarcodeSheet />;

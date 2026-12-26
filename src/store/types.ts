@@ -39,7 +39,7 @@ export interface SlotForm {
   fromExp?: string;
 }
 /** `cat`: a new stretch picked from the catalog in the sheet; it is saved with that catalog id and name (ADR 036). */
-export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; days?: number[]; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null; /** Saved from a Stretches to try card: that entry leaves the list, and Undo puts it back. */ fromExp?: string }
+export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; phase?: string; days?: number[]; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null; /** Saved from a Stretches to try card: that entry leaves the list, and Undo puts it back. */ fromExp?: string }
 export interface StretchExpForm { id?: string; n: string; url?: string; note?: string; group?: string }
 export interface SupplementForm { id?: string; n: string; slot?: string; dose?: string; note?: string; /** What is in one serving; left out, an edit keeps what the item has. */ nutrients?: SupplementNutrient[]; /** Active ingredients in one serving (brief supplement-active-ingredients); left out, an edit keeps what the item has. */ ingredients?: SupplementIngredient[]; /** Capsules or tablets in one serving; null clears it, left out keeps it. Shared by every section the product is in. */ serving?: SupplementServing | null; /** Servings taken each time (1 clears it), left out keeps what the item has. Per section. */ portion?: number }
 /** The log sheet's save: the entry plus the optional changes it can make along the way. */
