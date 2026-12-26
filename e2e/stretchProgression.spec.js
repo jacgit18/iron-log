@@ -44,7 +44,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
   });
 }
 
-test('All steps lists every step with the current one marked, and the tick box still ticks the stretch', async ({ page }) => {
+test('All steps lists every step with the current one marked, and the marker has no tick box beside it', async ({ page }) => {
   await seed(page, FIVE, 4);
   await open(page);
   const all = marker(page).locator('.stepall'); // one stable name, aria-expanded carries the state
@@ -59,10 +59,8 @@ test('All steps lists every step with the current one marked, and the tick box s
   const items = marker(page).locator('ol li .steptx');
   await expect(items).toHaveText(FIVE.map((n, i) => (i < 3 ? 'Done: ' : '') + n)); // steps before the current one carry hidden "Done: " text for screen readers
   await expect(marker(page).locator('li[aria-current="step"] .steptx')).toHaveText('TRX Assisted Pistol Squat');
-  const box = page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('input.chk');
-  await box.check();
-  await expect(box).toBeChecked();
-  await expect(marker(page).locator('.stepcap')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat'); // ticking the day does not move the step
+  await expect(page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('input.chk')).toHaveCount(0);
+  await expect(marker(page).locator('.stepcap')).toHaveText('Step 4 of 5 · TRX Assisted Pistol Squat');
   const axe = await new AxeBuilder({ page }).include('.col.sel').analyze();
   expect(axe.violations).toEqual([]);
 });

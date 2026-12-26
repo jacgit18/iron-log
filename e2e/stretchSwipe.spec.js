@@ -19,30 +19,20 @@ const open = async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.getByRole('button', { name: 'Stretches', exact: true }).click().catch(() => page.getByText('Stretches', { exact: true }).first().click());
-  await expect(page.locator('.col.sel article.card:not(.warmgrp)').first()).toBeVisible();
-  const label = await page.locator('.col.sel article.card:not(.warmgrp)').first().getAttribute('aria-label');
-  return { sel: `.col.sel article.card[aria-label="${label}"]`, boxes: page.locator(`.col.sel article.card[aria-label="${label}"] input.chk`) };
+  await expect(page.locator('.col.sel article.card').first()).toBeVisible();
+  const label = await page.locator('.col.sel article.card').first().getAttribute('aria-label');
+  return `.col.sel article.card[aria-label="${label}"]`;
 };
+const weekDocs = page => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('ironlog:stretchweeks/')));
 
-test('a swipe right ticks a whole stretch group, and a swipe either way puts it back', async ({ page }) => {
-  const { sel, boxes } = await open(page);
-  const n = await boxes.count();
+// A stretch group used to tick on a swipe right (brief stretch-reference-list: nothing on the Stretches page is ticked any more). A swipe in any direction now does nothing and writes nothing.
+test('a swipe on a stretch group, either way, short or vertical, ticks nothing and writes nothing', async ({ page }) => {
+  const sel = await open(page);
+  const before = await weekDocs(page);
   await swipe(page, sel, 140);
-  for (let i = 0; i < n; i++) await expect(boxes.nth(i)).toBeChecked();
-  await expect(page.locator(sel)).toHaveClass(/done/);
-  await swipe(page, sel, -140);
-  for (let i = 0; i < n; i++) await expect(boxes.nth(i)).not.toBeChecked();
-  await swipe(page, sel, 140);
-  await swipe(page, sel, 140);
-  await expect(boxes.first()).not.toBeChecked();
-});
-
-test('a swipe left on an open stretch group does nothing, and short or vertical swipes do nothing', async ({ page }) => {
-  const { sel, boxes } = await open(page);
   await swipe(page, sel, -140);
   await swipe(page, sel, 40);
   await swipe(page, sel, 20, 160);
-  const n = await boxes.count();
-  for (let i = 0; i < n; i++) await expect(boxes.nth(i)).not.toBeChecked();
-  await expect(page.locator(sel)).not.toHaveClass(/done|skipped/);
+  await expect(page.locator(sel)).not.toHaveClass(/done|skipped|swiping/);
+  expect(await weekDocs(page)).toEqual(before);
 });

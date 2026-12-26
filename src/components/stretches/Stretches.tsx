@@ -63,7 +63,8 @@ export default function Stretches() {
       <RemovedNotice scope="stretches" />
       {items.length === 0 && <StretchFirstRun />}
 
-      <div className="board">
+      {/* an empty list shows only the first-run card: day columns with nothing in them hold nothing to focus */}
+      {(items.length > 0 || week.extra.length > 0) && <div className="board">
         {DAYS7.map(d => {
           const extras = extrasOn(week, d);
           const drawn = dayDrawn(d + 1);
@@ -93,7 +94,7 @@ export default function Stretches() {
             </section>
           );
         })}
-      </div>
+      </div>}
       <StretchExperiments day={day} />
     </div>
   );

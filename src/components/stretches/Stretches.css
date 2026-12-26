@@ -34,6 +34,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-8);
+  /* the .vh words inside are absolutely positioned: anchor them here so the day columns' scroller clips them instead of the page growing wider */
+  position: relative;
   width: 100%;
   min-height: 44px;
   padding: 0;
@@ -96,6 +98,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-8);
+  position: relative;
   width: 100%;
   min-height: 44px;
   padding: 0 var(--sp-12);
