@@ -30,7 +30,7 @@ test('New exercise: an empty or duplicate name saves nothing, and Back returns t
   await page.getByLabel('Exercise name').fill('Lat Pulldown');
   await page.getByRole('button', { name: 'Save exercise' }).click();
   await expect(page.getByRole('alert')).toHaveText('That exercise is already in the library.');
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click(); // the sheet's own Back: the Board's stretch steps have Back buttons too
   await expect(page.getByRole('combobox', { name: 'Find an exercise' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Save this link' })).toBeVisible();
 });
