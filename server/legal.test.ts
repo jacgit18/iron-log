@@ -172,7 +172,11 @@ describe('the policy and the system agree', () => {
     expect(read('server/assistant.ts')).toContain('askModelWithTools');
     expect(text).toContain('The assistant (a test feature, not open to most accounts)');
     expect(text).toContain('We do not send your name, email or account id');
-    expect(text).toContain('The assistant can only read');
+    expect(text).toContain('The assistant can read your data and draft a program for you to look at');
+    // brief ai-assistant-phase-2, ADR 163: a draft request sends library exercise names, the form answers and the things-to-avoid note; no version bump until release.
+    expect(text).toContain('A draft request also sends the names of the exercises in your exercise library');
+    expect(text).toContain('an optional note of things to avoid');
+    expect(text).toContain('changes nothing until you tap Save on a draft');
     expect(text).toContain('not stored by us');
     expect(text).toContain('never its words');
     expect(text).toContain('not medical advice');
