@@ -52,22 +52,6 @@ test('phone: the day tabs move with the arrow keys, Home and End, and a tab name
   }
 });
 
-// Retire proposed (brief merged-board part 2): the Stretches card is gone with the Stretches page. Skipped, not deleted, until the owner says yes.
-test.skip('phone: the Stretches card has Sun to Sat with counts, no progress line, and the week row on one line', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.reload();
-  await page.click('#board-stretches');
-  const tabs = page.locator('.wdc-tabs [role="tab"]');
-  await expect(tabs).toHaveCount(7);
-  await expect(tabs.first().locator('b')).toHaveText('Sun');
-  await expect(tabs.last().locator('b')).toHaveText('Sat');
-  await expect(page.locator('.strroot .progress')).toHaveCount(0);
-  const h = await page.locator('.wdc .weeknav h2').evaluate(e => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
-  expect(Math.round(h)).toBe(1);
-  expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
-  expect(await pinnable(page)).toEqual({ position: 'sticky', blockers: [] });
-});
-
 test('phone: Nutrition has the week row and seven tabs in one card, Manage at the right end of its row', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openNutrition(page);
@@ -106,17 +90,3 @@ for (const [name, width, height, order] of [
     boxes.slice(1).forEach((b, k) => expect(boxes[k].b, `${order[k]} ends above ${order[k + 1]}`).toBeLessThanOrEqual(b.y + 1));
   });
 }
-
-// Retire proposed (brief merged-board part 2): the Stretches tabs are gone; the Board's tabs are covered above. Skipped until the owner says yes.
-test.skip('phone: a key move on the Stretches tabs leaves the page where it was', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.reload();
-  await page.click('#board-stretches');
-  const tabs = page.locator('.wdc-tabs [role="tab"]');
-  await tabs.nth(1).click();
-  await page.evaluate(() => window.scrollTo(0, 300));
-  await page.keyboard.press('ArrowRight');
-  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs.nth(2)).toBeFocused();
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-});

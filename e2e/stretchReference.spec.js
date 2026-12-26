@@ -123,27 +123,6 @@ test('the Warm-up group is an ordinary group: first in its section, no Add butto
   await expect(dlg.getByRole('group', { name: 'Phase' })).toBeVisible();
 });
 
-// Retire proposed (brief merged-board part 2): the Stretches page's own week row (.strroot .weeknav, no arrows, This week) and its phone day tabs are gone; the Board's week bar and day tabs are the Board's own and are covered by weekDayCard.spec.js. Skipped, not deleted, until the owner says yes.
-test.skip('the week row has no arrows and shows the dates; This week shows only on another week, and the phone tabs mark today', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.reload();
-  await page.getByRole('button', { name: 'Next week' }).first().click(); // the Board moves the week the Stretches page shows
-  await page.click('#board-stretches');
-  const nav = page.locator('.strroot .weeknav');
-  await expect(nav.locator('h2')).toHaveText(/\w{3} \d+ – \w{3} \d+/);
-  await expect(page.locator('.strroot').getByRole('button', { name: /Previous week|Next week/ })).toHaveCount(0);
-  await nav.getByRole('button', { name: 'This week' }).click();
-  await expect(nav.getByRole('button', { name: 'This week' })).toHaveCount(0);
-  await page.setViewportSize({ width: 375, height: 812 });
-  const tabs = page.locator('.strroot .wdc-tabs button');
-  await expect(tabs).toHaveCount(7);
-  await expect(tabs.nth(0)).toHaveAccessibleName('Sun: Sunday');
-  await expect(tabs.nth(4)).toHaveAccessibleName('Thu: Thursday, today'); // the fixed clock is a Thursday
-  await expect(tabs.nth(4)).toHaveClass(/today/);
-  await expect(tabs.nth(4)).toHaveAttribute('aria-selected', 'true'); // today is the day shown
-  await expect(page.locator('.strroot .col.sel')).toHaveAttribute('id', 'scol-4');
-});
-
 test('the group header and rows keep their target sizes at 320px and nothing overflows', async ({ page }) => {
   await open(page, 320, 700);
   const m = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, heads: [...document.querySelectorAll('.col.sel .stretchday button.grphead')].map(b => b.getBoundingClientRect().height) }));
