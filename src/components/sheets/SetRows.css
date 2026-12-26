@@ -1,0 +1,36 @@
+@layer base, components;
+@layer components {
+.sethead {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-weight: 600;
+}
+.setn {
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+.setx {
+  color: var(--muted);
+  text-align: center;
+}
+.setw {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+.setw input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.setbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  align-items: center;
+}
+.setbtns .note {
+  font-size: var(--fs-xs);
+}
+}

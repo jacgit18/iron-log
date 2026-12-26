@@ -1,0 +1,6 @@
+@layer base, components;
+@layer components {
+.qapanel .qalistwrap {
+  margin-top: var(--sp-8);
+}
+}

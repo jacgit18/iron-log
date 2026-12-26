@@ -1,0 +1,34 @@
+@layer base, components;
+@layer components {
+.picklist {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  max-height: min(320px,50vh);
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-6) var(--sp-6);
+  box-shadow: var(--shadow);
+}
+.pickopt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--sp-8);
+  min-height: 44px;
+  justify-content: center;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.pickopt[aria-selected="true"] {
+  background: var(--sunk);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pickopt.create .pickname {
+  color: var(--accent);
+  font-weight: 600;
+}
+.pickname {
+  font-weight: 600;
+}
+}

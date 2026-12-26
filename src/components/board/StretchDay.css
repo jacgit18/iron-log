@@ -1,0 +1,19 @@
+@layer base, components;
+@layer components {
+/* The Board's stretch sections (StretchDay.tsx): the stretch rules themselves are in stretches/Stretches.css under .strroot, which the wrapper opts into. The wrapper stacks like the day column does. */
+.stretchday {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+/* Add stretch at the left, Collapse all / Expand all at the right, one row at the foot of a section. */
+.stretchday .sday-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.stretchday .sday-end .btn {
+  min-height: 44px;
+}
+}

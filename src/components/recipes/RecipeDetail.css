@@ -1,0 +1,93 @@
+@layer base, components;
+@layer components {
+/* Recipe page (RecipeDetail.tsx; brief recipe-page-layout): More actions beside the star. */
+.rc-more {
+  position: relative;
+  flex: none;
+}
+.rc-more > .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.rc-morelist {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--z-tabs);
+  display: grid;
+  gap: var(--sp-6);
+  min-width: 10rem;
+  padding: var(--sp-8);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.rc-morelist .btn {
+  min-height: 44px;
+}
+/* "Cook for N" sits in the Ingredients heading row, always shown (brief recipe-page-after-log). */
+.rc-ingrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-8);
+}
+.rc-ingrow .rc-scale {
+  margin: 0;
+}
+/* The summary strip (preview option A): small boxes, a bold line over a muted one, side by side from about 130 px each and stacked on a narrow phone. */
+.rc-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+  gap: var(--sp-8);
+  margin: var(--sp-8) 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-strip li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-8);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.rc-strip li > span[aria-hidden] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.rc-strip b {
+  font-size: var(--fs-lg);
+}
+.rc-strip-sub {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.rc-actionrow .rc-actions {
+  margin: var(--sp-8) 0;
+}
+.rc-actionrow .note {
+  margin: var(--sp-4) 0;
+}
+.rc-actionrow .note:empty {
+  margin: 0;
+}
+/* Missing (and Have, Have some, On your list) sit beside the ingredient's name, in its own cell, instead of a column of their own. `.rc-detail` out-ranks the list's own `.rc-ing` grid in Recipes.css. */
+@media (min-width: 641px) {
+  .rc-detail .rc-ing {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  }
+}
+.rc-namecell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-4) var(--sp-8);
+  min-width: 0;
+}
+}

@@ -1,0 +1,104 @@
+import type { Kysely } from 'kysely';
+import { inUserTransaction } from './auth.ts';
+import type { DB } from './db/types.ts';
+import { cfgFrom, exerciseHistory, exerciseList, knownIds, programFacts, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
+import type { LogEntry, LogSet, Program } from '../src/types.ts';
+
+// The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
+// own database transaction (row-level security) and with an explicit user_id filter besides. The model never chooses whose data: no tool takes a user id.
+// Phase 1 is workouts only, so the only tables read are the three below; nothing here reads recipes, the food log or the nutrition board.
+
+/** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). */
+export const TABLES_READ = ['config', 'programs', 'log_entries'] as const;
+
+/** How far back the log is loaded (days); the tools answer from this window. */
+export const LOG_WINDOW_DAYS = 400;
+const MAX_LOG_ROWS = 20_000;
+
+/** A tool's result is cut to this many characters (about 30,000 tokens at 3 characters a token), so a message cannot reach Haiku's 100,000-token price cliff. */
+export const MAX_RESULT_CHARS = 90_000;
+
+export interface ToolDef { name: string; description: string; input_schema: Record<string, unknown> }
+const none = { type: 'object', additionalProperties: false, properties: {} };
+const withNumber = (key: string, description: string) => ({ type: 'object', additionalProperties: false, properties: { [key]: { type: 'integer', description } } });
+
+export const TOOLS: ToolDef[] = [
+  { name: 'get_program', description: 'The person\'s saved workout programs (A and B): each day, its cards and exercises with phase, prescription (sets × reps) and planned weight in lb.', input_schema: none },
+  { name: 'list_exercises', description: 'The exercises in the person\'s library and log: id, name, equipment, primary and secondary muscles, sessions logged, last logged date, progression step. Use it to find an exercise id.', input_schema: none },
+  { name: 'get_exercise_history', description: 'The most recent logged sessions of one exercise, newest first: date, phase, and each set\'s weight (lb), reps or seconds.', input_schema: { type: 'object', additionalProperties: false, required: ['exercise_id'], properties: { exercise_id: { type: 'string', description: 'An id from list_exercises or get_program.' }, limit: { type: 'integer', description: 'How many sessions, 1 to 30 (default 10).' } } } },
+  { name: 'get_stalled_exercises', description: 'Lifts the app itself flags as stalled (same rule as the Board). The numbers come from the app, not from you.', input_schema: none },
+  { name: 'get_weekly_sets_by_muscle', description: 'Total sets and average sets per week for each muscle over the last N weeks (primary muscle counts every set, secondary half).', input_schema: withNumber('weeks', 'How many weeks back, 1 to 26 (default 4).') },
+  { name: 'get_recent_personal_bests', description: 'Sessions in the last N days whose top set beat the exercise\'s earlier best.', input_schema: withNumber('days', 'How many days back, 1 to 365 (default 30).') },
+  { name: 'get_training_frequency', description: 'Training days and logged entries for each of the last N weeks, and the average training days a week.', input_schema: withNumber('weeks', 'How many weeks back, 1 to 52 (default 8).') },
+];
+export const TOOL_NAMES: readonly string[] = TOOLS.map(t => t.name);
+
+/** The person's data for one message, read once. `userId` is the session's, never a request field. */
+export async function loadAssistantData(db: Kysely<DB>, userId: string, today: string, since = ymdBack(today, LOG_WINDOW_DAYS)): Promise<AssistantData> {
+  return inUserTransaction(db, userId, async trx => {
+    const config = await trx.selectFrom('config').select('data').where('user_id', '=', userId).where('deleted_at', 'is', null).executeTakeFirst();
+    const progRows = await trx.selectFrom('programs').select(['key', 'data']).where('user_id', '=', userId).where('deleted_at', 'is', null).execute();
+    const rows = await trx.selectFrom('log_entries')
+      .select(['exercise_id', 'd', 'phase', 'weight_lb', 'sets_count', 'reps', 'hold_sec', 'sets', 'wk', 'step_name', 'auto'])
+      .where('user_id', '=', userId).where('deleted_at', 'is', null).where('d', '>=', since)
+      .orderBy('d', 'desc').limit(MAX_LOG_ROWS).execute();
+    const programs: AssistantData['programs'] = {};
+    for (const r of progRows) {
+      const data = r.data as { days?: unknown } | null;
+      if ((r.key === 'A' || r.key === 'B') && data && Array.isArray(data.days)) programs[r.key] = { ...(data as unknown as Program), key: r.key };
+    }
+    const logs: AssistantData['logs'] = {};
+    for (const r of rows) (logs[r.exercise_id] ??= []).push(entryOf(r));
+    for (const list of Object.values(logs)) list.sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO dates, oldest first as the app keeps them
+    return { cfg: cfgFrom(config?.data), programs, logs, today };
+  });
+}
+
+const ymdBack = (today: string, days: number): string => {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1, d - days));
+  return t.toISOString().slice(0, 10);
+};
+
+const n = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+function entryOf(r: { d: string; phase: string | null; weight_lb: unknown; sets_count: number | null; reps: unknown; hold_sec: unknown; sets: unknown; wk: string | null; step_name: string | null; auto: boolean }): LogEntry {
+  const e: LogEntry = { d: String(r.d) };
+  if (r.phase) e.ph = r.phase as LogEntry['ph'];
+  const w = n(r.weight_lb); if (w !== undefined) e.w = w;
+  if (r.sets_count !== null) e.s = r.sets_count;
+  const reps = n(r.reps); if (reps !== undefined) e.r = reps;
+  const sec = n(r.hold_sec); if (sec !== undefined) e.sec = sec;
+  if (Array.isArray(r.sets) && r.sets.length) e.sets = r.sets as LogSet[];
+  if (r.wk) e.wk = r.wk;
+  if (r.step_name) e.stepName = r.step_name;
+  if (r.auto) e.auto = true;
+  return e; // the note is never read: Phase 1 sends what a question needs, and a note is free text
+}
+
+export type ToolResult = { ok: true; text: string } | { ok: false; text: string };
+
+export const capResult = (value: unknown, max = MAX_RESULT_CHARS): string => {
+  const text = JSON.stringify(value);
+  return text.length <= max ? text : JSON.stringify({ truncated: true, note: 'The result was too large; ask about a shorter period or one exercise.', partial: text.slice(0, max - 200) });
+};
+
+const int = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : undefined);
+
+/** Runs one tool the model asked for. A name that is not in TOOLS, or an exercise id the person does not have, is refused (ADR 133: ids the model was not shown are dropped). */
+export function runTool(name: string, input: unknown, d: AssistantData): ToolResult {
+  const args = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  switch (name) {
+    case 'get_program': return { ok: true, text: capResult(programFacts(d)) };
+    case 'list_exercises': return { ok: true, text: capResult(exerciseList(d)) };
+    case 'get_exercise_history': {
+      const id = typeof args.exercise_id === 'string' ? args.exercise_id : '';
+      if (!knownIds(d).has(id)) return { ok: false, text: JSON.stringify({ error: 'unknown exercise id; call list_exercises and use an id from it' }) };
+      return { ok: true, text: capResult(exerciseHistory(d, id, int(args.limit) ?? 10)) };
+    }
+    case 'get_stalled_exercises': return { ok: true, text: capResult(stalledExercises(d)) };
+    case 'get_weekly_sets_by_muscle': return { ok: true, text: capResult(weeklySetsByMuscle(d, int(args.weeks) ?? 4)) };
+    case 'get_recent_personal_bests': return { ok: true, text: capResult(recentPersonalBests(d, int(args.days) ?? 30)) };
+    case 'get_training_frequency': return { ok: true, text: capResult(trainingFrequency(d, int(args.weeks) ?? 8)) };
+    default: return { ok: false, text: JSON.stringify({ error: 'no such tool' }) };
+  }
+}

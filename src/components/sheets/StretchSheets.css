@@ -1,0 +1,62 @@
+@layer base, components;
+@layer components {
+.stretchorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.stretchorder-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+.stretchorder .lbl {
+  flex: 1;
+}
+.stretchorder .stepbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pickdays {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pickdays legend {
+  padding: 0;
+  margin-bottom: var(--sp-4);
+}
+.pdchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+.pdchips .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* Phase: two buttons, Dynamic and Static (ADR 166). */
+.phasefield {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.phasefield legend {
+  padding: 0;
+  margin-bottom: var(--sp-4);
+}
+.phasebtns {
+  display: flex;
+  gap: var(--sp-4);
+}
+.phasebtns .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+}

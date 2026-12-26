@@ -1,0 +1,26 @@
+@layer base, components;
+@layer components {
+.iaseg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+.iahelp {
+  margin: var(--sp-6) 0 0;
+}
+.iaday {
+  flex-direction: column;
+  gap: 0;
+  min-width: 44px;
+  padding: var(--sp-6) var(--sp-4);
+  line-height: 1.1;
+}
+.iaday small {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.iaday.today {
+  border-color: var(--accent);
+  border-width: 2px;
+}
+}

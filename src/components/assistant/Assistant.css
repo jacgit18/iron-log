@@ -1,0 +1,84 @@
+@layer base, components;
+@layer components {
+.asst {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-12);
+}
+.asst-sugg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+.asst-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-10);
+  margin: var(--sp-12) 0;
+}
+.asst-msg {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--sp-10);
+}
+.asst-msg.user {
+  align-self: flex-end;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  max-width: 85%;
+}
+.asst-msg p, .asst-msg ul {
+  margin: 0;
+}
+.asst-msg ul {
+  padding-left: 1.2em;
+}
+.asst-who {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.asst-msg.user .asst-who {
+  color: var(--accent-ink);
+}
+.asst-read {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+.asst-busy {
+  color: var(--muted);
+  margin: 0;
+}
+.asst-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+.asst-form textarea {
+  box-sizing: border-box;
+  font: inherit;
+  resize: vertical;
+  width: 100%;
+}
+.asst-foot {
+  align-items: center;
+  display: flex;
+  gap: var(--sp-12);
+  justify-content: space-between;
+}
+.asst-foot .low {
+  color: var(--ink);
+  font-weight: 600;
+}
+.askchip {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 var(--sp-8);
+}
+}

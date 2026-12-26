@@ -1,0 +1,113 @@
+@layer base, components;
+@layer components {
+/* The Toaster (Toaster.tsx): the notices that answer something you just did (the undo after an uncheck, the heads-up after a
+   move, the suggested day order, Removed ... with Undo, the status line). They float so they show wherever you are scrolled and
+   never push the page: on a phone above the bottom bar and the rest timer, on a wider screen in the bottom left corner (the
+   Rest timer button is bottom right). */
+.toasts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  position: fixed;
+  left: calc(var(--rail, 0px) + 16px);
+  bottom: 16px;
+  width: min(440px, calc(100vw - 32px));
+  z-index: var(--z-toast);
+  max-height: 45vh;
+  overflow-y: auto;
+  pointer-events: none;
+}
+body.timing .toasts {
+  bottom: 146px;
+}
+.toasts .notice {
+  margin: 0;
+  pointer-events: auto;
+  box-shadow: var(--shadow-toast);
+  border: 1px solid var(--line);
+}
+
+@media (max-width:700px) {
+  .toasts {
+    left: var(--gl, 16px);
+    right: var(--gr, 16px);
+    width: auto;
+    bottom: calc(var(--tabbar) + 72px + env(safe-area-inset-bottom, 0px));
+  }
+  body.timing .toasts {
+    bottom: calc(var(--tabbar) + 132px + env(safe-area-inset-bottom, 0px));
+  }
+  /* A card scrolled or focused into view while a toast is up must not land under it (about 150px for the tallest usual one). */
+  html:has(.toasts .notice) {
+    scroll-padding-bottom: calc(var(--tabbar) + 82px + 150px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(body.timing .toasts .notice) {
+    scroll-padding-bottom: calc(var(--tabbar) + 172px + 150px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width:700px) and (max-height:500px) and (orientation:landscape) {
+  .toasts {
+    left: calc(var(--rail) + 12px);
+    max-height: 40vh;
+  }
+}
+
+@media (min-width:701px) {
+  /* The page keeps 190px at its end (styles.css), so a taller stack would cover cards that cannot be scrolled clear: cap it there. */
+  .toasts {
+    max-height: min(45vh, 174px);
+  }
+  html:has(.toasts .notice) {
+    scroll-padding-bottom: 190px;
+  }
+}
+
+.toastinfo {
+  display: flex;
+  flex-direction: column;
+}
+.toastinfo .notice {
+  pointer-events: none;
+  /* no buttons to press, so a tap goes to whatever it covers (and that tap clears it) */
+}
+.toastinfo:empty {
+  margin-block-end: -8px;
+}
+
+/* The Board's notices, most important first. Two show; the rest wait behind them (still there, with their clock stopped) and a
+   "+n more" line says so. A notice that goes, by Dismiss, Undo or its clock, lets the next one up. */
+.toastlist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  counter-reset: more;
+}
+.toastlist:empty {
+  display: none;
+}
+.toastlist > .notice:nth-child(n+3) {
+  visibility: hidden;
+  height: 0;
+  min-height: 0;
+  margin: -8px 0 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  box-shadow: none;
+  counter-increment: more;
+}
+.toastlist::after {
+  content: "+" counter(more) " more";
+  align-self: flex-start;
+  font-size: var(--fs-xs);
+  padding: var(--sp-2) var(--sp-10);
+  border-radius: var(--r-pill);
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.toastlist:not(:has(> .notice:nth-child(3)))::after {
+  display: none;
+}
+}

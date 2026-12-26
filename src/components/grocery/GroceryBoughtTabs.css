@@ -1,0 +1,7 @@
+@layer base, components;
+@layer components {
+/* The Bought view's second switch is the same pill row as the view switch above it (SubNav.tsx); only the space under it is set here. */
+.gbtabs {
+  margin: 0 0 var(--sp-4);
+}
+}

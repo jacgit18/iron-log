@@ -1,0 +1,73 @@
+@layer base, components;
+@layer components {
+/* Water on a phone: the same flat pattern as Groceries (Grocery.css). Sections sit in one panel with hairline
+   dividers, not cards inside a card; a row is a 44px tap target; the panel gives its width to the list. The supplement list has its own file (SupplementList.css). */
+/* Water */
+.wkpi {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.wchips {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--sp-8);
+}
+.wchips .chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-height: 52px;
+  border-radius: var(--r-lg);
+  text-align: left;
+}
+.wchips .chip .note {
+  font-size: var(--fs-xs);
+  line-height: 1.25;
+}
+.wcustom {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+}
+.wcustom .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wcustom .btn,.wgoal .btn,.wgoalform .btn {
+  min-height: 44px;
+}
+.wlogged {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wboost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-8) var(--sp-16);
+}
+.whot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 44px;
+}
+.wgoal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-8);
+}
+.wgoalform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-8);
+}
+}

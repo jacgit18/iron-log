@@ -1,0 +1,128 @@
+@layer base, components;
+@layer components {
+/* Stretches tab as a reference list (brief stretch-reference-list), phone-first: one compact line per stretch (name, video link), a group header button that folds its rows and
+   says how many there are, and a day header with a Collapse all / Expand all button. Nothing to tick. */
+.strroot .strrow {
+  min-height: 44px;
+  justify-content: center;
+}
+.strroot .strrow .exname {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-4);
+}
+.strroot .strrow .exname .exh {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.strroot .strrow .exname a {
+  margin-left: 0;
+  white-space: nowrap;
+}
+.strroot .strrow .note {
+  margin-left: 0;
+}
+.strroot .strrow .rmtag {
+  margin-left: 0;
+}
+.strroot .card {
+  padding-block: var(--sp-4);
+}
+/* The group header is one button across the card: chevron, the group name, and how many stretches it holds at the right end. It folds the rows. */
+.strroot .grphead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  /* the .vh words inside are absolutely positioned: anchor them here so the day columns' scroller clips them instead of the page growing wider */
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.strroot .grphead .grpn {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.strroot .grprows {
+  display: flex;
+  flex-direction: column;
+}
+.strroot .grprows[hidden] {
+  display: none;
+}
+.strroot .grprows .strrow + .strrow {
+  border-top: 1px solid var(--line);
+}
+/* A day is two sections, Pre-workout then Post-workout (ADR 166): a short bold line with a hairline under it. */
+.strroot .phsec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+.strroot .phhead {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.strroot .phname {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.strroot .phempty {
+  margin: 0;
+}
+/* Occasional: a small pill beside the group name from 700 px; on a phone one closed fold row holds the groups (the label is the row, so no pill inside). */
+.strroot .occpill {
+  margin-left: var(--sp-6);
+  padding: 0 var(--sp-8);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--sunk);
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.strroot .occfold {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sp-12);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.strroot .occfold .occn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-left: auto;
+}
+.strroot .occlist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+.strroot .occlist[hidden] {
+  display: none;
+}
+}

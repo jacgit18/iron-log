@@ -1,0 +1,85 @@
+@layer base, components;
+@layer components {
+/* The stack above the day cards. Desktop keeps the old layout; phones (<= 700px) fold it up so the first card
+   is not a screen away. */
+.lohead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+/* The labelled group wraps the toggle and the fields only; the switch beside them is not a sort or filter control. */
+.filtergroup {
+  display: contents;
+}
+.filterbadge {
+  position: absolute;
+  top: calc(-1 * var(--sp-6));
+  right: calc(-1 * var(--sp-6));
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  /* token-ok: a count badge */
+  border-radius: 9px;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.filtersummary {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--sp-4);
+  min-height: 36px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.filterfields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-8) var(--sp-12);
+}
+.filterfields .field {
+  min-width: 160px;
+}
+.bwsub {
+  white-space: nowrap;
+}
+
+@media (max-width:700px) {
+  .boardroot .notice.tip .btn {
+    white-space: nowrap;
+  }
+  .lohead {
+    flex: 1 1 100%;
+  }
+  .boardroot .notice.leftovers {
+    padding-block: var(--sp-4) var(--sp-8);
+  }
+  .boardroot .notice.leftovers .actions {
+    flex: 1 1 100%;
+  }
+  .bwsub {
+    display: none;
+  }
+  .boardroot form.bwrow {
+    flex-wrap: nowrap;
+  }
+  .boardroot form.bwrow .bwl {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .boardroot .bwrow {
+    margin-bottom: var(--sp-8);
+    padding-block: var(--sp-4);
+  }
+  .wdc-head .seg.modesel {
+    margin-left: 0;
+    padding: 0;
+    background: transparent;
+  }
+}
+}
