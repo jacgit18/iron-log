@@ -21,7 +21,7 @@ test('the worker takes over, precaches the app, and the app opens offline', asyn
   expect(cached).toBeGreaterThan(20);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Workout/ }).first()).toBeVisible();
+  await expect(page.locator('.boardroot')).toBeVisible(); // the Board opens offline (it used to look for the Workout button of the switch)
   await context.setOffline(false);
 });
 

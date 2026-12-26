@@ -13,7 +13,7 @@ const addTo = async (page, phase, name, how = 'every') => {
   await dlg(page).getByRole('button', { name: 'Save' }).click();
   await expect(dlg(page)).toHaveCount(0);
 };
-const onBoard = async (page, phase, day) => { await page.click('#tab-board'); await page.click('#board-stretches'); return page.locator(`#sphase-${phase}-${day}`); };
+const onBoard = async (page, phase, day) => { await page.click('#tab-board'); return page.locator(`#col-${day + 1} #sphase-${phase}-${day}`); }; // the Board's day column holds the section (Day 1 is Sunday)
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 1000 } });
@@ -33,7 +33,7 @@ test.describe('desktop', () => {
     await openProgram(page);
     await addTo(page, 'dynamic', 'Hip Opener');
     await expect(sec(page, 'dynamic').getByText('Hip Opener')).toBeVisible();
-    await expect(page.locator('#sphase-dynamic-0')).toHaveCount(0); // not on the Stretches board's screen yet
+    await expect(page.locator('#sphase-dynamic-0')).toHaveCount(0); // not on the Board's screen yet
     // the board shows it in Pre-workout
     await expect(await onBoard(page, 'dynamic', 0)).toContainText('Hip Opener');
     await page.click('#tab-program');

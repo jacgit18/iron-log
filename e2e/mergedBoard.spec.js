@@ -80,17 +80,18 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
   });
 }
 
-test('a group folded on the Board is folded on the Stretches page, and the other way round', async ({ page }) => {
+test('a group folded on the Board stays folded on every day and after a reload, and opens again from any day', async ({ page }) => {
   await open(page, 1280, 900);
   const head = page.locator('#col-1 #sphase-static-0 button.grphead').first();
   const name = (await head.locator('.tag').textContent()).trim();
   await head.click();
   await expect(head).toHaveAttribute('aria-expanded', 'false');
-  await page.click('#board-stretches');
-  const there = page.locator('#scol-0 button.grphead', { hasText: name }).first();
-  await expect(there).toHaveAttribute('aria-expanded', 'false');
-  await there.click(); // open it again on the page
-  await page.click('#board-workout');
+  const other = page.locator('#col-2 #sphase-static-1 button.grphead', { hasText: name }).first(); // the fold is the group's, not the day's
+  await expect(other).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await expect(page.locator('#col-1 #sphase-static-0 button.grphead', { hasText: name }).first()).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#col-2 #sphase-static-1 button.grphead', { hasText: name }).first()).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('#col-2 #sphase-static-1 button.grphead', { hasText: name }).first().click(); // open it again from another day
   await expect(page.locator('#col-1 #sphase-static-0 button.grphead', { hasText: name }).first()).toHaveAttribute('aria-expanded', 'true');
 });
 

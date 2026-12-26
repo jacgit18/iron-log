@@ -19,7 +19,7 @@ test('Status and Muscle filter together with the search, the count follows, Clea
   await expect(count).toHaveText('1 of 7 ideas');
   await page.getByLabel('Status', { exact: true }).selectOption('onday'); // none is on a day yet
   await expect(page.locator('.explist')).toHaveCount(0);
-  await expect(page.locator('.experiments')).toContainText('No idea matches. Clear the filters.');
+  await expect(page.locator('.experiments:not(:has(#sexp-h))')).toContainText('No idea matches. Clear the filters.');
   await page.getByLabel('Status', { exact: true }).selectOption('noday');
   await expect(cards).toHaveCount(1);
   await page.fill('#exp-q', 'zzz');

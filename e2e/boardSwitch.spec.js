@@ -1,16 +1,17 @@
 import { test, expect } from './fixtures.js';
 
-// The program mode menu sits on the Workout / Stretches row, so a phone shows one row where it showed two.
-test('on a phone the mode menu shares a row with Workout / Stretches', async ({ page }) => {
+// The program mode menu sits in the phone's filter row (with Sort), the top of the joined week card (brief merged-board part 2, Q9); there is no Workout / Stretches row.
+test('on a phone the mode menu is in the filter row of the week card, under Sort and Injury prevention', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
-  const sw = await page.locator('#board-workout').boundingBox();
-  const mode = await page.locator('#board-mode').boundingBox();
-  expect(Math.abs(sw.y - mode.y)).toBeLessThan(30);
+  const sort = await page.locator('.wdc-head .wdc-sort').boundingBox();
+  const mode = await page.locator('.wdc-head #board-mode').boundingBox();
+  expect(mode.y).toBeGreaterThanOrEqual(sort.y + sort.height - 1);
   expect(mode.x + mode.width).toBeLessThanOrEqual(375);
+  await expect(page.locator('.boardtabtop')).toHaveCount(0);
 });
 
-test('the mode menu is on the Workout view only, and Mode 2 adds the A / B switch to the week bar', async ({ page }) => {
+test('the mode menu is on the Board, and Mode 2 adds the A / B switch to the week bar', async ({ page }) => {
   const mode = page.locator('#board-mode');
   await expect(mode).toBeVisible();
   await expect(page.locator('header.top .pill')).toHaveCount(0); // the program and mode pills are gone from the header
@@ -33,9 +34,6 @@ test('the mode menu is on the Workout view only, and Mode 2 adds the A / B switc
   await page.click('#tab-daily');
   await expect(page.getByRole('group', { name: 'Program this week' })).toHaveCount(0); // it acts on the Board's week, so it is only there
   await page.click('#tab-board');
-  await page.click('#board-stretches');
-  await expect(mode).toHaveCount(0);
-  await page.click('#board-workout');
   await expect(mode).toHaveValue('2');
 });
 
@@ -102,7 +100,7 @@ test('desktop: week, mode and body weight share row 1 of one card, filters are r
   expect(mode.x).toBeLessThan(bw.x);
   await expect(page.locator('.bwrow')).toHaveCount(1); // drawn once
   await expect(page.locator('.bwrow .bwsub')).toBeHidden(); // the shorter label
-  await expect(page.locator('.boardtabtop #board-mode')).toHaveCount(0); // the mode menu left the Workout / Stretches row
+  await expect(page.locator('.boardtabtop')).toHaveCount(0); // the Workout / Stretches row is gone
   const card = await box('.wsec'); const days = await box('.board');
   const tip = page.locator('.boardroot > .notice.tip');
   await expect(tip).toBeVisible();
@@ -117,10 +115,10 @@ test('desktop: week, mode and body weight share row 1 of one card, filters are r
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('desktop: the body weight is not on the Stretches view', async ({ page }) => {
+test('desktop: the old Stretches address opens the Board, which has the body weight', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.click('#board-stretches');
-  await expect(page.locator('.bwrow')).toHaveCount(0);
+  await page.goto('/#/board/stretches');
+  await expect(page.locator('.bwrow')).toHaveCount(1);
 });
 
 test('phone: the body weight sits in the joined week card, not next to the mode menu', async ({ page }) => {
@@ -128,7 +126,7 @@ test('phone: the body weight sits in the joined week card, not next to the mode 
   await page.reload();
   await expect(page.locator('.wsec .bwrow')).toHaveCount(0);
   await expect(page.locator('.wsec')).toHaveCount(0); // the desktop card is not drawn
-  await expect(page.locator('.boardtabtop #board-mode')).toHaveCount(1); // the mode menu stays in the Workout / Stretches row
+  await expect(page.locator('.wdc-head #board-mode')).toHaveCount(1); // the mode menu is in the filter row
   await expect(page.locator('.wdc .bwrow')).toHaveCount(1);
 });
 
