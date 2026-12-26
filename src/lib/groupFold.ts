@@ -9,6 +9,9 @@ const PREFIX = 'ironlog:grpfold:';
 /** The key a group is stored and held under in state. The name is encoded, so any character in it (a colon, a slash, an emoji) keeps the key whole. */
 export const groupKey = (phase: StretchPhase, group: string) => `${phase}:${encodeURIComponent(group)}`;
 
+/** A name made safe for an element id (ids that hold a space are read as two by aria-controls): every character but a letter, digit, underscore or hyphen becomes `_` and its code. */
+export const groupDomId = (group: string) => group.replace(/[^A-Za-z0-9-]/g, c => `_${c.charCodeAt(0).toString(16)}`);
+
 const valid = (phase: StretchPhase, group: string) => PHASES.includes(phase) && typeof group === 'string' && group.length > 0;
 
 /** Is this group shut? Anything unreadable counts as open. */

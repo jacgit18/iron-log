@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { foldAllAction, groupCount, groupKey, readGroupClosed, writeGroupClosed } from './groupFold.js';
+import { foldAllAction, groupCount, groupDomId, groupKey, readGroupClosed, writeGroupClosed } from './groupFold.js';
 
 const mem = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
 const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => { throw new Error('blocked'); } };
@@ -37,6 +37,15 @@ describe('group fold memory', () => {
     expect(s.m.size).toBe(0);
     expect(readGroupClosed('static', '', s)).toBe(false);
   });
+});
+
+describe('group element ids', () => {
+  it('leave a plain name alone and hold no space or odd character', () => {
+    expect(groupDomId('Warm-up')).toBe('Warm-up');
+    expect(groupDomId('On stomach')).toBe('On_20stomach');
+    expect(groupDomId('a/b "c"')).not.toMatch(/[\s/"]/);
+  });
+  it('keep two different names apart', () => expect(groupDomId('A b')).not.toBe(groupDomId('A_b')));
 });
 
 describe('group header count', () => {

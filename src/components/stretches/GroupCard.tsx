@@ -1,7 +1,7 @@
 import type { Stretch, StretchPhase, StretchTier } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { tierLabel } from '../../lib/stretches.js';
-import { groupCount } from '../../lib/groupFold.js';
+import { groupCount, groupDomId } from '../../lib/groupFold.js';
 import Icon from '../Icon.jsx';
 import { Row } from './StretchRow.jsx';
 import './Stretches.css';
@@ -11,7 +11,7 @@ import './Stretches.css';
 export default function GroupCard({ d, name, items, tier, phase, pill, closed, onToggle }: { d: number; name: string; items: Stretch[]; tier: StretchTier; phase: StretchPhase; pill?: string; closed: boolean; onToggle: () => void }) {
   const s = useAppStore.getState();
   const n = groupCount(items.length);
-  const id = `sgrp-${d}-${tier}-${phase}-${name}`;
+  const id = `sgrp-${d}-${tier}-${phase}-${groupDomId(name)}`;
   return (
     <article className="card" aria-label={`${name}, ${tierLabel(tier)}`}>
       <button type="button" className="grphead" id={id} aria-expanded={!closed} aria-controls={`${id}-rows`} onClick={onToggle}>
