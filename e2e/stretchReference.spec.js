@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // Brief stretch-reference-list, ported to the merged Board (part 2): a Board day's stretch sections are a compact reference list. Nothing to tick, skip or count; groups fold and stay folded on this device.
-// What a unit test cannot catch is here (wiring, layout, reload); the fold storage rules are src/lib/groupFold.test.ts, the tab builder src/lib/stretchTabs.test.ts.
+// What a unit test cannot catch is here (wiring, layout, reload); the fold storage rules are src/lib/groupFold.test.ts.
 const open = async (page, w, h) => {
   await page.setViewportSize({ width: w, height: h });
   await page.reload();

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { StretchPhase, StretchTier } from '../../types.ts';
 import { groupKey, readGroupClosed, writeGroupClosed } from '../../lib/groupFold.js';
 
-// The shut groups of the Stretches page, remembered on this device (lib/groupFold.ts). Reads a group's stored state the first time it is asked for, then holds it in state.
+// The shut groups of the Board's stretch sections, remembered on this device (lib/groupFold.ts). Reads a group's stored state the first time it is asked for, then holds it in state.
 export type FoldGroup = { phase: StretchPhase; tier: StretchTier; name: string };
 export function useGroupFold() {
   const [held, setHeld] = useState<Record<string, boolean>>({});

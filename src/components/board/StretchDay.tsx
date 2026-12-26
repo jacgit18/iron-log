@@ -27,7 +27,7 @@ function useAfterIdle(wait: boolean): boolean {
 }
 
 // One half of a Board day's stretches (brief merged-board, part 1): Pre-workout above the workout cards, Post-workout below them. The list is for looking up and watching, so
-// nothing here is ticked or counted; the groups fold (the same remembered state as the Stretches page) and the stretches follow the weekday, not the workout.
+// nothing here is ticked or counted; the groups fold (remembered on this device, lib/groupFold.ts) and the stretches follow the weekday, not the workout.
 // `col` is the Board column (Day 1 is Sunday), `drawn` is the Board's own say-so for drawing a day yet (useMountedDays).
 export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: number; part: 'pre' | 'post'; sx: StretchSections; wide: boolean; drawn: boolean; long?: boolean }) {
   const items = useAppStore(x => x.stretches);
