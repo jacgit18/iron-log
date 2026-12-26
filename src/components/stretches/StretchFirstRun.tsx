@@ -7,7 +7,7 @@ export default function StretchFirstRun() {
   return (
     <section className="notice firstrun" aria-labelledby="sfirstrun-h">
       <h3 id="sfirstrun-h">Build your stretch routine</h3>
-      <p>Your stretch list is empty. Add the stretches you do, and choose for each whether it is for every day or occasional. The daily ones show up here to tick off.</p>
+      <p>Your stretch list is empty. Add the stretches you do, and choose for each whether it is for every day or occasional. The daily ones show up here as a list to look up.</p>
       <div className="actions">
         <button type="button" className="btn primary" id="sfirstrun-add" onClick={() => openModal({ type: 'stretch' })}>Add your first stretch</button>
       </div>

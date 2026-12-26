@@ -1,30 +1,28 @@
 import type { Stretch, StretchPhase, StretchTier } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
-import { isStretchDone, tierLabel, WARM_GROUP } from '../../lib/stretches.js';
-import { useSwipeCard } from '../board/useSwipeCard.js';
+import { tierLabel } from '../../lib/stretches.js';
+import { groupCount } from '../../lib/groupFold.js';
+import Icon from '../Icon.jsx';
 import { Row } from './StretchRow.jsx';
 import './Stretches.css';
 
-export default function GroupCard({ d, name, items, tier, phase, pill }: { d: number; name: string; items: Stretch[]; tier: StretchTier; phase: StretchPhase; pill?: string }) {
+// One stretch group as a reference list: a header button (chevron, name, how many stretches) that folds the rows, then the rows. Nothing to tick (brief stretch-reference-list).
+// The Warm-up group is an ordinary group here (ADR 165 keeps it first of its day; there is no Add button of its own, + New stretch has the Group field).
+export default function GroupCard({ d, name, items, tier, phase, pill, closed, onToggle }: { d: number; name: string; items: Stretch[]; tier: StretchTier; phase: StretchPhase; pill?: string; closed: boolean; onToggle: () => void }) {
   const s = useAppStore.getState();
-  const week = useAppStore(x => x.strWeek);
-  const warm = tier === 'primary' && name === WARM_GROUP; // the Warm-up group, a stretch group like the others (ADR 165) with an Add button that starts a stretch in it
-  const ids = items.map((i) => i.id); const all = ids.every((id) => isStretchDone(week, d, id)); const nDone = ids.filter(id => isStretchDone(week, d, id)).length;
-  // Swipe right ticks the whole group, either way puts a done group back: the group's tick-all button's own action. No skip: that is per day.
-  const sw = useSwipeCard({ state: all ? 'done' : 'open', canDone: true, canSkip: false, act: a => s.setStretchesDone(d, ids, a === 'done') });
+  const n = groupCount(items.length);
+  const id = `sgrp-${d}-${tier}-${phase}-${name}`;
   return (
-    <article className={`card${warm ? ' warmgrp' : ''}${all ? ' done' : ''}${sw.className}`} aria-label={warm ? name : `${name}, ${tierLabel(tier)}`} {...sw.data} style={sw.style} {...sw.props}>
-      <div className="row1 grphead">
+    <article className="card" aria-label={`${name}, ${tierLabel(tier)}`}>
+      <button type="button" className="grphead" id={id} aria-expanded={!closed} aria-controls={`${id}-rows`} onClick={onToggle}>
+        <Icon name={closed ? 'chevron-right' : 'chevron-down'} />
         <span className="tag">{name}</span>
         {pill && <span className="occpill">{pill}</span>}
-        {warm && <button type="button" className="btn sm ghost warmaddbtn" id={`warmadd-${phase}-${d}`} onClick={() => s.openModal({ type: 'stretch', group: WARM_GROUP, phase })}>Add</button>}
-        {/* The count is also the group's tick-all button (no second tick box beside the name): pressed when every stretch in it is done. */}
-        <button type="button" className="btn sm ghost grpall" id={`sgrp-${d}-${tier}-${phase}-${name}`} aria-pressed={all} aria-label={`${nDone}/${ids.length} of ${name} done`} aria-describedby={`sgrph-${d}-${tier}-${phase}-${name}`} onClick={() => s.setStretchesDone(d, ids, !all)}>
-          <span className="count" aria-hidden="true">{nDone}/{ids.length}</span>
-        </button>
-        <span className="vh" id={`sgrph-${d}-${tier}-${phase}-${name}`}>Press to tick or clear the whole group</span>
+        <span className="grpn">{n.count}<span className="vh">{n.word}</span></span>
+      </button>
+      <div className="grprows" id={`${id}-rows`} hidden={closed}>
+        {!closed && items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} onEdit={() => s.openModal({ type: 'stretch', id: i.id })} />)}
       </div>
-      {items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} onEdit={() => s.openModal({ type: 'stretch', id: i.id })} />)}
     </article>
   );
 }

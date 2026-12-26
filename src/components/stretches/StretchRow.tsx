@@ -1,8 +1,6 @@
 import type { Stretch } from '../../types.ts';
 import type { AppState } from '../../store/types.ts';
 import type { ReactNode } from 'react';
-import { useAppStore } from '../../store/useAppStore.js';
-import { isStretchDone } from '../../lib/stretches.js';
 import WatchLink from '../WatchLink.jsx';
 import StepMarker from './StepMarker.jsx';
 
@@ -10,14 +8,12 @@ export function Link({ n, url, size = 'compact' }: { n: string; url?: string; si
   return url ? <WatchLink url={url} name={n} size={size} /> : null;
 }
 
+// A reference row: the name (a button that opens the edit form), its note, the step marker when it has steps, and the play link. Nothing to tick.
 export function Row({ d, s, id, n, url, note, extra, removing, steps, onEdit }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>; onEdit?: () => void}) {
-  const week = useAppStore(x => x.strWeek);
-  const done = isStretchDone(week, d, id);
   return (
-    <div className={`ex strrow${done ? ' idone' : ''}${removing ? ' removing' : ''}`}>
+    <div className={`ex strrow${removing ? ' removing' : ''}`}>
       {removing && <span className="rmtag">Will be removed · tap Remove again</span>}
       <div className="exname">
-        <input type="checkbox" className="chk" id={`schk-${d}-${id}`} checked={done} aria-label={`Mark ${n} done`} onChange={e => s.setStretchDone(d, id, e.target.checked)} />
         {onEdit
           ? <button type="button" className="exh rmname strname" id={`sedit-${d}-${id}`} aria-label={`Edit ${n}`} onClick={onEdit}>{n}</button>
           : <span className="exh rmname">{n}</span>}
