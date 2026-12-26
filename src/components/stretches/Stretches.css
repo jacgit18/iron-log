@@ -61,6 +61,41 @@
 .strroot .warmgrp .grphead .grpall {
   margin-left: 0;
 }
+/* A day is two sections, Pre-workout then Post-workout (ADR 166): a short bold line with a hairline under it and the section's count at the right end (it ticks the section, as a group's count does). */
+.strroot .phsec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+.strroot .phhead {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.strroot .phname {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.strroot .phhead .grpall {
+  margin: 0 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--sp-8);
+  color: var(--muted);
+}
+.strroot .phhead .grpall .count {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: inherit;
+}
+.strroot .phhead .grpall[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.strroot .phempty {
+  margin: 0;
+}
 /* Occasional: a small pill beside the group name from 700 px; on a phone one closed fold row holds the groups (the label is the row, so no pill inside). */
 .strroot .occpill {
   margin-left: var(--sp-6);
