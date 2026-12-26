@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { StretchPhase } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { DAY_NAMES, ymd } from '../../shared/dates.js';
@@ -13,6 +13,19 @@ import PhaseSection from '../stretches/PhaseSection.jsx';
 import type { StretchSections } from './useStretchSections.js';
 import './StretchDay.css';
 
+// A phone draws the Post-workout section one idle slice after the first paint: it sits below every workout card, so drawing it later moves nothing that is on screen
+// (no layout shift), and the first screen's work stays what it was (Lighthouse mobile total blocking time). A wide screen draws it at once.
+function useAfterIdle(wait: boolean): boolean {
+  const [ready, setReady] = useState(!wait);
+  useEffect(() => {
+    if (!wait || ready) return;
+    if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(() => setReady(true), { timeout: 1500 }); return () => cancelIdleCallback(id); }
+    const id = setTimeout(() => setReady(true), 50);
+    return () => clearTimeout(id);
+  }, [wait, ready]);
+  return ready;
+}
+
 // One half of a Board day's stretches (brief merged-board, part 1): Pre-workout above the workout cards, Post-workout below them. The list is for looking up and watching, so
 // nothing here is ticked or counted; the groups fold (the same remembered state as the Stretches page) and the stretches follow the weekday, not the workout.
 // `col` is the Board column (Day 1 is Sunday), `drawn` is the Board's own say-so for drawing a day yet (useMountedDays).
@@ -21,7 +34,8 @@ export default function StretchDay({ col, part, sx, wide, drawn }: { col: number
   const week = useAppStore(x => x.strWeek);
   const wk = ymd(useAppStore(x => x.weekStart));
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
-  const day = drawn ? mergedDay(items, week, col) : null;
+  const later = useAfterIdle(part === 'post' && !wide); // false until the phone's idle slice
+  const day = drawn && (part === 'pre' || wide || later) ? mergedDay(items, week, col) : null;
   if (!day) return null;
   const { weekday: d, groups } = day;
   const phase: StretchPhase = part === 'pre' ? 'dynamic' : 'static';
