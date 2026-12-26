@@ -79,7 +79,7 @@ describe('WORDING table', () => {
 // A ratchet: the labels below already break the table (found 2026-11-11). Fixing one lowers its count here; a new button that breaks the table, or one more in a file, fails the test.
 // Most are in files a running build or a hands-off area owns (the Board, Stretches, the Program editor, Recipes, the Nutrition board); each moves with the work that owns it.
 const KNOWN: Readonly<Record<string, number>> = {
-  'src/components/board/Experiments.tsx': 1, 'src/components/stretches/Stretches.tsx': 1, // the Board and Stretches: hands off
+  'src/components/board/Experiments.tsx': 1, 'src/components/stretches/StretchExperiments.tsx': 1, // the Board and Stretches: hands off (the Stretches to try button moved here from Stretches.tsx, brief merged-board part 0)
   'src/components/program/Editor.tsx': 1, 'src/components/sheets/NewProgramSheet.tsx': 1, // Program, next to the hands-off day rows
   'src/components/diet/FoodAmountRows.tsx': 1, // PR 903 (two-tap deletes)
   'src/components/supplements/SupplementLibrary.tsx': 1, // opens the add sheet; its spec names it "+ Add" (e2e/supplementAdd.spec.js): moves with a supplements change
