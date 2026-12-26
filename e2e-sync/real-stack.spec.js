@@ -313,15 +313,13 @@ test('the old warm-up list moves into the stretch list once, and a second phone 
   await server.seedOldWarmup(user);
   const a = await newPhone(browser, user);
   const page = await a.open();
-  await page.locator('#board-stretches').click();
-  const warm = (pg, col) => pg.locator(`#scol-${col} article.card`).filter({ has: pg.locator('.tag', { hasText: /^Warm-up$/ }) }); // an ordinary group card named Warm-up (no special class since the reference list, ADR 168)
+  const warm = (pg, col) => pg.locator(`#col-${col + 1} .stretchday article.card`).filter({ has: pg.locator('.tag', { hasText: /^Warm-up$/ }) }); // an ordinary group card named Warm-up on the Board column of weekday col (Day 1 is Sunday; the Stretches page is gone, merged Board part 2)
   const group = col => warm(page, col);
   await expect(group(3).locator('.strrow')).toHaveCount(2);
   await expect(group(3).locator('.strrow input.chk')).toHaveCount(0); // the page shows no ticks any more; the stored 3:warm:w1 tick is kept in the week document
   await expect.poll(() => server.warmup(user), { message: 'the move reaches the database' }).toMatchObject({ cfgWarmup: [], ids: ['warm:w1', 'warm:w2'] });
   const b = await newPhone(browser, user);
   const second = await b.open();
-  await second.locator('#board-stretches').click();
   await expect(warm(second, 1).locator('.strrow')).toHaveCount(2);
   await expect(warm(second, 2).locator('.strrow')).toHaveCount(1);
   expect(await server.warmup(user)).toMatchObject({ cfgWarmup: [], ids: ['warm:w1', 'warm:w2'] });
