@@ -1,8 +1,0 @@
-@layer base, components;
-@layer components {
-/* A shared store's money line under its heading. */
-.gstoremoney {
-  margin: var(--sp-4) 0 0;
-  font-variant-numeric: tabular-nums;
-}
-}
