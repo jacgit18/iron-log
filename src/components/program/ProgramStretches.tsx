@@ -60,12 +60,12 @@ export default function ProgramStretches({ dayNo }: { dayNo: number }) {
       <h2 id="pstr-title">Stretches · {dayName}</h2>
       <p className="note">{SHARED_NOTE}</p>
       <RemovedNotice scope="stretches" />
-      {!items.length && <p className="note">No stretches yet. Use + Add stretch.</p>}
+      {!items.length && <p className="note">No stretches yet. Use + New stretch.</p>}
       {sections.map(sec => (
         <div key={sec.phase} className="pstr-sec" role="group" aria-labelledby={`pstr-h-${sec.phase}`}>
           <div className="pstr-head">
             <h3 id={`pstr-h-${sec.phase}`}>{sec.head}</h3>
-            <button type="button" className="btn sm" id={`pstr-add-${sec.phase}`} aria-label={`Add stretch, ${sec.head.toLowerCase()}`} onClick={() => add(sec.phase)}>+ Add stretch</button>
+            <button type="button" className="btn sm" id={`pstr-add-${sec.phase}`} aria-label={`New stretch, ${sec.head.toLowerCase()}`} onClick={() => add(sec.phase)}>+ New stretch</button>
           </div>
           {sec.empty && <p className="note pstr-empty">{sec.empty}</p>}
           <Groups groups={sec.groups} items={items} onMoved={onMoved} />

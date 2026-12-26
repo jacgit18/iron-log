@@ -68,7 +68,7 @@
 .pstr .pstr-btns {
   display: flex;
   flex: 1 1 100%;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--sp-4);

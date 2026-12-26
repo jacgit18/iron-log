@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Tap Day 3 and look at the Pre-workout section.',
   ],
   expected: [
-    'A section headed "Stretches · Sunday" with the line "Shared by every program: a change here changes them all." Pre-workout shows "Nothing pre-workout on Sunday" and Post-workout lists its stretches (Scarecrow among them). Each section has a + Add stretch button.',
+    'A section headed "Stretches · Sunday" with the line "Shared by every program: a change here changes them all." Pre-workout shows "Nothing pre-workout on Sunday" and Post-workout lists its stretches (Scarecrow among them). Each section has a + New stretch button.',
     'The heading reads "Stretches · Monday". Pre-workout now has a Warm-up group with Arm Circles (it is on Mon, Wed and Fri). Leg Swings (Tue and Thu) is not listed. Each row shows its name, how often it shows, an Edit button, a Move to post-workout (or pre-workout) button and Move up and Move down buttons.',
     'The heading reads "Stretches · Tuesday" and Pre-workout lists Leg Swings and no longer Arm Circles.',
   ],

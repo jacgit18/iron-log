@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-451', feature: 'program-stretches', title: 'Edit a stretch from Program, move it to Post-workout and back, and reorder it; the Stretches board follows', persona: 'recipe-collector', brief: 'stretches-in-program-tab',
   steps: [
-    'On a desktop-width window open the Program tab, Day 1. Tap + Add stretch under Pre-workout, type the name Hip Opener and tap Save.',
+    'On a desktop-width window open the Program tab, Day 1. Tap + New stretch under Pre-workout, type the name Hip Opener and tap Save.',
     'On the Hip Opener row tap Edit. Look at the form, then tap Cancel.',
     'Tap Move to post-workout on the Hip Opener row. Then open Board, Stretches and look at Sunday. Return to the Program tab.',
     'Look at the Hip Opener row under Post-workout. If another stretch sits in its group above it, tap Move Hip Opener up, then Move Hip Opener down. Note which of the two buttons is greyed out.',
