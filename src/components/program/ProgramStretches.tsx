@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Stretch, StretchPhase } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
-import { canMoveStretch, movePhaseLabel, otherPhase, programDayName, programStretches, SHARED_NOTE, type StretchGroup } from '../../lib/programStretches.js';
+import { canMoveStretch, movePhaseLabel, otherPhase, programDayName, programStretches, SHARED_NOTE, stepsToShownNeighbour, type StretchGroup } from '../../lib/programStretches.js';
 import { OCCASIONAL, stretchDaysLabel, WARM_GROUP } from '../../lib/stretches.js';
 import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
@@ -24,8 +24,8 @@ function StretchRowEdit({ s, items, dayNo, onMoved }: { s: Stretch; items: Stret
       <div className="pstr-btns">
         <button type="button" className="btn sm" id={`pstr-edit-${s.id}`} aria-label={`Edit ${s.n}`} onClick={() => { if (!st.blocked()) st.openModal({ type: 'stretch', id: s.id }); }}>Edit</button>
         <button type="button" className="btn sm ghost pstr-phase" id={`pstr-phase-${s.id}`} aria-label={`${move}: ${s.n}`} onClick={() => { const was = useAppStore.getState().stretches; st.setStretchPhase(s.id, otherPhase(s)); if (useAppStore.getState().stretches !== was) onMoved(s.id); }}>{move}</button>
-        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-up-${s.id}`} aria-label={`Move ${s.n} up`} aria-disabled={!canMoveStretch(items, s.id, -1, dayNo)} onClick={() => { if (canMoveStretch(items, s.id, -1, dayNo)) st.moveStretch(s.id, -1); }}><Icon name="chevron-up" /></button>
-        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-down-${s.id}`} aria-label={`Move ${s.n} down`} aria-disabled={!canMoveStretch(items, s.id, 1, dayNo)} onClick={() => { if (canMoveStretch(items, s.id, 1, dayNo)) st.moveStretch(s.id, 1); }}><Icon name="chevron-down" /></button>
+        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-up-${s.id}`} aria-label={`Move ${s.n} up`} aria-disabled={!canMoveStretch(items, s.id, -1, dayNo)} onClick={() => { for (let n = stepsToShownNeighbour(items, s.id, -1, dayNo); n > 0; n--) st.moveStretch(s.id, -1); }}><Icon name="chevron-up" /></button>
+        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-down-${s.id}`} aria-label={`Move ${s.n} down`} aria-disabled={!canMoveStretch(items, s.id, 1, dayNo)} onClick={() => { for (let n = stepsToShownNeighbour(items, s.id, 1, dayNo); n > 0; n--) st.moveStretch(s.id, 1); }}><Icon name="chevron-down" /></button>
       </div>
     </li>
   );

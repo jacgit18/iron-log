@@ -1,6 +1,6 @@
 import { DAY_NAMES } from '../shared/dates.js';
 import type { Stretch, StretchPhase } from '../types.ts';
-import { PHASES, PHASE_HEAD, emptyPhaseNote, groupsOf, onDay, phaseOf, stretchMoveTarget } from './stretches.js';
+import { PHASES, PHASE_HEAD, emptyPhaseNote, groupsOf, moveStretchIn, onDay, phaseOf, stretchMoveTarget } from './stretches.js';
 
 /* The Stretches section of a Program day (brief stretches-in-program-tab). Program Day n is weekday n - 1 (0 = Sunday): the Board's columns run Sunday (column 1,
    `todayCol` in logic.ts is `getDay() + 1`) to Saturday, and the editor's Day n is the Board's column n. The stretch list is one shared document, not per program. */
@@ -34,12 +34,20 @@ export function programStretches(items: Stretch[], dayNo: number): ProgramStretc
 export const otherPhase = (s: Pick<Stretch, 'group' | 'phase'>): StretchPhase => (phaseOf(s) === 'dynamic' ? 'static' : 'dynamic');
 export const movePhaseLabel = (s: Pick<Stretch, 'group' | 'phase'>) => `Move to ${PHASE_HEAD[otherPhase(s)].toLowerCase()}`;
 
-/** Can this stretch move up (-1) or down (+1) on this Program day? The form's Order rule, and the stretch it would pass must also show on this weekday, so the move is visible. */
-export function canMoveStretch(items: Stretch[], id: string, dir: number, dayNo: number) {
-  const j = stretchMoveTarget(items, id, dir); if (j < 0) return false;
-  const other = items[j]!;
-  return other.tier === 'secondary' || onDay(other, weekdayOfProgramDay(dayNo));
+/** How many one-step moves (`moveStretch`) take this stretch up (-1) or down (+1) past the nearest stretch that shows on this Program day, so the move is visible. Stretches hidden that
+ *  weekday (Pick days on other days) are passed on the way. 0 when there is none to pass. The form's Order rule decides each step. */
+export function stepsToShownNeighbour(items: Stretch[], id: string, dir: number, dayNo: number): number {
+  const day = weekdayOfProgramDay(dayNo); let cur = items;
+  for (let n = 1; n <= items.length; n++) {
+    const j = stretchMoveTarget(cur, id, dir); if (j < 0) return 0;
+    const other = cur[j]!;
+    if (other.tier === 'secondary' || onDay(other, day)) return n;
+    cur = moveStretchIn(cur, id, dir);
+  }
+  return 0;
 }
+/** Can this stretch move up (-1) or down (+1) on this Program day? */
+export const canMoveStretch = (items: Stretch[], id: string, dir: number, dayNo: number) => stepsToShownNeighbour(items, id, dir, dayNo) > 0;
 
 /** The line under the heading: the list is one document for every program. */
 export const SHARED_NOTE = 'Shared by every program: a change here changes them all.';

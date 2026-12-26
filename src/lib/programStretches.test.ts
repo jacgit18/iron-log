@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stretch } from '../types.ts';
-import { canMoveStretch, movePhaseLabel, otherPhase, programDayName, programStretches, weekdayOfProgramDay } from './programStretches.js';
+import { canMoveStretch, movePhaseLabel, otherPhase, programDayName, programStretches, stepsToShownNeighbour, weekdayOfProgramDay } from './programStretches.js';
 import { todayCol } from './logic.js';
 
 const S = (id: string, group: string, extra: Partial<Stretch> = {}): Stretch => ({ id, n: id, group, tier: 'primary', ...extra });
@@ -51,7 +51,14 @@ describe('row helpers', () => {
   });
   it('canMoveStretch is false when the stretch it would pass is not shown that weekday', () => {
     const l = [S('a', 'Back'), S('mon', 'Back', { days: [1] })];
-    expect(canMoveStretch(l, 'a', 1, 1)).toBe(false); // Sunday: Monday Only is hidden, the swap would be invisible
+    expect(canMoveStretch(l, 'a', 1, 1)).toBe(false); // Sunday: Monday Only is hidden, nothing shown to pass
     expect(canMoveStretch(l, 'a', 1, 2)).toBe(true); // Monday: both show
+  });
+  it('a hidden neighbour is passed on the way to the next shown one', () => {
+    const l = [S('a', 'Back'), S('mon', 'Back', { days: [1] }), S('c', 'Back')];
+    expect(stepsToShownNeighbour(l, 'a', 1, 1)).toBe(2); // Sunday: past Monday Only, then c
+    expect(stepsToShownNeighbour(l, 'a', 1, 2)).toBe(1); // Monday: mon shows, one step
+    expect(stepsToShownNeighbour(l, 'c', -1, 1)).toBe(2);
+    expect(stepsToShownNeighbour(l, 'a', -1, 1)).toBe(0);
   });
 });
