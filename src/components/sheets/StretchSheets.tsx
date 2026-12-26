@@ -1,6 +1,6 @@
-import type { CatalogItem, Stretch } from '../../types.ts';
+import type { CatalogItem, Stretch, StretchPhase } from '../../types.ts';
 import { useEffect, useRef, useState } from 'react';
-import { HOW_OFTEN, SHORT_DAY_NAMES, catalogStretchGroup, groupChoices, howOften, howToFields, orderPosition, pickDaysError, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
+import { HOW_OFTEN, NEW_PHASE, PHASE_FIELD, SHORT_DAY_NAMES, catalogStretchGroup, groupChoices, howOften, howToFields, orderPosition, phaseOf, pickDaysError, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
 import { MAX_STEPS, MAX_STEP_LEN } from '../../shared/stretchSteps.js';
 import { StepRowsFields, useStepRows } from '../StepRows.jsx';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
@@ -40,7 +40,7 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
     (root?.querySelector('[data-f]:not(:disabled)') as HTMLElement | null)?.focus();
   }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
   const order = (dir: number) => { if (cur && stretchMoveTarget(items, cur.id, dir) >= 0) { orderMoved.current = dir; s.moveStretch(cur.id, dir); } };
-  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || group || 'Standing', how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
+  const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; phase: StretchPhase; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || group || 'Standing', phase: cur ? phaseOf(cur) : NEW_PHASE, how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
   // The steps are rows, one per step (shared with the exercise forms, `StepRows`).
   const sr = useStepRows('stretch-steprows', (cur ?? exp)?.steps, (cur ?? exp)?.step);
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
@@ -50,7 +50,7 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
   return (
     <Sheet>
       <h2 className="cond">{cur ? (cur.catalogId ? cur.n : 'Edit stretch') : exp ? `Add ${exp.n} to my stretches` : 'New stretch'}</h2>
-      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const bad = pickDaysError(d.how, d.days) || sr.saveErr(); if (bad) { setErr(bad); return; } const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, ...howToFields(d.how, d.days), ...(exp ? { fromExp: exp.id } : {}), ...sr.value(), cat: held }); if (m) setErr(m); }}>
+      <form id="stretch-form" noValidate onSubmit={e => { e.preventDefault(); const bad = pickDaysError(d.how, d.days) || sr.saveErr(); if (bad) { setErr(bad); return; } const m = s.saveStretch({ id: d.id, n: d.n, url: d.url, note: d.note, group: d.group, phase: d.phase, ...howToFields(d.how, d.days), ...(exp ? { fromExp: exp.id } : {}), ...sr.value(), cat: held }); if (m) setErr(m); }}>
         {cur?.catalogId
           ? <p className="note">From the catalog: its name stays; everything else here is yours.</p>
           : cur
@@ -69,6 +69,12 @@ export function StretchSheet({ id, fromExp, group }: { id?: string | null; fromE
           <input list="stretch-groups" maxLength={40} value={d.group} onChange={e => up({ group: e.target.value })} />
           <datalist id="stretch-groups">{groups.map(g => <option key={g} value={g} />)}</datalist>
         </label>
+        <fieldset className="field phasefield" id="stretch-phase">
+          <legend>Phase</legend>
+          <div className="phasebtns">
+            {PHASE_FIELD.map(([k, l]) => <button type="button" key={k} className={`btn sm${d.phase === k ? ' primary' : ''}`} aria-pressed={d.phase === k} onClick={() => up({ phase: k })}>{l}</button>)}
+          </div>
+        </fieldset>
         <label className="field">How often
           <select id="stretch-how" value={d.how} onChange={e => up({ how: e.target.value as HowOften })}>{HOW_OFTEN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
