@@ -103,12 +103,13 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
       if (d.days.some(x => !Number.isInteger(x) || x < 0 || x > 6)) return 'Days must be Sunday to Saturday.';
       if (!d.days.length) return 'Pick at least one day.';
     }
+    const phase = d.phase === 'dynamic' || d.phase === 'static' ? d.phase : cur?.phase; // the form always sends one; an older caller keeps what the stretch had
     const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from a Stretches to try card: it leaves that list
     const expAt = exp ? get().stretchExps.indexOf(exp) : -1;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
     let sid = '';
     if (!get().mutateStretches(x => {
-      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat || (exp?.catalogId && !x.items.some(y => y.catalogId === exp.catalogId)) ? { catalogId: cur?.catalogId || cat?.id || exp!.catalogId } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
+      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(phase ? { phase } : {}), ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat || (exp?.catalogId && !x.items.some(y => y.catalogId === exp.catalogId)) ? { catalogId: cur?.catalogId || cat?.id || exp!.catalogId } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
       sid = item.id;
       const i = x.items.findIndex(y => y.id === item.id);
       if (i >= 0) x.items[i] = item; else x.items.push(item);
