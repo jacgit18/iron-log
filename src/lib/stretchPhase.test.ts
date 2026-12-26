@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normStretchItem } from '../shared/listItems.js';
 import type { Stretch, StretchWeek } from '../types.ts';
-import { PHASE_HEAD, emptyPhaseNote, groupsOf, moveStretchIn, normStretches, occasionalTally, orderPosition, phaseOf, phaseTally, sitTogether, stretchMoveTarget } from './stretches.js';
+import { PHASE_HEAD, emptyPhaseNote, groupsOf, moveStretchIn, normStretches, occasionalTally, orderPosition, phaseOf, phaseTally, shownPhase, sitTogether, stretchMoveTarget } from './stretches.js';
 
 const S = (id: string, group: string, extra: Partial<Stretch> = {}): Stretch => ({ id, n: id.toUpperCase(), group, tier: 'primary', ...extra });
 const ids = (l: Stretch[]) => l.map(i => i.id);
@@ -91,5 +91,16 @@ describe('tallies with phases', () => {
     expect(occasionalTally(items, wk(['1:p']), 1, 'dynamic')).toEqual({ done: 1, total: 1, all: true });
     expect(occasionalTally(items, wk(['1:p']), 1, 'static')).toEqual({ done: 0, total: 1, all: false });
     expect(occasionalTally(items, wk(), 1).total).toBe(2);
+  });
+});
+
+describe('shownPhase: what the form shows for an old stretch', () => {
+  it('a stored phase is shown as it is', () => {
+    expect(shownPhase('static', 'Warm-up')).toBe('static');
+    expect(shownPhase('dynamic', 'Hips')).toBe('dynamic');
+  });
+  it('none stored shows what the group reads as, and is a read, not a value to save', () => {
+    expect(shownPhase(undefined, 'warm-UP')).toBe('dynamic');
+    expect(shownPhase(undefined, 'Hips')).toBe('static');
   });
 });

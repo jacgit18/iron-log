@@ -66,6 +66,9 @@ export const PHASE_HEAD: Record<StretchPhase, string> = { dynamic: 'Pre-workout'
 /** The phase a new stretch starts with in the form. */
 export const NEW_PHASE: StretchPhase = 'dynamic';
 export const phaseOf = (s: Pick<Stretch, 'group' | 'phase'>): StretchPhase => s.phase ?? (isWarmGroup(s.group) ? 'dynamic' : 'static');
+/** The phase the form's Phase field shows: the stored one, or for an old stretch (none stored) what its group reads as. Saving sends only a stored or chosen phase, never this read one, so renaming an old
+ *  stretch writes no phase (ADR 166). */
+export const shownPhase = (phase: StretchPhase | undefined, group: string): StretchPhase => phase ?? phaseOf({ group });
 /** The line an empty section shows: "Nothing pre-workout on Monday". */
 export const emptyPhaseNote = (phase: StretchPhase, dayName: string) => `Nothing ${PHASE_HEAD[phase].toLowerCase()} on ${dayName}`;
 

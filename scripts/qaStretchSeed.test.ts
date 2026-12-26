@@ -11,7 +11,7 @@ describe('the recipe collector seed keeps the default stretch routine', () => {
   it('seeds every default stretch exactly, then its own', () => {
     const rows = buildPersonaRows(personaById('recipe-collector')!, ['latpd'], new Date('2026-11-13T12:00:00Z')).stretches;
     expect(rows.slice(0, DEFAULT_STRETCHES.length).map(r => r.data)).toEqual(DEFAULT_STRETCHES.map(pick));
-    expect(rows).toHaveLength(DEFAULT_STRETCHES.length + 1);
+    expect(rows).toHaveLength(DEFAULT_STRETCHES.length + 1 + 5); // then Hamstring stretch and the five phase rows (brief stretch-phase-field)
     expect(rows.every(r => r.clientId === r.data.id)).toBe(true);
     expect(new Set(rows.map(r => r.data.id)).size).toBe(rows.length);
   });

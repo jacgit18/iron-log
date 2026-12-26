@@ -1,6 +1,6 @@
 import type { CatalogItem, Stretch, StretchPhase } from '../../types.ts';
 import { useEffect, useRef, useState } from 'react';
-import { HOW_OFTEN, NEW_PHASE, PHASE_FIELD, SHORT_DAY_NAMES, catalogStretchGroup, groupChoices, howOften, howToFields, orderPosition, phaseOf, pickDaysError, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
+import { HOW_OFTEN, NEW_PHASE, PHASE_FIELD, SHORT_DAY_NAMES, catalogStretchGroup, groupChoices, howOften, howToFields, orderPosition, phaseOf, pickDaysError, shownPhase, stretchMoveTarget, type HowOften } from '../../lib/stretches.js';
 import { MAX_STEPS, MAX_STEP_LEN } from '../../shared/stretchSteps.js';
 import { StepRowsFields, useStepRows } from '../StepRows.jsx';
 import { pickerKey, type MineOption } from '../../lib/picker.js';
@@ -44,7 +44,7 @@ export function StretchSheet({ id, fromExp, group, phase }: { id?: string | null
   const [d, setD] = useState<{ id?: string; n: string; url: string; note: string; group: string; phase?: StretchPhase; how: HowOften; days: number[]; cat?: CatalogItem | null }>(() => ({ id: cur ? cur.id : undefined, n: cur ? cur.n : exp ? exp.n : '', url: cur ? cur.url || '' : exp?.url || '', note: cur ? cur.note || '' : exp?.note || '', group: cur ? cur.group : exp?.group || group || 'Standing', phase: cur ? cur.phase : phase ?? NEW_PHASE, how: cur ? howOften(cur) : 'every', days: cur?.days ?? [] }));
   // The steps are rows, one per step (shared with the exercise forms, `StepRows`).
   const sr = useStepRows('stretch-steprows', (cur ?? exp)?.steps, (cur ?? exp)?.step);
-  const shownPhase = d.phase ?? phaseOf({ group: d.group }); // an old stretch has none stored: the field shows what its group reads as, and it is saved only once the person presses a button
+  const shown = shownPhase(d.phase, d.group); // an old stretch has none stored: the field shows what its group reads as, and it is saved only once the person presses a button
   const held = d.cat && pickerKey(d.cat.name) === pickerKey(d.n) ? d.cat : null;
   const [err, setErr] = useState('');
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
@@ -74,7 +74,7 @@ export function StretchSheet({ id, fromExp, group, phase }: { id?: string | null
         <fieldset className="field phasefield" id="stretch-phase">
           <legend>Phase</legend>
           <div className="phasebtns">
-            {PHASE_FIELD.map(([k, l]) => <button type="button" key={k} className={`btn sm${shownPhase === k ? ' primary' : ''}`} aria-pressed={shownPhase === k} onClick={() => up({ phase: k })}>{l}</button>)}
+            {PHASE_FIELD.map(([k, l]) => <button type="button" key={k} className={`btn sm${shown === k ? ' primary' : ''}`} aria-pressed={shown === k} onClick={() => up({ phase: k })}>{l}</button>)}
           </div>
         </fieldset>
         <label className="field">How often

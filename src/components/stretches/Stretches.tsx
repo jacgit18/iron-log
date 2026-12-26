@@ -203,7 +203,7 @@ export default function Stretches() {
               </div>
               <RemovedNotice scope={`sday:${wk}:${d}`} />
               {!drawn ? null : t.skipped ? <p className="note">Skipped. It doesn’t count for or against this week.</p> : <>
-              {!anyOn && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + New stretch.</p>}
+              {!anyOn && !hasOcc && !extras.length && <p className="note">No stretches on {DAY_NAMES[d]} yet. Use + New stretch.</p>}
               {extras.length > 0 && (
                 <article className="card">
                   <span className="tag">Added for this day</span>

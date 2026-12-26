@@ -108,6 +108,54 @@ test.describe('desktop', () => {
   });
 });
 
+const seed = (page, items) => page.addInitScript(i => localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: i, experiments: [] })), items);
+const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('ironlog:stretches/main')).items);
+
+test.describe('saving and cards (desktop)', () => {
+  test.use({ viewport: { width: 1440, height: 1000 } });
+
+  test('saving an old stretch without touching Phase stores no phase; choosing one stores it', async ({ page }) => {
+    await seed(page, [{ id: 'old', n: 'Old Hip', group: 'Hips', tier: 'primary' }, { id: 'warm:w', n: 'Old Warm', group: 'Warm-up', tier: 'primary' }]);
+    await openBoard(page);
+    await page.locator('#scol-1').getByRole('button', { name: 'Edit Old Hip' }).click();
+    await expect(dlg(page).getByRole('group', { name: 'Phase' }).getByRole('button', { name: 'Static', exact: true })).toHaveAttribute('aria-pressed', 'true'); // read, not stored
+    await dlg(page).getByRole('textbox', { name: 'Name' }).fill('Old Hip Renamed');
+    await dlg(page).getByRole('button', { name: 'Save' }).click();
+    await expect(dlg(page)).toHaveCount(0);
+    await page.locator('#scol-1').getByRole('button', { name: 'Edit Old Warm' }).click();
+    await dlg(page).getByLabel('Note (optional)').fill('x');
+    await dlg(page).getByRole('button', { name: 'Save' }).click();
+    await expect(dlg(page)).toHaveCount(0);
+    const items = await stored(page);
+    expect(items.map(i => [i.id, i.n, 'phase' in i])).toEqual([['old', 'Old Hip Renamed', false], ['warm:w', 'Old Warm', false]]);
+    await page.locator('#scol-1').getByRole('button', { name: 'Edit Old Hip Renamed' }).click();
+    await dlg(page).getByRole('group', { name: 'Phase' }).getByRole('button', { name: 'Dynamic', exact: true }).click();
+    await dlg(page).getByRole('button', { name: 'Save' }).click();
+    await expect(dlg(page)).toHaveCount(0);
+    expect((await stored(page)).find(i => i.id === 'old').phase).toBe('dynamic');
+  });
+
+  test('the Warm-up group in both phases is two cards with their own Add; every id on the page stays unique', async ({ page }) => {
+    await seed(page, [{ id: 'warm:a', n: 'Arm Circles', group: 'Warm-up', tier: 'primary' }, { id: 'warm:b', n: 'Hip Rocks', group: 'Warm-up', tier: 'primary', phase: 'static' }]);
+    await openBoard(page);
+    await expect(pre(page).locator('article.card')).toHaveCount(1);
+    await expect(post(page).locator('article.card')).toHaveCount(1);
+    await expect(page.locator('#warmadd-dynamic-1')).toHaveCount(1);
+    await expect(page.locator('#warmadd-static-1')).toHaveCount(1);
+    const dupes = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i); });
+    expect(dupes).toEqual([]);
+  });
+
+  test('a day with only Occasional stretches shows both sections, not the No stretches line', async ({ page }) => {
+    await seed(page, [{ id: 'o', n: 'Rare One', group: 'Hips', tier: 'secondary' }]);
+    await openBoard(page);
+    await expect(page.locator('#scol-1')).not.toContainText('No stretches on Monday yet');
+    await expect(pre(page)).toContainText('Nothing pre-workout on Monday');
+    await expect(post(page)).toContainText('Nothing post-workout on Monday');
+    await expect(post(page).locator('.occpill')).toHaveCount(1);
+  });
+});
+
 test.describe('phone: one Occasional fold per section', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

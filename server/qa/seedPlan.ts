@@ -16,7 +16,7 @@ export interface SeedDiet { clientId: string; position: number; data: { id: stri
 export interface SeedSupplement { clientId: string; position: number; data: { id: string; n: string; slot: 'morning' | 'noon' | 'night'; dose?: string; serving?: { units: number; form: string }; nutrients?: { key: string; amount: number; unit: string }[]; ingredients?: { name: string; amount: number; unit: string }[]; portion?: number } }
 export interface SeedSupplementDay { day: string; taken: Record<string, true> }
 export interface SeedRecipe { clientId: string; position: number; data: { id: string; n: string; cat: string; ing: { n: string; amt: string }[]; steps: string[]; servings: number; minutes: number; kcal: number; p: number; c: number; f?: number; url?: string; pairs?: string[]; counts?: string[]; micro?: Record<string, number> } }
-export interface SeedStretch { clientId: string; position: number; data: { id: string; n: string; group: string; tier: 'primary' | 'secondary' | ''; url?: string; note?: string } }
+export interface SeedStretch { clientId: string; position: number; data: { id: string; n: string; group: string; tier: 'primary' | 'secondary' | ''; phase?: 'dynamic' | 'static'; days?: number[]; url?: string; note?: string } }
 export interface PersonaRows {
   /** Stretches in the Stretches tab and the Stretch library (list 'stretch'). */
   stretches: SeedStretch[];
@@ -275,10 +275,19 @@ const DEFAULT_STRETCH_ROWS: SeedStretch['data'][] = [
   { id: "twisted-leg-reach", n: "Twisted Leg Reach", group: "Standing", tier: "secondary" },
 ];
 
+/** Brief stretch-phase-field: the rows that show each phase state at once (the 'stretchPhases' flag). The Warm-up one has no stored phase (it reads Dynamic); the Hamstring stretch and the default
+ *  stretches have none either (they read Static). Warm-up is on Mon, Wed and Fri and Leg Swings on Tue and Thu, so Sunday has nothing Pre-workout. */
+const phaseRows = (id: string): SeedStretch['data'][] => [
+  { id: `${id}-warm`, n: 'Arm Circles', group: 'Warm-up', tier: 'primary', days: [1, 3, 5] },
+  { id: `${id}-dyn`, n: 'Leg Swings', group: 'Legs', tier: 'primary', phase: 'dynamic', days: [2, 4] },
+  { id: `${id}-sta`, n: 'Pigeon Pose', group: 'Legs', tier: 'primary', phase: 'static' },
+  { id: `${id}-occ-dyn`, n: 'Lunge Reach', group: 'Legs', tier: 'secondary', phase: 'dynamic' },
+  { id: `${id}-occ-sta`, n: 'Frog Stretch', group: 'Hips', tier: 'secondary', phase: 'static' },
+];
 function buildStretches(persona: Persona): SeedStretch[] {
   if (!persona.data.watchLinks) return [];
   const id = `qa-${persona.id}-stretch-1`;
-  const all: SeedStretch['data'][] = [...DEFAULT_STRETCH_ROWS, { id, n: 'Hamstring stretch', group: 'Legs', tier: 'primary', url: WATCH_URL.stretch }];
+  const all: SeedStretch['data'][] = [...DEFAULT_STRETCH_ROWS, ...(persona.data.stretchPhases ? phaseRows(`qa-${persona.id}-stretch`) : []), { id, n: 'Hamstring stretch', group: 'Legs', tier: 'primary', url: WATCH_URL.stretch }]; // Hamstring stretch stays last
   return all.map((data, position) => ({ clientId: data.id, position, data }));
 }
 

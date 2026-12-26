@@ -55,7 +55,7 @@ describe('QA personas', () => {
       expect(rows.programs).toBe(p.data.programs);
       expect(rows.erased).toBe(p.data.erased === true);
       expect(rows.recipes).toHaveLength((p.data.recipes ?? 0) + (p.data.vitamins ? 1 : 0) + (p.data.noFatRecipe ? 1 : 0)); // the vitamin persona adds one ready-made food, the no-fat flag one recipe
-      expect(rows.stretches).toHaveLength(p.data.watchLinks ? 18 : 0); // the 17 default stretches and Hamstring stretch (scripts/qaStretchSeed.test.ts holds the copy to the defaults)
+      expect(rows.stretches).toHaveLength(p.data.watchLinks ? 18 + (p.data.stretchPhases ? 5 : 0) : 0); // the 17 default stretches and Hamstring stretch, and five phase rows (scripts/qaStretchSeed.test.ts holds the copy to the defaults)
     }
   });
 
@@ -210,7 +210,7 @@ describe('QA personas', () => {
       const r = rowsOf('recipe-collector');
       expect(r.recipes[0]!.data.url).toMatch(/^https:\/\//);
       expect(r.recipes.slice(1).every(x => x.data.url === undefined)).toBe(true);
-      expect(r.stretches).toHaveLength(18); // the app's 17 default stretches plus Hamstring stretch: one row alone would replace the default routine
+      expect(r.stretches).toHaveLength(23); // the 17 default stretches, five phase rows and Hamstring stretch: one row alone would replace the default routine
       const own = r.stretches.at(-1)!;
       expect([own.data.n, own.data.tier]).toEqual(['Hamstring stretch', 'primary']);
       expect(own.data.url).toMatch(/^https:\/\//);
