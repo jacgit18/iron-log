@@ -85,7 +85,8 @@
   padding-inline: var(--sp-6);
   font-size: var(--fs-xs);
 }
-.pstr .pstr-btns .btn:disabled {
+.pstr .pstr-btns .btn:disabled,
+.pstr .pstr-btns .btn[aria-disabled="true"] {
   opacity: .4;
 }
 .pstr .pstr-fold {

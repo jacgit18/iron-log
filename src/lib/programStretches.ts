@@ -1,6 +1,6 @@
 import { DAY_NAMES } from '../shared/dates.js';
 import type { Stretch, StretchPhase } from '../types.ts';
-import { PHASES, PHASE_HEAD, emptyPhaseNote, groupsOf, phaseOf, stretchMoveTarget } from './stretches.js';
+import { PHASES, PHASE_HEAD, emptyPhaseNote, groupsOf, onDay, phaseOf, stretchMoveTarget } from './stretches.js';
 
 /* The Stretches section of a Program day (brief stretches-in-program-tab). Program Day n is weekday n - 1 (0 = Sunday): the Board's columns run Sunday (column 1,
    `todayCol` in logic.ts is `getDay() + 1`) to Saturday, and the editor's Day n is the Board's column n. The stretch list is one shared document, not per program. */
@@ -34,8 +34,12 @@ export function programStretches(items: Stretch[], dayNo: number): ProgramStretc
 export const otherPhase = (s: Pick<Stretch, 'group' | 'phase'>): StretchPhase => (phaseOf(s) === 'dynamic' ? 'static' : 'dynamic');
 export const movePhaseLabel = (s: Pick<Stretch, 'group' | 'phase'>) => `Move to ${PHASE_HEAD[otherPhase(s)].toLowerCase()}`;
 
-/** Can this stretch move up (-1) or down (+1)? The same rule the form's Order buttons use. */
-export const canMoveStretch = (items: Stretch[], id: string, dir: number) => stretchMoveTarget(items, id, dir) >= 0;
+/** Can this stretch move up (-1) or down (+1) on this Program day? The form's Order rule, and the stretch it would pass must also show on this weekday, so the move is visible. */
+export function canMoveStretch(items: Stretch[], id: string, dir: number, dayNo: number) {
+  const j = stretchMoveTarget(items, id, dir); if (j < 0) return false;
+  const other = items[j]!;
+  return other.tier === 'secondary' || onDay(other, weekdayOfProgramDay(dayNo));
+}
 
 /** The line under the heading: the list is one document for every program. */
 export const SHARED_NOTE = 'Shared by every program: a change here changes them all.';

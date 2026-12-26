@@ -52,7 +52,8 @@ test.describe('desktop', () => {
     const names = () => sec(page, 'static').locator('.pstr-group', { has: page.locator('#pstr-edit-hip-opener') }).locator('.pstr-name').allTextContents();
     const before = await names();
     await expect(page.locator('#pstr-down-hip-opener')).toBeDisabled();
-    if (before.length > 1) { await page.click('#pstr-up-hip-opener'); expect((await names())[before.length - 2]).toBe('Hip Opener'); }
+    expect(before.length).toBeGreaterThan(1); // it joins the default group with the other stretches in it
+    await page.click('#pstr-up-hip-opener'); expect((await names())[before.length - 2]).toBe('Hip Opener');
     // remove through the form's armed Delete, then Undo
     await page.click('#pstr-edit-hip-opener');
     await dlg(page).getByRole('button', { name: 'Delete' }).click();

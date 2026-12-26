@@ -11,8 +11,8 @@ import './ProgramStretches.css';
 const howLabel = (s: Stretch) => stretchDaysLabel(s) ?? (s.tier === 'secondary' ? OCCASIONAL : 'Every day');
 
 // The Stretches section of a Program day: the stretches of that weekday, Pre-workout then Post-workout, editable here. One shared list for every program.
-// `editable` is the seam for the merged Board (rows tick-only later); it is always true for now.
-function StretchRowEdit({ s, items, onMoved }: { s: Stretch; items: Stretch[]; onMoved: (id: string) => void }) {
+// Rows are always editable here; a rows-editable prop for the merged Board is left for that step.
+function StretchRowEdit({ s, items, dayNo, onMoved }: { s: Stretch; items: Stretch[]; dayNo: number; onMoved: (id: string) => void }) {
   const st = useAppStore.getState();
   const move = movePhaseLabel(s);
   return (
@@ -23,21 +23,21 @@ function StretchRowEdit({ s, items, onMoved }: { s: Stretch; items: Stretch[]; o
       </div>
       <div className="pstr-btns">
         <button type="button" className="btn sm" id={`pstr-edit-${s.id}`} aria-label={`Edit ${s.n}`} onClick={() => { if (!st.blocked()) st.openModal({ type: 'stretch', id: s.id }); }}>Edit</button>
-        <button type="button" className="btn sm ghost pstr-phase" id={`pstr-phase-${s.id}`} aria-label={`${move}: ${s.n}`} onClick={() => { st.setStretchPhase(s.id, otherPhase(s)); onMoved(s.id); }}>{move}</button>
-        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-up-${s.id}`} aria-label={`Move ${s.n} up`} disabled={!canMoveStretch(items, s.id, -1)} onClick={() => st.moveStretch(s.id, -1)}><Icon name="chevron-up" /></button>
-        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-down-${s.id}`} aria-label={`Move ${s.n} down`} disabled={!canMoveStretch(items, s.id, 1)} onClick={() => st.moveStretch(s.id, 1)}><Icon name="chevron-down" /></button>
+        <button type="button" className="btn sm ghost pstr-phase" id={`pstr-phase-${s.id}`} aria-label={`${move}: ${s.n}`} onClick={() => { const was = useAppStore.getState().stretches; st.setStretchPhase(s.id, otherPhase(s)); if (useAppStore.getState().stretches !== was) onMoved(s.id); }}>{move}</button>
+        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-up-${s.id}`} aria-label={`Move ${s.n} up`} aria-disabled={!canMoveStretch(items, s.id, -1, dayNo)} onClick={() => { if (canMoveStretch(items, s.id, -1, dayNo)) st.moveStretch(s.id, -1); }}><Icon name="chevron-up" /></button>
+        <button type="button" className="btn sm ghost pstr-ico" id={`pstr-down-${s.id}`} aria-label={`Move ${s.n} down`} aria-disabled={!canMoveStretch(items, s.id, 1, dayNo)} onClick={() => { if (canMoveStretch(items, s.id, 1, dayNo)) st.moveStretch(s.id, 1); }}><Icon name="chevron-down" /></button>
       </div>
     </li>
   );
 }
 
-function Groups({ groups, items, pill, onMoved }: { groups: StretchGroup[]; items: Stretch[]; pill?: string; onMoved: (id: string) => void }) {
+function Groups({ groups, items, dayNo, pill, onMoved }: { groups: StretchGroup[]; items: Stretch[]; dayNo: number; pill?: string; onMoved: (id: string) => void }) {
   return (
     <>
       {groups.map(g => (
         <div key={g.name} className={`pstr-group${g.name === WARM_GROUP ? ' warm' : ''}`} role="group" aria-label={pill ? `${g.name}, ${pill}` : g.name}>
           <div className="pstr-gname"><span className="tag">{g.name}</span>{pill && <span className="pstr-pill">{pill}</span>}</div>
-          <ul className="pstr-list">{g.items.map(i => <StretchRowEdit key={i.id} s={i} items={items} onMoved={onMoved} />)}</ul>
+          <ul className="pstr-list">{g.items.map(i => <StretchRowEdit key={i.id} s={i} items={items} dayNo={dayNo} onMoved={onMoved} />)}</ul>
         </div>
       ))}
     </>
@@ -68,16 +68,16 @@ export default function ProgramStretches({ dayNo }: { dayNo: number }) {
             <button type="button" className="btn sm" id={`pstr-add-${sec.phase}`} aria-label={`New stretch, ${sec.head.toLowerCase()}`} onClick={() => add(sec.phase)}>+ New stretch</button>
           </div>
           {sec.empty && <p className="note pstr-empty">{sec.empty}</p>}
-          <Groups groups={sec.groups} items={items} onMoved={onMoved} />
+          <Groups dayNo={dayNo} groups={sec.groups} items={items} onMoved={onMoved} />
           {sec.occasional.length > 0 && (wide
-            ? <Groups groups={sec.occasional} items={items} pill={OCCASIONAL} onMoved={onMoved} />
+            ? <Groups dayNo={dayNo} groups={sec.occasional} items={items} pill={OCCASIONAL} onMoved={onMoved} />
             : (
               <>
                 <button type="button" className="pstr-fold" id={`pstr-fold-${sec.phase}`} aria-expanded={!!open[sec.phase]} aria-controls={`pstr-occ-${sec.phase}`} onClick={() => setOpen(o => ({ ...o, [sec.phase]: !o[sec.phase] }))}>
                   <span className="tag">{OCCASIONAL}</span>
                   <span className="pstr-foldn"><Icon name={open[sec.phase] ? 'chevron-up' : 'chevron-down'} /></span>
                 </button>
-                <div className="pstr-occ" id={`pstr-occ-${sec.phase}`} hidden={!open[sec.phase]}>{open[sec.phase] && <Groups groups={sec.occasional} items={items} onMoved={onMoved} />}</div>
+                <div className="pstr-occ" id={`pstr-occ-${sec.phase}`} hidden={!open[sec.phase]}>{open[sec.phase] && <Groups dayNo={dayNo} groups={sec.occasional} items={items} onMoved={onMoved} />}</div>
               </>
             ))}
         </div>

@@ -8,8 +8,8 @@ const ids = (gs: { items: Stretch[] }[]) => gs.flatMap(g => g.items.map(i => i.i
 
 describe('weekday of a Program day', () => {
   it('Day n is weekday n - 1, the Board column of the same number (Sunday first)', () => {
-    for (let n = 1; n <= 7; n++) expect(weekdayOfProgramDay(n)).toBe(new Date(2026, 11, 20 + n - 1).getDay()); // 2026-12-20 is a Sunday
-    for (let n = 1; n <= 7; n++) expect(todayCol(new Date(2026, 11, 19 + n))).toBe(n);
+    // the Board puts a date in column `todayCol` (getDay() + 1); Program Day n feeds Board column n, so the weekday of Day n must land in column n
+    for (let n = 1; n <= 7; n++) expect(todayCol(new Date(2026, 11, 20 + weekdayOfProgramDay(n)))).toBe(n); // 2026-12-20 is a Sunday
     expect(programDayName(1)).toBe('Sunday'); expect(programDayName(7)).toBe('Saturday');
   });
 });
@@ -47,6 +47,11 @@ describe('row helpers', () => {
   });
   it('canMoveStretch follows the form rule', () => {
     const l = [S('a', 'Back'), S('b', 'Back')];
-    expect(canMoveStretch(l, 'a', -1)).toBe(false); expect(canMoveStretch(l, 'a', 1)).toBe(true); expect(canMoveStretch(l, 'b', 1)).toBe(false);
+    expect(canMoveStretch(l, 'a', -1, 1)).toBe(false); expect(canMoveStretch(l, 'a', 1, 1)).toBe(true); expect(canMoveStretch(l, 'b', 1, 1)).toBe(false);
+  });
+  it('canMoveStretch is false when the stretch it would pass is not shown that weekday', () => {
+    const l = [S('a', 'Back'), S('mon', 'Back', { days: [1] })];
+    expect(canMoveStretch(l, 'a', 1, 1)).toBe(false); // Sunday: Monday Only is hidden, the swap would be invisible
+    expect(canMoveStretch(l, 'a', 1, 2)).toBe(true); // Monday: both show
   });
 });
