@@ -21,9 +21,13 @@ import InjurySwitch from './InjurySwitch.jsx';
 import ModeSelect from './ModeSelect.js';
 import Icon from '../Icon.jsx';
 import ProgramSwitch from './ProgramSwitch.js';
+import RemovedNotice from '../RemovedNotice.jsx';
+import StretchDay from './StretchDay.jsx';
+import StretchFirstRun from '../stretches/StretchFirstRun.jsx';
 import WeekDayCard from '../WeekDayCard.js';
 import { useBoardFilter } from './useBoardFilter.js';
 import { useMountedDays } from './useMountedDays.js';
+import { useStretchSections } from './useStretchSections.js';
 import { useWide } from './useWide.js';
 import './BoardTop.css';
 import './DayCount.css';
@@ -86,6 +90,8 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   const storeMode = useAppStore(s => s.storeMode);
   const mDay = useAppStore(s => s.mDay);
   const swapFlash = useAppStore(s => s.swapFlash);
+  const noStretches = useAppStore(s => s.stretches.length === 0);
+  const sx = useStretchSections(); // the stretch sections of every day share these folds
   const today = useToday(s => s.today);
   const st = useAppStore.getState();
 
@@ -202,6 +208,8 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
           </div>
         </div>
       )}
+      <RemovedNotice scope="stretches" />
+      {noStretches && <StretchFirstRun />}
     </>
   );
   const firstRun = slots.length === 0 && weekSlotsAll(prog, week, st.weekKey()).length === 0 && <FirstRun />; // every card switched off is an empty Board, not a first run
@@ -287,12 +295,14 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
             <section key={d} id={`col-${d}`} aria-labelledby={`colh-${d} colsub-${d}`} className={`col rest complete${d === day ? ' sel' : ''}${swapFlash?.includes(d) ? ' swapped' : ''}`}>
               {swapFrom(swapFlash, d)}
               <div className="colhead"><div className="daytitle"><h3 id={`colh-${d}`}>Day {d}</h3><div className="sub" id={`colsub-${d}`}>Rest day</div><DayDate date={restDates[d]} restDay={d} /></div><SwapArrows d={d} /><label className="restchk"><span className="cond" aria-hidden="true">Rest</span><input type="checkbox" className="chk" id={`rest-${d}`} aria-label={`Rest day, Day ${d}`} checked onChange={() => tickRest(d)} /></label></div>
+              <StretchDay col={d} part="pre" sx={sx} wide={wide} drawn={dayDrawn(d)} />
               {cols[d].length > 0 ? (
                 <>
                   <div className="notice">Day {d} has exercises. Untick Rest day to train them normally.</div>
                   {dayDrawn(d) && shown(cols[d]).map(s => <Card key={s.id} s={s} onDragStart={onDragStart} onDragEnd={onDragEnd} dragging={dragId === s.id} />)}
                 </>
               ) : <p className="note">Your workouts moved one day later. Untick to put them back.</p>}
+              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={dayDrawn(d)} />
             </section>
           );
           const dayDef = prog.days[pd - 1];
@@ -325,6 +335,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
                 <SwapArrows d={d} />
                 <label className="restchk"><span className="cond" aria-hidden="true">Rest</span><input type="checkbox" className="chk" id={`rest-${d}`} aria-label={`Rest day, Day ${d}`} checked={false} onChange={() => tickRest(d)} /></label>
               </div>
+              <StretchDay col={d} part="pre" sx={sx} wide={wide} drawn={drawn} />
               {filtering && vis.length === 0 && <p className="note">Nothing here matches the filter.</p>}
               {open.map((s, i) => {
                 const sec = headOf(s, pd);
@@ -338,6 +349,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
               })}
               {!open.length && wide && finished.length > 0 && <div className="sect withcount"><span aria-hidden="true" />{count}</div>}
               {finished.length > 0 && <FinishedGroup day={d} cards={finished} tally={ft} />}
+              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={drawn} />
             </section>
           );
         })}
