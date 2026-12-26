@@ -1,7 +1,7 @@
 @layer base, components;
 @layer components {
-/* Stretches tab, phone-first: one line per stretch (tick box, name, video link), a group header with its count, a warm-up that
-   does not take a panel's worth of height, and a day header with a Skip box at the right end (like Rest on the Workout day header). */
+/* Stretches tab as a reference list (brief stretch-reference-list), phone-first: one compact line per stretch (name, video link), a group header button that folds its rows and
+   says how many there are, and a day header with a Collapse all / Expand all button. Nothing to tick. */
 .strroot .strrow {
   min-height: 44px;
   justify-content: center;
@@ -12,10 +12,6 @@
   align-items: center;
   column-gap: var(--sp-4);
 }
-.strroot .strrow .exname .chk {
-  margin-right: 0;
-  vertical-align: baseline;
-}
 .strroot .strrow .exname .exh {
   flex: 1 1 auto;
   min-width: 0;
@@ -25,43 +21,47 @@
   white-space: nowrap;
 }
 .strroot .strrow .note {
-  margin-left: 28px;
-}
-.strroot .strrow .rmtag {
-  margin-left: 28px;
-}
-.strroot .grphead {
-  align-items: center;
-  /* the .vh hint inside is absolutely positioned: anchor it here so the day columns' scroller clips it instead of the page growing wider */
-  position: relative;
-}
-/* The group's tick-all is its count, drawn as a small button at the right end (pressed = every stretch in the group is done); no tick box beside the name. */
-.strroot .grphead .grpall {
-  margin: -8px 0 -8px auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--sp-8);
-  color: var(--muted);
-}
-.strroot .grphead .grpall .count {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: inherit;
-}
-.strroot .grphead .grpall[aria-pressed="true"] {
-  color: var(--accent);
-  font-weight: 700;
-}
-/* The Warm-up is the stretch group named Warm-up (ADR 165): its header holds the name, a small Add button and the count (which ticks the whole group). */
-.strroot .warmgrp .grphead .warmaddbtn {
-  margin-left: auto;
-  min-height: 44px;
-  margin-block: -8px;
-}
-.strroot .warmgrp .grphead .grpall {
   margin-left: 0;
 }
-/* A day is two sections, Pre-workout then Post-workout (ADR 166): a short bold line with a hairline under it and the section's count at the right end (it ticks the section, as a group's count does). */
+.strroot .strrow .rmtag {
+  margin-left: 0;
+}
+.strroot .card {
+  padding-block: var(--sp-4);
+}
+/* The group header is one button across the card: chevron, the group name, and how many stretches it holds at the right end. It folds the rows. */
+.strroot .grphead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  /* the .vh words inside are absolutely positioned: anchor them here so the day columns' scroller clips them instead of the page growing wider */
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.strroot .grphead .grpn {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.strroot .grprows {
+  display: flex;
+  flex-direction: column;
+}
+.strroot .grprows[hidden] {
+  display: none;
+}
+.strroot .grprows .strrow + .strrow {
+  border-top: 1px solid var(--line);
+}
+/* A day is two sections, Pre-workout then Post-workout (ADR 166): a short bold line with a hairline under it. */
 .strroot .phsec {
   display: flex;
   flex-direction: column;
@@ -70,27 +70,12 @@
 .strroot .phhead {
   display: flex;
   align-items: center;
+  min-height: 32px;
   border-bottom: 1px solid var(--line);
 }
 .strroot .phname {
   margin: 0;
   font-size: var(--fs-sm);
-  font-weight: 700;
-}
-.strroot .phhead .grpall {
-  margin: 0 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--sp-8);
-  color: var(--muted);
-}
-.strroot .phhead .grpall .count {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: inherit;
-}
-.strroot .phhead .grpall[aria-pressed="true"] {
-  color: var(--accent);
   font-weight: 700;
 }
 .strroot .phempty {
@@ -113,6 +98,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-8);
+  position: relative;
   width: 100%;
   min-height: 44px;
   padding: 0 var(--sp-12);
@@ -140,7 +126,7 @@
   display: none;
 }
 /* Desktop week card (Stretches.tsx, wide screens only; the phone keeps the joined WeekDayCard): one bordered card in the look of .wdc and .wsec.
-   The week switcher at the left, the progress text with its bar at the right end of the row; under about 1000 px the progress wraps onto its own line inside the card. */
+   The week's dates at the left (This week beside them when another week is open), + New stretch after them. */
 .strroot .swk {
   display: flex;
   flex-wrap: wrap;
@@ -157,40 +143,14 @@
   min-width: 0;
   white-space: nowrap;
 }
-.strroot .swk-prog {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-10);
-  /* margin-left:auto keeps the progress at the right end, also when it wraps onto its own line (space-between alone would left-align a lone wrapped item) */
-  margin-left: auto;
-  font-size: var(--fs-md);
-  color: var(--muted);
-}
-.strroot .swk-bar {
-  flex: none;
-  width: 140px;
-  height: 8px;
-  border-radius: var(--r-sm);
-  background: var(--sunk);
-  overflow: hidden;
-}
-.strroot .swk-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent-fill);
-}
-/* The Skip box sits at the right end of the day header, like Rest on the Workout board (.boardroot .colhead .restchk in DayHeader.css, which this tab does not load under). */
+/* Collapse all / Expand all sits at the right end of the day header. */
 .strroot .colhead {
   align-items: center;
 }
-.strroot .colhead .restchk {
+.strroot .colhead .foldall {
   flex: none;
   margin-left: auto;
-  font-size: var(--fs-title);
-  font-weight: 700;
-  line-height: 1.05;
-  text-transform: uppercase;
-  color: var(--ink);
+  min-height: 44px;
 }
 /* The stretch's name is a button that opens it for edit or delete: it looks like the plain name. */
 .strroot .strrow .strname {

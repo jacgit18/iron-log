@@ -39,11 +39,12 @@ test.describe('phone: one closed fold row', () => {
     const d = await page.evaluate(() => document.querySelector('.col.sel').id.replace('scol-', ''));
     return { d, fold: page.locator(`#socc-btn-static-${d}`), list: page.locator(`#socc-static-${d}`) };
   };
-  test('the groups sit behind an Occasional row that shows done/total, opens and closes, and carries no pill inside', async ({ page }) => {
+  test('the groups sit behind an Occasional row that shows how many stretches it holds, opens and closes, and carries no pill inside', async ({ page }) => {
     const { d, fold, list } = await openPhone(page);
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await expect(fold).toContainText('Occasional');
-    await expect(fold).toContainText(/0\/\d+/);
+    await expect(fold).toContainText(/\d+/);
+    await expect(fold).not.toContainText(/\d+\/\d+/); // a count of stretches, never done/total
     await expect(list.locator('article.card')).toHaveCount(0); // closed: its groups are not drawn
     await expect(page.locator(`#scol-${d} .occpill`)).toHaveCount(0);
     await fold.click();
@@ -51,11 +52,10 @@ test.describe('phone: one closed fold row', () => {
     await expect(page.locator(`#socc-btn-static-${(Number(d) + 1) % 7}`)).toHaveAttribute('aria-expanded', 'false'); // opening one day does not open the others
     await expect(list.locator('article.card').first()).toBeVisible();
     await expect(list.locator('.occpill')).toHaveCount(0);
-    await list.locator('.strrow input.chk').first().check();
-    await expect(fold).toContainText(/1\/\d+/);
+    await expect(list.locator('.strrow input.chk')).toHaveCount(0);
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(fold).toContainText(/1\/\d+/); // the fold keeps the count when it closes
+    await expect(fold).toContainText(/\d+/); // the fold keeps the count when it closes
   });
   test('an open fold stays open after a reload on this device, each day on its own, and a corrupt stored value means closed', async ({ page }) => {
     const { d, fold } = await openPhone(page);

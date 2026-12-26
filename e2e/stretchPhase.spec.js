@@ -56,11 +56,11 @@ test.describe('desktop', () => {
     await dlg(page).getByRole('combobox', { name: 'Name' }).press('Tab');
     await dlg(page).getByLabel('Group').fill('Warm-up');
     await dlg(page).getByRole('button', { name: 'Save' }).click();
-    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
+    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up, Every day');
     await expect(pre(page).locator('.strrow').filter({ hasText: 'Arm Swings' })).toHaveCount(1);
   });
 
-  test('Warm-up in both phases is two cards with their own Add buttons, and Add starts a stretch in the section it was pressed in', async ({ page }) => {
+  test('Warm-up in both phases is two cards, neither with an Add button; + New stretch has the Group and Phase fields', async ({ page }) => {
     await openBoard(page);
     for (const [name, phase] of [['Arm Swings', 'Dynamic'], ['Leg Kicks', 'Static']]) {
       await page.click('#stretch-add');
@@ -71,12 +71,10 @@ test.describe('desktop', () => {
       await dlg(page).getByRole('button', { name: 'Save' }).click();
       await expect(dlg(page)).toHaveCount(0);
     }
-    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
-    await expect(post(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
-    await expect(page.locator('#warmadd-dynamic-1')).toHaveCount(1);
-    await page.locator('#warmadd-static-1').click();
-    await expect(dlg(page).getByLabel('Group')).toHaveValue('Warm-up');
-    await expect(dlg(page).getByRole('group', { name: 'Phase' }).getByRole('button', { name: 'Static', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up, Every day');
+    await expect(post(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up, Every day');
+    await expect(page.locator('#scol-1 [id^="warmadd-"]')).toHaveCount(0);
+    await expect(page.locator('#scol-1').getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
   });
 
   test('an old stretch moved to the Warm-up group without touching Phase reads Dynamic (nothing was stored for it)', async ({ page }) => {
@@ -85,20 +83,15 @@ test.describe('desktop', () => {
     await dlg(page).getByLabel('Group').fill('Warm-up');
     await dlg(page).getByRole('button', { name: 'Save' }).click();
     await expect(dlg(page)).toHaveCount(0);
-    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up');
+    await expect(pre(page).locator('article.card').first()).toHaveAttribute('aria-label', 'Warm-up, Every day');
   });
 
-  test("a section's count ticks that section only, and the day count follows", async ({ page }) => {
+  test("a section heading is a plain heading: no count and no tick-all button", async ({ page }) => {
     await openBoard(page);
     await addStretch(page, 'Hip Opener');
-    const all = page.locator('#sphall-dynamic-1');
-    await expect(all).toHaveAttribute('aria-pressed', 'false');
-    await all.click();
-    await expect(all).toHaveAttribute('aria-pressed', 'true');
-    await expect(pre(page).locator('.strrow input.chk').first()).toBeChecked();
-    await expect(post(page).locator('.strrow input.chk').first()).not.toBeChecked();
-    await all.click();
-    await expect(pre(page).locator('.strrow input.chk').first()).not.toBeChecked();
+    await expect(page.locator('#scol-1 .phhead button')).toHaveCount(0);
+    await expect(page.locator('#sphall-dynamic-1')).toHaveCount(0);
+    await expect(pre(page).locator('.strrow input.chk')).toHaveCount(0);
   });
 
   test('Occasional shows as a pill in the section of its phase', async ({ page }) => {
@@ -135,13 +128,11 @@ test.describe('saving and cards (desktop)', () => {
     expect((await stored(page)).find(i => i.id === 'old').phase).toBe('dynamic');
   });
 
-  test('the Warm-up group in both phases is two cards with their own Add; every id on the page stays unique', async ({ page }) => {
+  test('the Warm-up group in both phases is two cards; every id on the page stays unique', async ({ page }) => {
     await seed(page, [{ id: 'warm:a', n: 'Arm Circles', group: 'Warm-up', tier: 'primary' }, { id: 'warm:b', n: 'Hip Rocks', group: 'Warm-up', tier: 'primary', phase: 'static' }]);
     await openBoard(page);
     await expect(pre(page).locator('article.card')).toHaveCount(1);
     await expect(post(page).locator('article.card')).toHaveCount(1);
-    await expect(page.locator('#warmadd-dynamic-1')).toHaveCount(1);
-    await expect(page.locator('#warmadd-static-1')).toHaveCount(1);
     const dupes = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i); });
     expect(dupes).toEqual([]);
   });
@@ -183,7 +174,8 @@ test.describe('phone: one Occasional fold per section', () => {
     await dlg(page).getByRole('button', { name: 'Save' }).click();
     const fold = page.locator(`#socc-btn-dynamic-${d}`);
     await expect(fold).toContainText('Occasional');
-    await expect(fold).toContainText('0/1');
+    await expect(fold).toContainText('1');
+    await expect(fold).not.toContainText('0/1');
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
   });
 });
