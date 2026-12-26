@@ -5,7 +5,7 @@ import type { StoreApi } from 'zustand';
 import type { SyncStatus } from '../sync/apiDb.js';
 import type {
   BodyEntry, CatalogItem, RepeatItem, Cfg, DailySnack, DataFile, DietEntry, DietPace, PlanSlot, Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare, GroceryUnit, EquipmentId, Experiment, FlatSlot, FoodType, LibraryItem, LogEntry, Logs, Recipe, RecipeUse, RecipeChips, MuscleKey, MuscleTags, PhaseKey, ProgKey, Program,
-  ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchStep, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
+  ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchPhase, StretchStep, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
 } from '../types.ts';
 import type { SkippedDay } from '../lib/dayPicker.ts';
 import type { Micro } from '../shared/foodMicro.ts';
@@ -482,6 +482,8 @@ export interface WellnessSlice {
   saveStretch(d: StretchForm): string | null;
   deleteStretch(id: string): void;
   moveStretch(id: string, dir: number): void;
+  /** Sends a stretch to the other phase: writes `phase` explicitly (Pre-workout is 'dynamic', Post-workout 'static'). */
+  setStretchPhase(id: string, phase: StretchPhase): void;
   saveStretchExp(d: StretchExpForm): string | null;
   deleteStretchExp(id: string): void;
   addStretchToDay(expId: string, day: number): boolean;
