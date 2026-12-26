@@ -112,7 +112,7 @@ test.describe('desktop', () => {
   });
 });
 
-test('the Program tab has no Stretches section, and its old address opens the Stretches board', async ({ page }) => {
+test('the Program tab has no Stretches view tab, and its old address opens the Stretches board', async ({ page }) => {
   await page.goto('/#/program');
   await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button', { name: 'Stretches', exact: true })).toHaveCount(0);
   await page.goto('/#/program/stretches');

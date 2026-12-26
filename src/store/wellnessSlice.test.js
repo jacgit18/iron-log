@@ -188,6 +188,19 @@ describe('stretches', () => {
     st().moveStretch('v-raise', -1); // already first in Bands: nothing to swap with
     expect(st().stretches[0].id).toBe('v-raise');
   });
+  it('setStretchPhase writes phase explicitly and changes nothing else', () => {
+    const before = structuredClone(st().stretches);
+    st().setStretchPhase('scarecrow', 'static'); // a Bands stretch with no stored phase reads Static; here it is written
+    const now = st().stretches.find(i => i.id === 'scarecrow');
+    expect(now.phase).toBe('static');
+    expect({ ...now, phase: undefined }).toEqual({ ...before.find(i => i.id === 'scarecrow'), phase: undefined });
+    expect(st().stretches.map(i => i.id)).toEqual(before.map(i => i.id));
+    expect(saved('stretches/main').items.find(i => i.id === 'scarecrow').phase).toBe('static');
+    st().setStretchPhase('scarecrow', 'dynamic');
+    expect(st().stretches.find(i => i.id === 'scarecrow').phase).toBe('dynamic');
+    st().setStretchPhase('nope', 'static'); st().setStretchPhase('scarecrow', 'bogus');
+    expect(st().stretches.find(i => i.id === 'scarecrow').phase).toBe('dynamic');
+  });
   it('a move keeps every stretch and saves the new order', () => {
     const before = st().stretches.map(i => i.id).sort();
     st().moveStretch('crab-position', -1); st().moveStretch('crab-position', -1); st().moveStretch('scarecrow', 1);

@@ -1,0 +1,128 @@
+@layer base, components;
+@layer components {
+/* The Stretches section of a Program day (ProgramStretches.tsx): its own panel under the day panel, scoped to .pstr; no shared rule is edited. */
+.pstr .pstr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+  margin-top: var(--sp-12);
+}
+.pstr .pstr-head h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.pstr .pstr-empty {
+  margin: var(--sp-4) 0 0;
+}
+.pstr .pstr-group {
+  margin-top: var(--sp-8);
+  padding: var(--sp-8) var(--sp-12);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.pstr .pstr-gname {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+}
+.pstr .pstr-pill {
+  padding: 0 var(--sp-8);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--sunk);
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.pstr .pstr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pstr .pstr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-6) var(--sp-8);
+  min-height: 44px;
+  padding-block: var(--sp-4);
+}
+.pstr .pstr-row + .pstr-row {
+  border-top: 1px solid var(--line);
+}
+.pstr .pstr-main {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pstr .pstr-how {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.pstr .pstr-btns {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.pstr .pstr-btns .btn {
+  min-height: 44px;
+}
+.pstr .pstr-btns .pstr-ico {
+  min-width: 44px;
+}
+.pstr .pstr-btns .pstr-phase {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: var(--sp-6);
+  font-size: var(--fs-xs);
+}
+.pstr .pstr-btns .btn:disabled,
+.pstr .pstr-btns .btn[aria-disabled="true"] {
+  opacity: .4;
+}
+.pstr .pstr-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--sp-8);
+  padding: 0 var(--sp-12);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.pstr .pstr-foldn {
+  display: inline-flex;
+  margin-left: auto;
+}
+.pstr .pstr-occ[hidden] {
+  display: none;
+}
+/* From 1280 px the editor is a two-column grid (Editor.css); this panel sits under the note, in the exercise column. */
+@media (min-width:700px) {
+  .pstr .pstr-btns {
+    flex: 0 0 auto;
+  }
+}
+@media (min-width:1280px) {
+  .edcols>.pstr {
+    grid-column: 1;
+    grid-row: 4;
+  }
+}
+}

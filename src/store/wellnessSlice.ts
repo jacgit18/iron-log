@@ -146,6 +146,13 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     get().mutateStretches(x => { x.items = moveStretchIn(x.items, id, dir); });
   },
 
+  // Send a stretch to the other phase (Pre-workout or Post-workout). Writes `phase` explicitly, the one place besides the form that does; nothing else about it changes.
+  setStretchPhase(id, phase) {
+    if (phase !== 'dynamic' && phase !== 'static') return;
+    const cur = get().stretches.find(y => y.id === id); if (!cur || cur.phase === phase) return;
+    get().mutateStretches(x => { const it = x.items.find(y => y.id === id); if (it) it.phase = phase; });
+  },
+
   /* Experiments: stretches to try, added to one day of the viewed week. */
   saveStretchExp(d) {
     if (get().blocked()) return null;
