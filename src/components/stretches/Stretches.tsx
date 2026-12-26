@@ -17,7 +17,7 @@ import { Row } from './StretchRow.jsx';
 import PhaseSection from './PhaseSection.jsx';
 import StretchExperiments from './StretchExperiments.jsx';
 import StretchFirstRun from './StretchFirstRun.jsx';
-import { useGroupFold } from './useGroupFold.js';
+import { useGroupFold, type FoldGroup } from './useGroupFold.js';
 import './Stretches.css';
 import '../board/Experiments.css';
 
@@ -40,7 +40,7 @@ export default function Stretches() {
   const toggleOcc = (p: StretchPhase, d: number) => { const k = occKey(p, d); const next = !occOpen[k]; writeOccOpen(p, d, next); setOccOpen(v => ({ ...v, [k]: next })); };
 
   const fold = useGroupFold(); // which groups are shut, remembered on this device (lib/groupFold.ts)
-  const toggleGroup = (phase: StretchPhase, name: string) => fold.set([{ phase, name }], !fold.closed(phase, name));
+  const toggleGroup = (g: FoldGroup) => fold.set([g], !fold.closed(g));
 
   const weekRow = (
     <div className="weeknav">
@@ -69,8 +69,9 @@ export default function Stretches() {
           const extras = extrasOn(week, d);
           const drawn = dayDrawn(d + 1);
           const anyOn = items.some(i => onDay(i, d)); const hasOcc = items.some(i => i.tier === 'secondary'); // sections show when a stretch is on this day or Occasional has any
-          const dayGroups = PHASES.flatMap(phase => [...groupsOf(items, 'primary', d, phase), ...groupsOf(items, 'secondary', undefined, phase)].map(g => ({ phase, name: g.name })));
-          const foldAll = foldAllAction(dayGroups.map(g => groupKey(g.phase, g.name)), k => dayGroups.some(g => groupKey(g.phase, g.name) === k && fold.closed(g.phase, g.name)));
+          const dayGroups: FoldGroup[] = PHASES.flatMap(phase => (['primary', 'secondary'] as const).flatMap(tier => groupsOf(items, tier, tier === 'primary' ? d : undefined, phase).map(g => ({ phase, tier, name: g.name }))));
+          const closedKeys = new Set(dayGroups.filter(fold.closed).map(g => groupKey(g.phase, g.tier, g.name)));
+          const foldAll = foldAllAction(dayGroups.map(g => groupKey(g.phase, g.tier, g.name)), k => closedKeys.has(k));
           return (
             <section key={d} id={`scol-${d}`} aria-labelledby={`scolh-${d}`} className={`col${d === day ? ' sel' : ''}`}>
               <div className="colhead">

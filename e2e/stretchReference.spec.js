@@ -106,7 +106,7 @@ test('Collapse all folds every group of the day and Expand all opens them again'
 test('a bad stored value means open', async ({ page }) => {
   await open(page, 1280, 900);
   const name = (await page.locator('#scol-1 button.grphead .tag').first().textContent()).trim();
-  await page.evaluate(n => { localStorage.setItem(`ironlog:grpfold:dynamic:${encodeURIComponent(n)}`, '{garbage'); localStorage.setItem(`ironlog:grpfold:static:${encodeURIComponent(n)}`, 'true'); }, name);
+  await page.evaluate(n => { localStorage.setItem(`ironlog:grpfold:dynamic:primary:${encodeURIComponent(n)}`, '{garbage'); localStorage.setItem(`ironlog:grpfold:static:primary:${encodeURIComponent(n)}`, 'true'); }, name);
   await page.reload();
   await page.click('#board-stretches');
   for (const h of await page.locator('#scol-1 button.grphead').all()) await expect(h).toHaveAttribute('aria-expanded', 'true');

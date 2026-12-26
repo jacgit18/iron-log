@@ -2,19 +2,20 @@ import type { Stretch, StretchPhase } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { DAY_NAMES } from '../../shared/dates.js';
 import { groupsOf, emptyPhaseNote, OCCASIONAL, PHASE_HEAD } from '../../lib/stretches.js';
+import type { FoldGroup } from './useGroupFold.js';
 import GroupCard from './GroupCard.jsx';
 import OccasionalFold from './OccasionalFold.jsx';
 import './Stretches.css';
 
 // One half of a day: Pre-workout (Dynamic) or Post-workout (Static), a plain heading over its groups. Occasional sits at the foot
 // (a closed fold on a phone, pills from 700 px). An empty section is one line, never hidden. `closed` and `toggle` are the page's remembered group folds.
-export default function PhaseSection({ d, phase, wide, occOpen, onToggleOcc, closed, toggle }: { d: number; phase: StretchPhase; wide: boolean; occOpen: boolean; onToggleOcc: () => void; closed: (phase: StretchPhase, name: string) => boolean; toggle: (phase: StretchPhase, name: string) => void }) {
+export default function PhaseSection({ d, phase, wide, occOpen, onToggleOcc, closed, toggle }: { d: number; phase: StretchPhase; wide: boolean; occOpen: boolean; onToggleOcc: () => void; closed: (g: FoldGroup) => boolean; toggle: (g: FoldGroup) => void }) {
   const items = useAppStore(x => x.stretches);
   const head = PHASE_HEAD[phase];
   const groups = groupsOf(items, 'primary', d, phase);
   const secondary = groupsOf(items, 'secondary', undefined, phase);
   const card = (g: { name: string; items: Stretch[] }, tier: 'primary' | 'secondary', pill?: string) =>
-    <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier={tier} phase={phase} pill={pill} closed={closed(phase, g.name)} onToggle={() => toggle(phase, g.name)} />;
+    <GroupCard key={g.name} d={d} name={g.name} items={g.items} tier={tier} phase={phase} pill={pill} closed={closed({ phase, tier, name: g.name })} onToggle={() => toggle({ phase, tier, name: g.name })} />;
   return (
     <div className="phsec" role="group" id={`sphase-${phase}-${d}`} aria-labelledby={`sphaseh-${phase}-${d}`}>
       <div className="phhead">
