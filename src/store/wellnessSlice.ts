@@ -30,8 +30,6 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
   strWeek: normStretchWeek(null), // the viewed week's check-offs
   supp: normSupplements(null), // {waterGoal, water: {date: [oz]}}
 
-  boardView: 'workout', // Board tab: 'workout' or 'stretches'
-  setBoardView: boardView => set({ boardView }),
   dailyView: 'supplements', // which section of the Daily tab is open
   setDailyView: dailyView => set({ dailyView }),
 

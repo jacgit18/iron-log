@@ -1,40 +1,32 @@
 import { test, expect } from './fixtures.js';
 
-// Board, Daily Nutrition and Program addresses (follow-up to navigation-urls, 2026-10-31): #/board/workout and #/board/stretches, #/daily/nutrition, #/program/a and #/program/b. The table and parser are node tests (route.test.ts);
+// Board, Daily Nutrition and Program addresses (follow-up to navigation-urls, 2026-10-31): #/board/workout (#/board/stretches opens it), #/daily/nutrition, #/program/a and #/program/b. The table and parser are node tests (route.test.ts);
 // this checks the wiring: the buttons swap the address without adding a Back step, a reload keeps the section, and an edited address changes it.
 const hash = page => page.evaluate(() => location.hash);
 
-test('the Board opens on #/board/workout, and Stretches and Workout swap the address', async ({ page }) => {
+test('the Board opens on #/board/workout and there is no Workout / Stretches switch', async ({ page }) => {
   await expect.poll(() => hash(page)).toBe('#/board/workout');
-  await page.click('#board-stretches');
-  await expect.poll(() => hash(page)).toBe('#/board/stretches');
-  await expect(page.locator('#board-stretches')).toHaveAttribute('aria-pressed', 'true');
-  await page.click('#board-workout');
-  await expect.poll(() => hash(page)).toBe('#/board/workout');
-  await expect(page.locator('#board-workout')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#board-stretches, #board-workout')).toHaveCount(0);
 });
 
-test('a reload and an edited address keep the section, and switching adds no Back step', async ({ page }) => {
-  await page.click('#board-stretches');
-  await expect.poll(() => hash(page)).toBe('#/board/stretches');
+test('the old #/board/stretches and #/program/stretches open the Board and the bar shows #/board/workout, and a reload keeps it', async ({ page }) => {
+  await page.evaluate(() => { location.hash = '#/board/stretches'; });
+  await expect.poll(() => hash(page)).toBe('#/board/workout');
+  await expect(page.locator('.boardroot')).toBeVisible();
+  await page.goto('/#/program/stretches');
+  await expect.poll(() => hash(page)).toBe('#/board/workout');
+  await expect(page.locator('.boardroot')).toBeVisible();
   await page.reload();
-  await expect(page.locator('#board-stretches')).toHaveAttribute('aria-pressed', 'true');
-  expect(await hash(page)).toBe('#/board/stretches');
-  await page.evaluate(() => { location.hash = '#/board/workout'; });
-  await expect(page.locator('#board-workout')).toHaveAttribute('aria-pressed', 'true');
-  const before = await page.evaluate(() => history.length);
-  await page.click('#board-stretches');
-  await page.click('#board-workout');
-  expect(await page.evaluate(() => history.length)).toBe(before);
+  expect(await hash(page)).toBe('#/board/workout');
+  await page.goto('/#/board');
+  await expect.poll(() => hash(page)).toBe('#/board/workout');
 });
 
-test('coming back to the Board tab shows the section you left it on, with its address', async ({ page }) => {
-  await page.click('#board-stretches');
+test('coming back to the Board tab shows the Board with its address', async ({ page }) => {
   await page.click('#tab-progress');
   await expect.poll(() => hash(page)).toBe('#/progress');
   await page.click('#tab-board');
-  await expect.poll(() => hash(page)).toBe('#/board/stretches');
-  await expect(page.locator('#board-stretches')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => hash(page)).toBe('#/board/workout');
 });
 
 test('the Nutrition section is #/daily/nutrition, and the old #/daily/supplements still opens it', async ({ page }) => {

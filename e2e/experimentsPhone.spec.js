@@ -2,6 +2,8 @@ import { test, expect, seedExperiments } from './fixtures.js';
 
 // Experiments on a phone: the strip snaps, the next card still peeks past the edge (so it reads as scrollable), every button is a
 // 44px target, and the page does not scroll sideways. (Where the buttons wrap depends on the font, so that is not asserted.)
+const sCards = page => page.locator('section.experiments:has(#sexp-h) .expcard'); // Stretches to try sits under Ideas to try on the Board, so its cards are scoped to its own section
+
 test('the Experiments strip snaps and peeks, its buttons are 44px and the page stays in view', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
@@ -25,13 +27,12 @@ test('the Experiments strip snaps and peeks, its buttons are 44px and the page s
 test('the Stretches Experiments strip is the same on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await page.click('#board-stretches');
   for (const n of ['Frog Stretch', 'Cossack Squat']) {
     await page.click('#sexp-add');
     await page.fill('#sexp-name', n);
     await page.keyboard.press('Enter');
   }
-  const cards = page.locator('.explist .expcard');
+  const cards = sCards(page);
   await expect(cards).toHaveCount(2);
   await cards.first().scrollIntoViewIfNeeded();
   const b = await cards.nth(1).boundingBox();

@@ -1,6 +1,8 @@
 import { test, expect, seedExperiments, addIdeaToDay } from './fixtures.js';
 
 // Ideas to try: an entry says which days of the viewed week it is already on, so Add twice is a choice and a card in another column is findable.
+const sCards = page => page.locator('section.experiments:has(#sexp-h) .expcard'); // Stretches to try sits under Ideas to try on the Board, so its cards are scoped to its own section
+
 test('a workout experiment shows the days it was added to this week', async ({ page }) => {
   await page.goto('/');
   await seedExperiments(page, ['hack']);
@@ -31,11 +33,10 @@ test('a workout experiment card moved to another day shows the day it is on now'
 
 test('a stretch experiment shows the days it was added to this week', async ({ page }) => {
   await page.goto('/');
-  await page.click('#board-stretches');
   await page.click('#sexp-add');
   await page.fill('#sexp-name', 'Frog Stretch');
   await page.keyboard.press('Enter');
-  const card = page.locator('.explist .expcard');
+  const card = sCards(page);
   await expect(card.locator('.onday')).toHaveCount(0);
   await card.locator('select').selectOption('3');
   await card.getByRole('button', { name: 'Add Frog Stretch to Wednesday' }).click();

@@ -12,13 +12,15 @@ const seed = (page, steps, step) => page.addInitScript(([steps, step]) => {
   const items = [{ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', url: 'https://youtu.be/whole', steps, ...(step ? { step } : {}) }];
   localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items, experiments: [] }));
 }, [steps, step]);
+// The Board column that holds the stretch: the selected day on a phone, Sunday's column on a desktop (the stretch is on every day). Stretches are edited in Program > Stretches (`#pstr-edit-pistol`).
+const colOf = page => page.locator((page.viewportSize()?.width ?? 0) < 700 ? '.col.sel' : '#col-1');
 const open = async (page, width = 390) => {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
   await page.reload();
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await expect(page.locator('.col.sel .strrow').first()).toBeVisible();
+  await expect(colOf(page).locator('.strrow').first()).toBeVisible();
 };
-const marker = page => page.locator('.col.sel .stepmark');
+const marker = page => colOf(page).locator('.stepmark');
+const editPistol = async page => { await page.click('#tab-program'); await page.locator('#pstr-edit-pistol').click(); return page.getByRole('dialog'); };
 
 for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
   test(`${name}: the play button shows beside a step with a link only, and each All steps line has its own`, async ({ page }) => {
@@ -26,14 +28,14 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     await open(page, width);
     const line = marker(page).locator('.stepline');
     await expect(line.locator('a.watch')).toHaveCount(0); // step 2 has no link: none
-    await page.locator('.col.sel').getByRole('button', { name: /Next step/ }).click();
+    await colOf(page).getByRole('button', { name: /Next step/ }).click();
     await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat');
     const play = line.locator('a.watch');
     await expect(play).toHaveAttribute('href', WALL);
     await expect(play).toHaveAttribute('aria-label', 'Watch on YouTube: step 3, Hand-on-wall pistol squat (opens in a new tab)');
     expect((await play.boundingBox()).height).toBeGreaterThanOrEqual(44);
     expect((await play.boundingBox()).width).toBeGreaterThanOrEqual(44);
-    await page.locator('.col.sel').getByRole('button', { name: /Next step/ }).click();
+    await colOf(page).getByRole('button', { name: /Next step/ }).click();
     await expect(line.locator('a.watch')).toHaveAttribute('href', TRX);
     await marker(page).getByRole('button', { name: /All steps/ }).click();
     const lis = marker(page).locator('ol li');
@@ -41,7 +43,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     await expect(lis.nth(2).locator('a.watch')).toHaveAttribute('href', WALL);
     await expect(lis.nth(0).locator('a.watch')).toHaveCount(0);
     // the stretch's own link on the day row is still there
-    await expect(page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' }).locator('a.watch-icon[href="https://youtu.be/whole"]')).toHaveCount(1);
+    await expect(colOf(page).locator('.strrow').filter({ hasText: 'Pistol Squat Program' }).locator('a.watch-icon[href="https://youtu.be/whole"]')).toHaveCount(1);
   });
 }
 
@@ -50,7 +52,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
   test(`${name}: the stretch's play button and a step's play button are the same size, and every video link on the Stretches board is an icon`, async ({ page }) => {
     await seed(page, linked, 3);
     await open(page, width);
-    const row = page.locator('.col.sel .strrow').filter({ hasText: 'Pistol Squat Program' });
+    const row = colOf(page).locator('.strrow').filter({ hasText: 'Pistol Squat Program' });
     const own = await row.locator('.exname a.watch-icon').boundingBox();
     const step = await marker(page).locator('.stepline a.watch-icon').boundingBox();
     expect(Math.round(own.width)).toBe(Math.round(step.width));
@@ -58,7 +60,7 @@ for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
     const next = await marker(page).getByRole('button', { name: /^Next step/ }).boundingBox();
     expect(Math.abs((next.x + next.width) - (own.x + own.width)), "the row's play button and Next end on the same line").toBeLessThanOrEqual(1);
     expect(step.x + step.width).toBeLessThanOrEqual(next.x + 1); // the step's play button sits just left of Back and Next on the same line
-    await expect(page.locator('.col.sel a.watch-compact, .col.sel a.watch-large')).toHaveCount(0);
+    await expect(colOf(page).locator('.stretchday a.watch-compact, .stretchday a.watch-large')).toHaveCount(0); // the workout cards' own Watch links are not stretches
   });
 }
 
@@ -75,7 +77,7 @@ test('axe is clean with links showing, in light and dark', async ({ page }) => {
   await marker(page).getByRole('button', { name: /All steps/ }).click();
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
-    const axe = await new AxeBuilder({ page }).include('.col.sel').analyze();
+    const axe = await new AxeBuilder({ page }).include((page.viewportSize()?.width ?? 0) < 700 ? '.col.sel' : '#col-1').analyze();
     expect(axe.violations, scheme).toEqual([]);
   }
 });
@@ -84,10 +86,7 @@ test('the editor shows each step\'s link in its own box and saves it', async ({ 
   await seed(page, linked, 3);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
-  const dlg = page.getByRole('dialog');
+  const dlg = await editPistol(page);
   await expect(dlg.getByLabel('Step 3 video link')).toHaveValue(WALL);
   await expect(dlg.getByLabel('Step 4 video link')).toHaveValue(TRX);
   await expect(dlg.getByLabel('Step 1 video link')).toHaveValue('');
@@ -95,7 +94,6 @@ test('the editor shows each step\'s link in its own box and saves it', async ({ 
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
   await expect(marker(page).locator('.stepcap')).toHaveText('Step 3 of 5 · Hand-on-wall pistol squat'); // the step did not move
   await expect(marker(page).locator('.stepline a.watch')).toHaveAttribute('href', WALL);
   await marker(page).getByRole('button', { name: /All steps/ }).click();
@@ -106,14 +104,10 @@ test('removing every step makes it an ordinary stretch again', async ({ page }) 
   await seed(page, linked, 2);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
-  await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
-  const dlg = page.getByRole('dialog');
+  const dlg = await editPistol(page);
   for (let i = 5; i >= 1; i--) await dlg.getByRole('button', { name: `Remove step ${i}` }).click();
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
   await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
   await expect(page.locator('.stepmark')).toHaveCount(0);
 });

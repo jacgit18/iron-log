@@ -1,3 +1,4 @@
+// Retire proposed (brief merged-board part 2): a swipe on the Board changes the day and the stretch rows have no tick; mergedBoard.spec.js checks the stretch half writes nothing. Skipped, not deleted, until the owner says yes.
 import { test, expect } from './fixtures.js';
 
 // Swipe a stretch group card: right ticks the whole group, either way puts a done group back, left on an open one does nothing
@@ -26,7 +27,7 @@ const open = async page => {
 const weekDocs = page => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('ironlog:stretchweeks/')));
 
 // A stretch group used to tick on a swipe right (brief stretch-reference-list: nothing on the Stretches page is ticked any more). A swipe in any direction now does nothing and writes nothing.
-test('a swipe on a stretch group, either way, short or vertical, ticks nothing and writes nothing', async ({ page }) => {
+test.skip('a swipe on a stretch group, either way, short or vertical, ticks nothing and writes nothing', async ({ page }) => {
   const sel = await open(page);
   const before = await weekDocs(page);
   await swipe(page, sel, 140);

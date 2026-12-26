@@ -461,9 +461,7 @@ export interface WellnessSlice {
   stretchExps: StretchExperiment[];
   strWeek: StretchWeek;
   supp: Supplements;
-  boardView: string;
   dailyView: string;
-  setBoardView(v: string): void;
   setDailyView(v: string): void;
   saveStretches(): void;
   saveStrWeek(): void;

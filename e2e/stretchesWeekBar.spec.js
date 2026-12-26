@@ -1,9 +1,10 @@
+// Retire proposed (brief merged-board part 2): it checks the Stretches page week bar and day header, which are gone; the Board week card has its own specs. Skipped, not deleted, until the owner says yes.
 import { test, expect } from './fixtures.js';
 
 // The Stretches tab reuses the Board's `.weekbar` class. The Board's grid rules (WeekBar.css) must not reach it: on a phone the date is one line
 // and stays inside the screen. The week arrows and the progress line are gone (brief stretch-reference-list); This week shows only on another week.
 for (const w of [320, 375, 430]) {
-  test(`phone ${w}: the Stretches week bar keeps the date on one line, with no arrows`, async ({ page }) => {
+  test.skip(`phone ${w}: the Stretches week bar keeps the date on one line, with no arrows`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 812 });
     await page.reload();
     await page.click('#board-stretches');
@@ -20,7 +21,7 @@ for (const w of [320, 375, 430]) {
 }
 
 // The day header under the tabs has no date line and no count, and no Skip box.
-test('phone: the Stretches day header has no date line, no count and no Skip box', async ({ page }) => {
+test.skip('phone: the Stretches day header has no date line, no count and no Skip box', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await page.click('#board-stretches');
@@ -32,7 +33,7 @@ test('phone: the Stretches day header has no date line, no count and no Skip box
 });
 
 // The Board's week bar grid must not leak to the Stretches bar (it reuses `.weekbar`), and the Board keeps its grid.
-test('desktop: the Board week row (in its card) is not the old grid, the Stretches week bar is not either', async ({ page }) => {
+test.skip('desktop: the Board week row (in its card) is not the old grid, the Stretches week bar is not either', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   const display = (sel) => page.evaluate(s => getComputedStyle(document.querySelector(s)).display, sel);
@@ -44,7 +45,7 @@ test('desktop: the Board week row (in its card) is not the old grid, the Stretch
 
 // Desktop: the week's dates and + New stretch are one bordered card (no arrows, no progress line); nothing overflows from 701 px up.
 for (const w of [701, 768, 1000, 1280, 1440, 1920]) {
-  test(`desktop ${w}: the Stretches week row is one card with the dates and + New stretch, nothing overflows`, async ({ page }) => {
+  test.skip(`desktop ${w}: the Stretches week row is one card with the dates and + New stretch, nothing overflows`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 900 });
     await page.reload();
     await page.click('#board-stretches');
@@ -71,7 +72,7 @@ for (const w of [701, 768, 1000, 1280, 1440, 1920]) {
 }
 
 // The phone keeps the joined card and has no desktop card or progress line.
-test('phone: no desktop week card on Stretches', async ({ page }) => {
+test.skip('phone: no desktop week card on Stretches', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await page.click('#board-stretches');
@@ -80,7 +81,7 @@ test('phone: no desktop week card on Stretches', async ({ page }) => {
 });
 
 // On a phone the week row sits in the joined card (`.wdc .weekbar`): the Board's grid must not reach it on the Board or on Stretches.
-test('phone: the week row in the card is not a grid on the Board or on Stretches', async ({ page }) => {
+test.skip('phone: the week row in the card is not a grid on the Board or on Stretches', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   const display = (sel) => page.evaluate(s => getComputedStyle(document.querySelector(s)).display, sel);

@@ -13,9 +13,8 @@ const seed = (page, steps, step) => page.addInitScript(([steps, step]) => {
 const openEditor = async (page, width) => {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
   await page.reload();
-  await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
+  await page.click('#tab-program'); // stretches are edited in Program > Stretches (merged Board part 2)
+  await page.locator('#pstr-edit-pistol').click();
   const dlg = page.getByRole('dialog');
   await dlg.waitFor(); // the sheet loads lazily; a slow runner must not measure or scan before it is there
   return dlg;
@@ -23,8 +22,7 @@ const openEditor = async (page, width) => {
 const names = async dlg => { await dlg.locator('.steprow').first().waitFor(); return dlg.locator('.steprow .stepname').evaluateAll(els => els.map(e => e.value)); };
 const board = async page => {
   await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
-  return page.locator('.col.sel .stepmark');
+  return page.locator((page.viewportSize()?.width ?? 0) < 700 ? '.col.sel .stepmark' : '#col-1 .stepmark');
 };
 
 for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
@@ -76,9 +74,8 @@ test('the name is limited to 60 characters as you type, a bad link names its ste
   await dlg.getByRole('button', { name: 'Add step' }).click(); // an empty row
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
-  await page.click('#tab-board');
-  await page.getByText('Stretches', { exact: true }).first().click();
-  await page.locator('.col.sel').getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
+  await page.click('#tab-program');
+  await page.locator('#pstr-edit-pistol').click();
   await expect(page.getByRole('dialog').locator('.steprow')).toHaveCount(3);
 });
 
