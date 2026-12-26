@@ -14,7 +14,7 @@ import type { StretchSections } from './useStretchSections.js';
 import './StretchDay.css';
 
 // A phone draws the Post-workout section one idle slice after the first paint: it sits below every workout card, so drawing it later moves nothing that is on screen
-// (no layout shift), and the first screen's work stays what it was (Lighthouse mobile total blocking time). A wide screen draws it at once.
+// (no layout shift); a short day (the block below it would be on screen and move) draws it at once, `long` says which, and the first screen's work stays what it was (Lighthouse mobile total blocking time). A wide screen draws it at once.
 function useAfterIdle(wait: boolean): boolean {
   const [ready, setReady] = useState(!wait);
   useEffect(() => {
@@ -29,14 +29,14 @@ function useAfterIdle(wait: boolean): boolean {
 // One half of a Board day's stretches (brief merged-board, part 1): Pre-workout above the workout cards, Post-workout below them. The list is for looking up and watching, so
 // nothing here is ticked or counted; the groups fold (the same remembered state as the Stretches page) and the stretches follow the weekday, not the workout.
 // `col` is the Board column (Day 1 is Sunday), `drawn` is the Board's own say-so for drawing a day yet (useMountedDays).
-export default function StretchDay({ col, part, sx, wide, drawn }: { col: number; part: 'pre' | 'post'; sx: StretchSections; wide: boolean; drawn: boolean }) {
+export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: number; part: 'pre' | 'post'; sx: StretchSections; wide: boolean; drawn: boolean; long?: boolean }) {
   const items = useAppStore(x => x.stretches);
   const week = useAppStore(x => x.strWeek);
   const wk = ymd(useAppStore(x => x.weekStart));
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
-  const later = useAfterIdle(part === 'post' && !wide); // false until the phone's idle slice
+  const later = useAfterIdle(part === 'post' && !wide && !!long); // false until the phone's idle slice
   const day = drawn && (part === 'pre' || wide || later) ? mergedDay(items, week, col) : null;
-  if (!day) return null;
+  if (!day || (part === 'post' && !day.sections)) return null; // nothing to show below the cards: no empty wrapper (it would add a stray gap)
   const { weekday: d, groups } = day;
   const phase: StretchPhase = part === 'pre' ? 'dynamic' : 'static';
   const head = PHASE_HEAD[phase];

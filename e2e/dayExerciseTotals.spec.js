@@ -15,7 +15,7 @@ test('desktop: each day column shows done/total exercises at the right of its fi
 
 test('desktop: every day with cards has one count, a rest day none', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator('.col .sect.withcount')).toHaveCount(await page.locator('.col:has(.card)').count());
+  await expect(page.locator('.col .sect.withcount')).toHaveCount(await page.locator('.col:has(.card:not(.strroot .card))').count());
   await page.check('#rest-2');
   await expect(page.locator('#col-2 .sect.withcount')).toHaveCount(0);
 });

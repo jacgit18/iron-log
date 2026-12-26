@@ -71,7 +71,7 @@ test('is offered to an account that is not an admin too, and turning it on subsc
 
 test('ticking a card on a day with more to do asks for a nudge 30 minutes on; finishing the day takes it back', async ({ page }) => {
   const calls = await setup(page);
-  const n = await page.locator('.col.sel article.card:not(.done):not(.skipped)').count(); // every open card counts, Home and Optional ones too
+  const n = await page.locator('.col.sel article.card:not(.done):not(.skipped):not(.strroot .card)').count(); // every open card counts, Home and Optional ones too
   expect(n).toBeGreaterThan(2);
   await (await firstOpen(page)).click();
   await expect.poll(() => scheduled(calls).length).toBe(1);

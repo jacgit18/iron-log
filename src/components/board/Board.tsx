@@ -35,6 +35,8 @@ import './DayHeader.css';
 import './Leftovers.css';
 import './WeekSection.css';
 
+const LONG_DAY = 4; // a phone day with more cards than this draws its Post-workout stretches on idle (see StretchDay); a shorter one draws them at once
+
 // Cards moved in from another day are grouped under their own heading.
 const secOf = (s: FlatSlot, day: number) => (s.day === day ? s.sec : 'Moved here');
 const tipHidden = (k: string) => LS.get(k) === 1; // stored as the string "1", same as the vanilla app
@@ -302,7 +304,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
                   {dayDrawn(d) && shown(cols[d]).map(s => <Card key={s.id} s={s} onDragStart={onDragStart} onDragEnd={onDragEnd} dragging={dragId === s.id} />)}
                 </>
               ) : <p className="note">Your workouts moved one day later. Untick to put them back.</p>}
-              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={dayDrawn(d)} />
+              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={dayDrawn(d)} long={false} />
             </section>
           );
           const dayDef = prog.days[pd - 1];
@@ -349,7 +351,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
               })}
               {!open.length && wide && finished.length > 0 && <div className="sect withcount"><span aria-hidden="true" />{count}</div>}
               {finished.length > 0 && <FinishedGroup day={d} cards={finished} tally={ft} />}
-              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={drawn} />
+              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={drawn} long={vis.length > LONG_DAY} />
             </section>
           );
         })}

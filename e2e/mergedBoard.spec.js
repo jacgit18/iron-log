@@ -22,7 +22,7 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       await expect(col.locator('#sphase-dynamic-0 .phname')).toHaveText('Pre-workout');
       await expect(col.locator('#sphase-static-0 .phname')).toHaveText('Post-workout');
       const pre = await top(col.locator('#sphase-dynamic-0'));
-      const firstCard = await top(col.locator('.sect, .card:not(.stretchday .card)'));
+      const firstCard = await top(col.locator('article.card:not(.stretchday .card)').first());
       const post = await top(col.locator('#sphase-static-0'));
       const lastCard = await col.locator('.ex:not(.strrow)').last().boundingBox();
       expect(await top(col.locator('.colhead'))).toBeLessThan(pre);
