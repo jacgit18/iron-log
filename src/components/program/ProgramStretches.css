@@ -67,7 +67,9 @@
 }
 .pstr .pstr-btns {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--sp-4);
 }
@@ -76,6 +78,12 @@
 }
 .pstr .pstr-btns .pstr-ico {
   min-width: 44px;
+}
+.pstr .pstr-btns .pstr-phase {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: var(--sp-6);
+  font-size: var(--fs-xs);
 }
 .pstr .pstr-btns .btn:disabled {
   opacity: .4;
@@ -105,6 +113,11 @@
   display: none;
 }
 /* From 1280 px the editor is a two-column grid (Editor.css); this panel sits under the note, in the exercise column. */
+@media (min-width:700px) {
+  .pstr .pstr-btns {
+    flex: 0 0 auto;
+  }
+}
 @media (min-width:1280px) {
   .edcols>.pstr {
     grid-column: 1;

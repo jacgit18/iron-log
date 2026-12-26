@@ -23,7 +23,7 @@ function StretchRowEdit({ s, items, onMoved }: { s: Stretch; items: Stretch[]; o
       </div>
       <div className="pstr-btns">
         <button type="button" className="btn sm" id={`pstr-edit-${s.id}`} aria-label={`Edit ${s.n}`} onClick={() => { if (!st.blocked()) st.openModal({ type: 'stretch', id: s.id }); }}>Edit</button>
-        <button type="button" className="btn sm ghost" id={`pstr-phase-${s.id}`} aria-label={`${move}: ${s.n}`} onClick={() => { st.setStretchPhase(s.id, otherPhase(s)); onMoved(s.id); }}>{move}</button>
+        <button type="button" className="btn sm ghost pstr-phase" id={`pstr-phase-${s.id}`} aria-label={`${move}: ${s.n}`} onClick={() => { st.setStretchPhase(s.id, otherPhase(s)); onMoved(s.id); }}>{move}</button>
         <button type="button" className="btn sm ghost pstr-ico" id={`pstr-up-${s.id}`} aria-label={`Move ${s.n} up`} disabled={!canMoveStretch(items, s.id, -1)} onClick={() => st.moveStretch(s.id, -1)}><Icon name="chevron-up" /></button>
         <button type="button" className="btn sm ghost pstr-ico" id={`pstr-down-${s.id}`} aria-label={`Move ${s.n} down`} disabled={!canMoveStretch(items, s.id, 1)} onClick={() => st.moveStretch(s.id, 1)}><Icon name="chevron-down" /></button>
       </div>
