@@ -64,8 +64,8 @@ export default function Assistant() {
     const shownEvent = target && !target.gone ? target.event : undefined;
     const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, askExtra(shownEvent, draftsMade));
     const aborted = ctrl.signal.aborted;
+    if (aborted) return; // New conversation cut this request off: nothing it returns counts, and it must not clear a Change tapped since
     setRevising(was => revisingAfter(was, { ok: r.ok, aborted }));
-    if (aborted) return; // New conversation cut this request off: nothing it returns counts
     if (countsAsDraft({ ok: r.ok, hasDraft: r.ok && !!r.draft, aborted })) setDraftsMade(n => n + 1);
     setPending(null);
     if (r.ok) { setTurns(t => [...t, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(r.draft ? { draft: { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg) } } : {}) }]); return; }
@@ -109,7 +109,7 @@ export default function Assistant() {
             <div key={i} className={`asst-msg ${t.role}`}>
               <span className="asst-who">{t.role === 'user' ? 'You' : 'Assistant'}</span>
               {t.role === 'user' ? <p>{t.content}</p> : <Reply text={t.content} />}
-              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => (r === i ? null : r)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); field.current?.focus(); }} />}
+              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onSaved={() => setRevising(r => (r === i ? null : r))} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => (r === i ? null : r)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); field.current?.focus(); }} />}
               {t.read && t.read.length > 0 && <div className="asst-read"><span className="note">Read:</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
             </div>
           ))}

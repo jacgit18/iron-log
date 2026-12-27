@@ -9,7 +9,7 @@ import './DraftCard.css';
 
 // The draft program card in the chat (brief ai-assistant-phase-2, ADR 163). Nothing is written until Save; Save adds a NEW saved program and nothing else.
 // Days fold open (the first is open). The model's own weight guess is shown labelled and never saved; a saved weight is the person's last logged one.
-export default function DraftCard({ event, names, onChange, onDiscard }: { event: DraftEvent; names: Record<string, string>; onChange?: () => void; onDiscard: () => void }) {
+export default function DraftCard({ event, names, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; onChange?: () => void; onDiscard: () => void; onSaved?: () => void }) {
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
@@ -25,7 +25,7 @@ export default function DraftCard({ event, names, onChange, onDiscard }: { event
     const fail = useAppStore.getState().createProgramFromDraft(event.draft, names);
     if (fail) { setProblem(fail); return; }
     const made = useAppStore.getState().library.at(-1);
-    setProblem(''); setSaved(made ? { id: made.id, name: made.name } : null);
+    setProblem(''); setSaved(made ? { id: made.id, name: made.name } : null); onSaved?.(); // a saved card cannot be changed, so its Change tap ends
   };
   const edit = () => { if (saved) useAppStore.setState({ edProg: 'L:' + saved.id, edDay: 1 }); navigate('program', 'push'); useAppStore.getState().setTab('program'); };
   return (
