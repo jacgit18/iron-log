@@ -81,6 +81,41 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       await expect(page.locator('.pstr .pstr-row').filter({ hasText: 'Crab Position' })).toHaveCount(0);
     });
 
+    test(`${name}: the name button stays inside its row (no taller than the 44px row, so it never covers a group header)`, async ({ page }) => {
+      await open(page, w, h);
+      for (const r of await page.locator(`${w < 700 ? '.col.sel' : '#col-1'} .strrow`).all()) {
+        const row = await r.boundingBox(), b = await r.getByRole('button', { name: /^Edit / }).boundingBox();
+        expect(b.height).toBeGreaterThanOrEqual(43.5);
+        expect(b.y).toBeGreaterThanOrEqual(row.y - 0.5);
+        expect(b.y + b.height).toBeLessThanOrEqual(row.y + row.height + 0.5);
+      }
+    });
+
+    test(`${name}: after a move to another group focus goes to the old group's header, or the section when the group is gone; after Delete it is on Undo, never the page`, async ({ page }) => {
+      await seed(page, [...ITEMS, { id: 'frog', n: 'Frog Hop', group: 'Hips', tier: 'primary' }, { id: 'solo', n: 'Solo Reach', group: 'Neck', tier: 'primary' }]);
+      await page.setViewportSize({ width: w, height: h });
+      await page.reload();
+      if (w < 700) await page.locator('#daytab-1').click();
+      const col = page.locator(w < 700 ? '.col.sel' : '#col-1');
+      const edit = nm => col.locator('.strrow').filter({ hasText: nm }).getByRole('button', { name: `Edit ${nm}` }).click();
+      const moveTo = async (nm, group) => {
+        await edit(nm);
+        await dlg(page).getByLabel('Group').fill(group);
+        await dlg(page).getByRole('button', { name: 'Save' }).click();
+        await expect(dlg(page)).toHaveCount(0);
+      };
+      await moveTo('Frog Hop', 'Core'); // Hips still holds Crab Position: its header takes focus
+      await expect(col.locator('button.grphead[id*="-Hips"]').first()).toBeFocused();
+      await moveTo('Solo Reach', 'Core'); // the Neck group is gone with it: the section takes focus
+      await expect(col.locator('#sphase-static-0')).toBeFocused();
+      // Delete leaves focus on the removed notice's Undo button, never the page
+      await edit('Crab Position');
+      await dlg(page).getByRole('button', { name: 'Delete' }).click();
+      await dlg(page).getByRole('button', { name: 'Tap again to delete' }).click();
+      await expect(dlg(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+    });
+
     test(`${name}: the button's name holds its text, the row stays 44px, and axe passes light and dark`, async ({ page }) => {
       await open(page, w, h);
       const row = rowOn(page, 1, 'Crab Position');

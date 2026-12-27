@@ -27,6 +27,15 @@ export default function Sheet({ as: Tag = 'div', className = '', children, ...re
       bg.forEach(el => { (el as HTMLElement).inert = false; });
       const back = (opener && opener.isConnected ? opener : (openerId && document.getElementById(openerId))) as HTMLElement | null | false | '';
       if (back) back.focus({ preventScroll: !input.keyboard });
+      // The opener can be removed in the same commit (Delete, or a move to another group): then its row names where focus goes, tried once the page has settled.
+      const tries = (opener instanceof HTMLElement ? opener.dataset.returnTo ?? '' : '').split(' ').filter(Boolean);
+      if (tries.length) setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        for (const id of tries) {
+          const to = document.getElementById(id);
+          if (to) { if (!to.matches('a[href],button,input,select,textarea,[tabindex]')) to.tabIndex = -1; to.focus({ preventScroll: !input.keyboard }); break; }
+        }
+      }, 0);
     };
   }, [titleId]);
 
