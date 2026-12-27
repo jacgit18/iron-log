@@ -89,6 +89,13 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => localStorage.getItem('ironlog:secfold:static'))).toBeNull(); // nothing remembered
   });
 
+  test('loading the Board with a shut section toasts nothing (no Added to at start-up)', async ({ page }) => {
+    await seed(page, ITEMS);
+    await openBoard(page);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#live-status')).not.toContainText('Added to');
+  });
+
   test('groups, Collapse all and the Occasional fold work inside an open section, and their keys are unchanged', async ({ page }) => {
     await seed(page, ITEMS);
     await openBoard(page);
