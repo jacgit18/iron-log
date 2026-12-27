@@ -70,7 +70,7 @@ test('every card of a day off: the Board shows the empty day, not the first-run 
   await expect(glance).toContainText('Every exercise on this day is turned off.');
   await expect(glance).not.toContainText('No exercises on this day yet.');
   await page.click('#tab-board');
-  await expect(page.locator('#col-1 .card')).toHaveCount(0);
+  await expect(page.locator('#col-1 .card:not(.strroot .card)')).toHaveCount(0);
   await expect(page.locator('#col-2 .card').first()).toBeVisible(); // other days keep their cards
   await expect(page.getByText('Build your first workout')).toHaveCount(0);
 });

@@ -1,18 +1,16 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-373', feature: 'Stretches skip and links', title: 'Skipped day edge cases: a day with no warm-up items, and Edit on a skipped day', persona: 'superset-builder', brief: 'stretch-skip-links-steps', edge: true,
+  id: 'S-373', feature: 'Stretches skip and links', title: 'Skipped day edge cases: an item picked for other days, and a day with no warm-up', persona: 'superset-builder', brief: 'stretch-warmup-into-stretch-list', edge: true,
   steps: [
-    'Open Board, Stretches. On a day that has warm-up items, press Edit, press one item\'s day button so it no longer shows on another day (for example turn off Sat), then press Done.',
-    'Go to that other day and tick its Skip box.',
-    'On the first day (which has warm-up items), tick Skip, then press the Warm-up\'s Edit.',
-    'Press Done, then untick Skip.',
+    'Open Board, Stretches. On a day that has warm-up items, tap one item\'s name, set How often to Pick days, make sure every day except Sat is pressed and Sat is not, and press Save.',
+    'Go to Saturday and look at its Warm-up. Tick Saturday\'s Skip box and untick it again.',
+    'Tick Skip on a day that has warm-up items and look for the Warm-up card and its Add button, then untick Skip.',
   ],
   expected: [
-    'The item\'s note reads "Shows on" followed by the days you left on.',
-    'If nothing is on that day the Warm-up says "Nothing on" and the day\'s name, with "Use Edit to change the days." There is no "Skipped with the day" text, because there is nothing to show.',
-    'While editing, "Skipped with the day" is hidden and the editor rows show no locked ticks; the name box, description, day buttons and Remove all work.',
-    'Back on the list the items are ticked and dimmed again while the day is skipped. After unticking Skip they show the ticks stored before, and the editing you did is kept.',
+    'The item is missing from Saturday\'s Warm-up and still shows on the days you left on.',
+    'If nothing is on Saturday there is no Warm-up card on Saturday at all; the other groups show as usual. Skipping and unskipping Saturday changes nothing stored.',
+    'A skipped day shows no Warm-up card, so it has no Add button; after Skip is unticked the card is back with the ticks stored before.',
   ],
 };
 

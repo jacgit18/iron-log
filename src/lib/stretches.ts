@@ -1,16 +1,18 @@
 import { DEFAULT_GROUP, normStretchDays, normStretchExperimentItem, normStretchItem } from '../shared/listItems.js';
 import { STRETCH_DAYS, normStretchWeek } from '../shared/stretchWeek.js';
-import type { CatalogItem, Stretch, StretchExperiment, StretchTier, StretchWeek, WarmupItem } from '../types.ts';
+import type { CatalogItem, Stretch, StretchExperiment, StretchPhase, StretchTier, StretchWeek, WarmupItem } from '../types.ts';
 import { MUSCLES } from './muscles.js';
 
 export { DEFAULT_GROUP, STRETCH_DAYS, normStretchDays, normStretchWeek };
+/** The seven stretch days, 0 (Sunday) to 6. */
+export const DAYS7: number[] = Array.from({ length: STRETCH_DAYS }, (_, i) => i);
 
 /** The group a catalog stretch goes in: its main muscle's name, or the default group (ADR 026). */
 export const catalogStretchGroup = (c: CatalogItem) => { const main = c.data.muscles?.p?.[0]; return main && MUSCLES[main] ? MUSCLES[main].n : DEFAULT_GROUP; };
 
 /* ---------- Stretches: the routine, the library and the week's check-offs ----------
    items: [{id, n, url, note, group, tier, days?}]. tier 'primary' is on the board every day (or only on `days`), 'secondary' sits under
-   "Once in a while". '' (Library only) is retired: a saved one moves to the Stretches to try list when the doc is read. Order in the array is the order shown.
+   "Occasional". '' (Library only) is retired: a saved one moves to the Ideas to try list (Stretches tab) when the doc is read. Order in the array is the order shown.
    A stretch week is {done: {"<day 0-6>:<id>": true}, skipped: {"<day 0-6>": true}, extra: [{id, day, n, url, note}]}: the week's check-offs,
    plus stretches added to one day from the Experiment list. */
 
@@ -36,25 +38,43 @@ export const DEFAULT_STRETCHES: Stretch[] = [
   S('twisted-leg-reach', 'Twisted Leg Reach', 'Standing', 'secondary'),
 ];
 
-export const TIERS: [StretchTier, string][] = [['primary', 'Every day'], ['secondary', 'Once in a while']];
+/** What a person reads for the secondary tier (stored as `secondary`; it was "Once in a while" before 2026-12-25). */
+export const OCCASIONAL = 'Occasional';
+export const TIERS: [StretchTier, string][] = [['primary', 'Every day'], ['secondary', OCCASIONAL]];
 export const tierLabel = (t: string) => (TIERS.find(([k]) => k === t) || TIERS[0])[1];
 
-/** How often a stretch is done, as the sheet's "How often" field shows it: every day, once in a while, or on picked days. */
+/** How often a stretch is done, as the sheet's "How often" field shows it: every day, occasional, or on picked days. */
 export type HowOften = 'every' | 'sometimes' | 'days';
-export const HOW_OFTEN: [HowOften, string][] = [['every', 'Every day'], ['sometimes', 'Once in a while'], ['days', 'Pick days']];
+export const HOW_OFTEN: [HowOften, string][] = [['every', 'Every day'], ['sometimes', OCCASIONAL], ['days', 'Pick days']];
 export const howOften = (s: Pick<Stretch, 'tier' | 'days'>): HowOften => (s.tier === 'secondary' ? 'sometimes' : s.days?.length ? 'days' : 'every');
 /** The tier and days a How-often choice is saved as. Pick days is tier 'primary' with a day list, so an older app still shows it every day. */
 export const howToFields = (how: HowOften, days: number[]): { tier: StretchTier; days?: number[] } =>
   how === 'sometimes' ? { tier: 'secondary' } : how === 'days' ? { tier: 'primary', days: normStretchDays(days) ?? [...days] } : { tier: 'primary' };
 /** The error for Pick days with no day ticked (null when fine). All seven ticked is allowed: it is saved as every day. */
 export const pickDaysError = (how: HowOften, days: number[]) => (how === 'days' && !days.length ? 'Pick at least one day.' : null);
-/** Is this stretch on the board on this day (0 = Sunday)? Every day ones with no day list always are; once in a while ones sit under them and are not day-bound here. */
+/** Is this stretch on the board on this day (0 = Sunday)? Every day ones with no day list always are; occasional ones sit under them and are not day-bound here. */
 export const onDay = (s: Pick<Stretch, 'tier' | 'days'>, day: number) => s.tier === 'primary' && (!s.days || s.days.includes(day));
 export const SHORT_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** "Mon, Wed, Fri" for a Pick days stretch; null for any other. */
 export const stretchDaysLabel = (s: Pick<Stretch, 'tier' | 'days'>) => (howOften(s) === 'days' ? s.days!.map(d => SHORT_DAY_NAMES[d]).join(', ') : null);
 
-/** Library only (tier '') is retired: those stretches move to Stretches to try, tagged, and lose nothing: link, note, group, steps (with the current step) and catalog id come along.
+/* ---------- Phase: before the workout (dynamic) or after it (static), ADR 166 ----------
+   `phase` is optional on a stretch and never rewritten for an old one: the Warm-up group reads as Dynamic, every other group as Static. */
+export const PHASES: StretchPhase[] = ['dynamic', 'static'];
+/** The form's two buttons. */
+export const PHASE_FIELD: [StretchPhase, string][] = [['dynamic', 'Dynamic'], ['static', 'Static']];
+/** What the board calls each phase (never Dynamic or Static: those words are the form's). */
+export const PHASE_HEAD: Record<StretchPhase, string> = { dynamic: 'Pre-workout', static: 'Post-workout' };
+/** The phase a new stretch starts with in the form. */
+export const NEW_PHASE: StretchPhase = 'dynamic';
+export const phaseOf = (s: Pick<Stretch, 'group' | 'phase'>): StretchPhase => s.phase ?? (isWarmGroup(s.group) ? 'dynamic' : 'static');
+/** The phase the form's Phase field shows: the stored one, or for an old stretch (none stored) what its group reads as. Saving sends only a stored or chosen phase, never this read one, so renaming an old
+ *  stretch writes no phase (ADR 166). */
+export const shownPhase = (phase: StretchPhase | undefined, group: string): StretchPhase => phase ?? phaseOf({ group });
+/** The line an empty section shows: "Nothing pre-workout on Monday". */
+export const emptyPhaseNote = (phase: StretchPhase, dayName: string) => `Nothing ${PHASE_HEAD[phase].toLowerCase()} on ${dayName}`;
+
+/** Library only (tier '') is retired: those stretches move to Ideas to try (Stretches tab), tagged, and lose nothing: link, note, group, steps (with the current step) and catalog id come along.
  *  A name already on the try list or the board is not added twice: the one that is there keeps its own values and takes the link, note and steps it lacks. An id that clashes gets a new one. */
 export function moveLibraryOnly(items: Stretch[], experiments: StretchExperiment[]): { items: Stretch[]; experiments: StretchExperiment[] } {
   if (!items.some(i => i.tier === '')) return { items, experiments };
@@ -97,20 +117,24 @@ export function normExperiments(list: unknown): StretchExperiment[] {
 }
 export const stretchWeekEmpty = (w: StretchWeek) => !Object.keys(w.done).length && !Object.keys(w.skipped).length && !w.extra.length;
 
-// Items of one tier, grouped by their group name in order of first appearance.
-export function groupsOf(items: Stretch[], tier: StretchTier, day?: number) {
+// Items of one tier (and, when given, one phase), grouped by their group name in order of first appearance.
+export function groupsOf(items: Stretch[], tier: StretchTier, day?: number, phase?: StretchPhase) {
   const out: { name: string; items: Stretch[] }[] = [];
-  items.filter(i => i.tier === tier && (day === undefined || tier !== 'primary' || onDay(i, day))).forEach(i => {
-    let g = out.find(x => x.name === i.group);
-    if (!g) { g = { name: i.group, items: [] }; out.push(g); }
+  items.filter(i => i.tier === tier && (day === undefined || tier !== 'primary' || onDay(i, day)) && (phase === undefined || phaseOf(i) === phase)).forEach(i => {
+    const name = tier === 'primary' && isWarmGroup(i.group) ? WARM_GROUP : i.group; // any spelling of the warm-up group is one card
+    let g = out.find(x => x.name === name);
+    if (!g) { g = { name, items: [] }; out.push(g); }
     g.items.push(i);
   });
+  if (tier === 'primary') out.sort((a, b) => Number(b.name === WARM_GROUP) - Number(a.name === WARM_GROUP)); // the warm-up card is first of the day's groups
   return out;
 }
+/** The group as the board draws it: any spelling of the Warm-up group is one group, so the move rules agree with the cards. */
+const groupKey = (g: string) => (isWarmGroup(g) ? WARM_GROUP : g);
 const ALL_DAYS = Array.from({ length: STRETCH_DAYS }, (_, d) => d);
-/** Do two stretches sit together on the board? Same tier and group, and (every day or picked days) at least one day in common, so a swap between them always shows. */
+/** Do two stretches sit together on the board? Same tier, phase and group (the same group in two phases is two cards), and (every day or picked days) at least one day in common, so a swap between them always shows. */
 export const sitTogether = (a: Stretch, b: Stretch) =>
-  a.tier === b.tier && a.group === b.group && (a.tier !== 'primary' || (a.days ?? ALL_DAYS).some(d => (b.days ?? ALL_DAYS).includes(d)));
+  a.tier === b.tier && groupKey(a.group) === groupKey(b.group) && phaseOf(a) === phaseOf(b) && (a.tier !== 'primary' || (a.days ?? ALL_DAYS).some(d => (b.days ?? ALL_DAYS).includes(d)));
 /** The array index of the nearest stretch that sits together with this one in that direction (-1 up, +1 down); -1 when there is none. */
 function neighbourIndex(items: Stretch[], id: string, dir: number): number {
   const i = items.findIndex(y => y.id === id); if (i < 0 || !dir) return -1;
@@ -120,14 +144,14 @@ function neighbourIndex(items: Stretch[], id: string, dir: number): number {
 }
 /** The list with that stretch rotated past the neighbour at index j: only the stretches of its own tier and group take part, among the places they already hold. */
 function rotated(items: Stretch[], id: string, j: number): Stretch[] {
-  const me = items.find(y => y.id === id)!; const slots = items.flatMap((y, k) => (y.tier === me.tier && y.group === me.group ? [k] : []));
+  const me = items.find(y => y.id === id)!; const slots = items.flatMap((y, k) => (y.tier === me.tier && groupKey(y.group) === groupKey(me.group) && phaseOf(y) === phaseOf(me) ? [k] : []));
   const seq = slots.map(k => items[k]!); const from = seq.findIndex(y => y.id === id); const to = slots.indexOf(j);
   const [moved] = seq.splice(from, 1); seq.splice(to, 0, moved!);
   const out = items.slice(); slots.forEach((k, n) => { out[k] = seq[n]!; });
   return out;
 }
-/** The group card order of every day column and of Once in a while, as the board draws it (group cards go by first appearance on that day). */
-const cardOrders = (items: Stretch[]) => JSON.stringify([...ALL_DAYS.map(d => groupsOf(items, 'primary', d)), groupsOf(items, 'secondary')].map(gs => gs.map(g => g.name)));
+/** The group card order of every day column and of Occasional, as the board draws it (group cards go by first appearance on that day). */
+const cardOrders = (items: Stretch[]) => JSON.stringify([...PHASES.flatMap(p => [...ALL_DAYS.map(d => groupsOf(items, 'primary', d, p)), groupsOf(items, 'secondary', undefined, p)])].map(gs => gs.map(g => g.name)));
 /** The array index a stretch swaps with when moved up (dir -1) or down (+1): the nearest one that sits together with it; -1 when it is already at that end, or when the move
  *  would reorder the group cards of some day (a Pick days stretch that is first of its group on one day only can pull the whole group card above or below another one). */
 export function stretchMoveTarget(items: Stretch[], id: string, dir: number): number {
@@ -141,14 +165,14 @@ export function moveStretchIn(items: Stretch[], id: string, dir: number): Stretc
   const j = stretchMoveTarget(items, id, dir); if (j < 0) return items;
   return rotated(items, id, j);
 }
-/** Where a stretch stands on the board: "position 2 of 5" among the stretches of its tier and group on each day it shows. Null when that differs from day to day
+/** Where a stretch stands on the board: "position 2 of 5" among the stretches of its tier, phase and group on each day it shows. Null when that differs from day to day
  *  (Pick days neighbours), because then no single position is true. */
 export function orderPosition(items: Stretch[], id: string): { pos: number; total: number } | null {
   const me = items.find(y => y.id === id); if (!me) return null;
-  const daysOf = (s: Stretch) => (s.tier === 'primary' ? s.days ?? ALL_DAYS : [-1]); // once in a while ones are not day-bound
+  const daysOf = (s: Stretch) => (s.tier === 'primary' ? s.days ?? ALL_DAYS : [-1]); // occasional ones are not day-bound
   const seen = new Set<string>();
   daysOf(me).forEach(d => {
-    const col = items.filter(y => y.tier === me.tier && y.group === me.group && daysOf(y).includes(d));
+    const col = items.filter(y => y.tier === me.tier && groupKey(y.group) === groupKey(me.group) && phaseOf(y) === phaseOf(me) && daysOf(y).includes(d));
     seen.add(`${col.findIndex(y => y.id === id) + 1}/${col.length}`);
   });
   if (seen.size !== 1) return null;
@@ -156,35 +180,72 @@ export function orderPosition(items: Stretch[], id: string): { pos: number; tota
   return { pos: pos!, total: total! };
 }
 export const doneKey = (day: number, id: string) => `${day}:${id}`;
-// A warm-up tick lives in the stretch week's `done` under "<day>:warm:<id>"; stretch ids are slugs, so they never clash.
-export const warmKey = (id: string) => `warm:${id}`;
-
-/** Does a warm-up item show on this day (0 = Sunday)? No `days` means every day. */
-export const warmOnDay = (w: WarmupItem, day: number) => !w.days || w.days.includes(day);
-/** The days of a warm-up item, always a list. */
-export const warmDaysOf = (w: WarmupItem): number[] => w.days ?? Array.from({ length: STRETCH_DAYS }, (_, d) => d);
-/** Tick or untick one day on an item's days. The last day cannot be unticked (an item on no day would be lost from view), and all seven days is stored as no list. */
-export function toggleWarmDay(w: WarmupItem, day: number): number[] | undefined {
-  const cur = warmDaysOf(w);
-  const next = cur.includes(day) ? cur.filter(d => d !== day) : [...cur, day].sort((a, b) => a - b);
-  if (!next.length) return w.days;
-  return next.length === STRETCH_DAYS ? undefined : next;
+/* ---------- The warm-up is a group of the stretch list (ADR 165) ----------
+   A warm-up item is a stretch whose group is "Warm-up". Items that came from the old `cfg.warmup` list keep their tick keys: their id is
+   `warm:<old id>`, so the stretch tick key "<day>:warm:<old id>" is the one already stored (no week is rewritten). A stretch id made by
+   `newStretchId` is a slug and never holds a colon, so the two never clash. An older app build still reads these as plain stretches. */
+export const WARM_GROUP = 'Warm-up';
+/** The stretch id of an old warm-up item: `warm:<old id>`, so its stretch tick key `<day>:warm:<old id>` is the tick key already stored. The stretch cleaner keeps 60 characters,
+ *  so an old id over 55 (the app made ones of about 12; only a hand-made file has longer) gets `warm:<first 40>~<hash of the whole id>`: nothing merges, but its old ticks do not carry over. */
+export const warmStretchId = (id: string) => {
+  const plain = `warm:${id}`;
+  if (plain.length <= 60) return plain;
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  return `warm:${id.slice(0, 40)}~${h.toString(36)}`.slice(0, 60);
+};
+/** The id 1135 gave (`warm:<id>` cut to 60): a device that already moved a long id holds this one, so `adoptWarmup` treats it as already moved. */
+const legacyWarmId = (id: string) => `warm:${id}`.slice(0, 60);
+export const isWarmGroup = (g: string) => g.trim().toLowerCase() === WARM_GROUP.toLowerCase();
+/** The group names the stretch form offers: each name once, any spelling of the warm-up group as "Warm-up", and "Warm-up" always (it is where a warm-up item goes). */
+export const groupChoices = (groups: readonly string[]): string[] => [...new Set([...groups.map(g => (isWarmGroup(g) ? WARM_GROUP : g)), WARM_GROUP])];
+/** The old warm-up items as stretch items, put first in the list; null when there is nothing to add (every `warm:` id is already there). Repeat-safe: items are matched by id. */
+export function adoptWarmup(items: Stretch[], warmup: readonly WarmupItem[], moved: readonly string[] = []): Stretch[] | null {
+  const gone = new Set(moved);
+  const have = new Set(items.map(i => i.id));
+  const names = new Set(items.map(i => i.n.trim().toLowerCase()));
+  const fresh: Stretch[] = [];
+  warmup.forEach(w => {
+    const id = warmStretchId(w.id); const n = w.n.trim();
+    if (!n || gone.has(w.id) || have.has(id) || have.has(legacyWarmId(w.id))) return;
+    have.add(id);
+    // Stretch names are unique across the list: a clash is renamed, never dropped, so the ticks and days stay.
+    let name = n.slice(0, 80); let k = 1;
+    while (names.has(name.toLowerCase())) { name = `${n.slice(0, 70)} (warm-up${k > 1 ? ` ${k}` : ''})`; k++; }
+    names.add(name.toLowerCase());
+    const days = normStretchDays(w.days); const note = (w.rx || '').trim();
+    fresh.push({ id, n: name, group: WARM_GROUP, tier: 'primary', ...(days ? { days } : {}), ...(note ? { note: note.slice(0, 200) } : {}) });
+  });
+  return fresh.length ? [...fresh, ...items] : null;
 }
-/** "Every day", or the short day names ("Mon, Wed, Fri"). */
-export const warmDaysLabel = (w: WarmupItem) => (w.days ? w.days.map(d => SHORT_DAYS[d]).join(', ') : 'Every day');
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 export const isStretchDone = (week: StretchWeek, day: number, id: string) => !!week.done[doneKey(day, id)];
 export const isDaySkipped = (week: StretchWeek, day: number) => !!week.skipped[day];
-/** Is a warm-up item shown ticked? A skipped day shows its whole warm-up done without writing anything, so Undo skip brings back exactly the ticks that were stored. */
-export const warmShownDone = (week: StretchWeek, day: number, id: string) => isDaySkipped(week, day) || isStretchDone(week, day, warmKey(id));
+
+/** The Occasional stretches' ticks on one day, for the fold row's "done/total" (they are not part of dayTally). */
+export function occasionalTally(items: Stretch[], week: StretchWeek, day: number, phase?: StretchPhase) {
+  const ids = items.filter(i => i.tier === 'secondary' && (phase === undefined || phaseOf(i) === phase)).map(i => i.id);
+  const done = ids.filter(id => isStretchDone(week, day, id)).length;
+  return { done, total: ids.length, all: ids.length > 0 && done === ids.length };
+}
+/** The fold row's visible text, "Occasional" and "1/3". Its accessible name is that text (plus a hidden "done"), so it holds the visible words. */
+export const occasionalFold = (t: { done: number; total: number }) => ({ text: OCCASIONAL, count: `${t.done}/${t.total}` });
+
+
 export const extrasOn = (week: StretchWeek, day: number) => week.extra.filter(x => x.day === day);
 
-// A day counts its every-day stretches and what was added to it; "once in a while" ones don't count toward done.
+// A day counts its every-day stretches and what was added to it; occasional ones don't count toward done.
 export function dayTally(items: Stretch[], week: StretchWeek, day: number) {
   if (isDaySkipped(week, day)) return { done: 0, total: 0, full: false, skipped: true };
   const ids = [...items.filter(i => onDay(i, day)).map(i => i.id), ...extrasOn(week, day).map(x => x.id)];
   const done = ids.filter(id => isStretchDone(week, day, id)).length;
   return { done, total: ids.length, full: ids.length > 0 && done === ids.length };
+}
+/** One section's own count on one day (its every-day stretches on that day, in that phase), for the section's count and tick-all. Extras and Occasional are not part of it. */
+export function phaseTally(items: Stretch[], week: StretchWeek, day: number, phase: StretchPhase) {
+  const ids = items.filter(i => onDay(i, day) && phaseOf(i) === phase).map(i => i.id);
+  const done = ids.filter(id => isStretchDone(week, day, id)).length;
+  return { ids, done, total: ids.length, all: ids.length > 0 && done === ids.length };
 }
 export const weekDaysDone = (items: Stretch[], week: StretchWeek) => Array.from({ length: STRETCH_DAYS }, (_, d) => d).filter(d => dayTally(items, week, d).full).length;
 export const weekDaysCounted = (week: StretchWeek) => STRETCH_DAYS - Object.keys(week.skipped).length; // a skipped day isn't counted for or against the week

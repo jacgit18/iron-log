@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOOD_SECTION_KEYS, PATHS, recipesPage, recipesPagePath, boardFix, boardView, dailyFix, foodSectionOf, foodSectionPath, programKey, programPath, dailySection, pageOf, parseRoute, PROGRESS_PAGES, renamedTo, routeHash } from './route.js';
+import { FOOD_SECTION_KEYS, PATHS, recipesPage, recipesPagePath, boardFix, dailyFix, foodSectionOf, foodSectionPath, programKey, programPath, dailySection, pageOf, parseRoute, PROGRESS_PAGES, renamedTo, routeHash } from './route.js';
 
 // Screen addresses (brief navigation-urls): every address round-trips, an unknown one falls back to the screen above it, and none can carry personal data.
 describe('parseRoute', () => {
@@ -72,25 +72,22 @@ describe('dailySection and dailyFix', () => {
 });
 
 describe('the retired Program, Stretches address', () => {
-  it('opens the Stretches board, so an old bookmark still works', () => {
-    expect(parseRoute('#/program/stretches')).toEqual({ tab: 'board', path: 'board/stretches' });
+  it('opens the Board, so an old stretches bookmark still works', () => {
+    expect(parseRoute('#/program/stretches')).toEqual({ tab: 'board', path: 'board/workout' });
+    expect(parseRoute('#/board/stretches')).toEqual({ tab: 'board', path: 'board/workout' });
     expect(PATHS).not.toContain('program/stretches');
-    expect(renamedTo('#/program/stretches')).toBe('board/stretches');
-    expect(renamedTo('#/board/stretches')).toBeNull();
+    expect(PATHS).not.toContain('board/stretches');
+    expect(renamedTo('#/program/stretches')).toBe('board/workout');
+    expect(renamedTo('#/board/stretches')).toBe('board/workout');
+    expect(renamedTo('#/board/workout')).toBeNull();
   });
 });
 
-describe('boardView and boardFix', () => {
-  it('names the section an address points at, and null for plain board or another screen', () => {
-    expect(boardView('board/stretches')).toBe('stretches');
-    expect(boardView('board/workout')).toBe('workout');
-    expect(boardView('board')).toBeNull();
-    expect(boardView('program/stretches')).toBeNull(); // the address itself is gone: parseRoute sends it to the board (below)
-  });
-  it('rewrites only plain board to the section shown', () => {
-    expect(boardFix('board', 'stretches')).toBe('board/stretches');
-    expect(boardFix('board/workout', 'workout')).toBeNull();
-    expect(boardFix('daily', 'workout')).toBeNull();
+describe('boardFix', () => {
+  it('rewrites only plain board to its own address', () => {
+    expect(boardFix('board')).toBe('board/workout');
+    expect(boardFix('board/workout')).toBeNull();
+    expect(boardFix('daily')).toBeNull();
   });
   it('falls back to Board for an unknown section', () => expect(parseRoute('#/board/zzz')).toEqual({ tab: 'board', path: 'board' }));
 });

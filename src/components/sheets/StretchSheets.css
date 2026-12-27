@@ -40,4 +40,23 @@
   min-width: 44px;
   min-height: 44px;
 }
+/* Phase: two buttons, Dynamic and Static (ADR 166). */
+.phasefield {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.phasefield legend {
+  padding: 0;
+  margin-bottom: var(--sp-4);
+}
+.phasebtns {
+  display: flex;
+  gap: var(--sp-4);
+}
+.phasebtns .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
 }

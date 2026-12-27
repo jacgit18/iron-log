@@ -21,6 +21,7 @@ import NewProgramSheet from './NewProgramSheet.js';
 import ImportSheet from './ImportSheet.js';
 import HelpSheet from './HelpSheet.js';
 import IdeaAddSheet from './IdeaAddSheet.js';
+import StretchIdeaAddSheet from './StretchIdeaAddSheet.js';
 import ShareSheet from './ShareSheet.js';
 import RestDateSheet from './RestDateSheet.js';
 import BarcodeSheet from '../diet/BarcodeSheet.js';
@@ -45,6 +46,7 @@ import FillNutritionSheet from '../recipes/FillNutritionSheet.js';
 import RecipeFilters from '../recipes/RecipeFilters.js';
 import RowMenuSheet from '../program/RowMenuSheet.js';
 import QaPickerSheet from './QaPickerSheet.js';
+import { presetDays } from '../../lib/stretchAdd.js';
 
 // The open sheet, if any (state.modal). Its own chunk: App loads it after the first screen.
 export default function Modal() {
@@ -59,7 +61,7 @@ export default function Modal() {
     case 'tip': return <TipSheet key={String(modal.id ?? 'new')} id={String(modal.id ?? '')} />;
     case 'todogoal': return <TodoGoalSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'experiment': return <ExperimentSheet key={modal.id || 'new'} id={modal.id} />;
-    case 'stretch': return <StretchSheet key={modal.id || (modal.fromExp ? `exp-${modal.fromExp}` : 'new')} id={modal.id} fromExp={modal.fromExp} />;
+    case 'stretch': return <StretchSheet key={modal.id || (modal.fromExp ? `exp-${modal.fromExp}` : `new-${modal.group ?? ''}-${modal.phase ?? ''}-${presetDays(modal.days).join('')}`)} id={modal.id} fromExp={modal.fromExp} group={modal.group} phase={modal.phase === 'static' ? 'static' : modal.phase === 'dynamic' ? 'dynamic' : undefined} days={presetDays(modal.days)} />;
     case 'stretchexp': return <StretchExpSheet key={modal.id || 'new'} id={modal.id} />;
     case 'suppadd': return <SupplementAddSheet backToManage={modal.from === 'manage'} found={modal.found as ProductName | undefined} listing={modal.listing as CatalogItem | undefined} startQ={modal.q as string | undefined} />;
     case 'suppscan': return <SupplementBarcodeSheet />;
@@ -94,6 +96,7 @@ export default function Modal() {
     case 'recipefilters': return <RecipeFilters />;
     case 'fillnutrition': return <FillNutritionSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'ideaadd': return <IdeaAddSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
+    case 'stretchideaadd': return <StretchIdeaAddSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'help': return <HelpSheet />;
     case 'share': return <ShareSheet title={String(modal.title ?? '')} url={String(modal.url ?? '')} />;
     default: return null;

@@ -30,7 +30,8 @@ export function normStretchItem(x: any): Stretch | null {
   const catalogId = isCatalogId(x.catalogId) ? x.catalogId : null;
   const tier = x.tier === 'primary' || x.tier === 'secondary' ? x.tier : '';
   const days = tier === 'primary' ? normStretchDays(x.days) : undefined;
-  return { id: x.id, n: str(x.n, 80), group: str(x.group, 40) || DEFAULT_GROUP, tier, ...(days ? { days } : {}), ...urlOf(x), ...noteOf(x), ...(catalogId ? { catalogId } : {}), ...stepFields(x.steps, x.step) };
+  const phase = x.phase === 'dynamic' || x.phase === 'static' ? x.phase : null;
+  return { id: x.id, n: str(x.n, 80), group: str(x.group, 40) || DEFAULT_GROUP, tier, ...(phase ? { phase } : {}), ...(days ? { days } : {}), ...urlOf(x), ...noteOf(x), ...(catalogId ? { catalogId } : {}), ...stepFields(x.steps, x.step) };
 }
 
 export function normStretchExperimentItem(x: any): StretchExperiment | null {

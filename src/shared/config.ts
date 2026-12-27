@@ -71,9 +71,15 @@ export interface ConfigDoc extends Partial<Cfg> {
   waterMode?: 'weight' | 'fixed';
 }
 
-const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'tipList', 'rest', 'warmup', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
+const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'tipList', 'rest', 'warmup', 'warmupMoved', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
 const progKey = (v: unknown) => v === 'A' || v === 'B';
 const MAX_WARMUP = 50;
+/** Old warm-up ids already moved into the stretch list (ADR 165): a stale resend of the old list never re-adds one the user deleted.
+ *  The config is last writer wins, so two updated devices that move different items before syncing can overwrite each other's ids (accepted: it needs a delete plus an older build's resend on top). */
+export const MAX_WARMUP_MOVED = 200;
+/** The moved-ids list after adding `ids`: no repeats, only ids the config cleaner keeps (1 to `LIMITS.text.id` characters), the newest `MAX_WARMUP_MOVED`. The cleaner and the drain share it. */
+export const mergeWarmupMoved = (prev: readonly string[], ids: readonly string[]): string[] =>
+  [...new Set([...prev, ...ids].filter(x => typeof x === 'string' && x.length > 0 && x.length <= LIMITS.text.id))].slice(-MAX_WARMUP_MOVED);
 /** The days a warm-up item shows on, cleaned: whole numbers 0 to 6, sorted, no repeats. Nothing usable, or all seven days, means "every day" and the field is left out. */
 export function normWarmDays(v: unknown): number[] | undefined {
   if (!Array.isArray(v)) return undefined;
@@ -106,6 +112,10 @@ export function normConfigDoc(c: unknown): ConfigDoc | null {
     });
     if (Array.isArray(out.warmup)) out.warmup = items;
     else delete out.warmup;
+  }
+  if ('warmupMoved' in out) {
+    if (Array.isArray(out.warmupMoved)) out.warmupMoved = mergeWarmupMoved([], out.warmupMoved as string[]);
+    else delete out.warmupMoved;
   }
   const goal = Number(raw.waterGoal);
   if (validGoal(goal)) out.waterGoal = Math.round(goal * 10) / 10;

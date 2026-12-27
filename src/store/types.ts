@@ -5,7 +5,7 @@ import type { StoreApi } from 'zustand';
 import type { SyncStatus } from '../sync/apiDb.js';
 import type {
   BodyEntry, CatalogItem, RepeatItem, Cfg, DailySnack, DataFile, DietEntry, DietPace, PlanSlot, Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare, GroceryUnit, EquipmentId, Experiment, FlatSlot, FoodType, LibraryItem, LogEntry, Logs, Recipe, RecipeUse, RecipeChips, MuscleKey, MuscleTags, PhaseKey, ProgKey, Program,
-  ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchStep, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
+  ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchPhase, StretchStep, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
 } from '../types.ts';
 import type { SkippedDay } from '../lib/dayPicker.ts';
 import type { Micro } from '../shared/foodMicro.ts';
@@ -39,7 +39,7 @@ export interface SlotForm {
   fromExp?: string;
 }
 /** `cat`: a new stretch picked from the catalog in the sheet; it is saved with that catalog id and name (ADR 036). */
-export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; days?: number[]; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null; /** Saved from a Stretches to try card: that entry leaves the list, and Undo puts it back. */ fromExp?: string }
+export interface StretchForm { id?: string; n: string; url?: string; note?: string; group?: string; tier?: string; phase?: string; days?: number[]; steps?: StretchStep[]; step?: number; cat?: CatalogItem | null; /** Saved from a Stretches to try card: that entry leaves the list, and Undo puts it back. */ fromExp?: string }
 export interface StretchExpForm { id?: string; n: string; url?: string; note?: string; group?: string }
 export interface SupplementForm { id?: string; n: string; slot?: string; dose?: string; note?: string; /** What is in one serving; left out, an edit keeps what the item has. */ nutrients?: SupplementNutrient[]; /** Active ingredients in one serving (brief supplement-active-ingredients); left out, an edit keeps what the item has. */ ingredients?: SupplementIngredient[]; /** Capsules or tablets in one serving; null clears it, left out keeps it. Shared by every section the product is in. */ serving?: SupplementServing | null; /** Servings taken each time (1 clears it), left out keeps what the item has. Per section. */ portion?: number }
 /** The log sheet's save: the entry plus the optional changes it can make along the way. */
@@ -130,7 +130,7 @@ export interface TipListSlice {
   deleteTip(id: string): void;
 }
 
-/** The experiment list and the exercise library: exercises, equipment and warm-ups, and putting them on a day. */
+/** The experiment list and the exercise library: exercises and equipment, and putting them on a day. */
 export interface LibrarySlice {
   setExperiments(experiments: Experiment[]): void;
   saveExperiment(d: ExperimentForm): string | null;
@@ -158,11 +158,8 @@ export interface LibrarySlice {
   /** Adds an idea to a day of this week and offers Undo (the sheet's This week only); Undo takes out only the card just added. */
   addIdeaToDay(entryId: string, col: number): boolean;
   removeExtra(slotId: string): void;
-  addWarmup(n: string, rx: string): boolean;
   /** Changes an item's name, description or days (`days: undefined` = every day) in place: its id, so its ticks, stay. False when nothing changed or the name would be empty. */
-  updateWarmup(id: string, patch: { n?: string; rx?: string; days?: number[] | undefined }): boolean;
   /** `d` is the Stretches day it was removed from, where its Undo shows. */
-  removeWarmup(id: string, d?: number): void;
 }
 
 /** Rest days, day swaps, phases and the week's program, and moving a card to another day. */
@@ -464,9 +461,7 @@ export interface WellnessSlice {
   stretchExps: StretchExperiment[];
   strWeek: StretchWeek;
   supp: Supplements;
-  boardView: string;
   dailyView: string;
-  setBoardView(v: string): void;
   setDailyView(v: string): void;
   saveStretches(): void;
   saveStrWeek(): void;
@@ -476,6 +471,8 @@ export interface WellnessSlice {
   mutateSupp(fn: (s: Supplements) => void): boolean;
   setStretchDoc(doc: unknown): void;
   setStretchDone(day: number, id: string, on: boolean): void;
+  /** Moves the old warm-up list (cfg.warmup) into the stretch list as the Warm-up group (ADR 165). False when there was nothing to move or a write was refused. */
+  drainWarmup(): boolean;
   /** Moves a progression stretch's current step one back (-1) or forward (1); stops at the first and last. Nothing for a stretch without steps. */
   moveStretchStep(id: string, dir: number): void;
   setStretchesDone(day: number, ids: string[], on: boolean): void;
@@ -483,6 +480,8 @@ export interface WellnessSlice {
   saveStretch(d: StretchForm): string | null;
   deleteStretch(id: string): void;
   moveStretch(id: string, dir: number): void;
+  /** Sends a stretch to the other phase: writes `phase` explicitly (Pre-workout is 'dynamic', Post-workout 'static'). */
+  setStretchPhase(id: string, phase: StretchPhase): void;
   saveStretchExp(d: StretchExpForm): string | null;
   deleteStretchExp(id: string): void;
   addStretchToDay(expId: string, day: number): boolean;

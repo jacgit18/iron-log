@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Look at two or three different days.',
   ],
   expected: [
-    'The form opens. How often offers Every day, Once in a while and Pick days, and nothing called Library only. The day chips are not shown yet.',
+    'The form opens. How often offers Every day, Occasional and Pick days, and nothing called Library only. The day chips are not shown yet.',
     'Hip Opener is on every day in the Back, Standing or chosen group, with a tick box and its name.',
   ],
 };

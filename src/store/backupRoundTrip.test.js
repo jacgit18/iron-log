@@ -89,6 +89,25 @@ describe('backup round trip', () => {
     expect(withoutTime(second)).toEqual(withoutTime(first));
   });
 
+  // ADR 165: a file written before the warm-up moved into the stretch list carries it in config.warmup; restoring it adds the items to the stretch
+  // list (the drain), a file written after carries them as stretches and round-trips as it is.
+  it('restores a file from before the warm-up move into the Warm-up group, and a file from after as it is', async () => {
+    await fillEverything();
+    const file = await exportData();
+    const before = structuredClone(file);
+    before.config.warmup = [{ id: 'w1', n: 'Shadow box', rx: 'as you feel' }, { id: 'w2', n: 'Band', rx: '', days: [1, 3] }];
+    useAppStore.setState(blank()); clearStorage();
+    await st().pasteImport(JSON.stringify(before)); await st().applyImport('replace'); await tick();
+    expect(st().stretches.map(i => i.id)).toEqual(['warm:w1', 'warm:w2', 's1']);
+    expect(st().cfg.warmup).toEqual([]);
+    const moved = await exportData();
+    expect(moved.stretches.items.map(i => i.id)).toEqual(['warm:w1', 'warm:w2', 's1']);
+    expect(moved.config.warmup).toEqual([]);
+    useAppStore.setState(blank()); clearStorage();
+    await st().pasteImport(JSON.stringify(moved)); await st().applyImport('replace'); await tick();
+    expect(withoutTime(await exportData())).toEqual(withoutTime(moved));
+  });
+
   it('a second Replace of the same file changes nothing', async () => {
     await fillEverything();
     const file = await exportData();

@@ -7,6 +7,7 @@ import { exInfo } from '../../lib/data.js';
 import { eqOptions } from '../../lib/equipment.js';
 import { MUSCLES, M_KEYS, matchesFilter, muscleRank } from '../../lib/muscles.js';
 import { weekStartOf, ymd, addDays, fmtShort, fmtDayDate } from '../../shared/dates.js';
+import { addWeekday } from '../../lib/stretchAdd.js';
 import { colOf, restDatesOf, restsOf, weekSlots, weekSlotsAll, workoutsOf, tally, currentLayout, isOpen, isSkipped, progName, DAYS, dayAt, dayTitle, dayDate, todayCol, leftovers, moveTargets, onlyElsewhere } from '../../lib/logic.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
 import { boardFilterCount, boardFilterSummary } from '../../lib/boardFilter.js';
@@ -14,22 +15,29 @@ import { LS } from '../../lib/storage.js';
 import { motionOK } from '../../lib/motion.js';
 import Card from './Card.jsx';
 import BodyWeightRow, { type BodyWeightDraft } from './BodyWeightRow.jsx';
-import Experiments from './Experiments.jsx';
+import IdeasToTry from './IdeasToTry.jsx';
 import FinishedGroup from './FinishedGroup.jsx';
 import FirstRun from './FirstRun.jsx';
 import InjurySwitch from './InjurySwitch.jsx';
+import AddMenu from './AddMenu.js';
 import ModeSelect from './ModeSelect.js';
 import Icon from '../Icon.jsx';
 import ProgramSwitch from './ProgramSwitch.js';
+import RemovedNotice from '../RemovedNotice.jsx';
+import StretchDay from './StretchDay.jsx';
+import StretchFirstRun from '../stretches/StretchFirstRun.jsx';
 import WeekDayCard from '../WeekDayCard.js';
 import { useBoardFilter } from './useBoardFilter.js';
 import { useMountedDays } from './useMountedDays.js';
+import { useStretchSections } from './useStretchSections.js';
 import { useWide } from './useWide.js';
 import './BoardTop.css';
 import './DayCount.css';
 import './DayHeader.css';
 import './Leftovers.css';
 import './WeekSection.css';
+
+const LONG_DAY = 4; // a phone day with more cards than this draws its Post-workout stretches on idle (see StretchDay); a shorter one draws them at once
 
 // Cards moved in from another day are grouped under their own heading.
 const secOf = (s: FlatSlot, day: number) => (s.day === day ? s.sec : 'Moved here');
@@ -86,6 +94,8 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   const storeMode = useAppStore(s => s.storeMode);
   const mDay = useAppStore(s => s.mDay);
   const swapFlash = useAppStore(s => s.swapFlash);
+  const noStretches = useAppStore(s => s.stretches.length === 0);
+  const sx = useStretchSections(); // the stretch sections of every day share these folds
   const today = useToday(s => s.today);
   const st = useAppStore.getState();
 
@@ -118,6 +128,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   // Yesterday's column (this week only, not on Sunday): cards with nothing checked, unless hidden for today.
   const yCol = todayCol(today) - 1; const todayKey = ymd(today);
   const left = ymd(weekStartOf(today)) === wk && yCol >= 1 && LS.get('hideleftovers') !== todayKey && !onlyElsewhere(slots, week) ? leftovers(week, slots, yCol) : [];
+  const addDay = addWeekday(wide, day as number, today.getDay()); // the weekday the + Add menu adds a stretch for
   const targets = left.length ? moveTargets(week, slots, yCol) : [];
   const filter = { muscle: useBoardFilter(f => f.muscle), eq: useBoardFilter(f => f.eq) }; // a phone picks them in a sheet (BoardFilterSheet)
   const { set: setFilter, clear: clearFilter } = useBoardFilter.getState();
@@ -202,6 +213,8 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
           </div>
         </div>
       )}
+      <RemovedNotice scope="stretches" />
+      {noStretches && <StretchFirstRun />}
     </>
   );
   const firstRun = slots.length === 0 && weekSlotsAll(prog, week, st.weekKey()).length === 0 && <FirstRun />; // every card switched off is an empty Board, not a first run
@@ -215,6 +228,8 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         <Icon name="filter" /><span aria-hidden="true">Sort</span>{boardFilterCount(filter) > 0 && <span className="filterbadge" aria-hidden="true">{boardFilterCount(filter)}</span>}
       </button>
       <InjurySwitch />
+      <ModeSelect />
+      {addDay !== null && <AddMenu weekday={addDay} />}
       {boardFilterCount(filter) > 0 && (
         <div className="filtersummary" role="status">
           <span>{boardFilterSummary(muscleName, eqLabel)}</span>
@@ -259,6 +274,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
           <div className="wsec">
             <div className="weekbar wsec-top">
               {weekNav}
+              {addDay !== null && <AddMenu weekday={addDay} />}
               <div className="wsec-end">
                 <ProgramSwitch />
                 <ModeSelect />
@@ -287,12 +303,14 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
             <section key={d} id={`col-${d}`} aria-labelledby={`colh-${d} colsub-${d}`} className={`col rest complete${d === day ? ' sel' : ''}${swapFlash?.includes(d) ? ' swapped' : ''}`}>
               {swapFrom(swapFlash, d)}
               <div className="colhead"><div className="daytitle"><h3 id={`colh-${d}`}>Day {d}</h3><div className="sub" id={`colsub-${d}`}>Rest day</div><DayDate date={restDates[d]} restDay={d} /></div><SwapArrows d={d} /><label className="restchk"><span className="cond" aria-hidden="true">Rest</span><input type="checkbox" className="chk" id={`rest-${d}`} aria-label={`Rest day, Day ${d}`} checked onChange={() => tickRest(d)} /></label></div>
+              <StretchDay col={d} part="pre" sx={sx} wide={wide} drawn={dayDrawn(d)} />
               {cols[d].length > 0 ? (
                 <>
                   <div className="notice">Day {d} has exercises. Untick Rest day to train them normally.</div>
                   {dayDrawn(d) && shown(cols[d]).map(s => <Card key={s.id} s={s} onDragStart={onDragStart} onDragEnd={onDragEnd} dragging={dragId === s.id} />)}
                 </>
               ) : <p className="note">Your workouts moved one day later. Untick to put them back.</p>}
+              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={dayDrawn(d)} long={false} />
             </section>
           );
           const dayDef = prog.days[pd - 1];
@@ -325,6 +343,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
                 <SwapArrows d={d} />
                 <label className="restchk"><span className="cond" aria-hidden="true">Rest</span><input type="checkbox" className="chk" id={`rest-${d}`} aria-label={`Rest day, Day ${d}`} checked={false} onChange={() => tickRest(d)} /></label>
               </div>
+              <StretchDay col={d} part="pre" sx={sx} wide={wide} drawn={drawn} />
               {filtering && vis.length === 0 && <p className="note">Nothing here matches the filter.</p>}
               {open.map((s, i) => {
                 const sec = headOf(s, pd);
@@ -338,11 +357,12 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
               })}
               {!open.length && wide && finished.length > 0 && <div className="sect withcount"><span aria-hidden="true" />{count}</div>}
               {finished.length > 0 && <FinishedGroup day={d} cards={finished} tally={ft} />}
+              <StretchDay col={d} part="post" sx={sx} wide={wide} drawn={drawn} long={vis.length > LONG_DAY} />
             </section>
           );
         })}
       </div>
-      <Experiments onDragStart={onDragStart} onDragEnd={onDragEnd} />
+      <IdeasToTry onDragStart={onDragStart} onDragEnd={onDragEnd} />
     </div>
   );
 }

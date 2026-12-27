@@ -10,7 +10,7 @@ export type FoodSectionKey = typeof FOOD_SECTION_KEYS[number];
 /** Every address the app knows, as a path with no `#/`. A tab is the first part. */
 export const PATHS: readonly string[] = [
   'assistant',
-  'board', 'board/stretches', 'board/workout',
+  'board', 'board/workout',
   'daily', 'daily/grocery', 'daily/grocery/bought', 'daily/grocery/bought/history', 'daily/grocery/inventory', 'daily/grocery/receipts', 'daily/grocery/shopping', 'daily/medical', 'daily/recipes',
   'daily/recipes/form', 'daily/recipes/library', 'daily/recipes/library/item', 'daily/nutrition', 'daily/recipes/mine', 'daily/recipes/mine/sauce', 'daily/recipes/types',
   ...FOOD_SECTION_KEYS.filter(k => k !== 'library').map(k => `daily/recipes/${k}`),
@@ -24,7 +24,7 @@ const KNOWN = new Set(PATHS);
 export interface Route { tab: string; path: string }
 
 /** An address that was renamed: the old one still opens the same screen. */
-const RENAMED: Readonly<Record<string, string>> = { 'daily/grocery/get': 'daily/grocery/shopping', 'daily/grocery/home': 'daily/grocery/inventory', 'daily/grocery/spend': 'daily/grocery/bought/history', 'daily/supplements': 'daily/nutrition', 'program/stretches': 'board/stretches' };
+const RENAMED: Readonly<Record<string, string>> = { 'daily/grocery/get': 'daily/grocery/shopping', 'daily/grocery/home': 'daily/grocery/inventory', 'daily/grocery/spend': 'daily/grocery/bought/history', 'daily/supplements': 'daily/nutrition', 'program/stretches': 'board/workout', 'board/stretches': 'board/workout' };
 /** The Daily sections whose address is not their key: the Nutrition section's key is still `supplements` (saved views and button ids use it). */
 const DAILY_ADDRESS: Readonly<Record<string, string>> = { supplements: 'nutrition' };
 const dailyAddress = (key: string): string => DAILY_ADDRESS[key] ?? key;
@@ -42,7 +42,7 @@ export function parseRoute(hash: string): Route | null {
   return null;
 }
 
-/** The current address of a renamed or retired one (`#/program/stretches` is `board/stretches`), or null when the hash is not one of those. */
+/** The current address of a renamed or retired one (`#/program/stretches` and `#/board/stretches` are `board/workout`), or null when the hash is not one of those. */
 export function renamedTo(hash: string): string | null {
   const raw = hash.replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '').toLowerCase();
   return RENAMED[raw] ?? null;
@@ -68,13 +68,8 @@ export function pageOf(path: string, base: string): string | null {
   return path.startsWith(`${base}/`) && KNOWN.has(path) ? path.slice(base.length + 1) : null;
 }
 
-export const BOARD_VIEWS = ['workout', 'stretches'] as const;
-
-/** The Board section an address names (`board/stretches`), or null for plain `board` or another screen. */
-export const boardView = (path: string): (typeof BOARD_VIEWS)[number] | null => BOARD_VIEWS.find(v => path === `board/${v}`) ?? null;
-
-/** Where to rewrite the address so it names the Board section shown (`cur`), or null when it already does or is not a Board address. */
-export const boardFix = (path: string, cur: string): string | null => (path === 'board' ? `board/${cur}` : null);
+/** Where to rewrite the address so the Board shows its own (`board/workout`, ADR 170), or null when it already does or is not a Board address. The Stretches screen is gone: `board/stretches` is a renamed address (above). */
+export const boardFix = (path: string): string | null => (path === 'board' ? 'board/workout' : null);
 
 /** The program an address names (`program/b` is `B`), or null for any other screen. */
 export const programKey = (path: string): 'A' | 'B' | null => (path === 'program/a' ? 'A' : path === 'program/b' ? 'B' : null);

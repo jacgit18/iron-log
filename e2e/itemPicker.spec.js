@@ -138,8 +138,7 @@ test('after the catalog fails to load, Try again asks again and shows it (the fa
 
 test('a new stretch picked from the catalog is saved with its group and the routine chosen in the sheet', async ({ page }) => {
   await openSynced(page);
-  await page.click('#board-stretches');
-  await page.click('#stretch-add');
+  await page.click('#sday-add-dynamic-1'); // Add stretch in Monday's Pre-workout section on the Board
   const name = page.getByRole('dialog').getByRole('combobox', { name: 'Name' });
   await name.fill('calf');
   await page.getByRole('group', { name: 'Catalog' }).getByRole('option', { name: /Calf Stretch/ }).click();
@@ -149,13 +148,12 @@ test('a new stretch picked from the catalog is saved with its group and the rout
   await expect(page.getByRole('dialog').getByRole('combobox', { name: 'How often' })).toHaveValue('every'); // Every day, and no Library only choice
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('.col.sel .strrow').filter({ hasText: 'Calf Stretch' })).toHaveCount(1); // on the board today
+  await expect(page.locator('#col-2 .stretchday .strrow').filter({ hasText: 'Calf Stretch' })).toHaveCount(1); // on the Board's Monday
 });
 
 test('typing a stretch you already have offers it, and picking it opens that stretch instead of a second one', async ({ page }) => {
   await openSynced(page);
-  await page.click('#board-stretches');
-  await page.click('#stretch-add');
+  await page.click('#sday-add-dynamic-1'); // Add stretch in Monday's Pre-workout section on the Board
   await page.getByRole('dialog').getByRole('combobox', { name: 'Name' }).fill('scare');
   await page.getByRole('group', { name: 'Yours' }).getByRole('option', { name: /Scarecrow/ }).click();
   await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('Edit stretch');
@@ -164,8 +162,8 @@ test('typing a stretch you already have offers it, and picking it opens that str
 
 test('a stretch to try can be found in the catalog from the Stretches tab', async ({ page }) => {
   await openSynced(page);
-  await page.click('#board-stretches');
-  await page.click('#sexp-add');
+  await page.click('#ideas-tab-stretches');
+  await page.click('#ideas-add'); // Ideas to try, Stretches tab, sits under the Board's days
   const name = page.getByRole('dialog').getByRole('combobox', { name: 'Name' });
   await name.fill('calf');
   await page.getByRole('option', { name: /Calf Stretch/ }).click();
@@ -173,7 +171,7 @@ test('a stretch to try can be found in the catalog from the Stretches tab', asyn
   await expect(page.getByRole('dialog')).toContainText('Group: Calves'); // the catalog's group comes along
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.expcard').filter({ hasText: 'Calf Stretch' })).toHaveCount(1);
-  await expect(page.locator('.expcard').filter({ hasText: 'Calf Stretch' }).locator('.tag')).toHaveText('Calves');
+  await expect(page.locator('.expcard').filter({ hasText: 'Calf Stretch' }).locator('.ideachip')).toHaveText('Calves');
 });
 
 // Supplements: the server searches (ADR 029). `products` answers GET /api/catalog/search by the words typed; `slowFor` holds one query back.

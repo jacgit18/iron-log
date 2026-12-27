@@ -22,6 +22,7 @@ import SavedPrograms from './SavedPrograms.jsx';
 import ProgramFab from './ProgramFab.jsx';
 import ProgramGuide from './ProgramGuide.jsx';
 import ProgramHeader from './ProgramHeader.jsx';
+import ProgramStretches from './ProgramStretches.jsx';
 import { shiftOf, useDragReorder } from './useDragReorder.js';
 import { pageOf, programKey, programPath } from '../../lib/route.js';
 import { navigate, useRoutePath } from '../useRoute.js';
@@ -276,6 +277,7 @@ function ProgramEditor() {
           })()}
         </div>
       </section>
+      <ProgramStretches dayNo={edDay} />
       <DaySummary day={day} dayNo={edDay} />
       <p className="note mt-12">
         {lib ? 'Changes are saved to this library program only. Nothing on the board changes until you load it into A or B.' : `Changes apply to every week that uses ${progName(cfg, k)}. Your logged sets stay as they are.`}

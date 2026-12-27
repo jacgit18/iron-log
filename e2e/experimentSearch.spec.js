@@ -2,6 +2,7 @@ import { test, expect } from './fixtures.js';
 
 // Experiments: a list longer than six entries gets a search over name and note; a short one does not.
 const WORKOUT = [['hack', 'try light'], ['facepull', ''], ['latpd', ''], ['chestpress', 'slow'], ['bbrow', ''], ['dbcurl', ''], ['legcurl', '']];
+const sCards = page => page.locator('.explist .expcard'); // the Stretches tab of the one Ideas to try section (switch to it first)
 
 test('searching narrows the long workout list by name or note, says when nothing matches, and forgets its text when the list gets short', async ({ page }) => {
   await page.addInitScript(items => {
@@ -38,8 +39,8 @@ test('the Stretches Experiments list searches too', async ({ page }) => {
     localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: [], experiments: items }));
   });
   await page.goto('/');
-  await page.click('#board-stretches');
-  const cards = page.locator('.explist .expcard');
+  await page.click('#ideas-tab-stretches');
+  const cards = sCards(page);
   await expect(cards).toHaveCount(7);
   await page.fill('#sexp-q', 'knees');
   await expect(cards).toHaveCount(1);

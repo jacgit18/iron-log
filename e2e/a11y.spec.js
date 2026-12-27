@@ -9,7 +9,7 @@ const scan = page => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wc
 
 // Each view is reached by clicking these in order.
 for (const [name, clicks] of [
-  ['workout', []], ['stretches', ['#board-stretches']], ['supplements', ['#tab-daily', '#daily-supplements']],
+  ['workout', []], ['supplements', ['#tab-daily', '#daily-supplements']],
   ['progress', ['#tab-progress']],
   ['training trends', ['#tab-progress', 'button.hubtile:has-text("Training trends")']],
   ['frequency goals', ['#tab-progress', 'button.hubtile:has-text("Frequency goals")']], ['weight goals', ['#tab-progress', 'text=Manage goals']],
@@ -22,19 +22,18 @@ for (const [name, clicks] of [
   });
 }
 
-test('the stretch form on the Stretches board (How often, Pick days) has no accessibility violations', async ({ page }) => {
-  await page.click('#board-stretches');
-  await page.click('#stretch-add');
+test('the stretch form from the Board (How often, Pick days) has no accessibility violations', async ({ page }) => {
+  await page.locator('.sday-add').first().click();
   await page.getByRole('dialog').getByLabel('How often').selectOption('days');
   await page.getByRole('dialog').getByRole('button', { name: 'Mon', exact: true }).click();
   const { violations } = await scan(page);
   expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([]);
 });
 
-test('ticking a stretch and logging water both stick', async ({ page }) => {
-  await page.click('#board-stretches');
-  await page.locator('#sday-4').check();
-  await expect(page.locator('#sday-4')).toBeChecked();
+test('folding a stretch group and logging water both stick', async ({ page }) => {
+  const head = page.locator('#col-5 .stretchday button.grphead').first(); // Thursday is Day 5 on the Board
+  await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'false');
   await openNutrition(page);
   await openDrink(page, '2026-09-24'); // the water panel moved into the drink sheet of a day
   await page.click('#water-16\\.9');

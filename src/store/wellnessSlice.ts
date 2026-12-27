@@ -1,6 +1,6 @@
 import { isVideoUrl, VIDEO_ERR } from '../lib/data.js';
 import { DAY_NAMES } from '../shared/dates.js';
-import { DEFAULT_STRETCHES, DEFAULT_GROUP, doneKey, moveStretchIn, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
+import { DEFAULT_STRETCHES, DEFAULT_GROUP, adoptWarmup, doneKey, moveStretchIn, newStretchId, normStretchDays, normStretchWeek, normStretches, STRETCH_DAYS, withoutStretch } from '../lib/stretches.js';
 import { SLOTS, newSupplementId, sameSupplement } from '../lib/supplements.js';
 import { ingredientsOf, isCatalogId, normSupplementItem, nutrientsOf } from '../shared/listItems.js';
 import { MAX_INGREDIENT_LIMITS, checkLimit, ingredientKey, ingredientName } from '../shared/supplementIngredients.js';
@@ -12,6 +12,7 @@ import type { Flag, StoreGet, StoreSet, WellnessSlice } from './types.ts';
 import { validOz, validGoal, normSupplements, MAX_TRAIN_MIN, fmtOz } from '../lib/water.js';
 import { goalMetNow, trackWater } from '../lib/waterReminder.js';
 import { ymd } from '../shared/dates.js';
+import { mergeWarmupMoved } from '../shared/config.js';
 
 // The same supplement: name and brand, any case (a catalog supplement has a brand; your own has none).
 
@@ -29,8 +30,6 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
   strWeek: normStretchWeek(null), // the viewed week's check-offs
   supp: normSupplements(null), // {waterGoal, water: {date: [oz]}}
 
-  boardView: 'workout', // Board tab: 'workout' or 'stretches'
-  setBoardView: boardView => set({ boardView }),
   dailyView: 'supplements', // which section of the Daily tab is open
   setDailyView: dailyView => set({ dailyView }),
 
@@ -59,6 +58,18 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     const cur = get().stretches.find(x => x.id === id); const info = cur && stepInfo(cur); if (!cur || !info) return;
     const to = movedStep(cur, dir); if (to === info.step) return;
     get().mutateStretches(x => { const i = x.items.findIndex(y => y.id === id); if (i >= 0) { const { step: _s, ...rest } = x.items[i]; x.items[i] = { ...rest, ...stepFields(rest.steps, to) }; } });
+  },
+  // ADR 165: the old warm-up list (cfg.warmup) moves into the stretch list as the Warm-up group. The stretch list is saved first, then the old list is emptied, so a
+  // stop between the two writes only repeats the first step, which adds nothing (items are matched by id). cfg.warmup stays a key: a device on an older app build
+  // still adds to it, and a backup from before the move still carries it; the next run adopts those.
+  drainWarmup() {
+    const old = get().cfg.warmup; if (!Array.isArray(old) || !old.length) return false;
+    // Ids moved before are never added again (a deleted item stays deleted when an older build resends the old list); this move's ids are remembered with the empty list in one write.
+    const moved = get().cfg.warmupMoved ?? [];
+    if (adoptWarmup(get().stretches, old, moved) && !get().mutateStretches(x => { x.items = adoptWarmup(x.items, old, moved) ?? x.items; })) return false;
+    // Same rule as the config cleaner (`mergeWarmupMoved`), so what is recorded is what persists. If this write fails after the stretch write, the next run adds none (matched by id)
+    // and records the ids then; a delete of the moved item in that narrow gap would bring it back once (accepted).
+    return get().mutateCfg(c => { c.warmup = []; c.warmupMoved = mergeWarmupMoved(c.warmupMoved ?? [], old.map(w => w.id)); });
   },
   setStretchesDone(day, ids, on) { get().mutateStrWeek(w => ids.forEach(id => { if (on) w.done[doneKey(day, id)] = true; else delete w.done[doneKey(day, id)]; })); },
 
@@ -90,12 +101,13 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
       if (d.days.some(x => !Number.isInteger(x) || x < 0 || x > 6)) return 'Days must be Sunday to Saturday.';
       if (!d.days.length) return 'Pick at least one day.';
     }
-    const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from a Stretches to try card: it leaves that list
+    const phase = d.phase === 'dynamic' || d.phase === 'static' ? d.phase : cur?.phase; // the form always sends one; an older caller keeps what the stretch had
+    const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from an Ideas to try card (Stretches tab): it leaves that list
     const expAt = exp ? get().stretchExps.indexOf(exp) : -1;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
     let sid = '';
     if (!get().mutateStretches(x => {
-      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat || (exp?.catalogId && !x.items.some(y => y.catalogId === exp.catalogId)) ? { catalogId: cur?.catalogId || cat?.id || exp!.catalogId } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
+      const item = { id: d.id || newStretchId(x.items, n), n: cur?.catalogId ? cur.n : n, group, tier, ...(phase ? { phase } : {}), ...(days ? { days } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(cur?.catalogId || cat || (exp?.catalogId && !x.items.some(y => y.catalogId === exp.catalogId)) ? { catalogId: cur?.catalogId || cat?.id || exp!.catalogId } : {}), ...stepFields(d.steps === undefined ? cur?.steps : typed, d.steps === undefined ? cur?.step : d.step ?? cur?.step) };
       sid = item.id;
       const i = x.items.findIndex(y => y.id === item.id);
       if (i >= 0) x.items[i] = item; else x.items.push(item);
@@ -104,7 +116,7 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     set({ modal: null }); flag('Stretch saved');
     if (exp) { // Undo takes the stretch off the board again, with the ticks it got in the week on screen, and puts the card back
       const wk = get().weekKey();
-      get().noteRemoved('stretchexps', `${exp.n} from Stretches to try`, () => {
+      get().noteRemoved('stretchexps', `${exp.n} from Ideas to try`, () => {
         if (get().stretchExps.some(y => y.id === exp.id) || !get().mutateStretches(x => { x.items = x.items.filter(y => y.id !== sid); x.experiments.splice(Math.min(expAt, x.experiments.length), 0, exp); })) return false;
         if (get().weekKey() === wk) get().mutateStrWeek(w => { w.done = withoutStretch(w, sid).done; });
         return true;
@@ -132,6 +144,13 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     get().mutateStretches(x => { x.items = moveStretchIn(x.items, id, dir); });
   },
 
+  // Send a stretch to the other phase (Pre-workout or Post-workout). Writes `phase` explicitly, the one place besides the form that does; nothing else about it changes.
+  setStretchPhase(id, phase) {
+    if (phase !== 'dynamic' && phase !== 'static') return;
+    const cur = get().stretches.find(y => y.id === id); if (!cur || cur.phase === phase) return;
+    get().mutateStretches(x => { const it = x.items.find(y => y.id === id); if (it) it.phase = phase; });
+  },
+
   /* Experiments: stretches to try, added to one day of the viewed week. */
   saveStretchExp(d) {
     if (get().blocked()) return null;
@@ -141,7 +160,7 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     if (!isVideoUrl(url)) return VIDEO_ERR;
     const note = (d.note || '').trim().slice(0, 200); const group = (d.group || '').trim().slice(0, 40);
     const same = (y: { n: string }) => y.n.toLowerCase() === n.toLowerCase();
-    if (get().stretchExps.some(y => same(y) && y.id !== d.id)) return 'That stretch is already on the Stretches to try list.';
+    if (get().stretchExps.some(y => same(y) && y.id !== d.id)) return 'That stretch is already on the Ideas to try list.';
     const prev = d.id ? get().stretchExps.find(y => y.id === d.id) : null; // an entry saved before its name was a stretch can still be edited
     if ((!prev || !same(prev)) && get().stretches.some(same)) return 'You already have that stretch. Add it to a day from the list.';
     get().mutateStretches(x => {

@@ -1082,26 +1082,6 @@ body.timing {
   margin-top: var(--sp-6);
   padding-top: var(--sp-10);
 }
-.warm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  background: var(--surface);
-  border-radius: var(--r-md);
-  padding: var(--sp-8) var(--sp-10);
-  font-size: var(--fs-sm);
-}
-.warm label {
-  display: flex;
-  gap: var(--sp-8);
-  align-items: center;
-}
-.warmhead,.warmrow {
-  display: flex;
-  gap: var(--sp-8);
-  align-items: center;
-  justify-content: space-between;
-}
 .warmadd {
   display: flex;
   flex-wrap: wrap;
@@ -1110,14 +1090,6 @@ body.timing {
 .warmadd input {
   flex: 1 1 120px;
   min-width: 0;
-}
-.warm .chk {
-  width: 18px;
-  height: 18px;
-}
-.warm .chk:checked::after {
-  width: 8px;
-  height: 5px;
 }
 
 .card {
@@ -1709,9 +1681,6 @@ body.timing {
     width: 12px;
     height: 7px;
   }
-  .warm label {
-    min-height: 34px;
-  }
   .card {
     padding: var(--sp-12);
   }
@@ -1826,7 +1795,7 @@ input[type=checkbox]:not(.chk),input[type=radio] {
   margin: 0;
 }
 /* Custom checkboxes: a 44px target with the visible box drawn inside it */
-.chk,.warm .chk {
+.chk {
   width: 44px;
   height: 44px;
   margin: -10px;
@@ -1842,9 +1811,6 @@ input[type=checkbox]:not(.chk),input[type=radio] {
   border: 2px solid var(--muted);
   border-radius: var(--r-sm);
   background: var(--surface);
-}
-.warm .chk::before {
-  inset: 12px;
 }
 .chk:checked {
   background: transparent;
@@ -1877,9 +1843,6 @@ input[type=checkbox]:not(.chk),input[type=radio] {
 @media (max-width:700px) {
   .chk::before {
     inset: 8px;
-  }
-  .warm .chk::before {
-    inset: 10px;
   }
   .chk:checked::after {
     width: 12px;
