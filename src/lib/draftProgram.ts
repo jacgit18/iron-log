@@ -1,9 +1,11 @@
 // Turns a checked draft into a saved program (brief ai-assistant-phase-2, ADR 163). Pure: the store action `createProgramFromDraft` adds the result to the library;
 // nothing here touches the Board, programs A and B or the log. The weight is the person's own last logged one, never the model's guess (`suggestedLb` is not read here).
-import { exInfo, withAllDays } from './data.js';
+import { catalogPickError, catalogSnapshot } from './catalogExercise.js';
+import { EQUIPMENT, exInfo, findExId, isCatalogId, newExId, withAllDays } from './data.js';
+import { MUSCLES } from './muscles.js';
 import { setsOfEntry } from './logic.js';
-import { DRAFT_LIMITS, rxText, type ProgramDraft } from '../shared/programDraft.js';
-import type { Cfg, Logs, Program, ProgramItem, ProgramSlot } from '../types.ts';
+import { DRAFT_LIMITS, NEW_PREFIX, rxText, type AddedExercise, type ProgramDraft } from '../shared/programDraft.js';
+import type { CatalogItem, Cfg, EquipmentKey, ExerciseInfo, Logs, MuscleTags, Program, ProgramItem, ProgramSlot } from '../types.ts';
 
 /** The weight of the heaviest set of the exercise's latest session logged by hand (a check-off logs the target, so it never counts); null when never logged or a bodyweight lift with no weight. */
 export function lastLoggedWeight(logs: Logs, exId: string): number | null {
@@ -17,12 +19,81 @@ export function lastLoggedWeight(logs: Logs, exId: string): number | null {
 /** The name a saved draft gets: the title and " (draft)", all within 60 characters. */
 export const savedName = (title: string): string => `${title.trim().slice(0, DRAFT_LIMITS.title - ' (draft)'.length).trim() || 'Drafted program'} (draft)`;
 
-/** The first exercise of the draft that is no longer in the library (another tab removed it), as a sentence that disables Save; null when all are there. `names` is what the card showed. */
-export function draftIssue(draft: ProgramDraft, cfg: Cfg, names: Readonly<Record<string, string>> = {}): string | null {
-  for (const d of draft.days) for (const it of d.items) {
-    if (!Object.hasOwn(cfg.ex ?? {}, it.ex)) return `${names[it.ex] ?? exInfo(cfg, it.ex).n} is no longer in your library. Ask me for a new draft.`;
-  }
-  return null;
+export type DraftSource = 'library' | 'catalog' | 'new';
+/** An exercise Save adds to the library: its id, `cfg.ex` snapshot and muscle tags. */
+export interface DraftAdd { id: string; source: 'catalog' | 'new'; info: Partial<ExerciseInfo>; tags: MuscleTags | null }
+export interface ResolvedDraft {
+  /** The draft with every id final: a catalog or new exercise named like one in the library is that library exercise. */
+  draft: ProgramDraft;
+  /** Where each id of `draft` comes from; `catalog` and `new` ones are added by Save. */
+  sources: Record<string, DraftSource>;
+  adds: DraftAdd[];
+  /** The draft's id to the final id (the same for a library exercise). */
+  idMap: Record<string, string>;
+}
+
+const nameK = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+const catalogItemOf = (id: string, a: AddedExercise): CatalogItem => ({
+  id, name: a.name, data: { eq: Object.hasOwn(EQUIPMENT, a.equipment) ? (a.equipment as EquipmentKey) : null, muscles: { ...(a.primary.length ? { p: a.primary } : {}), ...(a.secondary.length ? { s: a.secondary } : {}) } as MuscleTags },
+});
+
+/** Settles every exercise of a draft against the library right now, without writing: a library id stays; a catalog (`c:`) or new (`new:`) id uses `draft.added`, and one whose name is already in the library (or twice in the draft)
+ *  is that exercise, never a duplicate. Returns a sentence when something cannot be used (an id gone from the library, a name taken by a different exercise); the caller then saves nothing.
+ *  `names` is what the card showed; `inUse` the exercise ids your programs and log use (`exIdsInUse`), so a name used by a built-in that is not in `cfg.ex` is not taken twice. */
+export function resolveDraft(draft: ProgramDraft, cfg: Cfg, names: Readonly<Record<string, string>> = {}, inUse: string[] = []): ResolvedDraft | { issue: string } {
+  const sources: Record<string, DraftSource> = {};
+  const adds: DraftAdd[] = [];
+  const newEx: Record<string, Partial<ExerciseInfo>> = {};
+  const byName = new Map<string, string>(); // a name added by this draft: the id that took it
+  const idOf = new Map<string, string>(); // the draft's id: the final id
+  let issue: string | null = null;
+  const days = draft.days.map(d => {
+    const seen = new Set<string>();
+    const items = d.items.flatMap(it => {
+      if (issue) return [];
+      let id = idOf.get(it.ex);
+      if (id === undefined) {
+        const a = draft.added?.[it.ex];
+        if (Object.hasOwn(cfg.ex ?? {}, it.ex)) id = it.ex;
+        else if (a && (a.source === 'catalog' ? isCatalogId(it.ex) : it.ex.startsWith(NEW_PREFIX))) {
+          const k = nameK(a.name);
+          const lib = findExId(cfg, a.name) ?? inUse.find(u => nameK(exInfo(cfg, u).n) === k);
+          if (lib) id = lib; // already yours under this name (in the library, built in, or used by a program or the log)
+          else if (byName.has(k)) id = byName.get(k)!;
+          else if (a.source === 'catalog') {
+            const item = catalogItemOf(it.ex, a);
+            const bad = catalogPickError(cfg, item, inUse);
+            if (bad) { issue = bad; return []; }
+            const snap = catalogSnapshot(item);
+            id = it.ex; adds.push({ id, source: 'catalog', info: snap.info, tags: snap.tags });
+            sources[id] = 'catalog'; byName.set(k, id);
+          } else {
+            const nm = a.name.trim().replace(/\s+/g, ' ');
+            id = newExId(cfg, nm, newEx);
+            const eq = Object.hasOwn(EQUIPMENT, a.equipment) ? a.equipment as EquipmentKey : undefined;
+            newEx[id] = { n: nm, ...(eq ? { eq } : {}) };
+            const tags: MuscleTags = { ...(a.primary.length ? { p: a.primary } : {}), ...(a.secondary.length ? { s: a.secondary } : {}) } as MuscleTags;
+            adds.push({ id, source: 'new', info: newEx[id]!, tags: Object.keys(tags).length ? tags : null });
+            sources[id] = 'new'; byName.set(k, id);
+          }
+        } else { issue = `${names[it.ex] ?? a?.name ?? exInfo(cfg, it.ex).n} is no longer in your library. Ask me for a new draft.`; return []; }
+        idOf.set(it.ex, id);
+      }
+      if (!Object.hasOwn(sources, id)) sources[id] = 'library';
+      if (seen.has(id)) return []; // two spellings folded into one exercise in a day
+      seen.add(id);
+      return [{ ...it, ex: id }];
+    });
+    return { ...d, items };
+  });
+  if (issue) return { issue };
+  return { draft: { title: draft.title, days }, sources, adds, idMap: Object.fromEntries(idOf) };
+}
+
+/** The first problem that disables Save (an exercise gone from the library, a name taken by another exercise); null when the draft can be saved. `names` is what the card showed. */
+export function draftIssue(draft: ProgramDraft, cfg: Cfg, names: Readonly<Record<string, string>> = {}, inUse: string[] = []): string | null {
+  const r = resolveDraft(draft, cfg, names, inUse);
+  return 'issue' in r ? r.issue : null;
 }
 
 /** The program: one single card for each exercise, the section named for the day's title (as the starters do), `Day n` as the day title, padded to seven days by `withAllDays`. */
@@ -39,16 +110,43 @@ export function programFromDraft(draft: ProgramDraft, logs: Logs, from?: string)
   return { ...withAllDays({ days, sledAdded: true, sledTop: true } as never), key: 'N' };
 }
 
-export interface CardRow { id: string; name: string; rx: string; lastLb: number | null; suggestedLb: number | null }
+export interface CardRow { id: string; name: string; rx: string; lastLb: number | null; suggestedLb: number | null; source: DraftSource; /** The id the exercise has after Save (a folded name shares one). */ finalId: string; /** For an exercise Save adds: its equipment and muscles in words, for "check this". */ detail: string }
 export interface CardDay { title: string; rows: CardRow[] }
 
-/** What the draft card draws: each day's exercises with the prescription, the person's own last weight (saved on Save) and the model's guess (shown, labelled, never saved). */
+const detailOf = (a: AddedExercise | undefined, eqLabel: string): string => {
+  if (!a) return '';
+  const m = [...a.primary, ...a.secondary].map(k => (MUSCLES as Record<string, { n: string }>)[k]?.n ?? k);
+  return [eqLabel, m.join(', ')].filter(Boolean).join(' · ');
+};
+
+/** What the draft card draws: each day's exercises with the prescription, where each comes from (library, catalog or new), the person's own last weight (saved on Save) and the model's guess (shown, labelled, never saved).
+ *  A catalog or new exercise named like one in the library shows as the library one. An exercise that cannot be settled keeps its draft id and name (Save is off then, with its sentence). */
 export function cardDays(draft: ProgramDraft, cfg: Cfg, logs: Logs): CardDay[] {
+  const r = resolveDraft(draft, cfg);
+  const res = 'issue' in r ? null : r;
   return draft.days.map(d => ({
     title: d.title,
-    rows: d.items.map(it => ({ id: it.ex, name: exInfo(cfg, it.ex).n, rx: rxText(it), lastLb: lastLoggedWeight(logs, it.ex), suggestedLb: it.suggestedLb ?? null })),
+    rows: d.items.map(it => {
+      const id = res?.idMap[it.ex] ?? it.ex;
+      const src: DraftSource = res ? (res.sources[id] ?? 'library') : (Object.hasOwn(cfg.ex ?? {}, it.ex) ? 'library' : (draft.added?.[it.ex]?.source ?? 'library'));
+      const a = draft.added?.[it.ex];
+      const name = src === 'library' ? exInfo(cfg, id).n : (res?.adds.find(x => x.id === id)?.info.n ?? a?.name ?? exInfo(cfg, id).n);
+      return { id: it.ex, name, rx: rxText(it), lastLb: lastLoggedWeight(logs, id), suggestedLb: it.suggestedLb ?? null, source: src, finalId: id, detail: src === 'library' ? '' : detailOf(a, a ? (EQUIPMENT[a.equipment as EquipmentKey] ?? '') : '') };
+    }),
   }));
 }
 
 /** The names the card showed, kept so a later "no longer in your library" sentence can name an exercise that has gone. */
-export const namesOf = (draft: ProgramDraft, cfg: Cfg): Record<string, string> => Object.fromEntries(draft.days.flatMap(d => d.items).map(it => [it.ex, exInfo(cfg, it.ex).n]));
+export const namesOf = (draft: ProgramDraft, cfg: Cfg): Record<string, string> => Object.fromEntries(draft.days.flatMap(d => d.items).map(it => [it.ex, draft.added?.[it.ex]?.name ?? exInfo(cfg, it.ex).n]));
+
+export const SOURCE_PILL: Record<DraftSource, string> = { library: 'In your library', catalog: 'Catalog', new: 'New, check this' };
+/** The distinct exercises Save adds, in card order (a catalog or new one that folds into a library exercise is not among them). */
+export const addedNames = (days: readonly CardDay[]): string[] => { const m = new Map<string, string>(); for (const r of days.flatMap(d => d.rows)) if (r.source !== 'library' && !m.has(r.finalId)) m.set(r.finalId, r.name); return [...m.values()]; };
+/** "from your library, the catalog and new ones", naming only the kinds the draft uses. */
+export function sourcesText(days: readonly CardDay[]): string {
+  const kinds = new Set(days.flatMap(d => d.rows).map(r => r.source));
+  const parts = [kinds.has('library') && 'your library', kinds.has('catalog') && 'the catalog', kinds.has('new') && 'new ones'].filter(Boolean) as string[];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? 'your library';
+}
+export const addLine = (names: readonly string[]): string => (names.length ? `Save adds ${names.length} exercise${names.length === 1 ? '' : 's'} to your library: ${names.join(', ')}.` : '');
+export const undoLine = (n: number): string => (n ? 'To undo: delete the program, then delete the added exercises in Program > Exercises.' : '');

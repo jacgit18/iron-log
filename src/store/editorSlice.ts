@@ -3,7 +3,7 @@ import { catalogName, catalogPickError, catalogSnapshot } from '../lib/catalogEx
 import { exIdsInUse } from '../lib/exerciseLibrary.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { setOverride } from './librarySlice.js';
-import { draftIssue, programFromDraft, savedName } from '../lib/draftProgram.js';
+import { programFromDraft, resolveDraft, savedName } from '../lib/draftProgram.js';
 import { buildStarter, starterById } from '../lib/starterPrograms.js';
 import { progName, dayAt, DAYS, colOf, currentLayout, isFinished } from '../lib/logic.js';
 import { progFields, stepsError } from '../shared/stretchSteps.js';
@@ -324,16 +324,20 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     return null;
   },
 
-  // A program the assistant drafted (ADR 163), saved as a NEW library program: never A or B, the Board, the log or the exercise library. Re-checked against the library at this moment.
+  // A program the assistant drafted (ADR 163, 176), saved as a NEW library program. Its catalog and new exercises join the exercise library first (Custom for a new one), all in one write; never A or B, the Board or the log.
+  // Everything is settled before the first write (`resolveDraft`), so a refused draft adds nothing.
   createProgramFromDraft(draft, names) {
     if (get().blocked()) return 'Wait a moment and try again.';
-    const issue = draftIssue(draft, get().cfg, names);
-    if (issue) return issue;
-    const built = programFromDraft(draft, get().logs, ymd(weekStartOf(new Date())));
+    const r = resolveDraft(draft, get().cfg, names, exIdsInUse(get(), get().cfg));
+    if ('issue' in r) return r.issue;
+    const built = programFromDraft(r.draft, get().logs, ymd(weekStartOf(new Date())));
     const it = get().libSnapshot(savedName(draft.title), built, 'A', false); it.created = true; delete it.from;
     reId(it.prog, slotsFor(built), 'P' + it.id.slice(-5), {}); // its own card ids, so nothing mixes with Program A's
+    if (r.adds.length) get().mutateCfg(c => {
+      for (const a of r.adds) { Object.assign(c.ex!, { [a.id]: a.info }); if (a.tags) c.muscleMap = { ...(c.muscleMap || {}), [a.id]: a.tags }; }
+    });
     set({ library: get().library.map(x => (x.id === it.id ? it : x)) }); // the editor is pointed at it only when the person taps Open in the editor (DraftCard)
-    get().saveLibrary(); flag('Program created');
+    get().saveLibrary(); flag(r.adds.length ? `Program created, ${r.adds.length} exercise${r.adds.length === 1 ? '' : 's'} added` : 'Program created');
     return null;
   },
 

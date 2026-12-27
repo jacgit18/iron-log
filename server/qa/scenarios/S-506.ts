@@ -7,8 +7,8 @@ const scenario: Scenario = {
     'Look at the new card.'
   ],
   expected: [
-    'Step 1: "Drafting from your exercise library…" shows, then a second card.',
-    'Step 2: the new card has the same days with Day 3 having fewer exercises, and still only exercises from your library. The first card is still there.'
+    'Step 1: "Drafting your program…" shows, then a second card.',
+    'Step 2: the new card has the same days with Day 3 having fewer exercises, and every exercise still marked In your library, Catalog or New, check this. The first card is still there.'
   ],
 };
 

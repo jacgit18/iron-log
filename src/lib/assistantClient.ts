@@ -25,9 +25,9 @@ export async function getStatus(): Promise<Status> {
 
 /** Sends the conversation and waits for the answer; `onTool` hears each tool as the server reads it. */
 /** `extra.draft` is the draft on screen (sent back for a revision; the server re-checks it) and `extra.draftsMade` how many drafts this conversation has (3 at most). */
-export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal, extra: { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade?: number } = {}): Promise<Reply> {
+export async function ask(messages: ChatMessage[], onTool: (name: string) => void, signal?: AbortSignal, extra: { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade?: number; /** Catalog ids the search tool found earlier in this conversation (the server re-reads each). */ catalogIds?: string[]; /** Called with the catalog ids a search finds, to send back with later questions. */ onFound?: (ids: string[]) => void } = {}): Promise<Reply> {
   let res: Response;
-  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday(), ...(extra.draft ? { draft: extra.draft, ...(extra.revise ? { revise: true } : {}), ...(extra.draftRequest ? { draftRequest: extra.draftRequest } : {}) } : {}), ...(extra.draftsMade ? { draftsMade: extra.draftsMade } : {}) }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
+  try { res = await fetch('/api/assistant/chat', { method: 'POST', headers: headers(), body: JSON.stringify({ messages, today: localToday(), ...(extra.draft ? { draft: extra.draft, ...(extra.revise ? { revise: true } : {}), ...(extra.draftRequest ? { draftRequest: extra.draftRequest } : {}) } : {}), ...(extra.draftsMade ? { draftsMade: extra.draftsMade } : {}), ...(extra.catalogIds?.length ? { catalogIds: extra.catalogIds } : {}) }), ...(signal ? { signal } : {}) }); } catch { return { ok: false, reason: 'offline', retryAfterSec: null }; }
   if (!res.ok || !res.body) {
     const b = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     const why = b?.why;
@@ -44,6 +44,7 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
     let e: Record<string, unknown>;
     try { e = JSON.parse(line) as Record<string, unknown>; } catch { return; }
     if (e.t === 'tool' && typeof e.name === 'string') onTool(e.name);
+    else if (e.t === 'found' && Array.isArray(e.ids)) extra.onFound?.(e.ids.filter((x): x is string => typeof x === 'string'));
     else if (e.t === 'draft' && e.draft && typeof e.draft === 'object') draft = { draft: e.draft as ProgramDraft, left: (e.left ?? {}) as DraftLeft, note: typeof e.note === 'string' ? e.note : '', ...(e.request && typeof e.request === 'object' ? { request: e.request as DraftRequest } : {}) };
     else if (e.t === 'answer' && typeof e.text === 'string') reply = { ok: true, text: e.text, tools: Array.isArray(e.tools) ? e.tools.filter((x): x is string => typeof x === 'string') : [] };
     else if (e.t === 'error') reply = { ok: false, reason: e.why === 'cap' ? 'cap' : 'unavailable', retryAfterSec: num(e.retryAfterSec), ...(e.counted === true ? { counted: true } : {}) };
