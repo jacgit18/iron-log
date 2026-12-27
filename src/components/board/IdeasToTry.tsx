@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { IDEA_KINDS, IDEA_TAB_KEY, ideaTabLabel, readIdeaKind, type IdeaKind } from '../../lib/ideaKinds.js';
+import { hasFilter } from '../../lib/experimentFilter.js';
 import { LS } from '../../lib/storage.js';
 import Experiments, { NO_FILTERS, type ExerciseFilters } from './Experiments.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
@@ -16,6 +17,9 @@ export default function IdeasToTry({ onDragStart, onDragEnd }: { onDragStart: (e
   const [kind, setKind] = useState<IdeaKind>(() => readIdeaKind(LS.get(IDEA_TAB_KEY)));
   const [filters, setFilters] = useState<ExerciseFilters>(NO_FILTERS); // kept here so a tab switch does not clear them
   const [sq, setSq] = useState('');
+  // The filters hide on a short list: forget them here (this component's own state), so they do not come back set when the list grows again.
+  if (!hasFilter(nEx) && (filters.q || filters.status || filters.muscle)) setFilters(NO_FILTERS);
+  if (!hasFilter(nSt) && sq) setSq('');
   const pick = (k: IdeaKind) => { setKind(k); LS.set(IDEA_TAB_KEY, k); };
   const count = (k: IdeaKind) => (k === 'stretches' ? nSt : nEx);
   return (
