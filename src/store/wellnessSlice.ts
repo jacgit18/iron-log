@@ -102,7 +102,7 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
       if (!d.days.length) return 'Pick at least one day.';
     }
     const phase = d.phase === 'dynamic' || d.phase === 'static' ? d.phase : cur?.phase; // the form always sends one; an older caller keeps what the stretch had
-    const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from a Ideas to try card (Stretches tab): it leaves that list
+    const exp = d.fromExp ? get().stretchExps.find(y => y.id === d.fromExp) : undefined; // saved from an Ideas to try card (Stretches tab): it leaves that list
     const expAt = exp ? get().stretchExps.indexOf(exp) : -1;
     const group = (d.group || '').trim().slice(0, 40) || DEFAULT_GROUP; const note = (d.note || '').trim().slice(0, 200);
     let sid = '';

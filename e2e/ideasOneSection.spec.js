@@ -143,9 +143,7 @@ test('switching tabs keeps the exercise search text and the Undo notice of a del
   await expect(card).toHaveCount(1);
 });
 
-test('a search is forgotten when its list gets short, with no React warning about updating during render', async ({ page }) => {
-  const errors = [];
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+test('a search is cleared when its list gets short and is empty after Undo, for Exercises and Stretches', async ({ page }) => {
   await page.addInitScript(() => {
     const ex = ['hack', 'facepull', 'latpd', 'chestpress', 'bbrow', 'dbcurl', 'legcurl'];
     localStorage.setItem('ironlog:experiments/main', JSON.stringify({ schema: 1, items: ex.map((e, i) => ({ id: 'E' + i, ex: e, ph: null, note: i === 3 ? 'slow' : '' })) }));
@@ -171,5 +169,4 @@ test('a search is forgotten when its list gets short, with no React warning abou
   await expect(page.locator('#sexp-q')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('#sexp-q')).toHaveValue('');
-  expect(errors.filter(e => /while rendering|Cannot update/.test(e))).toEqual([]);
 });

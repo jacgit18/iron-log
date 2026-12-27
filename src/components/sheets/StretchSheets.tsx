@@ -19,7 +19,7 @@ const mineOf = (items: Stretch[], syncing: boolean): MineOption[] =>
 // `group`: the group a new stretch starts in (the Warm-up card's Add button).
 // `phase`: the phase a new stretch starts with (the Add button of a Warm-up card in Post-workout), Dynamic when not given.
 // `days`: weekdays a new stretch starts on (the Board's + Add menu): How often starts at Pick days with them ticked.
-// `fromExp`: opened from a Ideas to try card (Stretches tab), filled with that card's name, group, link and note; saving moves it off that list.
+// `fromExp`: opened from an Ideas to try card (Stretches tab), filled with that card's name, group, link and note; saving moves it off that list.
 // Adding, the name is the item picker (ADR 036): picking one of yours opens it, picking a catalog stretch is saved with its catalog id.
 export function StretchSheet({ id, fromExp, group, phase, days }: { id?: string | null; fromExp?: string | null; group?: string | null; phase?: StretchPhase; days?: number[] }) {
   const s = useAppStore.getState();
