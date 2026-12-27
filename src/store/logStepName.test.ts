@@ -1,6 +1,6 @@
 // ADR 158: a log entry notes which progression step its exercise was on, through the write paths (addEntry, a check-off) and a backup round trip.
 // An exercise with no steps, and every older entry, has no step name.
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
 
 let useAppStore: any, BUILTIN: any, DEFAULT_CFG: any, summarizeSets: any, normSupplements: any;
@@ -13,13 +13,16 @@ const blank = () => ({
 });
 const PROG = [{ n: 'Dead hang' }, { n: 'Negative pull-up' }, { n: 'Pull-up' }];
 
+// The check-off dates depend on today's weekday (on the first day of a week, `defaultLogDate` also counts the week before as containing today), so the clock is pinned to a Wednesday.
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0));
   ({ useAppStore } = await import('./useAppStore.js'));
   ({ BUILTIN } = await import('../lib/data.js'));
   ({ DEFAULT_CFG, summarizeSets } = await import('../lib/logic.js'));
   ({ normSupplements } = await import('../lib/water.js'));
   await st().init();
 });
+afterAll(() => { vi.useRealTimers(); });
 beforeEach(() => { clearStorage(); useAppStore.setState(blank()); });
 
 const exOf = (slotId: string) => st().slotById(slotId).items[0].ex as string;
