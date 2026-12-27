@@ -10,7 +10,7 @@ export default function StretchFirstRun() {
       <div className="actions">
         <button type="button" className="btn primary" id="sfirstrun-add" onClick={() => openModal({ type: 'stretch' })}>Add your first stretch</button>
       </div>
-      <p className="note">You can add a stretch from any day's Add stretch button, and edit, reorder or delete them under Program. To try a stretch you saw online, add it under Stretches to try, below, with a link to the video.</p>
+      <p className="note">You can add a stretch from any day's Add stretch button, and edit, reorder or delete them under Program. To try a stretch you saw online, add it under Ideas to try, Stretches, below, with a link to the video.</p>
     </section>
   );
 }
