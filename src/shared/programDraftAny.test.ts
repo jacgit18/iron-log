@@ -108,6 +108,16 @@ describe('validateDraft with new exercises', () => {
     expect(c.draft!.added).toEqual({ 'new:neckbridge': known.get('new:neckbridge') });
     expect(c.left.unknown).toBe(1); // an id the draft on screen did not have is still unknown
   });
+  it('drops a new exercise whose equipment the ticked equipment rules out, and keeps bodyweight and ticked ones', () => {
+    const mk = (equipment: string) => fresh('Odd press', { equipment, primary: ['neck'] });
+    const eq = { ...ctx, equipment: ['dumbbell'] };
+    const out = validateDraft(one(mk('barbell')), allowed, 1, eq);
+    expect(out.left.unknown).toBe(1);
+    expect(out.draft?.days[0]?.items ?? []).toHaveLength(0);
+    expect(validateDraft(one(mk('dumbbell')), allowed, 1, eq).left.unknown).toBe(0);
+    expect(validateDraft(one(mk('bodyweight')), allowed, 1, eq).left.unknown).toBe(0);
+    expect(validateDraft(one(mk('barbell')), allowed, 1, ctx).left.unknown).toBe(0); // no equipment in the context: none applied
+  });
   it('does not take an inherited object key (constructor, toString, __proto__) for an equipment or a muscle', () => {
     const c = validateDraft(one(fresh('Odd thing', { equipment: 'constructor', primary: ['toString', 'neck', '__proto__'], secondary: ['hasOwnProperty'] })), allowed, 1, ctx);
     expect(c.draft!.added!['new:oddthing']).toEqual({ source: 'new', name: 'Odd thing', equipment: 'other', primary: ['neck'], secondary: [] });

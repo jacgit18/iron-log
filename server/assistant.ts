@@ -293,7 +293,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     if (revising && !current) return { final: { t: 'answer', text: DRAFT_STALE, tools: used } }; // a change to a draft that cannot be read is never a fresh paid draft
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);
     try {
-      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx, resolve });
+      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve });
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
       emit({ t: 'draft', draft: out.draft, left: out.left, note: leftText(out.left), request: { ...req, changes: undefined } as DraftRequest });

@@ -158,6 +158,8 @@ export interface DraftContext {
   byName?: ReadonlyMap<string, string>;
   /** The new exercises of the draft on screen, by their `new:` id (a revision): the model keeps one by repeating its id, since its own reply cannot carry an `added` list. */
   known?: ReadonlyMap<string, AddedExercise>;
+  /** The ticked equipment of the request: a new exercise whose equipment it rules out is dropped (counted as unknown), like a library or catalog exercise. Omit to apply none (reading a draft already on screen). */
+  equipment?: readonly string[];
 }
 
 interface NewProposal { name: string; key: string; equipment: string; primary: string[]; secondary: string[] }
@@ -237,6 +239,7 @@ export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, day
       if (isObj(it.new)) proposal = cleanNew(it.new);
       else if (!allowedIds.has(ex) && ex.startsWith(NEW_PREFIX)) { const a = ctx.known?.get(ex) ?? addedRaw[ex]; if (isObj(a) && a.source === 'new') proposal = cleanNew(a); }
       if (proposal === null) { left.invalid++; continue; }
+      if (proposal && ctx.equipment && !equipmentFilter(ctx.equipment)(proposal.equipment)) { left.unknown++; continue; }
       if (proposal) {
         const hit = ctx.byName?.get(proposal.key);
         if (hit && !allowedIds.has(hit)) { left.unknown++; continue; } // the person's own exercise that the ticked equipment rules out: not proposed again as a new one
