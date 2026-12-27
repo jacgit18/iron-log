@@ -159,6 +159,15 @@ interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd:
 /** `catalogIds`: catalog ids the page saw in this conversation (up to DRAFT_LIMITS.catalogIds); never trusted, each is read again from the catalog. */
 export interface DraftBody { draft?: unknown; draftRequest?: unknown; revise?: unknown; draftsMade?: unknown; catalogIds?: unknown }
 
+/** What the card says when the catalog could not be read, so a missing exercise is not blamed on the person's library. */
+export const CATALOG_DOWN_NOTE = 'The exercise catalog could not be read just now, so no catalog exercises were used. Try again in a moment.';
+/** A catalog read that failed leaves the draft without those exercises; the cause is logged (the error's class and database code only, never its text), `onFail` marks the draft, and it goes on. */
+const catalogFailed = (what: string, onFail: () => void) => (err: unknown): CatalogExercise[] => {
+  const code = (err as { code?: unknown } | null)?.code;
+  console.warn(JSON.stringify({ msg: 'assistant catalog read failed', what, reason: err instanceof Error ? err.name : 'unknown', ...(typeof code === 'string' && /^[A-Za-z0-9_]{1,20}$/.test(code) ? { code } : {}) }));
+  onFail();
+  return [];
+};
 const CATALOG_PREFIX = 'c:'; // ids of catalog exercises (isCatalogId in src/lib/data.ts)
 /** Catalog-looking ids in a list the page sent: strings only, short, at most DRAFT_LIMITS.catalogIds. Their form is all that is checked here; the catalog read decides whether they exist. */
 const catalogIdsIn = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.startsWith(CATALOG_PREFIX) && x.length <= 100).slice(0, DRAFT_LIMITS.catalogIds) : []);
@@ -269,7 +278,9 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     // Catalog exercises a draft may use: the ones the search tool found in this question, the ids the page saw earlier and those already in the draft on screen. None is trusted: each is read again from the catalog.
     const lib = new Set(Object.keys(d.cfg.ex ?? {}));
     const wanted = [...new Set([...found.keys(), ...catalogIdsIn(body.catalogIds), ...(revising ? catalogIdsInDraft(body.draft) : [])])].filter(id => !lib.has(id)).slice(0, DRAFT_LIMITS.catalogIds);
-    const rows = s.catalog && wanted.length ? await s.catalog.byIds(userId, wanted).catch(() => [] as CatalogExercise[]) : [];
+    let catalogDown = false;
+    const down = () => { catalogDown = true; };
+    const rows = s.catalog && wanted.length ? await s.catalog.byIds(userId, wanted).catch(catalogFailed('ids', down)) : [];
     const catalogMap = new Map(rows.map(r => [r.id, catalogAdded(r)]));
     const byName = libraryByName(d.cfg);
     for (const r of rows) if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
@@ -281,7 +292,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     const resolve = async (raw: unknown) => {
       const keys = newNameKeys(raw).filter(k => !byName.has(k));
       if (!keys.length || !s.catalog) return;
-      for (const r of await s.catalog.byKeys(userId, keys).catch(() => [] as CatalogExercise[])) {
+      for (const r of await s.catalog.byKeys(userId, keys).catch(catalogFailed('names', down))) {
         catalogMap.set(r.id, catalogAdded(r)); ids.add(r.id);
         if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
       }
@@ -296,7 +307,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve });
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
-      emit({ t: 'draft', draft: out.draft, left: out.left, note: leftText(out.left), request: { ...req, changes: undefined } as DraftRequest });
+      emit({ t: 'draft', draft: out.draft, left: out.left, note: [leftText(out.left), catalogDown ? CATALOG_DOWN_NOTE : ''].filter(Boolean).join(' '), request: { ...req, changes: undefined } as DraftRequest });
       // The model sees only that a draft was shown and how big it is, never the program (so it is not paid for again each turn).
       return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: out.draft.days.reduce((n, day) => n + day.items.length, 0) }) };
     } catch (err) {

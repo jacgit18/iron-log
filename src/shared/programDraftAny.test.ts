@@ -101,6 +101,28 @@ describe('validateDraft with new exercises', () => {
     expect(c.left.unknown).toBe(1);
     expect(Object.keys(c.draft!.added!)).toEqual(['new:neckbridge']);
   });
+  it('turns a catalog exercise named like a library one into the library exercise, so a day never holds both', () => {
+    const catPull: AddedExercise = { source: 'catalog', name: 'Pull Up', equipment: 'bodyweight', primary: ['lats'], secondary: [] };
+    const c2: DraftContext = { catalog: new Map([...catalog, ['c:fedb:Pull_Up', catPull]]), byName: libraryByName(cfg) };
+    const ids = new Set([...allowed, 'c:fedb:Pull_Up']);
+    const c = validateDraft(one(item('c:fedb:Pull_Up'), item('pullup'), item('c:fedb:Farmer')), ids, 1, c2);
+    expect(c.draft!.days[0]!.items.map(i => i.ex)).toEqual(['pullup', 'c:fedb:Farmer']);
+    expect(c.left.repeats).toBe(1);
+    expect(Object.keys(c.draft!.added!)).toEqual(['c:fedb:Farmer']);
+    // the library exercise is ruled out by the ticked equipment: not used, not added as a duplicate
+    const out = validateDraft(one(item('c:fedb:Pull_Up')), new Set(['squat', 'c:fedb:Pull_Up']), 1, c2);
+    expect(out.draft).toBeNull();
+    expect(out.left.unknown).toBe(1);
+  });
+  it('does not fold one catalog row into another with the same name (a different variant that fits)', () => {
+    const a: AddedExercise = { source: 'catalog', name: 'Curl', equipment: 'barbell', primary: ['biceps'], secondary: [] };
+    const b: AddedExercise = { source: 'catalog', name: 'Curl', equipment: 'dumbbell', primary: ['biceps'], secondary: [] };
+    const cat = new Map([['c:a', a], ['c:b', b]]);
+    const c2: DraftContext = { catalog: cat, byName: new Map([['curl', 'c:a']]) };
+    const c = validateDraft(one(item('c:b')), new Set(['c:b']), 1, c2);
+    expect(c.draft!.days[0]!.items.map(i => i.ex)).toEqual(['c:b']);
+    expect(c.left.unknown).toBe(0);
+  });
   it('keeps a new exercise of the draft on screen when the model repeats its id (its reply has no `added` list)', () => {
     const known = new Map<string, AddedExercise>([['new:neckbridge', { source: 'new', name: 'Neck bridge', equipment: 'bodyweight', primary: ['neck'], secondary: [] }]]);
     const c = validateDraft(one(item('new:neckbridge'), item('new:ghost'), item('squat')), allowed, 1, { ...ctx, known });
