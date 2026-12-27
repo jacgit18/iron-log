@@ -2,9 +2,10 @@
 @layer components {
 /* A stretch's name on the Board is a button that opens its Edit stretch form (brief stretch-row-edit). It looks like the plain name with a faint dotted underline; the row keeps its height. */
 .strroot .strrow .stredit {
-  /* the tap area is 44px tall without taking any height from the row: padding out, the same margin back in */
-  margin-block: calc(-1 * var(--sp-16));
-  padding: var(--sp-16) 0;
+  /* a 44px tap area centred on the text line; the negative margin gives the extra height back, so the box stays inside the 44px row and the row does not grow */
+  min-height: 44px;
+  margin-block: calc((1lh - 44px) / 2);
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;

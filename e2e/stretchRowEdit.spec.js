@@ -19,6 +19,15 @@ const open = async (page, w, h, day = 1) => {
 };
 const rowOn = (page, day, name) => page.locator(`#col-${day} .strrow`).filter({ hasText: name });
 
+// A one-day "Added for this day" stretch is not editable here: its name stays plain text (it keeps Remove).
+test('a one-day "Added for this day" row has no Edit button', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('ironlog:stretchweeks/2026-09-20', JSON.stringify({ done: {}, skipped: {}, extra: [{ id: 'x1', n: 'Frog Stretch', day: 2 }] })));
+  await open(page, 1280, 900);
+  const row = rowOn(page, 3, 'Frog Stretch');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('button', { name: /^Edit / })).toHaveCount(0);
+});
+
 for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
   test.describe(name, () => {
     test(`${name}: tapping a name opens Edit stretch filled in; Cancel changes nothing, Save updates every day it shows on`, async ({ page }) => {
