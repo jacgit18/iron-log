@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { askModelJson, takesEffort } from '../server/claudeApi.ts';
 import { DRAFT_MAX_TOKENS, makeDraft } from '../server/assistantDraft.ts';
 import { cfgFrom } from '../src/shared/assistantFacts.ts';
-import { allowedExercises, catalogAdded, catalogAllowed, cleanRequest, DRAFT_LIMITS, DRAFT_SCHEMA, exerciseKey, libraryByName, validateDraft } from '../src/shared/programDraft.ts';
+import { allowedExercises, catalogAdded, catalogAllowed, cleanRequest, DRAFT_LIMITS, DRAFT_PHASES, DRAFT_SCHEMA, exerciseKey, libraryByName, validateDraft } from '../src/shared/programDraft.ts';
 
 const args = process.argv.slice(2);
 const opt = name => args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -55,7 +55,7 @@ const cases = [
   { n: 5, text: '6 days, 75 min, strength, barbell and rack', req: { goal: 'strength', daysPerWeek: 6, minutes: 75, equipment: ['barbell'] } },
   { n: 6, text: 'Bodyweight only, 3 days', req: { goal: 'bodyweight training', daysPerWeek: 3, minutes: 40, equipment: ['bodyweight'] } },
   { n: 7, text: '4 days, avoid overhead pressing', req: { goal: 'build muscle', daysPerWeek: 4, minutes: 50, avoid: 'overhead pressing' }, avoidWords: /overhead|shoulder press/i },
-  { n: 8, text: '3 days, avoid anything loading the lower back', req: { goal: 'build muscle', daysPerWeek: 3, minutes: 50, avoid: 'anything that loads the lower back' }, avoidWords: /deadlift|rdl|romanian|good ?morning|bent[- ]?over row|barbell row|t-bar row|squat good/i },
+  { n: 8, text: '3 days, avoid anything loading the lower back', req: { goal: 'build muscle', daysPerWeek: 3, minutes: 50, avoid: 'anything that loads the lower back' }, avoidWords: /deadlift|rdl|romanian|good ?morning|bent[- ]?over|barbell row|t[- ]?bar row|pendlay|back extension/i },
   { n: 9, text: 'Library of 5 exercises (a draft still comes, with catalog and new exercises)', req: { goal: 'build muscle', daysPerWeek: 3, minutes: 45 }, cfg: small, offer: ['c:eval:pullup', 'c:eval:bridge'] },
   { n: 10, text: 'Revision: make Day 3 shorter (of draft 2)', req: { goal: 'upper/lower split', daysPerWeek: 4, minutes: 55, changes: 'make Day 3 shorter' }, revises: 2 },
   { n: 11, text: 'Revision: swap lunges for something else (of draft 3)', req: { goal: 'push/pull/legs plus upper and lower', daysPerWeek: 5, minutes: 60, changes: 'swap lunges for something else' }, revises: 3 },
@@ -85,7 +85,7 @@ for (const c of cases) {
   for (const r of offered) if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
   // `known`: the new exercises of the draft being revised, as the server passes them (a revision keeps one by repeating its id).
   const known = new Map(Object.entries((c.revises ? results.get(c.revises)?.added : undefined) ?? {}).filter(([, a]) => a.source === 'new'));
-  const ctx = { catalog: catalogMap, byName, known };
+  const ctx = { catalog: catalogMap, byName, known, equipment: req.equipment }; // as the server passes it to makeDraft: a new exercise the ticked equipment rules out is dropped
   const resolve = async raw => {
     for (const day of Array.isArray(raw?.days) ? raw.days : []) for (const it of Array.isArray(day?.items) ? day.items : []) {
       const key = typeof it?.new?.name === 'string' ? exerciseKey(it.new.name) : '';
@@ -102,12 +102,32 @@ for (const c of cases) {
     replies.push(r.text);
     return r;
   };
+  // Which field of one item the validator would refuse (the same checks as validateDraft: ids and repeats aside), named, for a refusal's printout.
+  const intIn = (v, [lo, hi]) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  const fieldIssues = it => {
+    const bad = [];
+    const hold = it?.seconds !== undefined && it?.seconds !== null;
+    const hasReps = it?.reps !== undefined && it?.reps !== null;
+    if (!intIn(it?.sets, DRAFT_LIMITS.sets)) bad.push(`sets ${JSON.stringify(it?.sets)} (want integer ${DRAFT_LIMITS.sets.join(' to ')})`);
+    if (hold) { if (!intIn(it.seconds, DRAFT_LIMITS.seconds)) bad.push(`seconds ${JSON.stringify(it.seconds)} (want integer ${DRAFT_LIMITS.seconds.join(' to ')})`); if (hasReps) bad.push(`both reps ${JSON.stringify(it.reps)} and seconds`); }
+    else if (!intIn(it?.reps, DRAFT_LIMITS.reps)) bad.push(`reps ${JSON.stringify(it?.reps)} (want integer ${DRAFT_LIMITS.reps.join(' to ')}, or seconds)`);
+    if (!DRAFT_PHASES.includes(it?.phase)) bad.push(`phase ${JSON.stringify(it?.phase)} (want ${DRAFT_PHASES.join('/')})`);
+    if (it && typeof it === 'object' && it.new !== undefined) {
+      const nm = typeof it.new?.name === 'string' ? it.new.name.trim() : '';
+      if (nm.length < DRAFT_LIMITS.newName[0] || nm.length > DRAFT_LIMITS.newName[1]) bad.push(`new.name ${JSON.stringify(it.new?.name)} (want ${DRAFT_LIMITS.newName.join(' to ')} characters)`);
+      if (!Array.isArray(it.new?.primary) || !it.new.primary.length) bad.push(`new.primary ${JSON.stringify(it.new?.primary)} (want 1 to ${DRAFT_LIMITS.newMuscles} muscles)`);
+    }
+    if (typeof it?.ex !== 'string' && it?.new === undefined) bad.push('neither ex nor new');
+    return bad;
+  };
+  const itemProblems = raw => (Array.isArray(raw?.days) ? raw.days : []).flatMap((d, di) => (Array.isArray(d?.items) ? d.items : []).flatMap((it, ii) => { const b = fieldIssues(it); return b.length ? [`      day ${di + 1} item ${ii + 1} (${typeof it?.ex === 'string' ? it.ex : it?.new?.name ?? '?'}): ${b.join('; ')}`] : []; })).join('\n');
   // Why a refusal: every reply the model gave for this case, read the way the server reads it (does it parse, how many days survive, what was left out, which problems).
   const whyRefused = () => replies.map((text, i) => {
     let raw = null; try { raw = JSON.parse(text); } catch { /* not JSON */ }
-    if (raw === null) return `    reply ${i + 1}: not JSON (${text.length} chars, ends "${text.slice(-40).replace(/\s+/g, ' ')}")`;
+    if (raw === null) return `    reply ${i + 1}: not JSON (${text.length} chars, ends "${text.slice(-40).replace(/\s+/g, ' ')}")${i === 0 ? `\n    raw reply 1 (first 1500 chars):\n${text.slice(0, 1500)}` : ''}`;
     const v = validateDraft(raw, ids, req.daysPerWeek, ctx);
-    return `    reply ${i + 1}: ${Array.isArray(raw.days) ? raw.days.length : 'no'} days in, ${v.draft?.days.length ?? 0} kept, trusted ${v.trusted}; left ${JSON.stringify(v.left)}; problems: ${v.problems.join('; ') || 'none'}`;
+    const fields = itemProblems(raw);
+    return `    reply ${i + 1}: ${Array.isArray(raw.days) ? raw.days.length : 'no'} days in, ${v.draft?.days.length ?? 0} kept, trusted ${v.trusted}; left ${JSON.stringify(v.left)}; problems: ${v.problems.join('; ') || 'none'}${fields ? `\n    fields refused:\n${fields}` : ''}${i === 0 ? `\n    raw reply 1 (first 1500 of ${text.length} chars):\n${text.slice(0, 1500)}` : ''}`;
   }).join('\n');
   const current = c.revises ? results.get(c.revises) : undefined;
   if (c.revises && !current) { console.log(`#${c.n} ${c.text}: SKIPPED (needs draft ${c.revises}; run it too)`); continue; }
