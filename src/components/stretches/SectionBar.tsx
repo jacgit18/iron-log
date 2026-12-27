@@ -26,7 +26,7 @@ export default function SectionBar({ d, phase, head, dayName, count, open, onTog
   }
   return (
     <div className="secbar" data-open={open}>
-      <button type="button" className="secbar-toggle" id={`sphase-btn-${phase}-${d}`} aria-expanded={open} aria-controls={`sphase-${phase}-${d}`} onClick={onToggle}>
+      <button type="button" className="secbar-toggle" id={`sphase-btn-${phase}-${d}`} aria-expanded={open} aria-controls={open ? `sphase-${phase}-${d}` : undefined} onClick={onToggle}>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} />
         <span className="secbar-name" id={`sphaseh-${phase}-${d}`}>{head}</span>
         <span className="secbar-count">{n.count}<span className="vh">{n.word}</span></span>
