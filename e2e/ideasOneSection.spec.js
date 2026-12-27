@@ -142,3 +142,31 @@ test('switching tabs keeps the exercise search text and the Undo notice of a del
   await page.click('#ideas-tab-stretches');
   await expect(card).toHaveCount(1);
 });
+
+test('a search is cleared when its list gets short and is empty after Undo, for Exercises and Stretches', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ex = ['hack', 'facepull', 'latpd', 'chestpress', 'bbrow', 'dbcurl', 'legcurl'];
+    localStorage.setItem('ironlog:experiments/main', JSON.stringify({ schema: 1, items: ex.map((e, i) => ({ id: 'E' + i, ex: e, ph: null, note: i === 3 ? 'slow' : '' })) }));
+    const st = ['Frog', 'Cossack', 'Pigeon', 'Lizard', 'Butterfly', 'Dragon', 'Child'].map((n, i) => ({ id: 'SE' + i, n: n + ' Stretch', ...(n === 'Child' ? { note: 'knees wide' } : {}) }));
+    localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: [], experiments: st }));
+  });
+  await page.goto('/');
+  const cards = page.locator('.explist .expcard');
+  await page.fill('#exp-q', 'slow');
+  await expect(cards).toHaveCount(1);
+  await cards.first().getByRole('button', { name: /^More actions for/ }).click();
+  await cards.first().getByRole('button', { name: /delete/i }).click();
+  await cards.first().getByRole('button', { name: /delete/i }).click();
+  await expect(page.locator('#exp-q')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#exp-q')).toHaveValue('');
+  await page.click('#ideas-tab-stretches');
+  await page.fill('#sexp-q', 'knees');
+  await expect(cards).toHaveCount(1);
+  await cards.first().getByRole('button', { name: /^More actions for/ }).click();
+  await cards.first().getByRole('button', { name: /delete/i }).click();
+  await cards.first().getByRole('button', { name: /delete/i }).click();
+  await expect(page.locator('#sexp-q')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#sexp-q')).toHaveValue('');
+});

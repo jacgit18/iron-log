@@ -26,7 +26,6 @@ export default function Experiments({ onDragStart, onDragEnd, filters, onFilters
   const setQ = (v: string) => onFilters(f => ({ ...f, q: v }));
   const setStatus = (v: IdeaStatus) => onFilters(f => ({ ...f, status: v }));
   const setMuscle = (v: string) => onFilters(f => ({ ...f, muscle: v }));
-  if (!hasFilter(items.length) && (q || status || muscle)) onFilters(NO_FILTERS); // the filters hide on a short list: forget them, so they do not come back set
   const facts = items.map(e => ({ e, onDays: daysOn(week, e.ex), neverLogged: !lastSession(logs, e.ex), tags: tagsOf(cfg, e.ex) })).map(f => ({ ...f, mus: muscleKeys(f.tags) })); // lastSession ignores auto entries, so only a session you logged counts
   const shown = hasFilter(items.length) ? facts.filter(f => matchesStatus(status, f) && matchesMuscle(muscle, f.mus) && matchesQuery(q, exInfo(cfg, f.e.ex).n, shownNote(cfg, f.e.ex, f.e.note))) : facts;
   const muscles = musclesPresent(facts.map(f => f.mus), M_KEYS).map(key => ({ key, label: MUSCLES[key].n }));
