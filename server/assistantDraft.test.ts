@@ -88,6 +88,24 @@ describe('makeDraft', () => {
     expect(calls[1]).toContain('your previous answer had 1 day; 2 are required');
     expect(calls[1]).toContain('exactly one of reps or seconds');
   });
+  it('a repair after a cut-off reply still says to resend all days, without a count', async () => {
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: n++ ? JSON.stringify(goodDraft) : '{"title":"x","days":[{"title":"Push","items":[{"ex":', inputTokens: 1, outputTokens: 1 }; };
+    const out = await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(out.ok && out.repaired).toBe(true);
+    expect(calls[1]).toContain('answer again with ALL 2 days');
+    expect(calls[1]).not.toContain('your previous answer had');
+  });
+  it('a repair whose previous reply already had every day does not name a count', async () => {
+    const stub = { ...goodDraft, days: goodDraft.days.map((d) => ({ ...d, items: [{ ...d.items[0]!, suggestedLb: 0, reps: undefined, seconds: undefined }] })) };
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(calls[1]).toContain('answer again with ALL 2 days');
+    expect(calls[1]).not.toContain('your previous answer had');
+  });
   it('a repair of a new draft (no current draft) does not get the revision sentence', async () => {
     const stub = { title: 'x', days: [{ title: 'Push', items: [{ ex: goodDraft.days[0]!.items[0]!.ex, sets: 4, phase: 'strength' }] }] };
     const calls: string[] = [];
