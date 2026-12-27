@@ -106,6 +106,16 @@ describe('makeDraft', () => {
     expect(calls[1]).toContain('answer again with ALL 2 days');
     expect(calls[1]).not.toContain('your previous answer had');
   });
+  it('a repair of a revision whose only problem is an unknown exercise id does not get the revision sentence', async () => {
+    const stub = { ...goodDraft, days: goodDraft.days.map((d, i) => (i ? d : { ...d, items: [...d.items, { ...d.items[0]!, ex: 'not-an-id' }] })) };
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('Your previous answer had these problems');
+    expect(calls[1]).not.toContain('This is a change to a current draft');
+  });
   it('a repair of a new draft (no current draft) does not get the revision sentence', async () => {
     const stub = { title: 'x', days: [{ title: 'Push', items: [{ ex: goodDraft.days[0]!.items[0]!.ex, sets: 4, phase: 'strength' }] }] };
     const calls: string[] = [];
