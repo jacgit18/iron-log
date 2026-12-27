@@ -57,8 +57,8 @@ export function resolveDraft(draft: ProgramDraft, cfg: Cfg, names: Readonly<Reco
         if (Object.hasOwn(cfg.ex ?? {}, it.ex)) id = it.ex;
         else if (a && (a.source === 'catalog' ? isCatalogId(it.ex) : it.ex.startsWith(NEW_PREFIX))) {
           const k = nameK(a.name);
-          const lib = findExId(cfg, a.name);
-          if (lib && Object.hasOwn(cfg.ex ?? {}, lib)) id = lib; // already yours under this name
+          const lib = findExId(cfg, a.name) ?? inUse.find(u => nameK(exInfo(cfg, u).n) === k);
+          if (lib) id = lib; // already yours under this name (in the library, built in, or used by a program or the log)
           else if (byName.has(k)) id = byName.get(k)!;
           else if (a.source === 'catalog') {
             const item = catalogItemOf(it.ex, a);
@@ -79,7 +79,7 @@ export function resolveDraft(draft: ProgramDraft, cfg: Cfg, names: Readonly<Reco
         } else { issue = `${names[it.ex] ?? a?.name ?? exInfo(cfg, it.ex).n} is no longer in your library. Ask me for a new draft.`; return []; }
         idOf.set(it.ex, id);
       }
-      if (!(id in sources)) sources[id] = 'library';
+      if (!Object.hasOwn(sources, id)) sources[id] = 'library';
       if (seen.has(id)) return []; // two spellings folded into one exercise in a day
       seen.add(id);
       return [{ ...it, ex: id }];
@@ -110,7 +110,7 @@ export function programFromDraft(draft: ProgramDraft, logs: Logs, from?: string)
   return { ...withAllDays({ days, sledAdded: true, sledTop: true } as never), key: 'N' };
 }
 
-export interface CardRow { id: string; name: string; rx: string; lastLb: number | null; suggestedLb: number | null; source: DraftSource; /** For an exercise Save adds: its equipment and muscles in words, for "check this". */ detail: string }
+export interface CardRow { id: string; name: string; rx: string; lastLb: number | null; suggestedLb: number | null; source: DraftSource; /** The id the exercise has after Save (a folded name shares one). */ finalId: string; /** For an exercise Save adds: its equipment and muscles in words, for "check this". */ detail: string }
 export interface CardDay { title: string; rows: CardRow[] }
 
 const detailOf = (a: AddedExercise | undefined, eqLabel: string): string => {
@@ -130,8 +130,8 @@ export function cardDays(draft: ProgramDraft, cfg: Cfg, logs: Logs): CardDay[] {
       const id = res?.idMap[it.ex] ?? it.ex;
       const src: DraftSource = res ? (res.sources[id] ?? 'library') : (Object.hasOwn(cfg.ex ?? {}, it.ex) ? 'library' : (draft.added?.[it.ex]?.source ?? 'library'));
       const a = draft.added?.[it.ex];
-      const name = src === 'library' ? exInfo(cfg, id).n : (a?.name ?? exInfo(cfg, id).n);
-      return { id: it.ex, name, rx: rxText(it), lastLb: lastLoggedWeight(logs, id), suggestedLb: it.suggestedLb ?? null, source: src, detail: src === 'library' ? '' : detailOf(a, a ? (EQUIPMENT[a.equipment as EquipmentKey] ?? '') : '') };
+      const name = src === 'library' ? exInfo(cfg, id).n : (res?.adds.find(x => x.id === id)?.info.n ?? a?.name ?? exInfo(cfg, id).n);
+      return { id: it.ex, name, rx: rxText(it), lastLb: lastLoggedWeight(logs, id), suggestedLb: it.suggestedLb ?? null, source: src, finalId: id, detail: src === 'library' ? '' : detailOf(a, a ? (EQUIPMENT[a.equipment as EquipmentKey] ?? '') : '') };
     }),
   }));
 }
@@ -141,7 +141,7 @@ export const namesOf = (draft: ProgramDraft, cfg: Cfg): Record<string, string> =
 
 export const SOURCE_PILL: Record<DraftSource, string> = { library: 'In your library', catalog: 'Catalog', new: 'New, check this' };
 /** The distinct exercises Save adds, in card order (a catalog or new one that folds into a library exercise is not among them). */
-export const addedNames = (days: readonly CardDay[]): string[] => [...new Set(days.flatMap(d => d.rows).filter(r => r.source !== 'library').map(r => r.name))];
+export const addedNames = (days: readonly CardDay[]): string[] => { const m = new Map<string, string>(); for (const r of days.flatMap(d => d.rows)) if (r.source !== 'library' && !m.has(r.finalId)) m.set(r.finalId, r.name); return [...m.values()]; };
 /** "from your library, the catalog and new ones", naming only the kinds the draft uses. */
 export function sourcesText(days: readonly CardDay[]): string {
   const kinds = new Set(days.flatMap(d => d.rows).map(r => r.source));

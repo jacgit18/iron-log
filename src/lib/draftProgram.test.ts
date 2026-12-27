@@ -100,6 +100,23 @@ describe('catalog and new exercises (brief ai-assistant-any-exercise, ADR 176)',
     expect(r.adds.map(a => a.id)).toEqual(['c:x:1']);
     expect(r.draft.days[0]!.items).toHaveLength(1);
   });
+  it('counts a catalog and a new exercise with one name as one added exercise', () => {
+    const d: ProgramDraft = { title: 't', days: [{ title: 'a', items: [{ ex: 'c:x:1', sets: 3, reps: 5, phase: 'strength' }, { ex: 'new:kbswing', sets: 3, reps: 10, phase: 'hyp' }] }], added: {
+      'c:x:1': { source: 'catalog', name: 'KB swing', equipment: 'kettlebell', primary: ['glutes'], secondary: [] },
+      'new:kbswing': { source: 'new', name: 'kb  Swing', equipment: 'kettlebell', primary: ['glutes'], secondary: [] } } };
+    const names = addedNames(cardDays(d, cfg, {}));
+    expect(names).toEqual(['KB swing']);
+    expect(addLine(names)).toBe('Save adds 1 exercise to your library: KB swing.');
+  });
+  it('folds a catalog name that a program or the log already uses into that exercise instead of refusing the draft', () => {
+    const d: ProgramDraft = { title: 't', days: [{ title: 'a', items: [{ ex: 'c:x:2', sets: 3, reps: 5, phase: 'strength' }] }], added: { 'c:x:2': { source: 'catalog', name: 'Old Walk', equipment: 'other', primary: ['abs'], secondary: [] } } };
+    const withUse = { ...cfg, ex: { ...cfg.ex } } as Cfg;
+    // 'old-walk' is used by the log but not in cfg.ex: its name is its id, so exInfo names it 'old-walk'
+    const r = resolveDraft(d, withUse, {}, ['old walk']);
+    if ('issue' in r) throw new Error(r.issue);
+    expect(r.adds).toEqual([]);
+    expect(r.draft.days[0]!.items[0]!.ex).toBe('old walk');
+  });
   it('refuses an id that is neither in the library nor described by added (a forged or stale id), naming it', () => {
     const d: ProgramDraft = { title: 't', days: [{ title: 'a', items: [{ ex: 'c:x:9', sets: 3, reps: 5, phase: 'strength' }] }] };
     expect(draftIssue(d, cfg, { 'c:x:9': 'Ghost row' })).toBe('Ghost row is no longer in your library. Ask me for a new draft.');

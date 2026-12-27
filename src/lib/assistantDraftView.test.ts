@@ -39,8 +39,8 @@ describe('the card\'s rows', () => {
   it('shows the prescription, the logged weight and the model\'s guess separately', () => {
     const [day] = cardDays(draft, cfg, { squat: [{ d: '2026-12-01', w: 135, r: 8, s: 3 }] });
     expect(day!.rows).toEqual([
-      { id: 'squat', name: 'Back squat', rx: '3 × 8', lastLb: 135, suggestedLb: 185, source: 'library', detail: '' },
-      { id: 'plank', name: 'Plank', rx: '2 × 30 s', lastLb: null, suggestedLb: null, source: 'library', detail: '' },
+      { id: 'squat', name: 'Back squat', rx: '3 × 8', lastLb: 135, suggestedLb: 185, source: 'library', finalId: 'squat', detail: '' },
+      { id: 'plank', name: 'Plank', rx: '2 × 30 s', lastLb: null, suggestedLb: null, source: 'library', finalId: 'plank', detail: '' },
     ]);
     expect(namesOf(draft, cfg)).toEqual({ squat: 'Back squat', plank: 'Plank' });
   });

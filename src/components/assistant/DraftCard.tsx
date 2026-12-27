@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { addLine, addedNames, cardDays, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
 import { MESSAGES } from '../../lib/assistantView.js';
+import { exIdsInUse } from '../../lib/exerciseLibrary.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
 import { navigate } from '../useRoute.js';
@@ -17,8 +18,11 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (saved) heading.current?.focus({ preventScroll: true }); }, [saved]); // the Save button is gone: focus goes to the card heading
   const [problem, setProblem] = useState('');
-  const days = useMemo(() => cardDays(event.draft, cfg, logs), [event.draft, cfg, logs]);
-  const issue = saved ? null : draftIssue(event.draft, cfg, names);
+  const live = useMemo(() => cardDays(event.draft, cfg, logs), [event.draft, cfg, logs]);
+  const shownDays = useRef(live);
+  if (!saved) shownDays.current = live; // after Save the rows would resolve to library exercises: the card keeps what it showed
+  const days = shownDays.current;
+  const issue = saved ? null : draftIssue(event.draft, cfg, names, exIdsInUse(useAppStore.getState(), cfg)); // the same check Save makes, with the exercises your programs and log use
   const adds = useMemo(() => addedNames(days), [days]);
   const count = days.reduce((n, d) => n + d.rows.length, 0);
   const toggle = (i: number) => setOpen(o => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });

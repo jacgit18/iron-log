@@ -63,7 +63,7 @@ export default function Assistant() {
     // The card being changed goes back with its request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
     const target = revising !== null ? turns[revising]?.draft : undefined;
     const shownEvent = target && !target.gone ? target.event : undefined;
-    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...askExtra(shownEvent, draftsMade, seen.current), onFound: ids => { seen.current = [...new Set([...seen.current, ...ids])].slice(-DRAFT_LIMITS.catalogIds); } });
+    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...askExtra(shownEvent, draftsMade, seen.current), onFound: ids => { if (ctrl.signal.aborted) return; seen.current = [...new Set([...seen.current, ...ids])].slice(-DRAFT_LIMITS.catalogIds); } });
     const aborted = ctrl.signal.aborted;
     if (aborted) return; // New conversation cut this request off: nothing it returns counts, and it must not clear a Change tapped since
     setRevising(was => revisingAfter(was, { ok: r.ok, aborted }));
