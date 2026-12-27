@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cfgFrom } from './assistantFacts.js';
-import { allowedExercises, cleanRequest, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
+import { allowedExercises, baseAllowed, baseAsDraft, cleanRequest, diffDraft, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
 
 // The draft's checks (brief ai-assistant-phase-2): an id outside the person's library, a repeat, bad numbers and too few days never reach the card or Save.
 const cfg = cfgFrom({ ex: { squat: { n: 'Back squat', eq: 'barbell' }, bench: { n: 'Bench press', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' }, pushup: { n: 'Push-up', eq: 'bodyweight' }, plank: { n: 'Plank' } } });
@@ -157,4 +157,61 @@ describe('reviseEquipment with equipment the person no longer has', () => {
   it('falls back to bodyweight when nothing is left, never to all equipment', () => expect(reviseEquipment(['barbell'], ['barbell'], 'no barbell', ['barbell'])).toEqual(['bodyweight']));
   it('is not fooled by a model that sends the removed piece', () => expect(reviseEquipment(['dumbbell'], ['barbell'], 'I no longer have a barbell', lib)).toEqual(['dumbbell']));
   it('adding still works', () => expect(reviseEquipment(['barbell'], ['cable'], 'add some cable work', lib)).toEqual(['barbell', 'cable']));
+});
+
+// Change a program you already have (brief ai-assistant-change-program, ADR 178).
+const slot = (id: string, ex: string, rx: string, ph = 'strength', extra: object = {}) => ({ id, sec: 'Upper', items: [{ ex, ph, w: 100, rx }], ...extra });
+const prog = (...days: { title: string; slots: object[] }[]) => ({ days }) as never;
+
+describe('baseAsDraft', () => {
+  it('reads one exercise per card with its sets and reps or seconds, and keeps the day order', () => {
+    const r = baseAsDraft(prog({ title: 'Upper', slots: [slot('a', 'squat', '3 × 8'), slot('b', 'plank', '3 × 30 s', 'iso')] }, { title: 'Lower', slots: [slot('c', 'bench', '4 × 6', 'strength', { sec: 'Lower' })] }), cfg);
+    expect(r).toMatchObject({ draft: { days: [{ title: 'Upper', items: [{ ex: 'squat', sets: 3, reps: 8, phase: 'strength' }, { ex: 'plank', sets: 3, seconds: 30, phase: 'iso' }] }, { title: 'Lower', items: [{ ex: 'bench', sets: 4, reps: 6 }] }] }, notes: [] });
+  });
+  it('uses the phase prescription when a card has none, and says what it changed on its own', () => {
+    const r = baseAsDraft(prog({ title: 'Upper', slots: [{ id: 'a', sec: 'Push', items: [{ ex: 'squat', ph: 'hyp', w: null }] }, slot('x', 'bench', '3 × 5', 'strength', { off: true }), slot('r', 'curl', '4 × 15–30 s', 'iso')] }), cfg);
+    expect(r).toMatchObject({ draft: { days: [{ items: [{ ex: 'squat', sets: 4, reps: 15 }, { ex: 'curl', sets: 4, seconds: 15 }] }] } });
+    expect((r as { notes: string[] }).notes).toEqual(['Cards switched off in the program are left out of the copy.', 'Section names become the day names.', 'A range such as 15–30 becomes its lower number.']);
+  });
+  it('refuses a superset or either/or card, a repeat, an unreadable prescription, no exercises and too many days or items, with a sentence and no draft', () => {
+    const one = (slots: object[]) => baseAsDraft(prog({ title: 'D', slots }), cfg, 'Program A');
+    expect(one([{ id: 's', type: 'superset', items: [{ ex: 'squat', ph: 'strength', w: null }, { ex: 'bench', ph: 'strength', w: null }] }])).toEqual({ issue: expect.stringContaining('Program A has a superset or an either/or card') });
+    expect(one([{ id: 'e', type: 'either', items: [{ ex: 'squat', ph: 'strength', w: null }] }])).toHaveProperty('issue');
+    expect(one([slot('a', 'squat', '3 × 8'), slot('b', 'squat', '3 × 5')])).toEqual({ issue: expect.stringContaining('twice in a day') });
+    expect(one([slot('a', 'squat', '4 × 15 s per arm')])).toEqual({ issue: expect.stringContaining('cannot read') });
+    expect(one([slot('a', 'squat', '12 × 8')])).toHaveProperty('issue');
+    expect(one([])).toEqual({ issue: 'Program A has no exercises to change; ask me to draft a new program.' });
+    expect(baseAsDraft(undefined, cfg)).toHaveProperty('issue');
+    expect(baseAsDraft(prog(...Array.from({ length: 7 }, (_, i) => ({ title: `D${i}`, slots: [slot(`s${i}`, 'squat', '3 × 8')] }))), cfg)).toHaveProperty('issue');
+    expect(one(Array.from({ length: 11 }, (_, i) => slot(`s${i}`, `e${i}`, '3 × 8')))).toHaveProperty('issue');
+  });
+  it('lists the base exercises for the prompt', () => {
+    const r = baseAsDraft(prog({ title: 'Upper', slots: [slot('a', 'squat', '3 × 8')] }), cfg) as { draft: Parameters<typeof baseAllowed>[0] };
+    expect(baseAllowed(r.draft, cfg)).toEqual([{ id: 'squat', name: 'Back squat', equipment: 'barbell', muscles: expect.any(Array) }]);
+  });
+});
+
+describe('diffDraft', () => {
+  const d = (...days: object[][]) => ({ title: 't', days: days.map((items, i) => ({ title: `D${i + 1}`, items })) }) as never;
+  const base = d([item('squat'), item('bench'), item('curl')], [item('plank', { reps: undefined, seconds: 30 })]);
+  it('is empty for an identical draft', () => { expect(diffDraft(base, structuredClone(base))).toEqual([]); });
+  it('shows a swap as one removal and one addition and nothing else', () => {
+    expect(diffDraft(base, d([item('squat'), item('pushup'), item('curl')], [item('plank', { reps: undefined, seconds: 30 })]))).toEqual([
+      { kind: 'removed', day: 1, ex: 'bench', rx: '3 × 8' }, { kind: 'added', day: 1, ex: 'pushup', rx: '3 × 8' },
+    ]);
+  });
+  it('shows changed sets, reps, seconds and phase, and a day added or removed', () => {
+    const r = diffDraft(base, d([item('squat', { sets: 4 }), item('bench', { reps: 10 }), item('curl', { phase: 'hyp' })], [item('plank', { reps: undefined, seconds: 45 })], [item('squat')]));
+    expect(r).toEqual([
+      { kind: 'changed', day: 1, ex: 'squat', what: 'rx', from: '3 × 8', to: '4 × 8' },
+      { kind: 'changed', day: 1, ex: 'bench', what: 'rx', from: '3 × 8', to: '3 × 10' },
+      { kind: 'changed', day: 1, ex: 'curl', what: 'phase', from: 'strength', to: 'hyp' },
+      { kind: 'changed', day: 2, ex: 'plank', what: 'rx', from: '3 × 30 s', to: '3 × 45 s' },
+      { kind: 'added', day: 3, ex: 'squat', rx: '3 × 8' },
+    ]);
+    expect(diffDraft(base, d([item('squat'), item('bench'), item('curl')]))).toEqual([{ kind: 'removed', day: 2, ex: 'plank', rx: '3 × 30 s' }]);
+  });
+  it('names only the exercise that moved, not the ones it passed', () => {
+    expect(diffDraft(base, d([item('curl'), item('squat'), item('bench')], [item('plank', { reps: undefined, seconds: 30 })]))).toEqual([{ kind: 'moved', day: 1, ex: 'curl', from: 3, to: 1 }]);
+  });
 });
