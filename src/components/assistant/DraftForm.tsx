@@ -26,7 +26,7 @@ export default function DraftForm({ send }: { send: (text: string) => void }) {
   return (
     <Sheet as="form" onSubmit={submit} className="draftform">
       <h2 className="cond">Draft a program</h2>
-      <p className="note">It builds the draft only from the exercises in your own library. Nothing is saved until you tap Save on the draft. Cost: {DRAFT_FORM.cost}.</p>
+      <p className="note">It builds the draft from your library, the exercise catalog and a few new exercises it proposes; Save adds those to your library. Nothing is saved until you tap Save on the draft. Cost: {DRAFT_FORM.cost}.</p>
       <label htmlFor="df-goal">Goal</label>
       <input id="df-goal" type="text" maxLength={DRAFT_FORM.goalMax} value={goal} placeholder="For example build muscle" onChange={e => setGoal(e.target.value)} />
       <div className="draftform-row">

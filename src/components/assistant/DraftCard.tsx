@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cardDays, draftIssue } from '../../lib/draftProgram.js';
+import { addLine, addedNames, cardDays, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
 import { MESSAGES } from '../../lib/assistantView.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -13,25 +13,26 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
-  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
+  const [saved, setSaved] = useState<{ id: string; name: string; added: number } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (saved) heading.current?.focus({ preventScroll: true }); }, [saved]); // the Save button is gone: focus goes to the card heading
   const [problem, setProblem] = useState('');
   const days = useMemo(() => cardDays(event.draft, cfg, logs), [event.draft, cfg, logs]);
   const issue = saved ? null : draftIssue(event.draft, cfg, names);
+  const adds = useMemo(() => addedNames(days), [days]);
   const count = days.reduce((n, d) => n + d.rows.length, 0);
   const toggle = (i: number) => setOpen(o => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   const save = () => {
     const fail = useAppStore.getState().createProgramFromDraft(event.draft, names);
     if (fail) { setProblem(fail); return; }
     const made = useAppStore.getState().library.at(-1);
-    setProblem(''); setSaved(made ? { id: made.id, name: made.name } : null); onSaved?.(); // a saved card cannot be changed, so its Change tap ends
+    setProblem(''); setSaved(made ? { id: made.id, name: made.name, added: adds.length } : null); onSaved?.(); // a saved card cannot be changed, so its Change tap ends
   };
   const edit = () => { if (saved) { useAppStore.getState().setEdProg('L:' + saved.id); useAppStore.getState().setEdDay(1); } navigate('program', 'push'); useAppStore.getState().setTab('program'); };
   return (
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
       <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
-      <p className="note">{days.length} days, {count} exercises, from your own library.</p>
+      <p className="note">{days.length} days, {count} exercises, from {sourcesText(days)}.</p>
       {event.note && <p className="note draftcard-left">{event.note}</p>}
       {days.map((d, i) => (
         <div key={i} className="draftcard-day">
@@ -44,8 +45,10 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
                 <li key={r.id}>
                   <span className="draftcard-name">{r.name}</span>
                   <span className="draftcard-rx">{r.rx}</span>
+                  <span className={`draftcard-pill draftcard-pill-${r.source}`}>{SOURCE_PILL[r.source]}</span>
                   {r.lastLb !== null ? <span className="note">last {r.lastLb} lb (from your log)</span>
                     : r.suggestedLb !== null ? <span className="note">suggested {r.suggestedLb} lb, not saved</span> : null}
+                  {r.detail && <span className="note draftcard-detail">{r.source === 'new' ? 'Proposed: ' : 'Catalog: '}{r.detail}.</span>}
                 </li>
               ))}
             </ul>
@@ -53,7 +56,7 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
         </div>
       ))}
       {/* The status region is in the page before its text, so a screen reader announces the text when it arrives. */}
-      <div role="status" className="draftcard-saved">{saved && <p>Saved as “{saved.name}”. It is in your program library.</p>}</div>
+      <div role="status" className="draftcard-saved">{saved && <p>Saved as “{saved.name}”.{saved.added ? ` ${saved.added} exercise${saved.added === 1 ? ' was' : 's were'} added to your library.` : ''} It is in your program library.</p>}{saved && saved.added > 0 && <p className="note">{undoLine(saved.added)}</p>}</div>
       {saved ? (
         <div className="draftcard-actions">
           <button type="button" className="btn" onClick={edit}>Open in the editor</button>
@@ -61,6 +64,7 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
       ) : (
         <>
           <p className="note">{MESSAGES.draftNotSaved}</p>
+          {adds.length > 0 && <p className="note">{addLine(adds)}</p>}
           {(issue || problem) && <p className="notice" role="alert">{issue || problem}</p>}
           <div className="draftcard-actions">
             <button type="button" className="btn primary" disabled={!!issue} onClick={save}>Save as a new program</button>

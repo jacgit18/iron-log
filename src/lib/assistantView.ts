@@ -2,7 +2,7 @@
 // (paragraphs, "- " lists, **bold**; nothing else is drawn, so there is no markdown package), the tool names, and the plain-words messages.
 
 import type { DraftEvent } from './assistantClient.js';
-import type { DraftRequest, ProgramDraft } from '../shared/programDraft.js';
+import { DRAFT_LIMITS, type DraftRequest, type ProgramDraft } from '../shared/programDraft.js';
 
 export type Inline = { text: string; bold: boolean };
 export type Block = { kind: 'p'; lines: Inline[][] } | { kind: 'ul'; items: Inline[][] };
@@ -43,7 +43,7 @@ const TOOL_WORDS: Record<string, string> = {
 export const toolWords = (name: string): string => TOOL_WORDS[name] ?? 'your data';
 
 /** "Checking your program…" while the tools are read, the last one named. */
-export const checkingText = (tools: readonly string[]): string => (tools.length ? (tools[tools.length - 1] === 'draft_program' ? 'Drafting from your exercise library…' : `Reading ${toolWords(tools[tools.length - 1]!)}…`) : 'Checking your program…');
+export const checkingText = (tools: readonly string[]): string => (tools.length ? (tools[tools.length - 1] === 'draft_program' ? 'Drafting your program…' : `Reading ${toolWords(tools[tools.length - 1]!)}…`) : 'Checking your program…');
 
 /** The chips under an answer: what was read, each once. */
 export const readChips = (tools: readonly string[]): string[] => [...new Set(tools.map(toolWords))];
@@ -104,12 +104,12 @@ export function equipmentChoices(cfg: { ex?: Record<string, { eq?: string }> }, 
 }
 
 /** What goes with a question besides its text: the card being changed (with its request and `revise: true`) only when the person tapped Change on it, and how many drafts this conversation has made. */
-export function askExtra(changing: DraftEvent | undefined, draftsMade: number): { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade: number } {
-  return { ...(changing ? { draft: changing.draft, revise: true, ...(changing.request ? { draftRequest: changing.request } : {}) } : {}), draftsMade };
+export function askExtra(changing: DraftEvent | undefined, draftsMade: number, catalogIds: readonly string[] = []): { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade: number; catalogIds?: string[] } {
+  return { ...(catalogIds.length ? { catalogIds: catalogIds.slice(-DRAFT_LIMITS.catalogIds) } : {}), ...(changing ? { draft: changing.draft, revise: true, ...(changing.request ? { draftRequest: changing.request } : {}) } : {}), draftsMade };
 }
 
 export const MESSAGES = {
-  drafting: 'Drafting from your exercise library…',
+  drafting: 'Drafting your program…',
   draftNotSaved: 'Not saved yet. Leaving this page or starting a new conversation loses it.',
   unavailable: 'The assistant is not available right now. That question was not counted.',
   unavailableCounted: 'The assistant stopped before it could answer. That question may have been counted toward today’s limit.',

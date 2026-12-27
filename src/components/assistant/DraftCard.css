@@ -50,6 +50,20 @@
 .draftcard-name {
   font-weight: 600;
 }
+.draftcard-pill {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  padding: 0 var(--sp-6);
+}
+.draftcard-pill-new {
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.draftcard-detail {
+  flex-basis: 100%;
+}
 .draftcard-actions {
   align-items: center;
   display: flex;

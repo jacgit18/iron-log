@@ -41,6 +41,7 @@ export default function Assistant() {
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
+  const seen = useRef<string[]>([]); // catalog exercise ids the search tool found in this conversation; sent back so a later draft may use them (the server re-reads each)
   useEffect(() => { let live = true; void getStatus().then(s => { if (live) setStatus(s); }); return () => { live = false; abort.current?.abort(); }; }, []);
   const ready = status !== null;
   useEffect(() => { if (ready) head.current?.focus({ preventScroll: true }); }, [ready]);
@@ -62,7 +63,7 @@ export default function Assistant() {
     // The card being changed goes back with its request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
     const target = revising !== null ? turns[revising]?.draft : undefined;
     const shownEvent = target && !target.gone ? target.event : undefined;
-    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, askExtra(shownEvent, draftsMade));
+    const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, { ...askExtra(shownEvent, draftsMade, seen.current), onFound: ids => { seen.current = [...new Set([...seen.current, ...ids])].slice(-DRAFT_LIMITS.catalogIds); } });
     const aborted = ctrl.signal.aborted;
     if (aborted) return; // New conversation cut this request off: nothing it returns counts, and it must not clear a Change tapped since
     setRevising(was => revisingAfter(was, { ok: r.ok, aborted }));
@@ -84,7 +85,7 @@ export default function Assistant() {
   const focusChat = () => { const box = field.current; (chatFocus(!!box && !box.disabled) === 'box' ? box : head.current)?.focus(); };
   const openForm = () => useAppStore.getState().openModal({ type: 'draftform', send: (text: string) => void send(text) });
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
-  const restart = () => { abort.current?.abort(); setRevising(null); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
+  const restart = () => { abort.current?.abort(); seen.current = []; setRevising(null); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
 
   return (
     <div className="asst">
@@ -94,7 +95,7 @@ export default function Assistant() {
           <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>
           {(turns.length > 0 || pending !== null) && <button type="button" className="btn sm" onClick={restart}>New conversation</button>}
         </div>
-        <p className="note">It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It can also draft a program from your own library, which you may save or discard; it changes nothing by itself. A draft request sends your library’s exercise names and the answers you give. It is not medical advice.</p>
+        <p className="note">It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It can also draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>
         {status === null && <p role="status">Loading…</p>}
         {status && !status.ok && <p className="notice" role="alert">{status.reason === 'offline' ? MESSAGES.offline : MESSAGES.unavailable}</p>}
         {status?.ok && !status.on && <p className="notice" role="status">{status.why === 'off' ? MESSAGES.off : MESSAGES.unavailable}</p>}
