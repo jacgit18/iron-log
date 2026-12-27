@@ -116,7 +116,7 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     set({ modal: null }); flag('Stretch saved');
     if (exp) { // Undo takes the stretch off the board again, with the ticks it got in the week on screen, and puts the card back
       const wk = get().weekKey();
-      get().noteRemoved('stretchexps', `${exp.n} from Stretches to try`, () => {
+      get().noteRemoved('stretchexps', `${exp.n} from Ideas to try`, () => {
         if (get().stretchExps.some(y => y.id === exp.id) || !get().mutateStretches(x => { x.items = x.items.filter(y => y.id !== sid); x.experiments.splice(Math.min(expAt, x.experiments.length), 0, exp); })) return false;
         if (get().weekKey() === wk) get().mutateStrWeek(w => { w.done = withoutStretch(w, sid).done; });
         return true;
@@ -160,7 +160,7 @@ export const wellnessSlice = (set: StoreSet, get: StoreGet, flag: Flag): Wellnes
     if (!isVideoUrl(url)) return VIDEO_ERR;
     const note = (d.note || '').trim().slice(0, 200); const group = (d.group || '').trim().slice(0, 40);
     const same = (y: { n: string }) => y.n.toLowerCase() === n.toLowerCase();
-    if (get().stretchExps.some(y => same(y) && y.id !== d.id)) return 'That stretch is already on the Stretches to try list.';
+    if (get().stretchExps.some(y => same(y) && y.id !== d.id)) return 'That stretch is already on the Ideas to try list.';
     const prev = d.id ? get().stretchExps.find(y => y.id === d.id) : null; // an entry saved before its name was a stretch can still be edited
     if ((!prev || !same(prev)) && get().stretches.some(same)) return 'You already have that stretch. Add it to a day from the list.';
     get().mutateStretches(x => {

@@ -2,7 +2,8 @@ import { useState, type DragEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { IDEA_KINDS, IDEA_TAB_KEY, ideaTabLabel, readIdeaKind, type IdeaKind } from '../../lib/ideaKinds.js';
 import { LS } from '../../lib/storage.js';
-import Experiments from './Experiments.jsx';
+import Experiments, { NO_FILTERS, type ExerciseFilters } from './Experiments.jsx';
+import RemovedNotice from '../RemovedNotice.jsx';
 import StretchExperiments from '../stretches/StretchExperiments.jsx';
 import '../Pill.css';
 import './IdeasToTry.css';
@@ -13,6 +14,8 @@ export default function IdeasToTry({ onDragStart, onDragEnd }: { onDragStart: (e
   const nEx = useAppStore(s => s.experiments.length);
   const nSt = useAppStore(s => s.stretchExps.length);
   const [kind, setKind] = useState<IdeaKind>(() => readIdeaKind(LS.get(IDEA_TAB_KEY)));
+  const [filters, setFilters] = useState<ExerciseFilters>(NO_FILTERS); // kept here so a tab switch does not clear them
+  const [sq, setSq] = useState('');
   const pick = (k: IdeaKind) => { setKind(k); LS.set(IDEA_TAB_KEY, k); };
   const count = (k: IdeaKind) => (k === 'stretches' ? nSt : nEx);
   return (
@@ -24,7 +27,9 @@ export default function IdeasToTry({ onDragStart, onDragEnd }: { onDragStart: (e
       <div className="ideakinds" role="group" aria-label="Kind of idea">
         {IDEA_KINDS.map(k => <button key={k} type="button" className="pillbtn ideakind" id={`ideas-tab-${k}`} aria-pressed={kind === k} onClick={() => pick(k)}>{ideaTabLabel(k, count(k))}</button>)}
       </div>
-      {kind === 'stretches' ? <StretchExperiments /> : <Experiments onDragStart={onDragStart} onDragEnd={onDragEnd} />}
+      <RemovedNotice scope="experiments" />
+      <RemovedNotice scope="stretchexps" />
+      {kind === 'stretches' ? <StretchExperiments q={sq} onQ={setSq} /> : <Experiments onDragStart={onDragStart} onDragEnd={onDragEnd} filters={filters} onFilters={setFilters} />}
     </section>
   );
 }

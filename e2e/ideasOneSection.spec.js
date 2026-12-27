@@ -117,3 +117,28 @@ test('the switch remembers the last tab on this device', async ({ page }) => {
   await expect(page.locator('#ideas-tab-stretches')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.experiments')).toContainText('Stretches you saw somewhere');
 });
+
+test('switching tabs keeps the exercise search text and the Undo notice of a deleted idea', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ex = ['hack', 'facepull', 'latpd', 'chestpress', 'bbrow', 'dbcurl', 'legcurl'];
+    localStorage.setItem('ironlog:experiments/main', JSON.stringify({ schema: 1, items: ex.map((e, i) => ({ id: 'E' + i, ex: e, ph: null, note: i === 3 ? 'slow' : '' })) }));
+    localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: [], experiments: [{ id: 'SE1', n: 'Frog Stretch' }] }));
+  });
+  await page.goto('/');
+  await page.fill('#exp-q', 'slow');
+  await expect(page.locator('.explist .expcard')).toHaveCount(1);
+  await page.click('#ideas-tab-stretches');
+  await page.click('#ideas-tab-exercises');
+  await expect(page.locator('#exp-q')).toHaveValue('slow'); // the filter survives the switch
+  await expect(page.locator('.explist .expcard')).toHaveCount(1);
+  await page.click('#ideas-tab-stretches');
+  const card = page.locator('.explist .expcard');
+  await card.getByRole('button', { name: /^More actions for/ }).click();
+  await card.getByRole('button', { name: /delete frog stretch/i }).click();
+  await card.getByRole('button', { name: /delete frog stretch/i }).click();
+  await page.click('#ideas-tab-exercises');
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible(); // the notice does not belong to a tab
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.click('#ideas-tab-stretches');
+  await expect(card).toHaveCount(1);
+});
