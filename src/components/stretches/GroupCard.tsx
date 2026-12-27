@@ -21,7 +21,7 @@ export default function GroupCard({ d, name, items, tier, phase, pill, closed, o
         <span className="grpn">{n.count}<span className="vh">{n.word}</span></span>
       </button>
       <div className="grprows" id={`${id}-rows`} hidden={closed}>
-        {!closed && items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} editable returnTo={`${id} sphase-${phase}-${d}`} />)}
+        {!closed && items.map((i) => <Row key={i.id} d={d} s={s} id={i.id} n={i.n} url={i.url} note={i.note} steps={i} editable returnTo={`${id} sphase-${phase}-${d} col-${d + 1}`} />)}
       </div>
     </article>
   );
