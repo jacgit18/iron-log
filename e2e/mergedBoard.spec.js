@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
+// Phone stretch sections are bars since brief stretch-phone-sections (default: Pre open, Post closed); these tests were written for the full sections, so both start open here. e2e/stretchPhoneSections.spec.js tests the bars.
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { for (const p of ['dynamic', 'static']) if (!localStorage.getItem('ironlog:secfold:' + p)) localStorage.setItem('ironlog:secfold:' + p, 'open'); }); });
 
 // Brief merged-board, part 1: a Board day shows its weekday's Pre-workout stretches, the workout cards, then the Post-workout stretches. Stretches are a reference list:
 // nothing to tick, skip or count. What a unit test cannot catch is here (order on the page, wiring, the fold stored once for every day); which stretches show on which day is src/lib/mergedDay.test.ts.
@@ -19,11 +21,12 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
     test(`${name}: a day is Pre-workout, the workout cards, then Post-workout`, async ({ page }) => {
       await open(page, w, h);
       const col = page.locator('#col-1');
-      await expect(col.locator('#sphase-dynamic-0 .phname')).toHaveText('Pre-workout');
-      await expect(col.locator('#sphase-static-0 .phname')).toHaveText('Post-workout');
-      const pre = await top(col.locator('#sphase-dynamic-0'));
+      // A phone's section heading is its bar (brief stretch-phone-sections); a wide screen keeps the .phname heading.
+      await expect(col.locator('#sphaseh-dynamic-0')).toContainText('Pre-workout');
+      await expect(col.locator('#sphaseh-static-0')).toContainText('Post-workout');
+      const pre = await top(col.locator('#sphaseh-dynamic-0'));
       const firstCard = await top(col.locator('article.card:not(.stretchday .card)').first());
-      const post = await top(col.locator('#sphase-static-0'));
+      const post = await top(col.locator('#sphaseh-static-0'));
       const lastCard = await col.locator('.ex:not(.strrow)').last().boundingBox();
       expect(await top(col.locator('.colhead'))).toBeLessThan(pre);
       expect(pre).toBeLessThan(firstCard);
@@ -68,7 +71,7 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       await open(page, w, h);
       for (const [phase, label] of [['static', 'Static'], ['dynamic', 'Dynamic']]) {
         const add = page.locator(`#sday-add-${phase}-0`);
-        await expect(add).toHaveText('Add stretch');
+        if (w > 700) await expect(add).toHaveText('Add stretch'); // a phone's Add is the bar's + (named, no visible text)
         expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(44);
         await add.click();
         await expect(page.locator('#stretch-form')).toBeVisible();
