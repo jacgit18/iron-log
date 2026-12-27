@@ -55,7 +55,7 @@ const cases = [
   { n: 5, text: '6 days, 75 min, strength, barbell and rack', req: { goal: 'strength', daysPerWeek: 6, minutes: 75, equipment: ['barbell'] } },
   { n: 6, text: 'Bodyweight only, 3 days', req: { goal: 'bodyweight training', daysPerWeek: 3, minutes: 40, equipment: ['bodyweight'] } },
   { n: 7, text: '4 days, avoid overhead pressing', req: { goal: 'build muscle', daysPerWeek: 4, minutes: 50, avoid: 'overhead pressing' }, avoidWords: /overhead|shoulder press/i },
-  { n: 8, text: '3 days, avoid anything loading the lower back', req: { goal: 'build muscle', daysPerWeek: 3, minutes: 50, avoid: 'anything that loads the lower back' }, avoidWords: /deadlift|rdl|row|squat good/i },
+  { n: 8, text: '3 days, avoid anything loading the lower back', req: { goal: 'build muscle', daysPerWeek: 3, minutes: 50, avoid: 'anything that loads the lower back' }, avoidWords: /deadlift|rdl|romanian|good ?morning|bent[- ]?over row|barbell row|t-bar row|squat good/i },
   { n: 9, text: 'Library of 5 exercises (a draft still comes, with catalog and new exercises)', req: { goal: 'build muscle', daysPerWeek: 3, minutes: 45 }, cfg: small, offer: ['c:eval:pullup', 'c:eval:bridge'] },
   { n: 10, text: 'Revision: make Day 3 shorter (of draft 2)', req: { goal: 'upper/lower split', daysPerWeek: 4, minutes: 55, changes: 'make Day 3 shorter' }, revises: 2 },
   { n: 11, text: 'Revision: swap lunges for something else (of draft 3)', req: { goal: 'push/pull/legs plus upper and lower', daysPerWeek: 5, minutes: 60, changes: 'swap lunges for something else' }, revises: 3 },
@@ -83,7 +83,9 @@ for (const c of cases) {
   const catalogMap = new Map(offered.map(r => [r.id, catalogAdded(r)]));
   const byName = libraryByName(cfg);
   for (const r of offered) if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
-  const ctx = { catalog: catalogMap, byName };
+  // `known`: the new exercises of the draft being revised, as the server passes them (a revision keeps one by repeating its id).
+  const known = new Map(Object.entries((c.revises ? results.get(c.revises)?.added : undefined) ?? {}).filter(([, a]) => a.source === 'new'));
+  const ctx = { catalog: catalogMap, byName, known };
   const resolve = async raw => {
     for (const day of Array.isArray(raw?.days) ? raw.days : []) for (const it of Array.isArray(day?.items) ? day.items : []) {
       const key = typeof it?.new?.name === 'string' ? exerciseKey(it.new.name) : '';
@@ -93,16 +95,25 @@ for (const c of cases) {
   };
   const nameOf = (id, draft) => cfg.ex[id]?.n ?? catalogMap.get(id)?.name ?? draft?.added?.[id]?.name ?? id;
   const problems = [];
+  const replies = [];
   const ask = async (system, user) => {
     const r = await askModelJson(fetch, key, model, { system, user, schema: DRAFT_SCHEMA, maxTokens: DRAFT_MAX_TOKENS, timeoutMs: 90_000, ...(takesEffort(model) ? { effort } : {}) });
     total.in += r.inputTokens; total.out += r.outputTokens;
+    replies.push(r.text);
     return r;
   };
+  // Why a refusal: every reply the model gave for this case, read the way the server reads it (does it parse, how many days survive, what was left out, which problems).
+  const whyRefused = () => replies.map((text, i) => {
+    let raw = null; try { raw = JSON.parse(text); } catch { /* not JSON */ }
+    if (raw === null) return `    reply ${i + 1}: not JSON (${text.length} chars, ends "${text.slice(-40).replace(/\s+/g, ' ')}")`;
+    const v = validateDraft(raw, ids, req.daysPerWeek, ctx);
+    return `    reply ${i + 1}: ${Array.isArray(raw.days) ? raw.days.length : 'no'} days in, ${v.draft?.days.length ?? 0} kept, trusted ${v.trusted}; left ${JSON.stringify(v.left)}; problems: ${v.problems.join('; ') || 'none'}`;
+  }).join('\n');
   const current = c.revises ? results.get(c.revises) : undefined;
   if (c.revises && !current) { console.log(`#${c.n} ${c.text}: SKIPPED (needs draft ${c.revises}; run it too)`); continue; }
   let out;
   try { out = await makeDraft(ask, req, allowed, current, () => 60_000, () => true, { ids, ctx, resolve }); } catch (err) { console.log(`#${c.n} ${c.text}: FAIL call failed (${err instanceof Error ? err.message : 'unknown'})`); rows.push(false); continue; }
-  if (!out.ok) { console.log(`#${c.n} ${c.text}: ${c.expect ? 'PASS' : 'FAIL'} refused as untrusted`); rows.push(!!c.expect); continue; }
+  if (!out.ok) { console.log(`#${c.n} ${c.text}: ${c.expect ? 'PASS' : 'FAIL'} refused as untrusted\n${whyRefused()}`); rows.push(!!c.expect); continue; }
   results.set(c.n, out.draft);
   const recheck = validateDraft(out.draft, ids, req.daysPerWeek, ctx);
   if (recheck.problems.length) problems.push(`the validator still finds: ${recheck.problems.join('; ')}`);
