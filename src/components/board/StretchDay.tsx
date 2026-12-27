@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react';
 import type { StretchPhase } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { DAY_NAMES, ymd } from '../../shared/dates.js';
-import { PHASE_HEAD } from '../../lib/stretches.js';
+import { PHASE_HEAD, groupsOf } from '../../lib/stretches.js';
 import { mergedDay } from '../../lib/mergedDay.js';
 import { foldAllAction, groupKey } from '../../lib/groupFold.js';
+import { sectionOpen } from '../../lib/sectionFold.js';
 import ArmedButton from '../ArmedButton.jsx';
 import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
 import { Row } from '../stretches/StretchRow.jsx';
 import PhaseSection from '../stretches/PhaseSection.jsx';
+import SectionBar from '../stretches/SectionBar.jsx';
 import type { StretchSections } from './useStretchSections.js';
 import './StretchDay.css';
 
@@ -26,6 +28,7 @@ function useAfterIdle(wait: boolean): boolean {
   return ready;
 }
 
+// On a phone each half is a 44 px bar that opens to its groups (SectionBar.tsx, lib/sectionFold.ts).
 // One half of a Board day's stretches (brief merged-board, part 1): Pre-workout above the workout cards, Post-workout below them. The list is for looking up and watching, so
 // nothing here is ticked or counted; the groups fold (remembered on this device, lib/groupFold.ts) and the stretches follow the weekday, not the workout.
 // `col` is the Board column (Day 1 is Sunday), `drawn` is the Board's own say-so for drawing a day yet (useMountedDays).
@@ -43,6 +46,9 @@ export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: 
   const s = useAppStore.getState();
   const shown = groups[phase];
   const foldAll = foldAllAction(shown.map(g => groupKey(g.phase, g.tier, g.name)), k => shown.some(g => groupKey(g.phase, g.tier, g.name) === k && sx.fold.closed(g)));
+  const bar = !wide; // a phone draws each section as a bar (brief stretch-phone-sections); a wide screen keeps the full section
+  const count = [...groupsOf(items, 'primary', d, phase), ...groupsOf(items, 'secondary', undefined, phase)].reduce((n, g) => n + g.items.length, 0);
+  const open = sectionOpen(sx.secChoice[phase], phase, count);
   const add = () => { if (!s.blocked()) s.openModal({ type: 'stretch', phase }); };
   return (
     <div className="strroot stretchday" data-part={part}>
@@ -58,7 +64,17 @@ export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: 
           )}
         </>
       )}
-      {day.sections && (
+      {day.sections && (bar ? (
+        <>
+          <SectionBar d={d} phase={phase} head={head} dayName={DAY_NAMES[d]} count={count} open={open} onToggle={() => sx.setSection(phase, !open)} onAdd={add} />
+          {open && (
+            <>
+              <PhaseSection d={d} phase={phase} wide={wide} bar occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
+              {foldAll && <div className="sday-end"><button type="button" className="btn sm ghost sday-fold" id={`sday-fold-${phase}-${d}`} aria-label={`${foldAll.label}, ${head} groups`} onClick={() => sx.fold.set(shown, foldAll.close)}>{foldAll.label}</button></div>}
+            </>
+          )}
+        </>
+      ) : (
         <>
           <PhaseSection d={d} phase={phase} wide={wide} occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
           <div className="sday-end">
@@ -66,7 +82,7 @@ export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: 
             {foldAll && <button type="button" className="btn sm ghost sday-fold" id={`sday-fold-${phase}-${d}`} aria-label={`${foldAll.label}, ${head} groups`} onClick={() => sx.fold.set(shown, foldAll.close)}>{foldAll.label}</button>}
           </div>
         </>
-      )}
+      ))}
     </div>
   );
 }

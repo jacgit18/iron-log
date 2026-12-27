@@ -1,4 +1,6 @@
 import { test, expect } from './fixtures.js';
+// Phone stretch sections are bars since brief stretch-phone-sections (default: Pre open, Post closed); these tests were written for the full sections, so both start open here. e2e/stretchPhoneSections.spec.js tests the bars.
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { for (const p of ['dynamic', 'static']) if (!localStorage.getItem('ironlog:secfold:' + p)) localStorage.setItem('ironlog:secfold:' + p, 'open'); }); });
 
 // Brief stretch-phase-field (ADR 166), ported to the merged Board (part 2: Monday is Board column 2, stretches are edited in Program > Stretches). What a unit test cannot catch: the Phase field in the form, the two sections on the board and the one fold per section.
 // The rules (phaseOf, the cleaner, move rules, tallies, the fold key) are unit tests in src/lib/stretchPhase.test.ts and occFoldOpen.test.ts.
