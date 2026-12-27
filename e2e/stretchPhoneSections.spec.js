@@ -73,6 +73,21 @@ test.describe('phone', () => {
     await expect(bar(page, 'dynamic', d)).toHaveAccessibleName('Pre-workout 3 stretches');
   });
 
+  test('a stretch saved into Post-workout opens it when no choice was made, so the new row is seen', async ({ page }) => {
+    await seed(page, ITEMS);
+    await openBoard(page);
+    const d = await day(page);
+    await expect(bar(page, 'static', d)).toHaveAttribute('aria-expanded', 'false');
+    await page.click(`#sday-add-static-${d}`);
+    await dlg(page).getByRole('combobox', { name: 'Name' }).fill('Hip Opener');
+    await dlg(page).getByRole('combobox', { name: 'Name' }).press('Tab');
+    await dlg(page).getByRole('button', { name: 'Save' }).click();
+    await expect(dlg(page)).toHaveCount(0);
+    await expect(bar(page, 'static', d)).toHaveAttribute('aria-expanded', 'true');
+    await expect(body(page, 'static', d).locator('.strrow').filter({ hasText: 'Hip Opener' })).toHaveCount(1);
+    expect(await page.evaluate(() => localStorage.getItem('ironlog:secfold:static'))).toBeNull(); // not remembered
+  });
+
   test('groups, Collapse all and the Occasional fold work inside an open section, and their keys are unchanged', async ({ page }) => {
     await seed(page, ITEMS);
     await openBoard(page);

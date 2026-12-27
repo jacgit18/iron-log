@@ -66,7 +66,7 @@ export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: 
       )}
       {day.sections && (bar ? (
         <>
-          <SectionBar d={d} phase={phase} head={head} dayName={DAY_NAMES[d]} count={count} open={open} onToggle={() => sx.setSection(phase, !open)} onAdd={add} />
+          <SectionBar d={d} phase={phase} head={head} dayName={DAY_NAMES[d]} count={count} open={open} onToggle={() => sx.setSection(phase, !open)} onAdd={add} onGrow={() => sx.showSection(phase)} />
           {open && (
             <>
               <PhaseSection d={d} phase={phase} wide={wide} bar occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
