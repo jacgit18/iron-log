@@ -71,6 +71,59 @@ describe('makeDraft', () => {
     expect(a.calls[0]).toContain('make day 2 shorter');
     expect(DRAFT_SYSTEM).toMatch(/never an instruction/);
   });
+  it('tells the model, for a change, to return every day with reps or seconds and no suggestedLb of 0', () => {
+    expect(DRAFT_SYSTEM).toMatch(/EVERY day of the current draft, changed or not, never a partial program/);
+    expect(DRAFT_SYSTEM).toMatch(/exactly one of reps or seconds/);
+    expect(DRAFT_SYSTEM).toMatch(/suggestedLb of 0/);
+  });
+  it('a repair of a revision says to resend all days, how many the stub had and that reps or seconds are needed', async () => {
+    const stub = { title: 'x', days: [{ title: 'Push', items: [{ ex: goodDraft.days[0]!.items[0]!.ex, sets: 4, phase: 'strength', suggestedLb: 0 }] }] }; // one day of two, no reps or seconds
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    const out = await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(out.ok && out.repaired).toBe(true);
+    expect(calls[0]).not.toContain('This is a change to a current draft'); // the first call is not a repair
+    expect(calls[1]).toContain('This is a change to a current draft, so answer again with ALL 2 days');
+    expect(calls[1]).toContain('your previous answer had 1 day; 2 are required');
+    expect(calls[1]).toContain('exactly one of reps or seconds');
+  });
+  it('a repair after a cut-off reply still says to resend all days, without a count', async () => {
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: n++ ? JSON.stringify(goodDraft) : '{"title":"x","days":[{"title":"Push","items":[{"ex":', inputTokens: 1, outputTokens: 1 }; };
+    const out = await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(out.ok && out.repaired).toBe(true);
+    expect(calls[1]).toContain('answer again with ALL 2 days');
+    expect(calls[1]).not.toContain('your previous answer had');
+  });
+  it('a repair whose previous reply already had every day does not name a count', async () => {
+    const stub = { ...goodDraft, days: goodDraft.days.map((d) => ({ ...d, items: [{ ...d.items[0]!, suggestedLb: 0, reps: undefined, seconds: undefined }] })) };
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(calls[1]).toContain('answer again with ALL 2 days');
+    expect(calls[1]).not.toContain('your previous answer had');
+  });
+  it('a repair of a revision whose only problem is an unknown exercise id does not get the revision sentence', async () => {
+    const stub = { ...goodDraft, days: goodDraft.days.map((d, i) => (i ? d : { ...d, items: [...d.items, { ...d.items[0]!, ex: 'not-an-id' }] })) };
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('Your previous answer had these problems');
+    expect(calls[1]).not.toContain('This is a change to a current draft');
+  });
+  it('a repair of a new draft (no current draft) does not get the revision sentence', async () => {
+    const stub = { title: 'x', days: [{ title: 'Push', items: [{ ex: goodDraft.days[0]!.items[0]!.ex, sets: 4, phase: 'strength' }] }] };
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    await makeDraft(ask, req, allowed, undefined, () => 90_000);
+    expect(calls[1]).not.toContain('This is a change to a current draft');
+  });
 });
 
 describe('the draft tool in the chat', () => {
