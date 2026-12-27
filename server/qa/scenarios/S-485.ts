@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-485', feature: 'Edit a stretch from its row', title: 'Tap a stretch name on the Board to open Edit stretch, filled in', persona: 'recipe-collector', brief: 'stretch-row-edit',
+  id: 'S-485', feature: 'Edit a stretch from its row', title: 'Tap a stretch name on the Board to open Edit stretch, filled in (draft: not walked in the app yet)', persona: 'recipe-collector', brief: 'stretch-row-edit',
   steps: [
     'Open Board on a phone-width window and pick the Tuesday day tab.',
     'Scroll below the workout cards to the Post-workout section. If the Back group is closed, press its header to open it.',

@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-488', feature: 'Edit a stretch from its row', title: 'A catalog stretch opens from its row with the name fixed and the rest yours', persona: 'recipe-collector', brief: 'stretch-row-edit', edge: true,
+  id: 'S-488', feature: 'Edit a stretch from its row', title: 'A catalog stretch opens from its row with the name fixed and the rest yours (draft: not walked in the app yet)', persona: 'recipe-collector', brief: 'stretch-row-edit', edge: true,
   steps: [
     'Open Board on a phone-width window and pick the Tuesday day tab. At the end of the Post-workout section press Add stretch.',
     'Type "cat cow" in Name and pick the catalog result. If nothing shows, try another word such as "child" or "squat" and pick any catalog result. Note the name you picked.',

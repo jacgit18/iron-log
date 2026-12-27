@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-486', feature: 'Edit a stretch from its row', title: 'Saving an edit from a stretch row updates the row and every day it shows on', persona: 'recipe-collector', brief: 'stretch-row-edit',
+  id: 'S-486', feature: 'Edit a stretch from its row', title: 'Saving an edit from a stretch row updates the row and every day it shows on (draft: not walked in the app yet)', persona: 'recipe-collector', brief: 'stretch-row-edit',
   steps: [
     'Open Board on a phone-width window and pick the Tuesday day tab. Scroll to the Post-workout section and open the Back group if it is closed.',
     'Press the name Crab Position.',

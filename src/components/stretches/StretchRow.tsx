@@ -10,6 +10,7 @@ export function Link({ n, url, size = 'compact' }: { n: string; url?: string; si
 }
 
 // A reference row: the name, its note, the step marker when it has steps, and the play link. Nothing to tick.
+// Known gap: when Delete, or a Save that changes the Group, removes this row, the dialog closes with no opener to return focus to and focus falls to the body.
 // `editable`: the name is a button that opens the Edit stretch form for this id (brief stretch-row-edit); the one-day extras leave it off and keep a plain name.
 export function Row({ d, s, id, n, url, note, extra, removing, steps, editable }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>; editable?: boolean }) {
   return (

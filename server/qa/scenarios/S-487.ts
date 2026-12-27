@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-487', feature: 'Edit a stretch from its row', title: 'Delete from the Edit stretch form takes two taps and removes the stretch from every day', persona: 'recipe-collector', brief: 'stretch-row-edit',
+  id: 'S-487', feature: 'Edit a stretch from its row', title: 'Delete from the Edit stretch form takes two taps and removes the stretch from every day (draft: not walked in the app yet)', persona: 'recipe-collector', brief: 'stretch-row-edit',
   steps: [
     'Open Board on a phone-width window and pick the Tuesday day tab. Scroll to the Post-workout section and open the Squatting group if it is closed.',
     'Press the name Duck Walk, then press Delete once and read the button.',
