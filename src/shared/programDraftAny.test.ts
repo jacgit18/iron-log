@@ -114,6 +114,15 @@ describe('validateDraft with new exercises', () => {
     expect(out.draft).toBeNull();
     expect(out.left.unknown).toBe(1);
   });
+  it('does not fold one catalog row into another with the same name (a different variant that fits)', () => {
+    const a: AddedExercise = { source: 'catalog', name: 'Curl', equipment: 'barbell', primary: ['biceps'], secondary: [] };
+    const b: AddedExercise = { source: 'catalog', name: 'Curl', equipment: 'dumbbell', primary: ['biceps'], secondary: [] };
+    const cat = new Map([['c:a', a], ['c:b', b]]);
+    const c2: DraftContext = { catalog: cat, byName: new Map([['curl', 'c:a']]) };
+    const c = validateDraft(one(item('c:b')), new Set(['c:b']), 1, c2);
+    expect(c.draft!.days[0]!.items.map(i => i.ex)).toEqual(['c:b']);
+    expect(c.left.unknown).toBe(0);
+  });
   it('keeps a new exercise of the draft on screen when the model repeats its id (its reply has no `added` list)', () => {
     const known = new Map<string, AddedExercise>([['new:neckbridge', { source: 'new', name: 'Neck bridge', equipment: 'bodyweight', primary: ['neck'], secondary: [] }]]);
     const c = validateDraft(one(item('new:neckbridge'), item('new:ghost'), item('squat')), allowed, 1, { ...ctx, known });

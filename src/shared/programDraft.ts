@@ -247,10 +247,10 @@ export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, day
       }
       const isNew = ex.startsWith(NEW_PREFIX);
       if (!isNew && !allowedIds.has(ex)) { left.unknown++; continue; }
-      // A catalog exercise with the name of one the person already has is that exercise, so a day never holds both and Save adds no duplicate.
+      // A catalog exercise with the name of one the person already has (a library exercise, never another catalog row) is that exercise, so a day never holds both and Save adds no duplicate.
       const cat = isNew ? undefined : ctx.catalog?.get(ex);
       const same = cat ? ctx.byName?.get(exerciseKey(cat.name)) : undefined;
-      if (same && same !== ex) { if (!allowedIds.has(same)) { left.unknown++; continue; } ex = same; }
+      if (same && same !== ex && !ctx.catalog?.has(same)) { if (!allowedIds.has(same)) { left.unknown++; continue; } ex = same; }
       if (isNew && !proposal) { left.unknown++; continue; }
       if (seen.has(ex)) { left.repeats++; continue; }
       const hold = it.seconds !== undefined && it.seconds !== null;

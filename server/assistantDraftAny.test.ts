@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { answerQuestion, spendCap, type CatalogReader, type Event } from './assistant.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { answerQuestion, CATALOG_DOWN_NOTE, spendCap, type CatalogReader, type Event } from './assistant.ts';
 import { SEARCH_TOOL, TOOL_NAMES } from './assistantTools.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
 import { exerciseKey, type CatalogExercise } from '../src/shared/programDraft.ts';
@@ -149,18 +149,35 @@ describe('a draft that uses catalog exercises', () => {
 });
 
 describe('a catalog read that fails', () => {
-  it('logs the failure without text, and the draft goes on without those exercises', async () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const fail = (e: Error): CatalogReader => ({ search: async () => [], byIds: async () => { throw e; }, byKeys: async () => { throw e; } });
+  const logs = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.map(c => String(c[0])).filter(t => t.includes('catalog read failed'));
+  it('logs the class and database code without text, says so on the card, and the draft goes on', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const reader: CatalogReader = { search: async () => [], byIds: async () => { throw new TypeError('secret detail'); }, byKeys: async () => { throw new RangeError('x'); } };
+    const err = Object.assign(new TypeError('secret detail'), { code: '57014' });
     const out = { title: 'x', days: [{ title: 'A', items: [item('c:fedb:Farmer'), item('e0')] }, { title: 'B', items: [item('e1')] }] };
     const m = fakeModel(draftTool({ goal: 'x', daysPerWeek: 2 }), json(out), chat('ok'));
-    const d = draftEvent(await run(m, { catalog: reader, body: { catalogIds: ['c:fedb:Farmer'] } }))!;
+    const d = draftEvent(await run(m, { catalog: fail(err), body: { catalogIds: ['c:fedb:Farmer'] } }))!;
     expect(d.draft.days[0]!.items.map(i => i.ex)).toEqual(['e0']);
-    const logged = warn.mock.calls.map(c => String(c[0])).filter(t => t.includes('catalog read failed'));
-    expect(logged.length).toBeGreaterThan(0);
-    expect(logged.join('')).toContain('TypeError');
-    expect(logged.join('')).not.toContain('secret detail');
-    warn.mockRestore();
+    expect(d.note).toContain(CATALOG_DOWN_NOTE);
+    const text = logs(warn).join('');
+    expect(text).toContain('TypeError');
+    expect(text).toContain('57014');
+    expect(text).not.toContain('secret detail');
+  });
+  it('also logs a failed name lookup for a proposed new exercise, and says so', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const out = { title: 'x', days: [{ title: 'A', items: [fresh('Farmers walk'), item('e0')] }, { title: 'B', items: [item('e1')] }] };
+    const m = fakeModel(draftTool({ goal: 'x', daysPerWeek: 2 }), json(out), chat('ok'));
+    const d = draftEvent(await run(m, { catalog: fail(new RangeError('x')) }))!;
+    expect(logs(warn).join('')).toContain('"what":"names"');
+    expect(d.note).toContain(CATALOG_DOWN_NOTE);
+    expect(d.draft.days[0]!.items.map(i => i.ex)).toContain('new:farmerswalk');
+  });
+  it('says nothing about the catalog when it was read', async () => {
+    const out = { title: 'x', days: [{ title: 'A', items: [item('e0')] }, { title: 'B', items: [item('e1')] }] };
+    const m = fakeModel(draftTool({ goal: 'x', daysPerWeek: 2 }), json(out), chat('ok'));
+    expect(draftEvent(await run(m, { catalog: fakeCatalog().reader }))!.note).not.toContain('catalog');
   });
 });
 
