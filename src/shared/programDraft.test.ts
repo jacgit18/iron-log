@@ -169,24 +169,28 @@ describe('baseAsDraft', () => {
     expect(r).toMatchObject({ draft: { days: [{ title: 'Upper', items: [{ ex: 'squat', sets: 3, reps: 8, phase: 'strength' }, { ex: 'plank', sets: 3, seconds: 30, phase: 'iso' }] }, { title: 'Lower', items: [{ ex: 'bench', sets: 4, reps: 6 }] }] }, notes: [] });
   });
   it('uses the phase prescription when a card has none, and says what it changed on its own', () => {
-    const r = baseAsDraft(prog({ title: 'Upper', slots: [{ id: 'a', sec: 'Push', items: [{ ex: 'squat', ph: 'hyp', w: null }] }, slot('x', 'bench', '3 × 5', 'strength', { off: true }), slot('r', 'curl', '4 × 15–30 s', 'iso')] }), cfg);
-    expect(r).toMatchObject({ draft: { days: [{ items: [{ ex: 'squat', sets: 4, reps: 15 }, { ex: 'curl', sets: 4, seconds: 15 }] }] } });
+    const r = baseAsDraft(prog({ title: 'Upper', slots: [{ id: 'a', sec: 'Push', items: [{ ex: 'squat', ph: 'hyp', w: null }] }, slot('x', 'bench', '3 × 5', 'strength', { off: true }), slot('r', 'curl', '4 × 15–30 s', 'iso')] }, { title: 'Upper', slots: [slot('q', 'bench', '3 × 8')] }), cfg);
+    expect(r).toMatchObject({ draft: { days: [{ items: [{ ex: 'squat', sets: 4, reps: 15 }, { ex: 'curl', sets: 4, seconds: 15 }] }, { items: [{ ex: 'bench' }] }] } });
     expect((r as { notes: string[] }).notes).toEqual(['Cards switched off in the program are left out of the copy.', 'Section names become the day names.', 'A range such as 15–30 becomes its lower number.']);
   });
   it('refuses a superset or either/or card, a repeat, an unreadable prescription, no exercises and too many days or items, with a sentence and no draft', () => {
     const one = (slots: object[]) => baseAsDraft(prog({ title: 'D', slots }), cfg, 'Program A');
-    expect(one([{ id: 's', type: 'superset', items: [{ ex: 'squat', ph: 'strength', w: null }, { ex: 'bench', ph: 'strength', w: null }] }])).toEqual({ issue: expect.stringContaining('Program A has a superset or an either/or card') });
-    expect(one([{ id: 'e', type: 'either', items: [{ ex: 'squat', ph: 'strength', w: null }] }])).toHaveProperty('issue');
-    expect(one([slot('a', 'squat', '3 × 8'), slot('b', 'squat', '3 × 5')])).toEqual({ issue: expect.stringContaining('twice in a day') });
-    expect(one([slot('a', 'squat', '4 × 15 s per arm')])).toEqual({ issue: expect.stringContaining('cannot read') });
-    expect(one([slot('a', 'squat', '12 × 8')])).toHaveProperty('issue');
+    const two = (slots: object[]) => baseAsDraft(prog({ title: 'D', slots }, { title: 'E', slots: [slot('z', 'bench', '3 × 8')] }), cfg, 'Program A');
+    expect(two([{ id: 's', type: 'superset', items: [{ ex: 'squat', ph: 'strength', w: null }, { ex: 'bench', ph: 'strength', w: null }] }])).toEqual({ issue: expect.stringContaining('Program A has a superset or an either/or card') });
+    expect(two([{ id: 'e', type: 'either', items: [{ ex: 'squat', ph: 'strength', w: null }] }])).toHaveProperty('issue');
+    expect(two([slot('a', 'squat', '3 × 8'), slot('b', 'squat', '3 × 5')])).toEqual({ issue: expect.stringContaining('twice in a day') });
+    expect(two([slot('a', 'squat', '4 × 15 s per arm')])).toEqual({ issue: expect.stringContaining('cannot read') });
+    expect(two([slot('a', 'squat', '12 × 8')])).toHaveProperty('issue');
+    expect(baseAsDraft(prog({ title: 'A', slots: [slot('a', 'squat', '3 × 8')] }, { title: 'rest', slots: [] }, { title: 'C', slots: [slot('c', 'bench', '3 × 8')] }), cfg, 'Program A')).toEqual({ issue: expect.stringContaining('rest day between training days') });
+    expect(baseAsDraft(prog({ title: 'A', slots: [slot('a', 'squat', '3 × 8')] }, { title: 'B', slots: [slot('b', 'bench', '3 × 8')] }, { title: 'rest', slots: [] }), cfg)).toHaveProperty('draft'); // trailing empty days are the program's padding
+    expect(one([slot('a', 'squat', '3 × 8')])).toEqual({ issue: expect.stringContaining('only one training day') });
     expect(one([])).toEqual({ issue: 'Program A has no exercises to change; ask me to draft a new program.' });
     expect(baseAsDraft(undefined, cfg)).toHaveProperty('issue');
     expect(baseAsDraft(prog(...Array.from({ length: 7 }, (_, i) => ({ title: `D${i}`, slots: [slot(`s${i}`, 'squat', '3 × 8')] }))), cfg)).toHaveProperty('issue');
-    expect(one(Array.from({ length: 11 }, (_, i) => slot(`s${i}`, `e${i}`, '3 × 8')))).toHaveProperty('issue');
+    expect(two(Array.from({ length: 11 }, (_, i) => slot(`s${i}`, `e${i}`, '3 × 8')))).toHaveProperty('issue');
   });
   it('lists the base exercises for the prompt', () => {
-    const r = baseAsDraft(prog({ title: 'Upper', slots: [slot('a', 'squat', '3 × 8')] }), cfg) as { draft: Parameters<typeof baseAllowed>[0] };
+    const r = baseAsDraft(prog({ title: 'Upper', slots: [slot('a', 'squat', '3 × 8')] }, { title: 'Upper', slots: [slot('b', 'squat', '3 × 5')] }), cfg) as { draft: Parameters<typeof baseAllowed>[0] };
     expect(baseAllowed(r.draft, cfg)).toEqual([{ id: 'squat', name: 'Back squat', equipment: 'barbell', muscles: expect.any(Array) }]);
   });
 });

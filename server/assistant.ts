@@ -278,6 +278,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     const libraryEquipment = [...new Set(Object.values(d.cfg.ex ?? {}).map(e => (e as { eq?: string } | undefined)?.eq ?? 'other'))];
     // A new draft from Program A or B: the server reads the person's own program (never the browser's), and a program a draft cannot hold ends the question here, with no draft call.
     const baseKey = !revising && asked.base ? asked.base : undefined;
+    if (baseKey && !(asked.changes || asked.goal)) return { text: JSON.stringify({ error: 'say what should change in the goal' }) }; // no paid call that changes nothing
     let baseDraft: ProgramDraft | undefined;
     let baseNotes: string[] = [];
     if (baseKey) {

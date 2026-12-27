@@ -372,7 +372,7 @@ export function reviseEquipment(original: readonly string[], sent: unknown, chan
 
 // ---- Change a program you already have (brief ai-assistant-change-program, ADR 178) -------------------------------------------------------------------------------
 
-const REASONS = { empty: 'has no exercises to change; ask me to draft a new program', superset: 'has a superset or an either/or card, which a draft cannot hold yet; change it in the Program editor', repeat: 'uses one exercise twice in a day, which a draft cannot hold; change it in the Program editor', rx: 'has a prescription I cannot read as sets and reps or seconds; change it in the Program editor', size: 'has more days or exercises than a draft can hold; change it in the Program editor' } as const;
+const REASONS = { empty: 'has no exercises to change; ask me to draft a new program', superset: 'has a superset or an either/or card, which a draft cannot hold yet; change it in the Program editor', repeat: 'uses one exercise twice in a day, which a draft cannot hold; change it in the Program editor', rx: 'has a prescription I cannot read as sets and reps or seconds; change it in the Program editor', size: 'has more days or exercises than a draft can hold; change it in the Program editor', gap: 'has a rest day between training days, and a draft would move the later days up; change it in the Program editor', oneDay: 'has only one training day, and a draft needs at least 2; change it in the Program editor' } as const;
 /** What a base program becomes as a draft, or the plain reason it cannot. `notes` lists what the draft changes about the program on its own (a range becomes its lower number, section names become the day names, cards switched off are left out), so the card can say so. */
 export type BaseDraft = { draft: ProgramDraft; notes: string[] } | { issue: string };
 
@@ -387,6 +387,7 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
   let off = false;
   let sections = false;
   let range = false;
+  let gap = false; // an empty day seen: a trained day after it would move up
   for (const [di, day] of (Array.isArray(program?.days) ? program!.days : []).entries()) {
     const items: DraftItem[] = [];
     const seen = new Set<string>();
@@ -409,10 +410,13 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
       items.push({ ex: it.ex, sets, phase, ...(hold ? { seconds: n } : { reps: n }) });
     }
     if (items.length > DRAFT_LIMITS.maxItems) return no(REASONS.size);
-    if (items.length) days.push({ title: clean(day.title, DRAFT_LIMITS.title) || `Day ${di + 1}`, items });
+    if (!items.length) { gap = true; continue; }
+    if (gap) return no(REASONS.gap);
+    days.push({ title: clean(day.title, DRAFT_LIMITS.title) || `Day ${di + 1}`, items });
   }
   if (!days.length) return no(REASONS.empty);
   if (days.length > DRAFT_LIMITS.maxDays) return no(REASONS.size);
+  if (days.length < DRAFT_LIMITS.minDays) return no(REASONS.oneDay);
   if (off) notes.push('Cards switched off in the program are left out of the copy.');
   if (sections) notes.push('Section names become the day names.');
   if (range) notes.push('A range such as 15–30 becomes its lower number.');
