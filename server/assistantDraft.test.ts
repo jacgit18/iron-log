@@ -272,23 +272,29 @@ describe('draft follow-ups (reviews of PR 1131 and 1154)', () => {
   });
   it('a second draft_program call in one question is refused without a model call', async () => {
     const m = fakeModel(draftTool(), json(goodDraft), draftTool(), chat('ok'));
-    const { events } = await run(m);
+    const cap = spendCap();
+    const { events } = await run(m, { cap });
     expect(events.filter(e => e.t === 'draft')).toHaveLength(1);
+    expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD); // every hold is given back: only what was spent remains
     expect(m.calls()).toBe(4); // chat, draft, chat (asks again), chat: the second ask made no draft call
     expect(JSON.stringify(m.sent[3]!.messages)).toContain(DRAFT_ONE_PER_QUESTION);
   });
   it('does not start a draft call when too little time is left', async () => {
     const m = fakeModel(draftTool(), json(goodDraft), chat('ok'));
-    const { events } = await run(m, { s: { requestMs: DRAFT_MIN_MS - 5_000 } });
+    const cap = spendCap();
+    const { events } = await run(m, { cap, s: { requestMs: DRAFT_MIN_MS - 5_000 } });
     expect(events.at(-1)).toMatchObject({ t: 'answer', text: DRAFT_NO_TIME });
     expect(m.calls()).toBe(1);
+    expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD); // the draft hold was never taken or was given back
   });
   it('a change to a draft that cannot be read is refused, not turned into a fresh paid draft', async () => {
     for (const draft of [{ title: 'x', days: [{ title: 'A', items: [item('ghost')] }] }, undefined, 'junk']) {
       const m = fakeModel(draftTool({ ...sentOnce, changes: 'make Day 1 shorter' }), json(goodDraft), chat('ok'));
-      const { events } = await run(m, { body: { draft, revise: true, draftsMade: 1, draftRequest: sentOnce } });
+      const cap = spendCap();
+      const { events } = await run(m, { cap, body: { draft, revise: true, draftsMade: 1, draftRequest: sentOnce } });
       expect(events.at(-1)).toMatchObject({ t: 'answer', text: DRAFT_STALE });
       expect(m.calls()).toBe(1);
+      expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD); // no hold left behind
     }
   });
   it('shows what a chat reply said when it was cut off with a half-written tool call', async () => {

@@ -213,6 +213,8 @@ export function namesDayCount(changes: string): boolean {
     new RegExp(`\\b${n}[\\s-]*day[\\s-]*(?:plan|split|program|routine|schedule|week)\\b`),
     new RegExp(`\\b(?:make it|turn it into|change it to|change to|switch to|go to|up to|down to|cut it to|bump it to)\\s+(?:a\\s+)?${n}[\\s-]*(?:training[\\s-]*)?days?\\b${notAbout}`),
     new RegExp(`\\b(?:add|drop|remove|cut)\\s+(?:the\\s+|a\\s+|an\\s+|one\\s+)?(?:(?:${ORD})\\s+)?(?:training\\s+)?day\\b${dayEnds}`),
+    // "add a fifth day on Saturday", "add another day for arms", "add a fifth day with legs": adding a day names where or what it is for.
+    new RegExp(`\\badd\\s+(?:the\\s+|a\\s+|an\\s+|one\\s+)?(?:(?:${ORD})\\s+)?(?:training\\s+)?day\\s+(?:on|for|with)\\b`),
   ].some(r => r.test(t));
 }
 

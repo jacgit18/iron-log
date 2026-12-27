@@ -125,7 +125,7 @@ describe('review fixes (PR 1131)', () => {
 });
 
 describe('namesDayCount', () => {
-  it.each(['make it a 5-day plan', 'five day split', 'add a fifth day', 'make it 5 days', 'train 4 days a week', 'go to 3 training days per week', 'drop a day', 'change to 5 days', 'remove the fifth day', 'add another day', '5x a week', 'only 3 days a week', 'I can train 4 days a week', '4 days a week please'])('%s names a count', t => expect(namesDayCount(t)).toBe(true));
+  it.each(['make it a 5-day plan', 'five day split', 'add a fifth day', 'make it 5 days', 'train 4 days a week', 'go to 3 training days per week', 'drop a day', 'change to 5 days', 'remove the fifth day', 'add another day', '5x a week', 'only 3 days a week', 'I can train 4 days a week', '4 days a week please', 'add a fifth day on Saturday', 'add another day for arms', 'add a fifth day with legs'])('%s names a count', t => expect(namesDayCount(t)).toBe(true));
   it.each(['keep the last 2 days lighter', 'make the fifth day shorter', 'make Day 3 shorter', 'swap the 2 days of legs', 'the first 3 days are too long', 'make it 2 days of legs heavier', 'drop a day of squats', 'cut a day short', 'squat 2 days a week', 'do legs 2 days a week', 'cut the fifth day by 10 minutes', 'drop the fifth day to 30 minutes', ''])('%s does not', t => expect(namesDayCount(t)).toBe(false));
 });
 
