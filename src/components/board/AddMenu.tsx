@@ -13,7 +13,7 @@ export default function AddMenu({ weekday }: { weekday: number }) {
   useDismiss(open, box, () => setOpen(false), { returnFocus: () => box.current?.querySelector('button')?.focus() });
   return (
     <div className="addmenu" ref={box}>
-      <button type="button" className="btn addmenu-btn" id="board-add" aria-expanded={open} aria-controls="board-add-list" onClick={() => setOpen(!open)}><Icon name="plus" />Add</button>
+      <button type="button" className="btn addmenu-btn" id="board-add" aria-expanded={open} aria-controls={open ? 'board-add-list' : undefined} onClick={() => setOpen(!open)}><Icon name="plus" />Add</button>
       {open && (
         <ul className="addmenu-list" id="board-add-list">
           {addItems(weekday).map(it => (

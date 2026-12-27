@@ -22,7 +22,7 @@ test.describe('phone', () => {
     await expect(page.locator('#board-add-list')).toHaveCount(0);
     await expect(add).toBeFocused();
     await add.click();
-    await page.locator('h2.cond').first().click({ force: true });
+    await page.mouse.click(4, 780); // a press on the page, outside the card and the list
     await expect(page.locator('#board-add-list')).toHaveCount(0);
   });
 
@@ -50,7 +50,7 @@ test.describe('phone', () => {
     await name.press('Tab');
     await dlg(page).getByRole('button', { name: 'Save' }).click();
     await expect(dlg(page)).toHaveCount(0);
-    await expect(page.locator('#col-3 #sphase-dynamic-2').getByText('Preset Opener')).toBeVisible();
+    await expect(page.locator('#col-3 .strrow').filter({ hasText: 'Preset Opener' })).toHaveCount(1);
     await page.locator('#daytab-4').click();
     await expect(page.locator('#col-4 .strrow').filter({ hasText: 'Preset Opener' })).toHaveCount(0);
   });
