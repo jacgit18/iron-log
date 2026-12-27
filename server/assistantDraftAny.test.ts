@@ -148,6 +148,22 @@ describe('a draft that uses catalog exercises', () => {
   });
 });
 
+describe('a catalog read that fails', () => {
+  it('logs the failure without text, and the draft goes on without those exercises', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reader: CatalogReader = { search: async () => [], byIds: async () => { throw new TypeError('secret detail'); }, byKeys: async () => { throw new RangeError('x'); } };
+    const out = { title: 'x', days: [{ title: 'A', items: [item('c:fedb:Farmer'), item('e0')] }, { title: 'B', items: [item('e1')] }] };
+    const m = fakeModel(draftTool({ goal: 'x', daysPerWeek: 2 }), json(out), chat('ok'));
+    const d = draftEvent(await run(m, { catalog: reader, body: { catalogIds: ['c:fedb:Farmer'] } }))!;
+    expect(d.draft.days[0]!.items.map(i => i.ex)).toEqual(['e0']);
+    const logged = warn.mock.calls.map(c => String(c[0])).filter(t => t.includes('catalog read failed'));
+    expect(logged.length).toBeGreaterThan(0);
+    expect(logged.join('')).toContain('TypeError');
+    expect(logged.join('')).not.toContain('secret detail');
+    warn.mockRestore();
+  });
+});
+
 describe('a revision of a draft that has new exercises', () => {
   it('keeps a new exercise when the model repeats its id, and a catalog one too', async () => {
     const c = fakeCatalog();

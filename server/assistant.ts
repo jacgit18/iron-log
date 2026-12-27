@@ -159,6 +159,11 @@ interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd:
 /** `catalogIds`: catalog ids the page saw in this conversation (up to DRAFT_LIMITS.catalogIds); never trusted, each is read again from the catalog. */
 export interface DraftBody { draft?: unknown; draftRequest?: unknown; revise?: unknown; draftsMade?: unknown; catalogIds?: unknown }
 
+/** A catalog read that failed leaves the draft without those exercises; the cause is logged (the error's name only, never text) and the draft goes on. */
+const catalogFailed = (what: string) => (err: unknown): CatalogExercise[] => {
+  console.warn(JSON.stringify({ msg: 'assistant catalog read failed', what, reason: err instanceof Error ? err.name : 'unknown' }));
+  return [];
+};
 const CATALOG_PREFIX = 'c:'; // ids of catalog exercises (isCatalogId in src/lib/data.ts)
 /** Catalog-looking ids in a list the page sent: strings only, short, at most DRAFT_LIMITS.catalogIds. Their form is all that is checked here; the catalog read decides whether they exist. */
 const catalogIdsIn = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.startsWith(CATALOG_PREFIX) && x.length <= 100).slice(0, DRAFT_LIMITS.catalogIds) : []);
@@ -269,7 +274,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     // Catalog exercises a draft may use: the ones the search tool found in this question, the ids the page saw earlier and those already in the draft on screen. None is trusted: each is read again from the catalog.
     const lib = new Set(Object.keys(d.cfg.ex ?? {}));
     const wanted = [...new Set([...found.keys(), ...catalogIdsIn(body.catalogIds), ...(revising ? catalogIdsInDraft(body.draft) : [])])].filter(id => !lib.has(id)).slice(0, DRAFT_LIMITS.catalogIds);
-    const rows = s.catalog && wanted.length ? await s.catalog.byIds(userId, wanted).catch(() => [] as CatalogExercise[]) : [];
+    const rows = s.catalog && wanted.length ? await s.catalog.byIds(userId, wanted).catch(catalogFailed('ids')) : [];
     const catalogMap = new Map(rows.map(r => [r.id, catalogAdded(r)]));
     const byName = libraryByName(d.cfg);
     for (const r of rows) if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
@@ -281,7 +286,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     const resolve = async (raw: unknown) => {
       const keys = newNameKeys(raw).filter(k => !byName.has(k));
       if (!keys.length || !s.catalog) return;
-      for (const r of await s.catalog.byKeys(userId, keys).catch(() => [] as CatalogExercise[])) {
+      for (const r of await s.catalog.byKeys(userId, keys).catch(catalogFailed('names'))) {
         catalogMap.set(r.id, catalogAdded(r)); ids.add(r.id);
         if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
       }
