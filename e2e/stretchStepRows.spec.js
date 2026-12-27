@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
+// Phone stretch sections are bars since brief stretch-phone-sections (default: Pre open, Post closed); these tests were written for the full sections, so both start open here. e2e/stretchPhoneSections.spec.js tests the bars.
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { for (const p of ['dynamic', 'static']) if (!localStorage.getItem('ironlog:secfold:' + p)) localStorage.setItem('ironlog:secfold:' + p, 'open'); }); });
 
 // The stretch editor's progression steps are a row per step (brief stretch-step-rows, ADR 154 amended): a name, an optional link, Up, Down and Remove.
 // Logic (row moves, the current step following its row, the checks) is in src/shared/stretchSteps.test.ts; this checks the wiring, layout and keyboard.
