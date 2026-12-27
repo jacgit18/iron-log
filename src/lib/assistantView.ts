@@ -1,6 +1,9 @@
 // What the Assistant page shows (brief ai-assistant, ADR 162), as pure functions so a node test can check them: the reply's small formatting
 // (paragraphs, "- " lists, **bold**; nothing else is drawn, so there is no markdown package), the tool names, and the plain-words messages.
 
+import type { DraftEvent } from './assistantClient.js';
+import type { DraftRequest, ProgramDraft } from '../shared/programDraft.js';
+
 export type Inline = { text: string; bold: boolean };
 export type Block = { kind: 'p'; lines: Inline[][] } | { kind: 'ul'; items: Inline[][] };
 
@@ -34,11 +37,12 @@ const TOOL_WORDS: Record<string, string> = {
   get_weekly_sets_by_muscle: 'sets by muscle',
   get_recent_personal_bests: 'your recent bests',
   get_training_frequency: 'how often you train',
+  draft_program: 'a draft program',
 };
 export const toolWords = (name: string): string => TOOL_WORDS[name] ?? 'your data';
 
 /** "Checking your program…" while the tools are read, the last one named. */
-export const checkingText = (tools: readonly string[]): string => (tools.length ? `Reading ${toolWords(tools[tools.length - 1]!)}…` : 'Checking your program…');
+export const checkingText = (tools: readonly string[]): string => (tools.length ? (tools[tools.length - 1] === 'draft_program' ? 'Drafting from your exercise library…' : `Reading ${toolWords(tools[tools.length - 1]!)}…`) : 'Checking your program…');
 
 /** The chips under an answer: what was read, each once. */
 export const readChips = (tools: readonly string[]): string[] => [...new Set(tools.map(toolWords))];
@@ -52,7 +56,52 @@ export function resetText(sec: number | null | undefined): string {
 
 export const SUGGESTIONS = ['Which exercises have stalled?', 'Is my weekly volume balanced?', 'How many sets did I do for back last month?', 'What did I lift for my last three sessions of leg extension?'] as const;
 
+/** The request form's limits and words (brief ai-assistant-phase-2). */
+export const DRAFT_FORM = { avoidMax: 200, goalMax: 120, days: [2, 3, 4, 5, 6], minutes: [30, 45, 60, 75, 90], cost: 'about $0.10', sent: 'Sent to Anthropic with this request: the names of the exercises in your library, your answers here and the note below. Nothing is stored.' } as const;
+
+export interface DraftForm { goal: string; days: number; minutes: number; equipment: string[]; equipmentNames: string[]; avoid: string }
+
+/** The form as one ordinary chat message (the model then calls the draft tool with the same facts); never over the question limit. */
+export function draftMessage(f: DraftForm, max = 1000): string {
+  const head = [`Draft me a ${f.days}-day workout program.`, `Goal: ${f.goal.trim() || 'general fitness'}.`, `About ${f.minutes} minutes a session.`];
+  const avoid = f.avoid.trim();
+  const tail = avoid ? `Things to avoid: ${avoid}.` : '';
+  // The equipment gives way, never the avoid note: it gets what the rest leaves (names dropped first, then ids cut at a comma).
+  const room = max - [...head, tail].filter(Boolean).join(' ').length - (f.equipment.length ? 1 : 0);
+  let eq = '';
+  if (f.equipment.length) {
+    const withNames = `Equipment I have (ids): ${f.equipment.join(', ')}${f.equipmentNames.length ? ` (${f.equipmentNames.join(', ')})` : ''}.`;
+    const idsOnly = `Equipment I have (ids): ${f.equipment.join(', ')}.`;
+    eq = withNames.length <= room ? withNames : idsOnly.length <= room ? idsOnly : (idsOnly.slice(0, Math.max(0, room - 1)).replace(/,[^,]*$/, '') + '.');
+    if (eq.length > room) eq = '';
+  }
+  return [...head, eq, tail].filter(Boolean).join(' ').slice(0, max);
+}
+
+/** Whether the next message still revises a card: the Change tap stays in force until a send succeeds, so a failed send (offline, cap, upstream error) can be sent again as the same revision, and a request that was cut off (New conversation) never counts as a draft made. */
+export function revisingAfter(before: number | null, sent: { ok: boolean; aborted: boolean }): number | null {
+  return sent.aborted ? null : sent.ok ? null : before;
+}
+/** A draft counts toward the three a conversation may make only when its answer arrived and the request was not cut off. */
+export function countsAsDraft(sent: { ok: boolean; hasDraft: boolean; aborted: boolean }): boolean {
+  return sent.ok && sent.hasDraft && !sent.aborted;
+}
+
+/** The equipment the person's library uses (a tick for each), by name; bodyweight first is not forced, the order is the library's names. */
+export function equipmentChoices(cfg: { ex?: Record<string, { eq?: string }> }, nameOf: (id: string) => string): { id: string; name: string }[] {
+  const ids = new Set<string>();
+  for (const info of Object.values(cfg.ex ?? {})) ids.add(info?.eq ?? 'other');
+  return [...ids].map(id => ({ id, name: nameOf(id) || id })).sort((a, b) => a.name.localeCompare(b.name)); // sort-ok: names
+}
+
+/** What goes with a question besides its text: the card being changed (with its request and `revise: true`) only when the person tapped Change on it, and how many drafts this conversation has made. */
+export function askExtra(changing: DraftEvent | undefined, draftsMade: number): { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade: number } {
+  return { ...(changing ? { draft: changing.draft, revise: true, ...(changing.request ? { draftRequest: changing.request } : {}) } : {}), draftsMade };
+}
+
 export const MESSAGES = {
+  drafting: 'Drafting from your exercise library…',
+  draftNotSaved: 'Not saved yet. Leaving this page or starting a new conversation loses it.',
   unavailable: 'The assistant is not available right now. That question was not counted.',
   unavailableCounted: 'The assistant stopped before it could answer. That question may have been counted toward today’s limit.',
   off: 'The assistant is switched off.',

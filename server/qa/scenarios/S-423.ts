@@ -11,8 +11,8 @@ const scenario: Scenario = {
   ],
   expected: [
     'Step 1: the button shows a spark icon and the words "Ask the assistant".',
-    'Step 2: the address ends in #/assistant and the page has the heading "Assistant" and a box labelled "Your question" with a Send button that is disabled while the box is empty. Under "Try one of these:" there are four buttons, the first "Which exercises have stalled?".',
-    'Step 3: the note says "It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It only reads: it cannot change anything. It is not medical advice."',
+    'Step 2: the address ends in #/assistant and the page has the heading "Assistant" and a box labelled "Your question" with a Send button that is disabled while the box is empty. Under "Try one of these:" there are five buttons, the first "Which exercises have stalled?" and the last "Draft a program".',
+    'Step 3: the note says "It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It can also draft a program from your own library, which you may save or discard; it changes nothing by itself. A draft request sends your library’s exercise names and the answers you give. It is not medical advice."',
     'Step 4: the Assistant page opens again (no empty or Board screen), with no conversation on it.',
     'Step 5: you are back on the Program tab and the address ends in #/program.',
   ],
