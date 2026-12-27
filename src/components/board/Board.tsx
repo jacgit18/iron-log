@@ -7,6 +7,7 @@ import { exInfo } from '../../lib/data.js';
 import { eqOptions } from '../../lib/equipment.js';
 import { MUSCLES, M_KEYS, matchesFilter, muscleRank } from '../../lib/muscles.js';
 import { weekStartOf, ymd, addDays, fmtShort, fmtDayDate } from '../../shared/dates.js';
+import { addWeekday } from '../../lib/stretchAdd.js';
 import { colOf, restDatesOf, restsOf, weekSlots, weekSlotsAll, workoutsOf, tally, currentLayout, isOpen, isSkipped, progName, DAYS, dayAt, dayTitle, dayDate, todayCol, leftovers, moveTargets, onlyElsewhere } from '../../lib/logic.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
 import { boardFilterCount, boardFilterSummary } from '../../lib/boardFilter.js';
@@ -18,6 +19,7 @@ import Experiments from './Experiments.jsx';
 import FinishedGroup from './FinishedGroup.jsx';
 import FirstRun from './FirstRun.jsx';
 import InjurySwitch from './InjurySwitch.jsx';
+import AddMenu from './AddMenu.js';
 import ModeSelect from './ModeSelect.js';
 import Icon from '../Icon.jsx';
 import ProgramSwitch from './ProgramSwitch.js';
@@ -129,6 +131,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   // Yesterday's column (this week only, not on Sunday): cards with nothing checked, unless hidden for today.
   const yCol = todayCol(today) - 1; const todayKey = ymd(today);
   const left = ymd(weekStartOf(today)) === wk && yCol >= 1 && LS.get('hideleftovers') !== todayKey && !onlyElsewhere(slots, week) ? leftovers(week, slots, yCol) : [];
+  const addDay = addWeekday(wide, day as number, today.getDay()); // the weekday the + Add menu adds a stretch for
   const targets = left.length ? moveTargets(week, slots, yCol) : [];
   const filter = { muscle: useBoardFilter(f => f.muscle), eq: useBoardFilter(f => f.eq) }; // a phone picks them in a sheet (BoardFilterSheet)
   const { set: setFilter, clear: clearFilter } = useBoardFilter.getState();
@@ -229,6 +232,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
       </button>
       <InjurySwitch />
       <ModeSelect />
+      {addDay !== null && <AddMenu weekday={addDay} />}
       {boardFilterCount(filter) > 0 && (
         <div className="filtersummary" role="status">
           <span>{boardFilterSummary(muscleName, eqLabel)}</span>
@@ -273,6 +277,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
           <div className="wsec">
             <div className="weekbar wsec-top">
               {weekNav}
+              {addDay !== null && <AddMenu weekday={addDay} />}
               <div className="wsec-end">
                 <ProgramSwitch />
                 <ModeSelect />
