@@ -158,16 +158,26 @@ describe('validateDraft with new exercises', () => {
 
 describe('the draft schema: reps or seconds cannot be left out', () => {
   const item = (((DRAFT_SCHEMA.properties as any).days.items.properties.items.items) as any); // oxlint-disable-line no-explicit-any
-  it('requires reps and seconds (null for the unused one) and lists the required properties before the optional suggestedLb', () => {
-    expect(item.required).toEqual(expect.arrayContaining(['sets', 'reps', 'seconds', 'phase']));
+  it('requires reps and seconds (null for the unused one) and makes every number required with the short phase last', () => {
+    expect(item.required).toEqual(expect.arrayContaining(['sets', 'reps', 'seconds', 'suggestedLb', 'phase']));
     expect(item.properties.reps.type).toEqual(['integer', 'null']);
     expect(item.properties.seconds.type).toEqual(['integer', 'null']);
     const keys = Object.keys(item.properties);
-    expect(keys.slice(keys.indexOf('sets'))).toEqual(['sets', 'reps', 'seconds', 'phase', 'suggestedLb']); // an optional property listed before a required one can be skipped (Claude 5.5 and earlier)
+    expect(keys.slice(keys.indexOf('sets'))).toEqual(['sets', 'reps', 'seconds', 'suggestedLb', 'phase']); // an optional property listed before a required one can be skipped, and an array can stop after one item when an item ends in an optional property (Claude 5.5 and earlier)
+    expect(item.required[item.required.length - 1]).toBe(keys[keys.length - 1]); // the last property is required
   });
-  it('keeps to what the structured-output API accepts: no anyOf or oneOf beside properties, no numeric constraints', () => {
+  it('avoids the constructs the structured-output API refuses (a keyword check, not a call to the API): no anyOf, oneOf, allOf, $ref or numeric constraints, and a type array is only [X, "null"]', () => {
     const text = JSON.stringify(DRAFT_SCHEMA);
-    expect(text).not.toMatch(/"(anyOf|oneOf|not|minimum|maximum|multipleOf)"/);
+    expect(text).not.toMatch(/"(anyOf|oneOf|allOf|not|\$ref|minimum|maximum|multipleOf)"/);
+    const arrays = [...text.matchAll(/"type":(\[[^\]]*\])/g)].map(m => JSON.parse(m[1]!) as string[]);
+    for (const a of arrays) expect(a.length === 2 && a.includes('null')).toBe(true);
+  });
+  it('reads a draft sent back for a revision (null-shaped, as the prompt shows it) the same way', () => {
+    const ids = new Set(['squat', 'plank']);
+    const back = { title: 'x', days: [{ title: 'A', items: [{ ex: 'squat', phase: 'strength', sets: 3, reps: 8, seconds: null, suggestedLb: null }, { ex: 'plank', phase: 'iso', sets: 3, reps: null, seconds: 30, suggestedLb: null }] }] };
+    const out = validateDraft(back, ids, 1);
+    expect(out.left.invalid).toBe(0);
+    expect(out.draft?.days[0]?.items).toEqual([{ ex: 'squat', sets: 3, phase: 'strength', reps: 8 }, { ex: 'plank', sets: 3, phase: 'iso', seconds: 30 }]);
   });
   it('the checks read null as "not used": a hold with reps null is valid; reps and seconds both null, or both numbers, are not', () => {
     const day = (it: object) => ({ title: 'x', days: [{ title: 'A', items: [{ ex: 'squat', phase: 'strength', sets: 3, ...it }] }] });
@@ -182,7 +192,7 @@ describe('the draft schema: reps or seconds cannot be left out', () => {
 describe('the draft schema', () => {
   it('lets an item give ex or new, with equipment and muscles from fixed lists and no free text beyond the name', () => {
     const item = (((DRAFT_SCHEMA.properties as any).days.items.properties.items.items) as any); // oxlint-disable-line no-explicit-any
-    expect(item.required).toEqual(['sets', 'reps', 'seconds', 'phase']);
+    expect(item.required).toEqual(['sets', 'reps', 'seconds', 'suggestedLb', 'phase']);
     expect(item.properties.new.required).toEqual(['name', 'equipment', 'primary']);
     expect(item.properties.new.properties.equipment.enum).toContain('kettlebell');
     expect(item.properties.new.properties.primary.items.enum).toContain('forearms');
