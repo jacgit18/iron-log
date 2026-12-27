@@ -138,5 +138,9 @@ describe('reviseEquipment', () => {
   it('an empty original means all equipment and stays so when the change adds some', () => { expect(reviseEquipment([], ['cable'], 'add some cable work')).toEqual([]); expect(reviseEquipment([], ['cable'], 'cable only please')).toEqual(['cable']); });
   it('"just" elsewhere in the sentence does not narrow', () => expect(reviseEquipment(['barbell', 'dumbbell'], ['cable'], 'just make Day 3 shorter and add some cable work')).toEqual(['barbell', 'dumbbell', 'cable']));
   it('"only" next to the equipment, before or after, does', () => { expect(reviseEquipment(['barbell'], ['cable'], 'use only cable now')).toEqual(['cable']); expect(reviseEquipment(['barbell'], ['cable'], 'cables only')).toEqual(['cable']); });
+  it('"only" or "just" that is not right before the equipment does not narrow, a "not just" does not either', () => {
+    for (const c of ['just add some cable work', 'only add cable finishers', 'make it only 4 days with cable', 'not just cable, keep the barbell']) expect(reviseEquipment(['barbell'], ['cable'], c)).toEqual(['barbell', 'cable']);
+    for (const c of ['I only have cable now', 'just use the cable', 'only my cables', 'cable only', 'use cable alone']) expect(reviseEquipment(['barbell'], ['cable'], c)).toEqual(['cable']);
+  });
   it('an id of punctuation or one letter is skipped, a two-word id is named', () => { expect(reviseEquipment([], ['s'], 'add some cable work')).toEqual([]); expect(reviseEquipment(['barbell'], ['-', 'barbell', 'resistance band'], 'add resistance band work')).toEqual(['barbell', 'resistance band']); });
 });

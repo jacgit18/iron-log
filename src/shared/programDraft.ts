@@ -214,7 +214,7 @@ export function namesDayCount(changes: string): boolean {
 const normEq = (e: string) => e.trim().toLowerCase().replace(/s$/, '');
 const esc = (w: string) => w.replace(/[^a-z0-9]/g, '');
 /** Equipment for a revision: the original request's, plus any equipment the model sent that the change text actually names ("add some cable work").
- *  "only" or "just" right next to a named piece ("I only have dumbbells now", "dumbbells only") means the named equipment alone; an empty original means all equipment and stays so unless then.
+ *  "only" or "just" right before a named piece (only filler words such as have, use, with, the or my may sit between; "just add some cable work" is an addition) ("I only have dumbbells now", "dumbbells only") means the named equipment alone; an empty original means all equipment and stays so unless then.
  *  An id that is nothing but punctuation is never named. The ids are checked against the library later, as ever. */
 export function reviseEquipment(original: readonly string[], sent: unknown, changes: string | undefined): string[] {
   const text = (changes ?? '').toLowerCase();
@@ -227,7 +227,7 @@ export function reviseEquipment(original: readonly string[], sent: unknown, chan
     for (const raw of new Set(sent.filter((e): e is string => typeof e === 'string').map(e => e.trim().slice(0, 40)).filter(Boolean))) {
       const p = pattern(raw);
       if (!p || !new RegExp(`\\b${p}\\b`).test(text)) continue;
-      const alone = new RegExp(`\\b(?:only|just)\\b[^.,;!?]{0,25}\\b${p}\\b|\\b${p}\\b\\s+(?:only|alone)\\b`).test(text);
+      const alone = new RegExp(`(?<!\\bnot\\s)\\b(?:only|just)\\s+(?:(?:have|has|got|use|using|with|want|need|the|my|some|a|an)\\s+)*${p}\\b|\\b${p}\\b\\s+(?:only|alone)\\b`).test(text);
       named.push({ id: raw, alone });
     }
   }
