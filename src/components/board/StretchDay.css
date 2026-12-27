@@ -13,6 +13,9 @@
   justify-content: space-between;
   gap: var(--sp-8);
 }
+.stretchday .sday-end:has(.sday-fold:only-child) {
+  justify-content: flex-end;
+}
 .stretchday .sday-end .btn {
   min-height: 44px;
 }
