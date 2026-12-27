@@ -1,19 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-486', feature: 'Merged Board', title: 'A section you open or close on a phone stays that way after a reload, on every day', persona: 'recipe-collector', brief: 'stretch-phone-sections',
+  id: 'S-486', feature: 'Edit a stretch from its row', title: 'Saving an edit from a stretch row updates the row and every day it shows on (draft: not walked in the app yet)', persona: 'recipe-collector', brief: 'stretch-row-edit',
   steps: [
-    'Press Reset on Recipe collector first (switch to another account to do it), then switch back. Open Board in a window 375 px wide and pick the Monday day tab.',
-    'Press the Post-workout bar to open it, then press the Pre-workout bar to close it.',
-    'Reload the page, pick the Monday day tab and look at both bars.',
-    'Pick the Wednesday day tab and look at both bars.',
-    'Press the Pre-workout bar to open it again, reload and look at Monday.',
+    'Open Board on a phone-width window and pick the Tuesday day tab. Scroll to the Post-workout section and open the Back group if it is closed.',
+    'Press the name Crab Position.',
+    'Change Name to Crab Reach and Note (optional) to Slow and steady, then press Save.',
+    'Pick the Friday day tab and find the Back group in its Post-workout section.',
   ],
   expected: [
-    'Post-workout opens and shows its groups; Pre-workout closes to a one-line bar that still shows its name and the number 2.',
-    'After the reload Post-workout is still open and Pre-workout is still a closed bar.',
-    'Wednesday does the same: Post-workout open, Pre-workout closed (the choice is for the section, not for one day).',
-    'Pre-workout is open again on Monday after the reload. (The choice is remembered on this phone only, nothing is synced.)',
+    'The form closes at once on Save, with no reload.',
+    'On Tuesday the row now reads Crab Reach and Crab Position is gone from the Back group; the note Slow and steady shows on the row.',
+    'On Friday the same stretch reads Crab Reach with the same note, because it is every day.',
   ],
 };
 

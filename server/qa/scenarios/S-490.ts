@@ -1,16 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-490', feature: 'Merged Board', title: 'The section bars are phone only: at 700 px and wider the full sections show whatever you chose on the phone', persona: 'recipe-collector', brief: 'stretch-phone-sections', edge: true,
+  id: 'S-490', feature: 'Merged Board', title: 'A section you open or close on a phone stays that way after a reload, on every day', persona: 'recipe-collector', brief: 'stretch-phone-sections',
   steps: [
-    'Press Reset on Recipe collector first (switch to another account to do it), then switch back. Open Board in a window 375 px wide, pick the Monday day tab, close the Pre-workout bar and leave Post-workout closed.',
-    'Widen the window to 1280 px and look at Day 2 (Monday).',
-    'Narrow the window back to 375 px and pick the Monday day tab.',
+    'Press Reset on Recipe collector first (switch to another account to do it), then switch back. Open Board in a window 375 px wide and pick the Monday day tab.',
+    'Press the Post-workout bar to open it, then press the Pre-workout bar to close it.',
+    'Reload the page, pick the Monday day tab and look at both bars.',
+    'Pick the Wednesday day tab and look at both bars.',
+    'Press the Pre-workout bar to open it again, reload and look at Monday.',
   ],
   expected: [
-    'Both bars are closed, each one line with its count.',
-    'There are no bars. Monday shows a Pre-workout heading with its groups and an Add stretch button, and a Post-workout heading with its groups open, with an Add stretch button and Collapse all at the end, exactly as before.',
-    'Pre-workout and Post-workout are closed bars again, as you left them.',
+    'Post-workout opens and shows its groups; Pre-workout closes to a one-line bar that still shows its name and the number 2.',
+    'After the reload Post-workout is still open and Pre-workout is still a closed bar.',
+    'Wednesday does the same: Post-workout open, Pre-workout closed (the choice is for the section, not for one day).',
+    'Pre-workout is open again on Monday after the reload. (The choice is remembered on this phone only, nothing is synced.)',
   ],
 };
 

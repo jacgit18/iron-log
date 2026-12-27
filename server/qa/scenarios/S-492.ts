@@ -1,18 +1,16 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-492', feature: 'Merged Board', title: 'On a real phone: the section bars are easy to hit, keep their state after closing the app, and leave room for the workout', persona: 'recipe-collector', brief: 'stretch-phone-sections', device: true,
+  id: 'S-492', feature: 'Merged Board', title: 'A section with no stretches is one thin row with a +, not a heading, a note and an Add button', persona: 'new-user', brief: 'stretch-phone-sections', edge: true,
   steps: [
-    'On your phone open Board and pick a day with workout cards. Look at the Pre-workout and Post-workout bars and the cards between them.',
-    'Tap the Post-workout bar with your thumb, then tap the + on the Pre-workout bar and cancel the form.',
-    'Close the app completely, open it again and go back to Board.',
-    'Scroll the whole day, then rotate the phone sideways and back.',
+    'Open Board in a window 375 px wide on New user (it has no stretches of its own, so it shows the app\'s default list, which is all Post-workout). Look at the Pre-workout section above the workout cards.',
+    'Press the + in that row. Read the Phase buttons, then press Cancel.',
+    'Look at the Post-workout bar further down.',
   ],
   expected: [
-    'Pre-workout is open, Post-workout is a one-line bar under the last workout card, and the day takes far less scrolling than before.',
-    'Post-workout opens on the first tap and the + opens the form without opening or closing the section.',
-    'Post-workout is still open.',
-    'Nothing jumps while the page loads, the page never scrolls sideways, and after the rotation the bars are as you left them.',
+    'Pre-workout is one thin row reading "Pre-workout · none today" with a + at its right. There is no "Nothing pre-workout on" line and no Add stretch button under it, and the row has no chevron and opens nothing when you press its name.',
+    'The stretch form opens with Dynamic highlighted; Cancel closes it and the row stays as it was.',
+    'Post-workout is a closed one-line bar with the number 17 at the right.',
   ],
 };
 

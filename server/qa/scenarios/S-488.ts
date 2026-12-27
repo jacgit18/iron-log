@@ -1,16 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-488', feature: 'Merged Board', title: 'A section with no stretches is one thin row with a +, not a heading, a note and an Add button', persona: 'new-user', brief: 'stretch-phone-sections', edge: true,
+  id: 'S-488', feature: 'Edit a stretch from its row', title: 'A catalog stretch opens from its row with the name fixed and the rest yours (draft: not walked in the app yet)', persona: 'recipe-collector', brief: 'stretch-row-edit', edge: true,
   steps: [
-    'Open Board in a window 375 px wide on New user (it has no stretches of its own, so it shows the app\'s default list, which is all Post-workout). Look at the Pre-workout section above the workout cards.',
-    'Press the + in that row. Read the Phase buttons, then press Cancel.',
-    'Look at the Post-workout bar further down.',
+    'Open Board on a phone-width window and pick the Tuesday day tab. At the end of the Post-workout section press Add stretch.',
+    'Type "cat cow" in Name and pick the catalog result. If nothing shows, try another word such as "child" or "squat" and pick any catalog result. Note the name you picked.',
+    'Press Save.',
+    'Find that stretch in the Post-workout section (in the group named for its main muscle) and press its name.',
+    'Read the form, change Note (optional) to Test note and press Save.',
   ],
   expected: [
-    'Pre-workout is one thin row reading "Pre-workout · none today" with a + at its right. There is no "Nothing pre-workout on" line and no Add stretch button under it, and the row has no chevron and opens nothing when you press its name.',
-    'The stretch form opens with Dynamic highlighted; Cancel closes it and the row stays as it was.',
-    'Post-workout is a closed one-line bar with the number 17 at the right.',
+    'The New stretch form shows "From the catalog. It will be added to your stretches when you save." under Name, and Save closes it.',
+    'The stretch shows as a row on Tuesday with its name drawn as a button.',
+    'The form is titled with the catalog stretch\'s own name, not Edit stretch. Under it reads "From the catalog: its name stays; everything else here is yours." and there is no Name field. Video link (optional), Group, Phase, How often and Note (optional) are there and editable.',
+    'After Save the form closes and the row shows the note Test note.',
   ],
 };
 

@@ -1,16 +1,18 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-491', feature: 'Merged Board', title: 'A section you closed stays closed when you add a stretch to it', persona: 'recipe-collector', brief: 'stretch-phone-sections', edge: true,
+  id: 'S-491', feature: 'Merged Board', title: 'The + on a section bar opens the stretch form in that phase, even when the section is closed', persona: 'recipe-collector', brief: 'stretch-phone-sections',
   steps: [
-    'Press Reset on Recipe collector first (switch to another account to do it), then switch back. Open Board in a window 375 px wide, pick the Monday day tab and press the Pre-workout bar to close it.',
-    'Press the + at the right of the Pre-workout bar, type "Hip Opener" as the name and press Save.',
-    'Look at the Pre-workout bar, then press it.',
+    'Press Reset on Recipe collector first (switch to another account to do it), then switch back. Open Board in a window 375 px wide and pick the Monday day tab.',
+    'Press the + at the right of the Post-workout bar (its name is "Add stretch, Post-workout, Monday"). Read the Phase buttons and How often, then press Cancel.',
+    'Press the + at the right of the Pre-workout bar. Type "Hip Opener" as the name and press Save.',
+    'Look at the Pre-workout section and its bar.',
   ],
   expected: [
-    'Pre-workout is a closed bar with the number 2.',
-    'The form closes and the bar still shows closed, now with the number 3. Nothing is lost: the stretch is inside.',
-    'The section opens and Hip Opener is in its Standing group.',
+    'The stretch form opens although the Post-workout bar is closed (the section does not open by itself). Static is the highlighted Phase button and How often reads Every day; Cancel closes the form and Post-workout is still closed.',
+    'The form opens with Dynamic highlighted.',
+    'The form closes. Hip Opener shows in the Pre-workout section, in a Standing group, and the bar\'s number went from 2 to 3. The section stayed open.',
+    'Hip Opener also shows in Pre-workout on the other days (How often was Every day).',
   ],
 };
 

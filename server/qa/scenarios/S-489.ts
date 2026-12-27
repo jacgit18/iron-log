@@ -1,20 +1,16 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-489', feature: 'Merged Board', title: 'Inside an open phone section the groups, Collapse all and the Occasional row still fold, and the section has no Add stretch row', persona: 'recipe-collector', brief: 'stretch-phone-sections', edge: true,
+  id: 'S-489', feature: 'Merged Board', title: 'On a phone a day\'s Pre-workout stretches are open and Post-workout is a closed bar, each with its count', persona: 'recipe-collector', brief: 'stretch-phone-sections',
   steps: [
-    'Press Reset on Recipe collector first (switch to another account to do it), then switch back. Open Board in a window 375 px wide, pick the Monday day tab and press the Post-workout bar to open it.',
-    'Scroll to the end of the Post-workout section and read the buttons there.',
-    'Press the Bands header, then press Collapse all.',
-    'Press Expand all, then press the Occasional row and read what opens.',
-    'Press the Post-workout bar to close it, then open it again.',
+    'Press Reset on Recipe collector first (switch to another account to do it), then switch back, so no section choice is remembered. Open Board in a window 375 px wide and pick the Monday day tab.',
+    'Read the Pre-workout section above the workout cards, then scroll below the workout cards to the Post-workout section.',
+    'Press the Post-workout bar.',
   ],
   expected: [
-    'The groups show (Legs, Bands, Back, Squatting and Standing) and an Occasional row at the end.',
-    'The end of the section has Collapse all and no Add stretch button (the + is on the bar). Collapse all sits at the right edge.',
-    'Bands folds to its header with its count (2). Collapse all folds every group and the button reads Expand all.',
-    'Every group is open again and the button reads Collapse all. The Occasional row opens and lists the occasional groups with their counts.',
-    'Closing hides all of it; opening it again shows the groups exactly as you left them (Occasional still open, the groups open).',
+    'Pre-workout is a bar with a chevron, the name and the number 2 at the right, and below it two stretches show: Arm Circles in the Warm-up group and an Occasional row holding Lunge Reach. There is no separate "Pre-workout" heading above the bar.',
+    'Post-workout is one closed bar with a chevron, the name and the number 20 at the right; none of its stretches show, and the bar is a single line (about 44 px tall), not a block of groups.',
+    'The Post-workout bar opens and its groups show (Legs with Pigeon Pose and Hamstring stretch, Bands, Back and the others); the chevron changes direction. Pressing it again closes it.',
   ],
 };
 
