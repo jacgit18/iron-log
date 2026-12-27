@@ -2,7 +2,7 @@ import { test, expect, seedExperiments } from './fixtures.js';
 
 // Experiments on a phone: the strip snaps, the next card still peeks past the edge (so it reads as scrollable), every button is a
 // 44px target, and the page does not scroll sideways. (Where the buttons wrap depends on the font, so that is not asserted.)
-const sCards = page => page.locator('section.experiments:has(#sexp-h) .expcard'); // Stretches to try sits under Ideas to try on the Board, so its cards are scoped to its own section
+const sCards = page => page.locator('.explist .expcard'); // the Stretches tab of the one Ideas to try section (switch to it first)
 
 test('the Experiments strip snaps and peeks, its buttons are 44px and the page stays in view', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -28,7 +28,8 @@ test('the Stretches Experiments strip is the same on a phone', async ({ page }) 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
   for (const n of ['Frog Stretch', 'Cossack Squat']) {
-    await page.click('#sexp-add');
+    await page.click('#ideas-tab-stretches');
+    await page.click('#ideas-add');
     await page.fill('#sexp-name', n);
     await page.keyboard.press('Enter');
   }
@@ -38,7 +39,7 @@ test('the Stretches Experiments strip is the same on a phone', async ({ page }) 
   const b = await cards.nth(1).boundingBox();
   expect(b.x).toBeLessThan(375);
   expect(b.x + b.width).toBeGreaterThan(375);
-  for (const btn of await cards.first().locator('.actions .btn, .actions select').all()) {
+  for (const btn of await cards.first().locator('button, a').all()) {
     expect((await btn.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   const snap = await cards.first().evaluate(el => [getComputedStyle(el).scrollSnapAlign, getComputedStyle(el.parentElement).scrollSnapType]);

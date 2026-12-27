@@ -25,17 +25,18 @@ test('phone: the mode menu is in the filter row with Sort, and Mode 2 still adds
   await expect(page.getByRole('group', { name: 'Program this week' })).toBeVisible();
 });
 
-test('Stretches to try is below the last Board day, and the day select starts on the selected weekday', async ({ page }) => {
+test('Ideas to try (one section, no Stretches to try) is below the last Board day, and a stretch idea adds from a weekday sheet', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   const days = await page.locator('.board').boundingBox();
-  const exp = await page.locator('section.experiments:has(#sexp-h)').boundingBox();
+  const exp = await page.locator('section.experiments').boundingBox();
   expect(exp.y).toBeGreaterThanOrEqual(days.y + days.height - 1);
-  await page.click('#sexp-add');
+  await page.click('#ideas-tab-stretches');
+  await page.click('#ideas-add');
   await page.fill('#sexp-name', 'Frog Stretch');
   await page.keyboard.press('Enter');
-  const day = await page.evaluate(() => Number(document.querySelector('.col.sel').id.replace('col-', '')) - 1);
-  await expect(page.locator('section.experiments:has(#sexp-h) .expcard select')).toHaveValue(String(day));
+  await page.locator('section.experiments .expcard').getByRole('button', { name: 'Add Frog Stretch', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('group', { name: 'Day' })).toBeVisible(); // the weekday sheet replaces the old day select
 });
 
 test('old ticks, skips and extras are read as before and the stretch documents are left untouched by loading and folding', async ({ page }) => {

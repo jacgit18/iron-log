@@ -1,7 +1,7 @@
 import { test, expect, seedExperiments } from './fixtures.js';
 
 // The Workout card (Status-forward, ⋯ menu) and the Stretches card: Delete needs a second tap (the card is marked while armed), and Undo brings it back.
-const sCards = page => page.locator('section.experiments:has(#sexp-h) .expcard'); // Stretches to try sits under Ideas to try on the Board, so its cards are scoped to its own section
+const sCards = page => page.locator('.explist .expcard'); // the Stretches tab of the one Ideas to try section (switch to it first)
 
 test('a workout experiment card arms Delete, deletes on the second tap and Undo brings it back', async ({ page }) => {
   await page.goto('/');
@@ -23,14 +23,16 @@ test('a workout experiment card arms Delete, deletes on the second tap and Undo 
 
 test('a stretch experiment card adds to a day, arms Delete, deletes and Undo brings it back', async ({ page }) => {
   await page.goto('/');
-  await page.click('#sexp-add');
+  await page.click('#ideas-tab-stretches');
+  await page.click('#ideas-add');
   await page.fill('#sexp-name', 'Frog Stretch');
   await page.keyboard.press('Enter');
   const card = sCards(page);
   await expect(card).toHaveCount(1);
-  await card.locator('select').selectOption('3');
-  await card.getByRole('button', { name: 'Add Frog Stretch to Wednesday' }).click();
+  await card.getByRole('button', { name: 'Add Frog Stretch', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Wednesday' }).click();
   await expect(page.locator('#col-4')).toContainText('Frog Stretch'); // Wednesday is Day 4 on the Board
+  await card.getByRole('button', { name: /^More actions for/ }).click();
   await card.getByRole('button', { name: /delete frog stretch/i }).click();
   await expect(card).toHaveClass(/removing/);
   await card.getByRole('button', { name: /delete frog stretch/i }).click();

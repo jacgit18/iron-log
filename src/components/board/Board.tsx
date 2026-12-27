@@ -15,7 +15,7 @@ import { LS } from '../../lib/storage.js';
 import { motionOK } from '../../lib/motion.js';
 import Card from './Card.jsx';
 import BodyWeightRow, { type BodyWeightDraft } from './BodyWeightRow.jsx';
-import Experiments from './Experiments.jsx';
+import IdeasToTry from './IdeasToTry.jsx';
 import FinishedGroup from './FinishedGroup.jsx';
 import FirstRun from './FirstRun.jsx';
 import InjurySwitch from './InjurySwitch.jsx';
@@ -25,10 +25,8 @@ import Icon from '../Icon.jsx';
 import ProgramSwitch from './ProgramSwitch.js';
 import RemovedNotice from '../RemovedNotice.jsx';
 import StretchDay from './StretchDay.jsx';
-import StretchExperiments from '../stretches/StretchExperiments.jsx';
 import StretchFirstRun from '../stretches/StretchFirstRun.jsx';
 import WeekDayCard from '../WeekDayCard.js';
-import { weekdayOfCol } from '../../lib/mergedDay.js';
 import { useBoardFilter } from './useBoardFilter.js';
 import { useMountedDays } from './useMountedDays.js';
 import { useStretchSections } from './useStretchSections.js';
@@ -116,7 +114,6 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
 
   // A phone draws the selected day's cards first and the other days one per idle slice (lib/boardMount.ts); a wide screen draws all seven.
   const dayDrawn = useMountedDays(day, wide);
-  const stretchDay = weekdayOfCol(day ?? 1) ?? 0; // Stretches to try offers the selected day's weekday first (column d is weekday d-1)
 
   // A rest on an empty day takes its place and asks nothing. One workout that no longer fits is skipped with a message (the store).
   // Two or more ask first: skip them for the week, or cancel and move them yourself.
@@ -365,8 +362,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
           );
         })}
       </div>
-      <Experiments onDragStart={onDragStart} onDragEnd={onDragEnd} />
-      <StretchExperiments day={stretchDay} />
+      <IdeasToTry onDragStart={onDragStart} onDragEnd={onDragEnd} />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import NewProgramSheet from './NewProgramSheet.js';
 import ImportSheet from './ImportSheet.js';
 import HelpSheet from './HelpSheet.js';
 import IdeaAddSheet from './IdeaAddSheet.js';
+import StretchIdeaAddSheet from './StretchIdeaAddSheet.js';
 import ShareSheet from './ShareSheet.js';
 import RestDateSheet from './RestDateSheet.js';
 import BarcodeSheet from '../diet/BarcodeSheet.js';
@@ -95,6 +96,7 @@ export default function Modal() {
     case 'recipefilters': return <RecipeFilters />;
     case 'fillnutrition': return <FillNutritionSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'ideaadd': return <IdeaAddSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
+    case 'stretchideaadd': return <StretchIdeaAddSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'help': return <HelpSheet />;
     case 'share': return <ShareSheet title={String(modal.title ?? '')} url={String(modal.url ?? '')} />;
     default: return null;
