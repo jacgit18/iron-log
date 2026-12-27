@@ -27,7 +27,7 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
     const made = useAppStore.getState().library.at(-1);
     setProblem(''); setSaved(made ? { id: made.id, name: made.name } : null); onSaved?.(); // a saved card cannot be changed, so its Change tap ends
   };
-  const edit = () => { if (saved) useAppStore.setState({ edProg: 'L:' + saved.id, edDay: 1 }); navigate('program', 'push'); useAppStore.getState().setTab('program'); };
+  const edit = () => { if (saved) { useAppStore.getState().setEdProg('L:' + saved.id); useAppStore.getState().setEdDay(1); } navigate('program', 'push'); useAppStore.getState().setTab('program'); };
   return (
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
       <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
@@ -52,9 +52,10 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
           )}
         </div>
       ))}
+      {/* The status region is in the page before its text, so a screen reader announces the text when it arrives. */}
+      <div role="status" className="draftcard-saved">{saved && <p>Saved as “{saved.name}”. It is in your program library.</p>}</div>
       {saved ? (
         <div className="draftcard-actions">
-          <p role="status">Saved as “{saved.name}”. It is in your program library.</p>
           <button type="button" className="btn" onClick={edit}>Open in the editor</button>
         </div>
       ) : (

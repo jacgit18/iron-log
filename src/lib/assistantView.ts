@@ -80,7 +80,15 @@ export function draftMessage(f: DraftForm, max = 1000): string {
 
 /** Whether the next message still revises a card: the Change tap stays in force until a send succeeds, so a failed send (offline, cap, upstream error) can be sent again as the same revision, and a request that was cut off (New conversation) never counts as a draft made. */
 export function revisingAfter(before: number | null, sent: { ok: boolean; aborted: boolean }): number | null {
-  return sent.aborted ? null : sent.ok ? null : before;
+  return sent.aborted ? before : sent.ok ? null : before; // a request that was cut off never clears a Change tapped since
+}
+/** A card that was saved or discarded can no longer be changed: its Change tap ends, any other stays. */
+export function dropRevising(current: number | null, turn: number): number | null {
+  return current === turn ? null : current;
+}
+/** Where focus goes when a card goes away or a send fails: the chat box, or the page heading when the box is disabled (a disabled field cannot take focus, so focus would fall to the body). */
+export function chatFocus(boxUsable: boolean): 'box' | 'heading' {
+  return boxUsable ? 'box' : 'heading';
 }
 /** A draft counts toward the three a conversation may make only when its answer arrived and the request was not cut off. */
 export function countsAsDraft(sent: { ok: boolean; hasDraft: boolean; aborted: boolean }): boolean {

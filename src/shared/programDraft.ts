@@ -15,6 +15,7 @@ export const DRAFT_LIMITS = {
   minAllowed: 8,
   /** Drafts in one conversation (counted by the browser, clamped by the server). */
   perConversation: 3,
+  perQuestion: 1,
 } as const;
 
 export interface DraftItem {
@@ -202,12 +203,16 @@ export function namesDayCount(changes: string): boolean {
   const t = changes.toLowerCase();
   const n = `(?:${NUM})`;
   const notAbout = '(?!\\s+(?:of|short|shorter|longer|lighter|heavier|off|easier|harder))';
+  // "4 days a week" names the count only when a count phrase leads into it ("train 4 days a week", "only 3 days a week", or the change starts with it); "squat 2 days a week" or "do legs 2 days a week" is how often one exercise or muscle is trained.
+  const lead = '(?:^|[.,;!]\\s*|\\b(?:make it|train|training|work\\s*out|lift|go to|change to|switch to|up to|down to|only|just|to|for|have|do|on|about|around)\\s+(?:(?:only|just|about|around)\\s+)?)';
+  // The day of "add a fifth day" ends the clause: "cut the fifth day by 10 minutes" or "drop a day of squats" is about one day.
+  const dayEnds = '(?=\\s*(?:$|[.,;!]|\\band\\b|\\bso\\b|\\bbecause\\b|\\bplease\\b|\\b(?:from|to|in)\\s+(?:the\\s+)?(?:week|plan|program|split|routine|schedule)\\b))';
   return [
-    new RegExp(`\\b${n}[\\s-]*(?:training[\\s-]*)?days?[\\s-]*(?:a|per|each|every|/)\\s*week\\b`),
+    new RegExp(`${lead}${n}[\\s-]*(?:training[\\s-]*)?days?[\\s-]*(?:a|per|each|every|/)\\s*week\\b`),
     new RegExp(`\\b${n}\\s*x\\s*(?:a|per|each|every|/)\\s*week\\b`),
     new RegExp(`\\b${n}[\\s-]*day[\\s-]*(?:plan|split|program|routine|schedule|week)\\b`),
     new RegExp(`\\b(?:make it|turn it into|change it to|change to|switch to|go to|up to|down to|cut it to|bump it to)\\s+(?:a\\s+)?${n}[\\s-]*(?:training[\\s-]*)?days?\\b${notAbout}`),
-    new RegExp(`\\b(?:add|drop|remove|cut)\\s+(?:the\\s+|a\\s+|an\\s+|one\\s+)?(?:(?:${ORD})\\s+)?(?:training\\s+)?day\\b${notAbout}`),
+    new RegExp(`\\b(?:add|drop|remove|cut)\\s+(?:the\\s+|a\\s+|an\\s+|one\\s+)?(?:(?:${ORD})\\s+)?(?:training\\s+)?day\\b${dayEnds}`),
   ].some(r => r.test(t));
 }
 
@@ -216,25 +221,34 @@ const esc = (w: string) => w.replace(/[^a-z0-9]/g, '');
 /** Equipment for a revision: the original request's, plus any equipment the model sent that the change text actually names ("add some cable work").
  *  "only" or "just" right before a named piece (only filler words such as have, use, with, the or my may sit between; "just add some cable work" is an addition) ("I only have dumbbells now", "dumbbells only") means the named equipment alone; an empty original means all equipment and stays so unless then.
  *  An id that is nothing but punctuation is never named. The ids are checked against the library later, as ever. */
-export function reviseEquipment(original: readonly string[], sent: unknown, changes: string | undefined): string[] {
+export function reviseEquipment(original: readonly string[], sent: unknown, changes: string | undefined, library: readonly string[] = []): string[] {
   const text = (changes ?? '').toLowerCase();
   const pattern = (e: string): string | null => {
     const words = normEq(e).split(/[^a-z0-9]+/).map(esc).filter(Boolean);
     return words.length ? words.join('[\\s-]*') + 's?' : null;
   };
+  // Equipment the person no longer has ("I no longer have a barbell", "without the cable machine", "no dumbbells", "remove the bench"): dropped from the original, or from the whole library's equipment when the original was "all", and never added back by the model.
+  const goneRe = (p: string) => new RegExp(`\\b(?:no longer (?:have|has|got|use|using|own)|(?:don'?t|do not|dont|doesn'?t|can'?t|cannot)\\s+(?:have|use|own|get to|access)|without|remove|lost|sold|got rid of|no)\\s+(?:(?:the|my|any|a|an|some|our)\\s+)*${p}\\b|\\b${p}\\b\\s+(?:is|are|got)\\s+(?:gone|broken|unavailable|taken)`);
+  const removed = new Set<string>();
+  for (const id of new Set([...original, ...library, ...(Array.isArray(sent) ? sent.filter((e): e is string => typeof e === 'string') : [])])) {
+    const p = pattern(id);
+    if (p && goneRe(p).test(text)) removed.add(normEq(id));
+  }
+  const keepOnly = (ids: string[]) => { const out = ids.filter(e => !removed.has(normEq(e))); return out.length || !removed.size ? out : ['bodyweight']; };
   const named: { id: string; alone: boolean }[] = [];
   if (Array.isArray(sent)) {
     for (const raw of new Set(sent.filter((e): e is string => typeof e === 'string').map(e => e.trim().slice(0, 40)).filter(Boolean))) {
+      if (removed.has(normEq(raw))) continue;
       const p = pattern(raw);
       if (!p || !new RegExp(`\\b${p}\\b`).test(text)) continue;
       const alone = new RegExp(`(?<!\\bnot\\s)\\b(?:only|just)\\s+(?:(?:have|has|got|use|using|with|want|need|the|my|some|a|an)\\s+)*${p}\\b|\\b${p}\\b\\s+(?:only|alone)\\b`).test(text);
       named.push({ id: raw, alone });
     }
   }
-  if (!named.length) return [...original];
+  if (!named.length) return original.length || !removed.size ? keepOnly([...original]) : keepOnly([...new Set(library)]);
   const some = named.slice(0, DRAFT_LIMITS.equipment);
   if (some.some(x => x.alone)) return some.filter(x => x.alone).map(x => x.id);
-  if (!original.length) return [];
+  if (!original.length) return removed.size ? keepOnly([...new Set(library)]) : [];
   const have = new Set(original.map(normEq));
-  return [...original, ...some.map(x => x.id).filter(e => !have.has(normEq(e)))].slice(0, DRAFT_LIMITS.equipment);
+  return keepOnly([...original, ...some.map(x => x.id).filter(e => !have.has(normEq(e)))]).slice(0, DRAFT_LIMITS.equipment);
 }

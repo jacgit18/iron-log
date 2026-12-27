@@ -25,12 +25,12 @@ export function draftIssue(draft: ProgramDraft, cfg: Cfg, names: Readonly<Record
   return null;
 }
 
-/** The program: one single card for each exercise, the section named for the day's title (as the starters do), `Day n` as the day title, padded to seven days by `withAllDays`. `key` is the card id prefix. */
-export function programFromDraft(draft: ProgramDraft, logs: Logs, key = 'N', from?: string): Program {
+/** The program: one single card for each exercise, the section named for the day's title (as the starters do), `Day n` as the day title, padded to seven days by `withAllDays`. */
+export function programFromDraft(draft: ProgramDraft, logs: Logs, from?: string): Program {
   const days = draft.days.map((d, di) => ({
     title: `Day ${di + 1}`,
     slots: d.items.map((it, si): ProgramSlot => ({
-      id: `${key}-d${di + 1}s${si + 1}`,
+      id: `N-d${di + 1}s${si + 1}`,
       sec: d.title,
       ...(from ? { from } : {}),
       items: [{ ex: it.ex, ph: it.phase, w: lastLoggedWeight(logs, it.ex), rx: rxText(it) } satisfies ProgramItem],

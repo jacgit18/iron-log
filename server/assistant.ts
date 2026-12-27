@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Kysely } from 'kysely';
 import { askModelJson, askModelWithTools, takesEffort, type ContentBlock, type ModelUsage } from './claudeApi.ts';
-import { DRAFT_MAX_TOKENS, makeDraft, type AskDraft } from './assistantDraft.ts';
+import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, makeDraft, type AskDraft } from './assistantDraft.ts';
 import { DRAFT_TOOL, loadAssistantData, MAX_RESULT_CHARS, runTool, TOOLS } from './assistantTools.ts';
 import type { DB } from './db/types.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
@@ -36,6 +36,11 @@ export const DEFAULT_DRAFT_EFFORT = 'medium';
 export const NOT_ENOUGH = 'There are not enough exercises in your library for that. Add some exercises, or tick more equipment, and ask again.';
 export const DRAFT_LIMIT_TEXT = `You have made ${DRAFT_LIMITS.perConversation} drafts in this conversation. Start a new conversation to make another.`;
 export const DRAFT_UNTRUSTED = 'I could not make a draft I trust. Try again, or ask a little differently.';
+/** The repair call (about $0.05 to $0.10) needs this much room under both caps on top of the hold, or it is skipped and the first result stands. */
+export const REPAIR_RESERVE_USD = 0.1;
+export const DRAFT_NO_TIME = 'There was not enough time left to make a draft. Ask again.';
+export const DRAFT_STALE = 'I could not change that draft. Start a fresh draft from the form.';
+export const DRAFT_ONE_PER_QUESTION = 'One draft at a time: ask again for another.';
 export const DRAFT_TOO_LONG = 'That draft was too long to finish. Try fewer days or a shorter session.';
 /** The browser's conversation, in all: a forged or bloated history is refused, not trimmed. */
 export const MAX_HISTORY_CHARS = 40_000;
@@ -195,28 +200,32 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   /** The draft tool: checks the limits, makes the draft in its own call and sends it to the page as its own event. Writes nothing. `final` ends the question with that event (the refusals and the limits); `text` goes back to the model. */
   const runDraft = async (input: unknown): Promise<{ final: Event } | { final?: undefined; text: string }> => {
     if (madeBefore + draftsDone >= DRAFT_LIMITS.perConversation) return { final: { t: 'answer', text: DRAFT_LIMIT_TEXT, tools: used } };
+    if (draftsDone >= DRAFT_LIMITS.perQuestion) return { text: JSON.stringify({ error: DRAFT_ONE_PER_QUESTION }) }; // one draft a question: the model asking again in a later round is not paid for
+    if (msLeft() < DRAFT_MIN_MS) return { final: { t: 'answer', text: DRAFT_NO_TIME, tools: used } }; // a call that is sure to be cut off is not made
     // A revision keeps the original request (day count, equipment, avoid note) that the browser sends back, never what the chat model re-types: the history it sees is plain text, so the earlier tool inputs are not in it.
     const asked = cleanRequest(input);
     const rawDays = body.draft && typeof body.draft === 'object' && Array.isArray((body.draft as { days?: unknown }).days) ? (body.draft as { days: unknown[] }).days.length : 0;
     // The page marks a free-text follow-up with `revise`; only then is this call a revision, whether or not the model filled `changes`. The day count stays the draft's unless the person's change names a number of days ("make it a 5-day plan").
-    const revising = body.revise === true && rawDays > 0;
+    const revising = body.revise === true;
     const original = body.draftRequest && typeof body.draftRequest === 'object' ? cleanRequest(body.draftRequest) : asked;
     const namesDays = namesDayCount(asked.changes ?? '');
     // The model's day count overrides the draft's only when it actually sent a number, it differs, and the change names a day count; an omitted count would default to 3 and turn 4 days into 3.
     const sentDays = !!input && typeof input === 'object' && typeof (input as { daysPerWeek?: unknown }).daysPerWeek === 'number';
     const modelChangedDays = sentDays && namesDays && asked.daysPerWeek !== cleanRequest({ daysPerWeek: rawDays }).daysPerWeek;
-    const req: DraftRequest = revising
-      ? { ...original, equipment: reviseEquipment(original.equipment, (input as { equipment?: unknown } | null)?.equipment, asked.changes), daysPerWeek: modelChangedDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
-      : asked;
     const d = await (data ??= load(today));
+    const libraryEquipment = [...new Set(Object.values(d.cfg.ex ?? {}).map(e => (e as { eq?: string } | undefined)?.eq ?? 'other'))];
+    const req: DraftRequest = revising
+      ? { ...original, equipment: reviseEquipment(original.equipment, (input as { equipment?: unknown } | null)?.equipment, asked.changes, libraryEquipment), daysPerWeek: modelChangedDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
+      : asked;
     const allowed = allowedExercises(d.cfg, req.equipment, d.logs);
     if (allowed.length < DRAFT_LIMITS.minAllowed) return { final: { t: 'answer', text: NOT_ENOUGH, tools: used } };
     if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: retryForHold() } };
     // The draft on screen comes back from the browser: it is checked like a new one and only used for a revision.
-    const current = revising ? validateDraft(body.draft, new Set(allowed.map(a => a.id)), DRAFT_LIMITS.maxDays).draft ?? undefined : undefined;
+    const current = revising ? validateDraft(body.draft, new Set(Object.keys(d.cfg.ex ?? {})), DRAFT_LIMITS.maxDays).draft ?? undefined : undefined; // read against the whole library, not the equipment filter: a change that removes equipment must still reach the draft step
+    if (revising && !current) return { final: { t: 'answer', text: DRAFT_STALE, tools: used } }; // a change to a draft that cannot be read is never a fresh paid draft
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);
     try {
-      const out = await makeDraft(askDraft, req, allowed, current, msLeft);
+      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD));
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
       emit({ t: 'draft', draft: out.draft, left: out.left, note: leftText(out.left), request: { ...req, changes: undefined } as DraftRequest });
@@ -243,9 +252,9 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       count(reply.usage);
       if (reply.stopReason === 'end_turn' || reply.stopReason === 'max_tokens') {
         const text = reply.content.filter(b => b.type === 'text' && typeof b.text === 'string').map(b => String(b.text)).join('\n').trim();
-        if (!text || (reply.stopReason === 'max_tokens' && reply.content.some(b => b.type === 'tool_use'))) throw new Error(reply.stopReason === 'max_tokens' ? 'stopped: max_tokens' : 'no text in reply');
-        // A text reply cut off at the limit is shown, marked, rather than failed (Phase 1 nit).
-        return finish({ t: 'answer', text: reply.stopReason === 'max_tokens' ? `${text} (cut short)` : text, tools: used });
+        if (!text) throw new Error(reply.stopReason === 'max_tokens' ? 'stopped: max_tokens' : 'no text in reply');
+        // A reply cut off at the limit is shown with what it said, marked, rather than failed; a half-written tool call in it is dropped, never run.
+        return finish({ t: 'answer', text: reply.stopReason === 'max_tokens' ? `${text} (cut off: the reply hit its length limit)` : text, tools: used });
       }
       // The model asked for tools: its blocks go back as they are, then one result for each request.
       messages.push({ role: 'assistant', content: reply.content });

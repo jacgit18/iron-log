@@ -98,6 +98,8 @@ test('Save adds exactly one program to the library and the Board is as it was; t
   await page.getByRole('button', { name: 'Draft a program' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
   const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
+  await expect(card.getByRole('status')).toHaveCount(1); // the status region is on the page before its text, so the text is announced
+  await expect(card.getByRole('status')).toHaveText('');
   await card.getByRole('button', { name: 'Save as a new program' }).click();
   await expect(card.getByText('Saved as “Upper lower (draft)”')).toBeVisible();
   await expect(card.getByRole('heading', { name: 'Upper lower' })).toBeFocused(); // the Save button is gone: focus goes to the card heading
@@ -105,6 +107,7 @@ test('Save adds exactly one program to the library and the Board is as it was; t
   await expect(card.getByRole('button', { name: 'Save as a new program' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Open in the editor' }).click();
   await expect(page).toHaveURL(/#\/program/);
+  await expect(page.getByText('Upper lower (draft)').first()).toBeVisible(); // Open in the editor points the editor at the saved program
   expect(await board()).toBe(before);
 });
 

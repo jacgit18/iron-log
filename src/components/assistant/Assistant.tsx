@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '../../lib/assistantClient.js';
 import { takeOpened } from '../../lib/assistantOpened.js';
-import { askExtra, backTarget, blocksOf, checkingText, countsAsDraft, MESSAGES, ORIGIN_KEY, readChips, resetText, revisingAfter, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
+import { askExtra, backTarget, blocksOf, chatFocus, checkingText, countsAsDraft, MESSAGES, ORIGIN_KEY, readChips, resetText, dropRevising, revisingAfter, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
 import { namesOf } from '../../lib/draftProgram.js';
 import { DRAFT_LIMITS } from '../../shared/programDraft.js';
 import Icon from '../Icon.jsx';
@@ -81,6 +81,7 @@ export default function Assistant() {
     if (to !== 'board') navigate(to, 'replace');
     useAppStore.getState().setTab(to);
   };
+  const focusChat = () => { const box = field.current; (chatFocus(!!box && !box.disabled) === 'box' ? box : head.current)?.focus(); };
   const openForm = () => useAppStore.getState().openModal({ type: 'draftform', send: (text: string) => void send(text) });
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
   const restart = () => { abort.current?.abort(); setRevising(null); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
@@ -109,7 +110,7 @@ export default function Assistant() {
             <div key={i} className={`asst-msg ${t.role}`}>
               <span className="asst-who">{t.role === 'user' ? 'You' : 'Assistant'}</span>
               {t.role === 'user' ? <p>{t.content}</p> : <Reply text={t.content} />}
-              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onSaved={() => setRevising(r => (r === i ? null : r))} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => (r === i ? null : r)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); field.current?.focus(); }} />}
+              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onSaved={() => setRevising(r => dropRevising(r, i))} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => dropRevising(r, i)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); focusChat(); }} />}
               {t.read && t.read.length > 0 && <div className="asst-read"><span className="note">Read:</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
             </div>
           ))}

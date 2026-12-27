@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askExtra, checkingText, countsAsDraft, draftMessage, equipmentChoices, MESSAGES, revisingAfter, toolWords } from './assistantView.js';
+import { askExtra, chatFocus, checkingText, countsAsDraft, dropRevising, draftMessage, equipmentChoices, MESSAGES, revisingAfter, toolWords } from './assistantView.js';
 import { cardDays, namesOf } from './draftProgram.js';
 import { DEFAULT_CFG } from './logic.js';
 import type { DraftEvent } from './assistantClient.js';
@@ -75,15 +75,30 @@ describe('revisingAfter and countsAsDraft', () => {
   it('keeps the Change tap when a send fails, so a second send is the same revision', () => {
     expect(revisingAfter(2, { ok: false, aborted: false })).toBe(2);
   });
-  it('ends it when the send worked or was cut off', () => {
+  it('ends it when the send worked', () => {
     expect(revisingAfter(2, { ok: true, aborted: false })).toBeNull();
-    expect(revisingAfter(2, { ok: false, aborted: true })).toBeNull();
     expect(revisingAfter(null, { ok: false, aborted: false })).toBeNull();
+  });
+  it('a request that was cut off never clears a Change tapped since', () => {
+    expect(revisingAfter(2, { ok: false, aborted: true })).toBe(2);
+    expect(revisingAfter(2, { ok: true, aborted: true })).toBe(2);
   });
   it('counts a draft only when it arrived and the request was not cut off', () => {
     expect(countsAsDraft({ ok: true, hasDraft: true, aborted: false })).toBe(true);
     expect(countsAsDraft({ ok: true, hasDraft: true, aborted: true })).toBe(false);
     expect(countsAsDraft({ ok: true, hasDraft: false, aborted: false })).toBe(false);
     expect(countsAsDraft({ ok: false, hasDraft: false, aborted: false })).toBe(false);
+  });
+});
+
+describe('dropRevising and chatFocus', () => {
+  it('ends the Change tap of a card that was saved or discarded, and only that card\'s', () => {
+    expect(dropRevising(1, 1)).toBeNull();
+    expect(dropRevising(1, 3)).toBe(1);
+    expect(dropRevising(null, 1)).toBeNull();
+  });
+  it('sends focus to the heading when the chat box is disabled, else to the box', () => {
+    expect(chatFocus(true)).toBe('box');
+    expect(chatFocus(false)).toBe('heading');
   });
 });
