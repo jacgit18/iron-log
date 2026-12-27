@@ -6,7 +6,8 @@
   flex: none;
 }
 .wsec-top > .addmenu {
-  margin-inline-end: auto; /* stays next to the week switcher when the row wraps; the right-hand group keeps the right edge */
+  margin-inline-end: auto;
+  /* stays next to the week switcher when the row wraps; the right-hand group keeps the right edge */
 }
 .addmenu-btn {
   min-height: 44px;
