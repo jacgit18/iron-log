@@ -89,6 +89,25 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => localStorage.getItem('ironlog:secfold:static'))).toBeNull(); // nothing remembered
   });
 
+  test('loading the Board with a shut section toasts nothing (no Added to at start-up)', async ({ page }) => {
+    await seed(page, ITEMS);
+    await openBoard(page);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#live-status')).not.toContainText('Added to');
+  });
+
+  test('a stretch list that arrives after the Board is drawn (sync, another tab) toasts nothing and leaves a shut section shut', async ({ page }) => {
+    await seed(page, [S('a1', 'Arm Circles', 'Standing', 'dynamic'), S('p1', 'Pigeon', 'Hips', 'static')]);
+    await openBoard(page);
+    const d = await day(page);
+    await expect(bar(page, 'static', d)).toHaveAccessibleName('Post-workout 1 stretch');
+    await page.evaluate(items => { const v = JSON.stringify({ items, experiments: [] }); localStorage.setItem('ironlog:stretches/main', v); window.dispatchEvent(new StorageEvent('storage', { key: 'ironlog:stretches/main', newValue: v })); }, ITEMS);
+    await expect(bar(page, 'static', d)).toHaveAccessibleName('Post-workout 4 stretches'); // the late list is in
+    await page.waitForTimeout(1000);
+    await expect(page.locator('#live-status')).not.toContainText('Added to');
+    await expect(bar(page, 'static', d)).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('groups, Collapse all and the Occasional fold work inside an open section, and their keys are unchanged', async ({ page }) => {
     await seed(page, ITEMS);
     await openBoard(page);
