@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // Brief merged-board, part 1: a Board day shows its weekday's Pre-workout stretches, the workout cards, then the Post-workout stretches. Stretches are a reference list:
-// nothing to tick, skip or count. What a unit test cannot catch is here (order on the page, wiring, the fold shared with the Stretches page); which stretches show on which day is src/lib/mergedDay.test.ts.
+// nothing to tick, skip or count. What a unit test cannot catch is here (order on the page, wiring, the fold stored once for every day); which stretches show on which day is src/lib/mergedDay.test.ts.
 const WEEK = '2026-09-20'; // the week the fixtures' clock is in (Thursday 24 September)
 const seed = (page, items) => page.addInitScript(i => localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items: i, experiments: [] })), items);
 const open = async (page, w, h, day = 1) => {

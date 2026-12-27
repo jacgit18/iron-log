@@ -9,7 +9,7 @@ const scan = page => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wc
 
 // Each view is reached by clicking these in order.
 for (const [name, clicks] of [
-  ['workout', []], ['stretches (now on the Board; retire proposed, same page as workout)', []], ['supplements', ['#tab-daily', '#daily-supplements']],
+  ['workout', []], ['supplements', ['#tab-daily', '#daily-supplements']],
   ['progress', ['#tab-progress']],
   ['training trends', ['#tab-progress', 'button.hubtile:has-text("Training trends")']],
   ['frequency goals', ['#tab-progress', 'button.hubtile:has-text("Frequency goals")']], ['weight goals', ['#tab-progress', 'text=Manage goals']],

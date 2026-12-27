@@ -1,6 +1,6 @@
 @layer base, components;
 @layer components {
-/* Stretches tab as a reference list (brief stretch-reference-list), phone-first: one compact line per stretch (name, video link), a group header button that folds its rows and
+/* The stretch rows on the Board as a reference list (brief stretch-reference-list), phone-first: one compact line per stretch (name, video link), a group header button that folds its rows and
    says how many there are, and a day header with a Collapse all / Expand all button. Nothing to tick. */
 .strroot .strrow {
   min-height: 44px;

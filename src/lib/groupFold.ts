@@ -1,4 +1,4 @@
-/* Whether a stretch group on the Stretches page is folded shut, remembered on this device only (browser storage, never synced; brief stretch-reference-list).
+/* Whether a stretch group on the Board is folded shut, remembered on this device only (browser storage, never synced; brief stretch-reference-list).
    One key per section, tier and group name (`ironlog:grpfold:<phase>:<tier>:<group>`), so the group is the same on every day while Every day and Occasional keep separate states (the starting list has Squatting and Standing in both). Open is the default and stores nothing; closed is stored as '1'.
    Nothing here throws: a browser that blocks storage, or a value that is not exactly '1', means open. A renamed group is a new name, so it starts open. */
 import { PHASES } from './stretches.js';

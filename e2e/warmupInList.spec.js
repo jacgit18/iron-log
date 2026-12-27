@@ -5,7 +5,7 @@ import { test, expect } from './fixtures.js';
 // backup tests); this covers the wiring: an account with the old warm-up list sees it unchanged with its ticks, and the group card, the stretch form and Undo work.
 const WEEK = '2026-09-20'; // the week the fixtures' clock is in (Thursday 24 September, so day 4)
 const dlg = page => page.getByRole('dialog');
-// Synthetic touch events (as e2e/stretchSwipe.spec.js): a real finger is the real test.
+// Synthetic touch events: a real finger is the real test.
 const swipe = (page, selector, dx) => page.evaluate(({ selector, dx }) => {
   const el = document.querySelector(selector); const r = el.getBoundingClientRect();
   const x0 = r.left + r.width * 0.5, y0 = r.top + r.height * 0.5;
