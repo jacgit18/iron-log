@@ -3,18 +3,23 @@ import type { AppState } from '../../store/types.ts';
 import type { ReactNode } from 'react';
 import WatchLink from '../WatchLink.jsx';
 import StepMarker from './StepMarker.jsx';
+import './StretchRow.css';
 
 export function Link({ n, url, size = 'compact' }: { n: string; url?: string; size?: 'compact' | 'icon' }) {
   return url ? <WatchLink url={url} name={n} size={size} /> : null;
 }
 
 // A reference row: the name, its note, the step marker when it has steps, and the play link. Nothing to tick.
-export function Row({ d, s, id, n, url, note, extra, removing, steps }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>}) {
+// Known gap: when Delete, or a Save that changes the Group, removes this row, the dialog closes with no opener to return focus to and focus falls to the body.
+// `editable`: the name is a button that opens the Edit stretch form for this id (brief stretch-row-edit); the one-day extras leave it off and keep a plain name.
+export function Row({ d, s, id, n, url, note, extra, removing, steps, editable }: { d: number; s: AppState; id: string; n: string; url?: string; note?: string; extra?: ReactNode; removing?: boolean; steps?: Pick<Stretch, 'steps' | 'step'>; editable?: boolean }) {
   return (
     <div className={`ex strrow${removing ? ' removing' : ''}`}>
       {removing && <span className="rmtag">Will be removed · tap Remove again</span>}
       <div className="exname">
-        <span className="exh rmname">{n}</span>
+        {editable
+          ? <button type="button" className="exh rmname stredit" aria-label={`Edit ${n}`} onClick={() => s.openModal({ type: 'stretch', id })}>{n}</button>
+          : <span className="exh rmname">{n}</span>}
         <Link n={n} url={url} size="icon" />
         {extra}
       </div>

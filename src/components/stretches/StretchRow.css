@@ -1,0 +1,24 @@
+@layer base, components;
+@layer components {
+/* A stretch's name on the Board is a button that opens its Edit stretch form (brief stretch-row-edit). It looks like the plain name with a faint dotted underline; the row keeps its height. */
+.strroot .strrow .stredit {
+  /* a 44px tap area centred on the text line; the negative margin gives the extra height back, so the box stays inside the 44px row and the row does not grow */
+  min-height: 44px;
+  margin-block: calc((1lh - 44px) / 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 4px;
+}
+@media (hover:hover) {
+  .strroot .strrow .stredit:hover {
+    text-decoration-style: solid;
+  }
+}
+}
