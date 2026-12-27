@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { StretchPhase } from '../../types.ts';
 import { groupCount } from '../../lib/groupFold.js';
-import { flag } from '../../store/useAppStore.js';
+import { flag, useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
 import './SectionBar.css';
 
@@ -13,7 +13,7 @@ export default function SectionBar({ d, phase, head, dayName, count, open, onTog
   useEffect(() => {
     const was = seen.current;
     seen.current = { d, phase, count };
-    if (was.d === d && was.phase === phase && count > was.count && !open) flag(`Added to ${head}`);
+    if (was.d === d && was.phase === phase && count > was.count && !open && useAppStore.getState().saveFlag === 'Stretch saved') flag(`Added to ${head}`); // only a save from the form: the list swapping from the placeholder to the saved or synced one at start-up grows the count too, and must stay silent
   }, [d, phase, count, open, head]);
   const n = groupCount(count);
   const add = <button type="button" className="secbar-add" id={`sday-add-${phase}-${d}`} aria-label={`Add stretch, ${head}, ${dayName}`} onClick={onAdd}><Icon name="plus" /></button>;
