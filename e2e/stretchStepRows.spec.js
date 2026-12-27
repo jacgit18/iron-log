@@ -12,11 +12,11 @@ const seed = (page, steps, step) => page.addInitScript(([steps, step]) => {
   const items = [{ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', steps, ...(step ? { step } : {}) }];
   localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items, experiments: [] }));
 }, [steps, step]);
+const editPistol = page => page.locator('.strrow').getByRole('button', { name: 'Edit Pistol Squat Program' }).locator('visible=true').first().click();
 const openEditor = async (page, width) => {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
   await page.reload();
-  await page.click('#tab-program'); // stretches are edited in Program > Stretches (merged Board part 2)
-  await page.locator('#pstr-edit-pistol').click();
+  await editPistol(page); // the name button on the Board row
   const dlg = page.getByRole('dialog');
   await dlg.waitFor(); // the sheet loads lazily; a slow runner must not measure or scan before it is there
   return dlg;
@@ -76,8 +76,7 @@ test('the name is limited to 60 characters as you type, a bad link names its ste
   await dlg.getByRole('button', { name: 'Add step' }).click(); // an empty row
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
-  await page.click('#tab-program');
-  await page.locator('#pstr-edit-pistol').click();
+  await editPistol(page);
   await expect(page.getByRole('dialog').locator('.steprow')).toHaveCount(3);
 });
 
