@@ -26,6 +26,8 @@ describe('words', () => {
     expect(checkingText([])).toBe('Checking your program…');
     expect(checkingText(['get_program', 'get_stalled_exercises'])).toBe('Reading which lifts have stalled…');
     expect(toolWords('invented')).toBe('your data');
+    expect(toolWords('search_exercise_catalog')).toBe('the exercise catalog'); // it reads the public list, never "your data"
+    expect(checkingText(['search_exercise_catalog'])).toBe('Reading the exercise catalog…');
     expect(readChips(['get_program', 'get_program', 'list_exercises'])).toEqual(['your program', 'your exercises']);
   });
   it('says when the allowance comes back', () => {

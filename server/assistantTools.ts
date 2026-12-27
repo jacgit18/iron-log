@@ -2,14 +2,16 @@ import type { Kysely } from 'kysely';
 import { inUserTransaction } from './auth.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, exerciseHistory, exerciseList, knownIds, programFacts, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
+import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
 import type { LogEntry, LogSet, Program } from '../src/types.ts';
 
 // The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
 // own database transaction (row-level security) and with an explicit user_id filter besides. The model never chooses whose data: no tool takes a user id.
-// Phase 1 is workouts only, so the only tables read are the three below; nothing here reads recipes, the food log or the nutrition board.
+// Phase 1 is workouts only, so the only tables read are the ones below; nothing here reads recipes, the food log or the nutrition board.
 
-/** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). */
-export const TABLES_READ = ['config', 'programs', 'log_entries'] as const;
+/** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). `catalog_items` is the shared public exercise list (ADR 176): no personal data, read only by the three
+ *  functions in `server/catalog.ts` (`searchExercises`, `readCatalogExercises`, `findCatalogExercisesByKey`), which a test checks. */
+export const TABLES_READ = ['config', 'programs', 'log_entries', 'catalog_items'] as const;
 
 /** How far back the log is loaded (days); the tools answer from this window. */
 export const LOG_WINDOW_DAYS = 400;
@@ -34,9 +36,20 @@ export const TOOLS: ToolDef[] = [
 export const TOOL_NAMES: readonly string[] = TOOLS.map(t => t.name);
 
 /** The one tool that makes something (ADR 163): it only asks the server for a draft to show; nothing is written. It has no run function here: assistant.ts handles it, makes the draft in a separate checked call and sends it to the page as its own event. The model never writes the program. */
+/** The one tool that reads the shared exercise catalog (ADR 176). It has no run function here: assistant.ts runs it through the catalog reader, clamps its input and remembers the ids it returned, so a draft may use them (the server re-reads every one). */
+export const SEARCH_TOOL: ToolDef = {
+  name: 'search_exercise_catalog',
+  description: 'Search the public exercise catalog by name words, equipment or main muscle (any of them). Returns up to 20 exercises: id, name, equipment, muscles. Use it before drafting a program when the person asks for movements that are not in their library (for example pull-ups, farmer\'s walks, Pallof presses). An exercise you find can be used in a draft by its id; it is added to their library only if they save the draft.',
+  input_schema: { type: 'object', additionalProperties: false, properties: {
+    q: { type: 'string', description: 'Words in the exercise name, for example pull up or kettlebell swing. Up to 6 words.' },
+    equipment: { type: 'string', enum: [...EQUIPMENT_KEYS], description: 'Only exercises that use this equipment.' },
+    muscle: { type: 'string', enum: [...MUSCLE_KEYS], description: 'Only exercises whose main muscles include this one.' },
+  } },
+};
+
 export const DRAFT_TOOL: ToolDef = {
   name: 'draft_program',
-  description: 'Draft a new workout program for the person to look at, made only of exercises in their own library. Call it when they ask for a program, a split or a plan, or ask for a change to the draft already shown. The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
+  description: 'Draft a new workout program for the person to look at, made of exercises in their own library, exercises you found with search_exercise_catalog, and (only when neither has what the request needs) a few new exercises the draft proposes. Call it when they ask for a program, a split or a plan, or ask for a change to the draft already shown. The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
   input_schema: { type: 'object', additionalProperties: false, required: ['goal', 'daysPerWeek'], properties: {
     goal: { type: 'string', description: 'What they want, in a few words: for example build muscle, a push/pull/legs split, strength.' },
     daysPerWeek: { type: 'integer', description: 'Training days a week, 2 to 6.' },

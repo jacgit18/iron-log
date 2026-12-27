@@ -103,8 +103,8 @@ describe('validateDraft', () => {
 describe('leftText and the schema', () => {
   it('says what was left out in words, and nothing when nothing was', () => {
     expect(leftText(noneLeft())).toBe('');
-    expect(leftText({ ...noneLeft(), unknown: 2 })).toBe('I left out 2 exercises that are not in your library.');
-    expect(leftText({ ...noneLeft(), unknown: 1, repeats: 1 })).toBe('I left out 1 exercise that is not in your library, 1 repeat within a day.');
+    expect(leftText({ ...noneLeft(), unknown: 2 })).toBe('I left out 2 exercises that are not in your library or the catalog.');
+    expect(leftText({ ...noneLeft(), unknown: 1, repeats: 1 })).toBe('I left out 1 exercise that is not in your library or the catalog, 1 repeat within a day.');
   });
   it('has no free-text field for a prescription, a note or a rest time', () => {
     const text = JSON.stringify(DRAFT_SCHEMA);

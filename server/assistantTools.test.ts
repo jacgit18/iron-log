@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { capResult, loadAssistantData, runTool, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { capResult, loadAssistantData, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 
 // The privacy line of the assistant (ADR 162): every tool reads, none writes, none reads outside the three workout tables, and the rows come from the caller only.
@@ -17,9 +18,27 @@ describe('the tool list', () => {
       expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account/i);
     }
   });
-  it('reads only the program, the settings and the log: no recipe, food, nutrition or grocery table', () => {
-    expect([...TABLES_READ]).toEqual(['config', 'programs', 'log_entries']);
+  it('reads only the program, the settings, the log and the public exercise catalog: no recipe, food, nutrition or grocery table', () => {
+    expect([...TABLES_READ]).toEqual(['config', 'programs', 'log_entries', 'catalog_items']);
     for (const t of TOOLS) expect(`${t.name} ${t.description}`).not.toMatch(/recipe|food|meal|nutrition|grocery|supplement/i);
+  });
+});
+
+describe('the exercise catalog is the one shared table the assistant reads (ADR 176)', () => {
+  const source = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  it('is read only through the three functions in server/catalog.ts, never by the assistant files themselves', () => {
+    for (const f of ['./assistant.ts', './assistantTools.ts', './assistantDraft.ts', './claudeApi.ts']) expect(source(f), f).not.toMatch(/selectFrom\(['"]catalog_items['"]\)|from catalog_items|catalog_items\./);
+    const catalog = source('./catalog.ts');
+    for (const fn of ['searchExercises', 'readCatalogExercises', 'findCatalogExercisesByKey']) expect(catalog).toContain(`export async function ${fn}(`);
+    // Each reads exercise rows and selects only the id, name and data columns (never instructions, a user id or another kind).
+    const section = catalog.slice(catalog.indexOf("// The assistant's exercise lookups"));
+    expect([...section.matchAll(/\.select\(\[([^\]]*)\]\)/g)].map(m => m[1])).toEqual(["'id', 'name', 'data'", "'id', 'name', 'data'", "'id', 'name', 'data'"]);
+    expect([...section.matchAll(/where\('kind', '=', '(\w+)'\)/g)].map(m => m[1])).toEqual(['exercise', 'exercise', 'exercise']);
+  });
+  it('has a search tool that takes no user id, only name words, an equipment and a muscle from fixed lists', () => {
+    expect(Object.keys((SEARCH_TOOL.input_schema as { properties: object }).properties)).toEqual(['q', 'equipment', 'muscle']);
+    expect(JSON.stringify(SEARCH_TOOL.input_schema)).not.toMatch(/user|email|account/i);
+    expect(runTool('search_exercise_catalog', { q: 'pull up' }, data)).toMatchObject({ ok: false }); // it is not a read tool: assistant.ts runs it, runTool does not know it
   });
 });
 

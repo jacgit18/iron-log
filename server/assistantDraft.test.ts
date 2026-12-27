@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, NOT_ENOUGH, spendCap, type Event } from './assistant.ts';
+import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, spendCap, type Event } from './assistant.ts';
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
 import { DRAFT_TOOL, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { allowedExercises } from '../src/shared/programDraft.ts';
@@ -100,7 +100,7 @@ describe('the draft tool in the chat', () => {
   it('says what was left out', async () => {
     const m = fakeModel(draftTool(), json({ title: 'x', days: [{ title: 'A', items: [item('e0'), item('ghost')] }, { title: 'B', items: [item('e1')] }] }, undefined), json(goodDraft), chat('ok'));
     const { events } = await run(m, { s: { userDailyUsd: 0.31 } }); // the first call leaves under $0.10 under the cap: the repair is skipped (item 7 of the follow-ups)
-    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: 'I left out 1 exercise that is not in your library.' });
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: 'I left out 1 exercise that is not in your library or the catalog.' });
     expect(m.calls()).toBe(3); // no repair: no room under the cap
   });
   it('refuses a draft that is not trustworthy, and counts it because the model replied', async () => {
@@ -111,11 +111,11 @@ describe('the draft tool in the chat', () => {
     expect(1 - cap.left('assistant:u1', 1)).toBeGreaterThan(0.1); // three replies were paid for and the holds are given back
     expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD + 0.2);
   });
-  it('refuses a small library before any draft call, uncounted', async () => {
-    const m = fakeModel(draftTool(), chat('x'));
+  it('does not refuse a small library: it is the person\'s choice of equipment, not a reason to stop (a draft may use catalog or new exercises)', async () => {
+    const m = fakeModel(draftTool(), json({ title: 'x', days: [{ title: 'A', items: [item('e0')] }, { title: 'B', items: [item('e1')] }] }), chat('ok'));
     const { events } = await run(m, { d: data({ e0: { n: 'One', eq: 'barbell' }, e1: { n: 'Two', eq: 'barbell' } }) });
-    expect(events.at(-1)).toMatchObject({ t: 'answer', text: NOT_ENOUGH });
-    expect(m.calls()).toBe(1);
+    expect(events.map(e => e.t)).toContain('draft');
+    expect(m.calls()).toBe(3);
   });
   it('refuses the 4th draft of a conversation, and clamps a forged count', async () => {
     const m = fakeModel(draftTool(), json(goodDraft), chat('x'));
