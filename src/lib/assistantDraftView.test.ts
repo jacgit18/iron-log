@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { checkingText, draftMessage, equipmentChoices, MESSAGES, toolWords } from './assistantView.js';
+import { askExtra, checkingText, draftMessage, equipmentChoices, MESSAGES, toolWords } from './assistantView.js';
 import { cardDays, namesOf } from './draftProgram.js';
 import { DEFAULT_CFG } from './logic.js';
+import type { DraftEvent } from './assistantClient.js';
 import type { ProgramDraft } from '../shared/programDraft.js';
 import type { Cfg } from '../types.ts';
 
@@ -42,5 +43,15 @@ describe('the card\'s rows', () => {
       { id: 'plank', name: 'Plank', rx: '2 × 30 s', lastLb: null, suggestedLb: null },
     ]);
     expect(namesOf(draft, cfg)).toEqual({ squat: 'Back squat', plank: 'Plank' });
+  });
+});
+
+describe('askExtra (what goes with a question)', () => {
+  const event = { draft: { title: 't', days: [] }, left: {}, note: '', request: { goal: 'g', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: 'knees' } } as unknown as DraftEvent;
+  it('sends only the count when no card is being changed (the form, the buttons, a plain question)', () => {
+    expect(askExtra(undefined, 2)).toEqual({ draftsMade: 2 });
+  });
+  it('sends the card, its request and revise: true when the person tapped Change on it', () => {
+    expect(askExtra(event, 1)).toEqual({ draft: event.draft, revise: true, draftRequest: event.request, draftsMade: 1 });
   });
 });

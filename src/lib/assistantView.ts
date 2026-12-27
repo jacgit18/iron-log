@@ -1,6 +1,9 @@
 // What the Assistant page shows (brief ai-assistant, ADR 162), as pure functions so a node test can check them: the reply's small formatting
 // (paragraphs, "- " lists, **bold**; nothing else is drawn, so there is no markdown package), the tool names, and the plain-words messages.
 
+import type { DraftEvent } from './assistantClient.js';
+import type { DraftRequest, ProgramDraft } from '../shared/programDraft.js';
+
 export type Inline = { text: string; bold: boolean };
 export type Block = { kind: 'p'; lines: Inline[][] } | { kind: 'ul'; items: Inline[][] };
 
@@ -72,6 +75,11 @@ export function equipmentChoices(cfg: { ex?: Record<string, { eq?: string }> }, 
   const ids = new Set<string>();
   for (const info of Object.values(cfg.ex ?? {})) ids.add(info?.eq ?? 'other');
   return [...ids].map(id => ({ id, name: nameOf(id) || id })).sort((a, b) => a.name.localeCompare(b.name)); // sort-ok: names
+}
+
+/** What goes with a question besides its text: the card being changed (with its request and `revise: true`) only when the person tapped Change on it, and how many drafts this conversation has made. */
+export function askExtra(changing: DraftEvent | undefined, draftsMade: number): { draft?: ProgramDraft; draftRequest?: DraftRequest; revise?: boolean; draftsMade: number } {
+  return { ...(changing ? { draft: changing.draft, revise: true, ...(changing.request ? { draftRequest: changing.request } : {}) } : {}), draftsMade };
 }
 
 export const MESSAGES = {

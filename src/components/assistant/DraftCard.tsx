@@ -9,7 +9,7 @@ import './DraftCard.css';
 
 // The draft program card in the chat (brief ai-assistant-phase-2, ADR 163). Nothing is written until Save; Save adds a NEW saved program and nothing else.
 // Days fold open (the first is open). The model's own weight guess is shown labelled and never saved; a saved weight is the person's last logged one.
-export default function DraftCard({ event, names, onDiscard }: { event: DraftEvent; names: Record<string, string>; onDiscard: () => void }) {
+export default function DraftCard({ event, names, onChange, onDiscard }: { event: DraftEvent; names: Record<string, string>; onChange?: () => void; onDiscard: () => void }) {
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
@@ -60,6 +60,7 @@ export default function DraftCard({ event, names, onDiscard }: { event: DraftEve
           {(issue || problem) && <p className="notice" role="alert">{issue || problem}</p>}
           <div className="draftcard-actions">
             <button type="button" className="btn primary" disabled={!!issue} onClick={save}>Save as a new program</button>
+            {onChange && <button type="button" className="btn" onClick={onChange}>Change this draft</button>}
             <button type="button" className="btn" onClick={onDiscard}>Discard</button>
           </div>
         </>

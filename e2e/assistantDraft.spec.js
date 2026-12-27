@@ -64,6 +64,31 @@ test('the chip opens the form, which sends one normal message; the card folds, S
   await expect(card).toHaveCount(0);
 });
 
+test('a card goes back with revise only after Change this draft; the form and a plain question never send it', async ({ page }) => {
+  const sent = [];
+  const plain = lines({ t: 'answer', text: 'Your squat is going well.', tools: [] });
+  await open(page, () => page.route('**/api/assistant/chat', route => { const body = route.request().postDataJSON(); sent.push(body); const text = String(body.messages.at(-1).content); return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: text.startsWith('Draft me') || body.revise ? reply({ request: { goal: 'strength', daysPerWeek: 2, minutes: 45, equipment: [], avoid: '' } }) : plain }); }));
+  const fill = async () => { await page.getByRole('button', { name: 'Draft a program' }).click(); const dlg = page.getByRole('dialog', { name: 'Draft a program' }); await dlg.getByLabel('Goal').fill('strength'); await dlg.getByRole('button', { name: 'Draft it' }).click(); };
+  await fill();
+  const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
+  await expect(card).toBeVisible();
+  await page.getByLabel('Your question').fill('how is my squat going');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('log').getByText('how is my squat going')).toBeVisible();
+  expect(sent[1]).not.toHaveProperty('draft'); // a plain question carries no card
+  expect(sent[1]).not.toHaveProperty('revise');
+  await card.getByRole('button', { name: 'Change this draft' }).click();
+  await expect(page.getByText('Changing “Upper lower”')).toBeVisible();
+  await page.getByLabel('Your question').fill('make Day 2 shorter');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  await expect(page.getByRole('region', { name: 'Draft program: Upper lower' })).toHaveCount(2); // the changed draft is a new card
+  expect(sent[2].revise).toBe(true);
+  expect(sent[2].draft.title).toBe('Upper lower');
+  expect(sent[2].draftsMade).toBe(1);
+  expect(sent[2]).toHaveProperty('draftRequest');
+});
+
 test('Save adds exactly one program to the library and the Board is as it was; the card then offers only Open in the editor', async ({ page }) => {
   await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
   const board = async () => { await page.goto('/#/board'); await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true'); return page.locator('.board, main').first().innerText(); };
