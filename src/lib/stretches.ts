@@ -12,7 +12,7 @@ export const catalogStretchGroup = (c: CatalogItem) => { const main = c.data.mus
 
 /* ---------- Stretches: the routine, the library and the week's check-offs ----------
    items: [{id, n, url, note, group, tier, days?}]. tier 'primary' is on the board every day (or only on `days`), 'secondary' sits under
-   "Occasional". '' (Library only) is retired: a saved one moves to the Stretches to try list when the doc is read. Order in the array is the order shown.
+   "Occasional". '' (Library only) is retired: a saved one moves to the Ideas to try list (Stretches tab) when the doc is read. Order in the array is the order shown.
    A stretch week is {done: {"<day 0-6>:<id>": true}, skipped: {"<day 0-6>": true}, extra: [{id, day, n, url, note}]}: the week's check-offs,
    plus stretches added to one day from the Experiment list. */
 
@@ -74,7 +74,7 @@ export const shownPhase = (phase: StretchPhase | undefined, group: string): Stre
 /** The line an empty section shows: "Nothing pre-workout on Monday". */
 export const emptyPhaseNote = (phase: StretchPhase, dayName: string) => `Nothing ${PHASE_HEAD[phase].toLowerCase()} on ${dayName}`;
 
-/** Library only (tier '') is retired: those stretches move to Stretches to try, tagged, and lose nothing: link, note, group, steps (with the current step) and catalog id come along.
+/** Library only (tier '') is retired: those stretches move to Ideas to try (Stretches tab), tagged, and lose nothing: link, note, group, steps (with the current step) and catalog id come along.
  *  A name already on the try list or the board is not added twice: the one that is there keeps its own values and takes the link, note and steps it lacks. An id that clashes gets a new one. */
 export function moveLibraryOnly(items: Stretch[], experiments: StretchExperiment[]): { items: Stretch[]; experiments: StretchExperiment[] } {
   if (!items.some(i => i.tier === '')) return { items, experiments };

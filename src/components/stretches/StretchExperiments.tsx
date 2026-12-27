@@ -10,7 +10,6 @@ export default function StretchExperiments({ q, onQ }: { q: string; onQ: (v: str
   const items = useAppStore(x => x.stretchExps);
   const added = useAppStore(x => x.strWeek.extra);
   const s = useAppStore.getState();
-  if (q && !hasFilter(items.length)) onQ(''); // the search hides on a short list: forget its text, so it does not come back filled in
   const shown = hasFilter(items.length) ? items.filter(e => matchesQuery(q, e.n, e.note)) : items; // the search shows only on a long list
   return (
     <>
