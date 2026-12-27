@@ -1,15 +1,12 @@
 import { test, expect } from './fixtures.js';
 
 // Brief stretch-board-add-no-library (ported to merged Board part 2). What a unit test cannot catch: the Add stretch button at the end of a Board day's section, the sheet's How often field with its day chips,
-// editing a stretch (now in Program > Stretches), and the old Program address. The rules (day filter, migration) are unit tests in src/lib/stretchBoardAdd.test.ts.
+// editing a stretch (its name button on the Board), and the old Program address. The rules (day filter, migration) are unit tests in src/lib/stretchBoardAdd.test.ts.
 const dlg = page => page.getByRole('dialog');
 const openBoard = async page => { await page.goto('/'); await expect(page.locator('#sday-add-dynamic-0')).toBeVisible(); };
-// Edit a stretch through the Program tab's Stretches section (day 1 is Sunday; the Jump to day buttons are on a desktop).
-const editInProgram = async (page, id, day = 1) => {
-  await page.click('#tab-program');
-  await expect(page.locator('#pstr-title')).toBeVisible();
-  if (day > 1) await page.getByRole('group', { name: 'Jump to day' }).getByRole('button', { name: new RegExp(`Day ${day}`) }).click();
-  await page.locator(`[id="pstr-edit-${id}"]`).click();
+// Edit a stretch from its name button on the Board (day 1 is Sunday's column; these tests run on a desktop).
+const editOnBoard = async (page, name, day = 1) => {
+  await page.locator(`#col-${day} .strrow`).getByRole('button', { name: `Edit ${name}` }).click();
   await expect(dlg(page)).toBeVisible();
 };
 const addStretch = async (page, name, how, days = []) => {
@@ -51,8 +48,8 @@ test.describe('desktop', () => {
     await expect(dlg(page)).toHaveCount(0);
     for (const d of [1, 3, 5]) await expect(rowsOn(page, d)).toHaveCount(1);
     for (const d of [0, 2, 4, 6]) await expect(rowsOn(page, d)).toHaveCount(0);
-    // editing it again (in Program > Stretches, on Monday) opens with its days ticked, and switching to Every day puts it on all of them
-    await editInProgram(page, 'hip-opener', 2);
+    // editing it again (from Monday's column) opens with its days ticked, and switching to Every day puts it on all of them
+    await editOnBoard(page, 'Hip Opener', 2);
     await expect(dlg(page).getByLabel('How often')).toHaveValue('days');
     await expect(dlg(page).getByRole('button', { name: 'Wed', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await dlg(page).getByLabel('How often').selectOption('every');
@@ -62,17 +59,16 @@ test.describe('desktop', () => {
     await expect(rowsOn(page, 0)).toHaveCount(1);
   });
 
-  test('a stretch opens for edit and delete from Program > Stretches, and Undo puts it back', async ({ page }) => {
+  test('a stretch opens for edit and delete from its Board row, and Undo puts it back', async ({ page }) => {
     await openBoard(page);
     await addStretch(page, 'Hip Opener', 'every');
-    await editInProgram(page, 'hip-opener');
+    await editOnBoard(page, 'Hip Opener');
     await expect(dlg(page).getByRole('heading')).toHaveText('Edit stretch');
     await dlg(page).getByRole('button', { name: 'Delete' }).click();
     await dlg(page).getByRole('button', { name: 'Tap again to delete' }).click();
-    await expect(page.locator('.pstr .pstr-row').filter({ hasText: 'Hip Opener' })).toHaveCount(0);
-    await page.locator('.pstr .removednote').getByRole('button', { name: 'Undo' }).click(); // the removed notice does not outlive the Program tab
-    await expect(page.locator('.pstr .pstr-row').filter({ hasText: 'Hip Opener' })).toHaveCount(1);
-    await page.click('#tab-board');
+    await expect(page.locator('#col-1 .strrow').filter({ hasText: 'Hip Opener' })).toHaveCount(0);
+    await page.locator('.removednote').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('#col-1 .strrow').filter({ hasText: 'Hip Opener' })).toHaveCount(1);
     await expect(rowsOn(page, 2)).toHaveCount(1);
   });
 
@@ -82,10 +78,7 @@ test.describe('desktop', () => {
     const before = await names(2);
     const bands = before.filter(n => n === 'Scarecrow' || n === 'V Raise');
     expect(bands).toEqual(['Scarecrow', 'V Raise']);
-    await page.click('#tab-program');
-    await expect(page.locator('#pstr-title')).toBeVisible();
-    await page.getByRole('group', { name: 'Jump to day' }).getByRole('button', { name: /Day 3/ }).click();
-    await page.locator('.pstr .pstr-row').filter({ hasText: 'V Raise' }).getByRole('button', { name: 'Edit V Raise' }).click();
+    await page.locator('#col-3 .strrow').filter({ hasText: 'V Raise' }).getByRole('button', { name: 'Edit V Raise' }).click();
     const up = dlg(page).getByRole('button', { name: 'Move V Raise up' });
     const down = dlg(page).getByRole('button', { name: 'Move V Raise down' });
     expect((await up.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -96,7 +89,6 @@ test.describe('desktop', () => {
     await expect(dlg(page).getByRole('status').filter({ hasText: 'moved up' })).toHaveText('V Raise moved up, position 1 of 2');
     await expect(dlg(page).getByText('A move is saved at once; Cancel does not undo it.')).toBeVisible();
     await dlg(page).getByRole('button', { name: 'Cancel' }).click(); // a move is saved at once, Cancel keeps it
-    await page.click('#tab-board');
     const after = await names(2);
     expect(after.slice(0, 2)).toEqual(['V Raise', 'Scarecrow']);
     expect([...after].sort()).toEqual([...before].sort()); // nothing lost or doubled

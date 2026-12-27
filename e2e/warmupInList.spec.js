@@ -46,7 +46,7 @@ test('an account with the old warm-up list sees it first on each day, with its t
   await expect(rows(page, 3)).toHaveCount(2); // and a second load adds no copy
 });
 
-test('Add stretch with the group Warm-up adds to the group (the card has no Add button of its own); Delete in the Program tab has Undo', async ({ page }) => {
+test('Add stretch with the group Warm-up adds to the group (the card has no Add button of its own); Delete from the Edit stretch form has Undo', async ({ page }) => {
   await seedOld(page);
   await open(page);
   await expect(card(page, 1).getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
@@ -58,15 +58,13 @@ test('Add stretch with the group Warm-up adds to the group (the card has no Add 
   await expect(dlg(page)).toHaveCount(0);
   await expect(rows(page, 5)).toContainText(['Arm circles']);
   await expect(card(page, 1).locator('.grpn')).toContainText('3'); // the header says how many it holds
-  // The Board rows have no edit button any more: Delete in the stretch form of the Program tab's Stretches section (Sunday is its first day), then Undo from the notice
-  await page.click('#tab-program');
-  await page.click('#pstr-edit-arm-circles');
+  // Delete in the stretch form opened from the row's name button on the Board (Sunday's column), then Undo from the Board's notice
+  await page.locator('#col-1').getByRole('button', { name: 'Edit Arm circles', exact: true }).click();
   await dlg(page).getByRole('button', { name: 'Delete' }).click();
   await dlg(page).getByRole('button', { name: 'Tap again to delete' }).click();
-  await expect(page.locator('.pstr .pstr-row').filter({ has: page.locator('#pstr-edit-arm-circles') })).toHaveCount(0);
-  await page.locator('.pstr .removednote').getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('.pstr .pstr-row').filter({ has: page.locator('#pstr-edit-arm-circles') })).toHaveCount(1);
-  await page.click('#tab-board');
+  await expect(page.locator('#col-1').getByRole('button', { name: 'Edit Arm circles', exact: true })).toHaveCount(0);
+  await page.locator('.removednote').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#col-1').getByRole('button', { name: 'Edit Arm circles', exact: true })).toHaveCount(1);
   await expect(rows(page, 1)).toHaveCount(3);
 });
 

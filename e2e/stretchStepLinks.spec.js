@@ -14,7 +14,7 @@ const seed = (page, steps, step) => page.addInitScript(([steps, step]) => {
   const items = [{ id: 'pistol', n: 'Pistol Squat Program', group: 'Squatting', tier: 'primary', url: 'https://youtu.be/whole', steps, ...(step ? { step } : {}) }];
   localStorage.setItem('ironlog:stretches/main', JSON.stringify({ items, experiments: [] }));
 }, [steps, step]);
-// The Board column that holds the stretch: the selected day on a phone, Sunday's column on a desktop (the stretch is on every day). Stretches are edited in Program > Stretches (`#pstr-edit-pistol`).
+// The Board column that holds the stretch: the selected day on a phone, Sunday's column on a desktop (the stretch is on every day). The stretch is edited from its name button on the Board row.
 const colOf = page => page.locator((page.viewportSize()?.width ?? 0) < 700 ? '.col.sel' : '#col-1');
 const open = async (page, width = 390) => {
   await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
@@ -22,7 +22,7 @@ const open = async (page, width = 390) => {
   await expect(colOf(page).locator('.strrow').first()).toBeVisible();
 };
 const marker = page => colOf(page).locator('.stepmark');
-const editPistol = async page => { await page.click('#tab-program'); await page.locator('#pstr-edit-pistol').click(); return page.getByRole('dialog'); };
+const editPistol = async page => { await colOf(page).getByRole('button', { name: 'Edit Pistol Squat Program' }).click(); return page.getByRole('dialog'); };
 
 for (const [name, width] of [['phone', 390], ['desktop', 1440]]) {
   test(`${name}: the play button shows beside a step with a link only, and each All steps line has its own`, async ({ page }) => {
