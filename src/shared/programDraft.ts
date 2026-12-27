@@ -89,7 +89,7 @@ export const DRAFT_SCHEMA: Record<string, unknown> = {
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['sets', 'phase'],
+              required: ['sets', 'reps', 'seconds', 'suggestedLb', 'phase'],
               properties: {
                 ex: { type: 'string', description: 'An exercise id from the allowed list, exactly as written. Give this or new, never both.' },
                 new: {
@@ -104,11 +104,14 @@ export const DRAFT_SCHEMA: Record<string, unknown> = {
                     secondary: { type: 'array', items: { type: 'string', enum: [...MUSCLE_KEYS] }, description: '0 to 3 helping muscles.' },
                   },
                 },
+                // Every property that matters is required, and the last one is a short required one: on Claude 5.5 and earlier a model can skip an optional property listed before a required one,
+                // and an array can stop after its first item when an item ends in an optional property (the owner's eval 2026-12-27: revisions came back as one item, no reps or seconds, suggestedLb 0).
+                // `anyOf` cannot sit beside `properties` in this API, so null stands for "not this kind" and "no suggestion".
                 sets: { type: 'integer', description: '1 to 8.' },
-                reps: { type: 'integer', description: 'Reps per set, 1 to 30. Leave out for a hold.' },
-                seconds: { type: 'integer', description: 'Hold seconds per set, 5 to 300. Leave out when reps are given.' },
+                reps: { type: ['integer', 'null'], description: 'Reps per set, 1 to 30. Null for a hold.' },
+                seconds: { type: ['integer', 'null'], description: 'Hold seconds per set, 5 to 300. Null when reps are given.' },
+                suggestedLb: { type: ['integer', 'null'], description: 'Starting weight in lb, 1 to 1000. Null when unsure; never 0.' },
                 phase: { type: 'string', enum: [...DRAFT_PHASES] },
-                suggestedLb: { type: 'integer', description: 'Optional starting weight in lb, 1 to 1000.' },
               },
             },
           },

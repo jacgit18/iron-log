@@ -73,7 +73,7 @@ describe('makeDraft', () => {
   });
   it('tells the model, for a change, to return every day with reps or seconds and no suggestedLb of 0', () => {
     expect(DRAFT_SYSTEM).toMatch(/EVERY day of the current draft, changed or not, never a partial program/);
-    expect(DRAFT_SYSTEM).toMatch(/exactly one of reps or seconds/);
+    expect(DRAFT_SYSTEM).toMatch(/always both reps and seconds, with null/);
     expect(DRAFT_SYSTEM).toMatch(/suggestedLb of 0/);
   });
   it('a repair of a revision says to resend all days, how many the stub had and that reps or seconds are needed', async () => {
@@ -86,7 +86,7 @@ describe('makeDraft', () => {
     expect(calls[0]).not.toContain('This is a change to a current draft'); // the first call is not a repair
     expect(calls[1]).toContain('This is a change to a current draft, so answer again with ALL 2 days');
     expect(calls[1]).toContain('your previous answer had 1 day; 2 are required');
-    expect(calls[1]).toContain('exactly one of reps or seconds');
+    expect(calls[1]).toContain('always both reps and seconds, with null');
   });
   it('a repair after a cut-off reply still says to resend all days, without a count', async () => {
     const calls: string[] = [];
