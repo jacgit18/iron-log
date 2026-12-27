@@ -172,6 +172,12 @@ describe('the draft schema: reps or seconds cannot be left out', () => {
     const arrays = [...text.matchAll(/"type":(\[[^\]]*\])/g)].map(m => JSON.parse(m[1]!) as string[]);
     for (const a of arrays) expect(a.length === 2 && a.includes('null')).toBe(true);
   });
+  it('drops a suggestedLb that is null, 0 or over 1000, and keeps one in range', () => {
+    const ids = new Set(['squat']);
+    const one = (suggestedLb: number | null) => validateDraft({ title: 'x', days: [{ title: 'A', items: [{ ex: 'squat', phase: 'strength', sets: 3, reps: 8, seconds: null, suggestedLb }] }] }, ids, 1).draft?.days[0]?.items[0];
+    for (const v of [null, 0, 1001]) expect(one(v)).not.toHaveProperty('suggestedLb');
+    expect(one(135)).toMatchObject({ suggestedLb: 135 });
+  });
   it('reads a draft sent back for a revision (null-shaped, as the prompt shows it) the same way', () => {
     const ids = new Set(['squat', 'plank']);
     const back = { title: 'x', days: [{ title: 'A', items: [{ ex: 'squat', phase: 'strength', sets: 3, reps: 8, seconds: null, suggestedLb: null }, { ex: 'plank', phase: 'iso', sets: 3, reps: null, seconds: 30, suggestedLb: null }] }] };
