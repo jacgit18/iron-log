@@ -156,10 +156,33 @@ describe('validateDraft with new exercises', () => {
   });
 });
 
+describe('the draft schema: reps or seconds cannot be left out', () => {
+  const item = (((DRAFT_SCHEMA.properties as any).days.items.properties.items.items) as any); // oxlint-disable-line no-explicit-any
+  it('requires reps and seconds (null for the unused one) and lists the required properties before the optional suggestedLb', () => {
+    expect(item.required).toEqual(expect.arrayContaining(['sets', 'reps', 'seconds', 'phase']));
+    expect(item.properties.reps.type).toEqual(['integer', 'null']);
+    expect(item.properties.seconds.type).toEqual(['integer', 'null']);
+    const keys = Object.keys(item.properties);
+    expect(keys.slice(keys.indexOf('sets'))).toEqual(['sets', 'reps', 'seconds', 'phase', 'suggestedLb']); // an optional property listed before a required one can be skipped (Claude 5.5 and earlier)
+  });
+  it('keeps to what the structured-output API accepts: no anyOf or oneOf beside properties, no numeric constraints', () => {
+    const text = JSON.stringify(DRAFT_SCHEMA);
+    expect(text).not.toMatch(/"(anyOf|oneOf|not|minimum|maximum|multipleOf)"/);
+  });
+  it('the checks read null as "not used": a hold with reps null is valid; reps and seconds both null, or both numbers, are not', () => {
+    const day = (it: object) => ({ title: 'x', days: [{ title: 'A', items: [{ ex: 'squat', phase: 'strength', sets: 3, ...it }] }] });
+    const ids = new Set(['squat']);
+    expect(validateDraft(day({ reps: null, seconds: 30 }), ids, 1).draft?.days[0]?.items[0]).toMatchObject({ seconds: 30 });
+    expect(validateDraft(day({ reps: 8, seconds: null }), ids, 1).draft?.days[0]?.items[0]).toMatchObject({ reps: 8 });
+    expect(validateDraft(day({ reps: null, seconds: null }), ids, 1).left.invalid).toBe(1);
+    expect(validateDraft(day({ reps: 8, seconds: 30 }), ids, 1).left.invalid).toBe(1);
+  });
+});
+
 describe('the draft schema', () => {
   it('lets an item give ex or new, with equipment and muscles from fixed lists and no free text beyond the name', () => {
     const item = (((DRAFT_SCHEMA.properties as any).days.items.properties.items.items) as any); // oxlint-disable-line no-explicit-any
-    expect(item.required).toEqual(['sets', 'phase']);
+    expect(item.required).toEqual(['sets', 'reps', 'seconds', 'phase']);
     expect(item.properties.new.required).toEqual(['name', 'equipment', 'primary']);
     expect(item.properties.new.properties.equipment.enum).toContain('kettlebell');
     expect(item.properties.new.properties.primary.items.enum).toContain('forearms');
