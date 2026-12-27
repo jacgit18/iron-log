@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '../../lib/assistantClient.js';
 import { takeOpened } from '../../lib/assistantOpened.js';
-import { askExtra, backTarget, blocksOf, checkingText, MESSAGES, ORIGIN_KEY, readChips, resetText, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
+import { askExtra, backTarget, blocksOf, checkingText, countsAsDraft, MESSAGES, ORIGIN_KEY, readChips, resetText, revisingAfter, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
 import { namesOf } from '../../lib/draftProgram.js';
 import { DRAFT_LIMITS } from '../../shared/programDraft.js';
 import Icon from '../Icon.jsx';
@@ -62,10 +62,11 @@ export default function Assistant() {
     // The card being changed goes back with its request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
     const target = revising !== null ? turns[revising]?.draft : undefined;
     const shownEvent = target && !target.gone ? target.event : undefined;
-    setRevising(null);
     const r = await ask([...turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => setTools(t => [...t, name]), ctrl.signal, askExtra(shownEvent, draftsMade));
-    if (r.ok && r.draft) setDraftsMade(n => n + 1);
-    if (ctrl.signal.aborted) return;
+    const aborted = ctrl.signal.aborted;
+    setRevising(was => revisingAfter(was, { ok: r.ok, aborted }));
+    if (aborted) return; // New conversation cut this request off: nothing it returns counts
+    if (countsAsDraft({ ok: r.ok, hasDraft: r.ok && !!r.draft, aborted })) setDraftsMade(n => n + 1);
     setPending(null);
     if (r.ok) { setTurns(t => [...t, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(r.draft ? { draft: { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg) } } : {}) }]); return; }
     setDraft(q); // the question stays in the box to send again (usually not counted: see `counted`)
@@ -82,7 +83,7 @@ export default function Assistant() {
   };
   const openForm = () => useAppStore.getState().openModal({ type: 'draftform', send: (text: string) => void send(text) });
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
-  const restart = () => { abort.current?.abort(); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
+  const restart = () => { abort.current?.abort(); setRevising(null); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
 
   return (
     <div className="asst">
@@ -108,7 +109,7 @@ export default function Assistant() {
             <div key={i} className={`asst-msg ${t.role}`}>
               <span className="asst-who">{t.role === 'user' ? 'You' : 'Assistant'}</span>
               {t.role === 'user' ? <p>{t.content}</p> : <Reply text={t.content} />}
-              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => (r === i ? null : r)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); }} />}
+              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => (r === i ? null : r)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); field.current?.focus(); }} />}
               {t.read && t.read.length > 0 && <div className="asst-read"><span className="note">Read:</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
             </div>
           ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askExtra, checkingText, draftMessage, equipmentChoices, MESSAGES, toolWords } from './assistantView.js';
+import { askExtra, checkingText, countsAsDraft, draftMessage, equipmentChoices, MESSAGES, revisingAfter, toolWords } from './assistantView.js';
 import { cardDays, namesOf } from './draftProgram.js';
 import { DEFAULT_CFG } from './logic.js';
 import type { DraftEvent } from './assistantClient.js';
@@ -53,5 +53,37 @@ describe('askExtra (what goes with a question)', () => {
   });
   it('sends the card, its request and revise: true when the person tapped Change on it', () => {
     expect(askExtra(event, 1)).toEqual({ draft: event.draft, revise: true, draftRequest: event.request, draftsMade: 1 });
+  });
+});
+
+describe('the avoid note survives many equipment types', () => {
+  const f = { goal: 'build muscle', days: 4, minutes: 60, equipment: Array.from({ length: 60 }, (_, i) => `equipment-type-${i}`), equipmentNames: Array.from({ length: 60 }, (_, i) => `Equipment type number ${i}`), avoid: 'x'.repeat(199) + '.' };
+  it('keeps the whole avoid note and stays within 1000 characters, giving way on the equipment', () => {
+    const m = draftMessage(f);
+    expect(m.length).toBeLessThanOrEqual(1000);
+    expect(m).toContain(`Things to avoid: ${f.avoid}.`);
+    expect(m).toContain('Equipment I have (ids): equipment-type-0');
+  });
+  it('drops the names before the ids', () => {
+    const m = draftMessage({ ...f, equipment: ['barbell', 'dumbbell', 'cable'], equipmentNames: Array(3).fill('n'.repeat(300)) });
+    expect(m).toContain('Equipment I have (ids): barbell, dumbbell, cable.');
+    expect(m).toContain('Things to avoid:');
+  });
+});
+
+describe('revisingAfter and countsAsDraft', () => {
+  it('keeps the Change tap when a send fails, so a second send is the same revision', () => {
+    expect(revisingAfter(2, { ok: false, aborted: false })).toBe(2);
+  });
+  it('ends it when the send worked or was cut off', () => {
+    expect(revisingAfter(2, { ok: true, aborted: false })).toBeNull();
+    expect(revisingAfter(2, { ok: false, aborted: true })).toBeNull();
+    expect(revisingAfter(null, { ok: false, aborted: false })).toBeNull();
+  });
+  it('counts a draft only when it arrived and the request was not cut off', () => {
+    expect(countsAsDraft({ ok: true, hasDraft: true, aborted: false })).toBe(true);
+    expect(countsAsDraft({ ok: true, hasDraft: true, aborted: true })).toBe(false);
+    expect(countsAsDraft({ ok: true, hasDraft: false, aborted: false })).toBe(false);
+    expect(countsAsDraft({ ok: false, hasDraft: false, aborted: false })).toBe(false);
   });
 });

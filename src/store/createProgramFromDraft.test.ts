@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
+import type { ProgramDraft } from '../shared/programDraft.js';
+import type { Cfg } from '../types.ts';
 
 // Save on an assistant draft (brief ai-assistant-phase-2, ADR 163): exactly one new library program; everything else is the same afterwards.
-let useAppStore, BUILTIN, DEFAULT_CFG;
+let useAppStore: typeof import('./useAppStore.js').useAppStore;
+let BUILTIN: typeof import('../lib/data.js').BUILTIN;
+let DEFAULT_CFG: typeof import('../lib/logic.js').DEFAULT_CFG;
 const st = () => useAppStore.getState();
-const draft = { title: 'Upper lower', days: [{ title: 'Lower', items: [{ ex: 'squat', sets: 3, reps: 8, phase: 'strength', suggestedLb: 400 }] }, { title: 'Upper', items: [{ ex: 'curl', sets: 3, reps: 12, phase: 'hyp' }] }] };
-const cfg = () => ({ ...structuredClone(DEFAULT_CFG), ex: { squat: { n: 'Back squat', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' } } });
+const draft: ProgramDraft = { title: 'Upper lower', days: [{ title: 'Lower', items: [{ ex: 'squat', sets: 3, reps: 8, phase: 'strength', suggestedLb: 400 }] }, { title: 'Upper', items: [{ ex: 'curl', sets: 3, reps: 12, phase: 'hyp' }] }] };
+const cfg = (): Cfg => ({ ...structuredClone(DEFAULT_CFG), ex: { squat: { n: 'Back squat', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' } } });
 
 beforeAll(async () => {
   ({ useAppStore } = await import('./useAppStore.js'));
@@ -33,7 +37,8 @@ describe('createProgramFromDraft', () => {
     expect(st().logs).toBe(before.logs);
     expect(st().cfg.ex).toEqual(before.ex);
     expect(st().week).toBe(before.week);
-    expect(st().edProg).toBe('L:' + it.id);
+    expect(st().edProg).toBeNull(); // Save does not move the editor: the card's Open in the editor does
+    expect(st().edDay).toBe(1);
   });
   it('fills the weight from the log only, never the model\'s guess', () => {
     st().createProgramFromDraft(draft);

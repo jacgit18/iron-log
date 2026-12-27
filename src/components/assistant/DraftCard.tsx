@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cardDays, draftIssue } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
 import { MESSAGES } from '../../lib/assistantView.js';
@@ -13,7 +13,9 @@ export default function DraftCard({ event, names, onChange, onDiscard }: { event
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (saved) heading.current?.focus({ preventScroll: true }); }, [saved]); // the Save button is gone: focus goes to the card heading
   const [problem, setProblem] = useState('');
   const days = useMemo(() => cardDays(event.draft, cfg, logs), [event.draft, cfg, logs]);
   const issue = saved ? null : draftIssue(event.draft, cfg, names);
@@ -22,12 +24,13 @@ export default function DraftCard({ event, names, onChange, onDiscard }: { event
   const save = () => {
     const fail = useAppStore.getState().createProgramFromDraft(event.draft, names);
     if (fail) { setProblem(fail); return; }
-    setProblem(''); setSaved(useAppStore.getState().library.at(-1)?.name ?? event.draft.title);
+    const made = useAppStore.getState().library.at(-1);
+    setProblem(''); setSaved(made ? { id: made.id, name: made.name } : null);
   };
-  const edit = () => { navigate('program', 'push'); useAppStore.getState().setTab('program'); };
+  const edit = () => { if (saved) useAppStore.setState({ edProg: 'L:' + saved.id, edDay: 1 }); navigate('program', 'push'); useAppStore.getState().setTab('program'); };
   return (
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
-      <h3 className="draftcard-h">{event.draft.title}</h3>
+      <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
       <p className="note">{days.length} days, {count} exercises, from your own library.</p>
       {event.note && <p className="note draftcard-left">{event.note}</p>}
       {days.map((d, i) => (
@@ -51,7 +54,7 @@ export default function DraftCard({ event, names, onChange, onDiscard }: { event
       ))}
       {saved ? (
         <div className="draftcard-actions">
-          <p role="status">Saved as “{saved}”. It is in your program library.</p>
+          <p role="status">Saved as “{saved.name}”. It is in your program library.</p>
           <button type="button" className="btn" onClick={edit}>Open in the editor</button>
         </div>
       ) : (

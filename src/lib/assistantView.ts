@@ -63,11 +63,28 @@ export interface DraftForm { goal: string; days: number; minutes: number; equipm
 
 /** The form as one ordinary chat message (the model then calls the draft tool with the same facts); never over the question limit. */
 export function draftMessage(f: DraftForm, max = 1000): string {
-  const parts = [`Draft me a ${f.days}-day workout program.`, `Goal: ${f.goal.trim() || 'general fitness'}.`, `About ${f.minutes} minutes a session.`];
-  if (f.equipment.length) parts.push(`Equipment I have (ids): ${f.equipment.join(', ')}${f.equipmentNames.length ? ` (${f.equipmentNames.join(', ')})` : ''}.`);
+  const head = [`Draft me a ${f.days}-day workout program.`, `Goal: ${f.goal.trim() || 'general fitness'}.`, `About ${f.minutes} minutes a session.`];
   const avoid = f.avoid.trim();
-  if (avoid) parts.push(`Things to avoid: ${avoid}.`);
-  return parts.join(' ').slice(0, max);
+  const tail = avoid ? `Things to avoid: ${avoid}.` : '';
+  // The equipment gives way, never the avoid note: it gets what the rest leaves (names dropped first, then ids cut at a comma).
+  const room = max - [...head, tail].filter(Boolean).join(' ').length - (f.equipment.length ? 1 : 0);
+  let eq = '';
+  if (f.equipment.length) {
+    const withNames = `Equipment I have (ids): ${f.equipment.join(', ')}${f.equipmentNames.length ? ` (${f.equipmentNames.join(', ')})` : ''}.`;
+    const idsOnly = `Equipment I have (ids): ${f.equipment.join(', ')}.`;
+    eq = withNames.length <= room ? withNames : idsOnly.length <= room ? idsOnly : (idsOnly.slice(0, Math.max(0, room - 1)).replace(/,[^,]*$/, '') + '.');
+    if (eq.length > room) eq = '';
+  }
+  return [...head, eq, tail].filter(Boolean).join(' ').slice(0, max);
+}
+
+/** Whether the next message still revises a card: the Change tap stays in force until a send succeeds, so a failed send (offline, cap, upstream error) can be sent again as the same revision, and a request that was cut off (New conversation) never counts as a draft made. */
+export function revisingAfter(before: number | null, sent: { ok: boolean; aborted: boolean }): number | null {
+  return sent.aborted ? null : sent.ok ? null : before;
+}
+/** A draft counts toward the three a conversation may make only when its answer arrived and the request was not cut off. */
+export function countsAsDraft(sent: { ok: boolean; hasDraft: boolean; aborted: boolean }): boolean {
+  return sent.ok && sent.hasDraft && !sent.aborted;
 }
 
 /** The equipment the person's library uses (a tick for each), by name; bodyweight first is not forced, the order is the library's names. */

@@ -62,6 +62,7 @@ test('the chip opens the form, which sends one normal message; the card folds, S
   await expect(card.getByRole('button', { name: /Day 1: Upper/ })).toHaveAttribute('aria-expanded', 'true');
   await card.getByRole('button', { name: 'Discard' }).click();
   await expect(card).toHaveCount(0);
+  await expect(page.getByLabel('Your question')).toBeFocused(); // the card is gone: focus goes to the chat box
 });
 
 test('a card goes back with revise only after Change this draft; the form and a plain question never send it', async ({ page }) => {
@@ -99,6 +100,7 @@ test('Save adds exactly one program to the library and the Board is as it was; t
   const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
   await card.getByRole('button', { name: 'Save as a new program' }).click();
   await expect(card.getByText('Saved as “Upper lower (draft)”')).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Upper lower' })).toBeFocused(); // the Save button is gone: focus goes to the card heading
   await expect(card.getByRole('button', { name: /^Load/ })).toHaveCount(0); // putting it on the Board is a separate step
   await expect(card.getByRole('button', { name: 'Save as a new program' })).toHaveCount(0);
   await card.getByRole('button', { name: 'Open in the editor' }).click();

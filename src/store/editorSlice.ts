@@ -332,7 +332,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     const built = programFromDraft(draft, get().logs, 'N', ymd(weekStartOf(new Date())));
     const it = get().libSnapshot(savedName(draft.title), built, 'A', false); it.created = true; delete it.from;
     reId(it.prog, slotsFor(built), 'P' + it.id.slice(-5), {}); // its own card ids, so nothing mixes with Program A's
-    set({ library: get().library.map(x => (x.id === it.id ? it : x)), edProg: 'L:' + it.id, edDay: 1 });
+    set({ library: get().library.map(x => (x.id === it.id ? it : x)) }); // the editor is pointed at it only when the person taps Open in the editor (DraftCard)
     get().saveLibrary(); flag('Program created');
     return null;
   },
