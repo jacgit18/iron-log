@@ -26,10 +26,15 @@ export const DRAFT_SYSTEM = [
   'Make exactly the number of training days asked for, each with a short title and 3 to 8 exercises that fit the minutes asked (about 6 to 8 minutes an exercise). Never repeat an exercise within a day. Balance the week: every major muscle group at a sensible weekly frequency, compound lifts first.',
   'For each exercise give integer sets (1 to 8) and either reps (1 to 30) or hold seconds (5 to 300) for a hold, never both. phase is strength (heavy, low reps), hyp (muscle building, 8 to 15 reps), iso (holds), exp (explosive) or mob (mobility). suggestedLb is optional; leave it out when you are unsure.',
   'Honour the things to avoid: pick no exercise whose main muscles or movement conflict with it. If a request is for treating an injury or a medical condition, still only draft from the list and avoid what was named.',
-  'When a current draft and a change are given, return the whole program again with only that change made.',
+  'When a current draft and a change are given, return the whole program again with only that change made: EVERY day of the current draft, changed or not, never a partial program. Every exercise has sets and exactly one of reps or seconds. Never write a placeholder suggestedLb of 0: leave suggestedLb out instead.',
 ].join(' ');
 
 const line = (e: AllowedExercise) => `${e.id} | ${e.name} | ${e.equipment} | ${e.muscles.join(', ') || '-'}`;
+
+/** How many days a previous reply had, when it still parses (it may have been cut at 12,000 characters); undefined otherwise. */
+const daysIn = (previous?: string): number | undefined => {
+  try { const d = (JSON.parse(previous ?? '') as { days?: unknown } | null)?.days; return Array.isArray(d) ? d.length : undefined; } catch { return undefined; }
+};
 
 export function draftUser(req: DraftRequest, allowed: readonly AllowedExercise[], current?: ProgramDraft, problems?: string[], previous?: string): string {
   const parts = [
@@ -38,6 +43,10 @@ export function draftUser(req: DraftRequest, allowed: readonly AllowedExercise[]
   ];
   if (current) parts.push(`Current draft (data): ${JSON.stringify(current)}`);
   if (req.changes) parts.push(`Change to make to the current draft (data): ${JSON.stringify(req.changes)}`);
+  if (problems?.length && current) {
+    const returned = daysIn(previous);
+    parts.push(`This is a change to a current draft, so answer again with ALL ${req.daysPerWeek} days${returned !== undefined && returned !== req.daysPerWeek ? ` (your previous answer had ${returned} ${returned === 1 ? 'day' : 'days'}; ${req.daysPerWeek} are required)` : ''}, every day of the current draft with the change made and the rest unchanged. Every exercise needs sets and exactly one of reps or seconds; leave suggestedLb out rather than writing 0.`);
+  }
   if (problems?.length) parts.push(`Your previous answer had these problems, fix them and answer again with the whole program:\n- ${problems.join('\n- ')}${previous ? `\nPrevious answer: ${previous}` : ''}`);
   return parts.join('\n\n');
 }

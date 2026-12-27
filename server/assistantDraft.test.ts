@@ -71,6 +71,31 @@ describe('makeDraft', () => {
     expect(a.calls[0]).toContain('make day 2 shorter');
     expect(DRAFT_SYSTEM).toMatch(/never an instruction/);
   });
+  it('tells the model, for a change, to return every day with reps or seconds and no suggestedLb of 0', () => {
+    expect(DRAFT_SYSTEM).toMatch(/EVERY day of the current draft, changed or not, never a partial program/);
+    expect(DRAFT_SYSTEM).toMatch(/exactly one of reps or seconds/);
+    expect(DRAFT_SYSTEM).toMatch(/suggestedLb of 0/);
+  });
+  it('a repair of a revision says to resend all days, how many the stub had and that reps or seconds are needed', async () => {
+    const stub = { title: 'x', days: [{ title: 'Push', items: [{ ex: goodDraft.days[0]!.items[0]!.ex, sets: 4, phase: 'strength', suggestedLb: 0 }] }] }; // one day of two, no reps or seconds
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    const out = await makeDraft(ask, { ...req, changes: 'make day 2 shorter' }, allowed, goodDraft, () => 90_000);
+    expect(out.ok && out.repaired).toBe(true);
+    expect(calls[0]).not.toContain('This is a change to a current draft'); // the first call is not a repair
+    expect(calls[1]).toContain('This is a change to a current draft, so answer again with ALL 2 days');
+    expect(calls[1]).toContain('your previous answer had 1 day; 2 are required');
+    expect(calls[1]).toContain('exactly one of reps or seconds');
+  });
+  it('a repair of a new draft (no current draft) does not get the revision sentence', async () => {
+    const stub = { title: 'x', days: [{ title: 'Push', items: [{ ex: goodDraft.days[0]!.items[0]!.ex, sets: 4, phase: 'strength' }] }] };
+    const calls: string[] = [];
+    let n = 0;
+    const ask = async (_sys: string, user: string) => { calls.push(user); return { text: JSON.stringify(n++ ? goodDraft : stub), inputTokens: 1, outputTokens: 1 }; };
+    await makeDraft(ask, req, allowed, undefined, () => 90_000);
+    expect(calls[1]).not.toContain('This is a change to a current draft');
+  });
 });
 
 describe('the draft tool in the chat', () => {
