@@ -88,11 +88,9 @@ test('the stretch editor takes a row per step, rejects one step, and the board s
   }
   await dlg.getByRole('button', { name: 'Save' }).click();
   await expect(dlg).toHaveCount(0);
-  await page.click('#tab-program'); // the Board rows have no edit button: edit in the Program tab's Stretches section (Sunday shows an every-day stretch)
-  await page.locator('.pstr .pstr-row').filter({ hasText: 'Pistol Squat Program' }).getByRole('button', { name: 'Edit Pistol Squat Program' }).click();
+  await page.locator('.strrow').getByRole('button', { name: 'Edit Pistol Squat Program' }).locator('visible=true').first().click(); // the name button on the Board row opens the form
   const again = page.getByRole('dialog');
   for (const [i, n] of FIVE.entries()) await expect(again.getByLabel(`Step ${i + 1} name`)).toHaveValue(n);
   await again.getByRole('button', { name: 'Cancel' }).click();
-  await page.click('#tab-board');
   await expect(page.locator('.col.sel .stepmark .stepcap')).toHaveText('Step 1 of 5 · Box Elevated Lowering pistol squat');
 });

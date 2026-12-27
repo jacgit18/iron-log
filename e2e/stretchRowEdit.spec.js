@@ -67,7 +67,7 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       await expect(dlg(page).getByRole('heading')).toHaveText('Edit stretch');
     });
 
-    test(`${name}: Delete takes two taps and removes the stretch from every day and from Program > Stretches`, async ({ page }) => {
+    test(`${name}: Delete takes two taps and removes the stretch from every day and from the Board`, async ({ page }) => {
       await open(page, w, h);
       await rowOn(page, 1, 'Crab Position').getByRole('button', { name: 'Edit Crab Position' }).click();
       await dlg(page).getByRole('button', { name: 'Delete' }).click();
@@ -77,8 +77,7 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       await expect(rowOn(page, 1, 'Crab Position')).toHaveCount(0);
       if (w >= 700) await expect(rowOn(page, 2, 'Crab Position')).toHaveCount(0);
       await page.click('#tab-program');
-      await expect(page.locator('#pstr-title')).toBeVisible();
-      await expect(page.locator('.pstr .pstr-row').filter({ hasText: 'Crab Position' })).toHaveCount(0);
+      await expect(page.locator('#pstr-title')).toHaveCount(0); // the Program tab has no Stretches section (ADR 175)
     });
 
     test(`${name}: the name button stays inside its row (no taller than the 44px row, so it never covers a group header)`, async ({ page }) => {
