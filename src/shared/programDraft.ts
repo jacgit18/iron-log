@@ -1,9 +1,9 @@
 // A program the assistant drafted (brief ai-assistant-phase-2, ADR 163). One place for the draft's shape, its schema, the checks and the words, so the server
 // (which makes and checks a draft) and the browser (which checks it again before Save) cannot disagree. Pure; lives in src/shared because server/ may
 // import only from there (ADR 015). A draft is data from a model: nothing here trusts it, every id is checked against the person's own library (ADR 133).
-import { exInfo } from '../lib/data.js';
+import { EQUIPMENT, exInfo } from '../lib/data.js';
 import { MUSCLES, tagsOf } from '../lib/muscles.js';
-import type { Cfg, PhaseKey } from '../types.ts';
+import type { CatalogData, Cfg, MuscleTags, PhaseKey } from '../types.ts';
 
 export const DRAFT_PHASES: readonly PhaseKey[] = ['strength', 'iso', 'hyp', 'exp', 'mob'];
 export const DRAFT_LIMITS = {
@@ -11,8 +11,16 @@ export const DRAFT_LIMITS = {
   minutes: [20, 120], avoid: 200, goal: 300, changes: 300, equipment: 20,
   /** The prompt lists at most this many library exercises (about 10,000 tokens). */
   allowed: 400,
-  /** A library with fewer exercises than this that fit the equipment gets a refusal, not an invented draft. */
-  minAllowed: 8,
+  /** New exercises one draft may propose (brief ai-assistant-any-exercise): the rest are dropped and the card says so. */
+  maxNew: 6,
+  /** Catalog ids the browser may send back (found by the search tool earlier in the conversation); the server re-reads each from the catalog. */
+  catalogIds: 60,
+  /** Results of one catalog search. */
+  searchResults: 20,
+  /** A new exercise's name, in characters. */
+  newName: [2, 60],
+  /** Muscles a new exercise may name, each of primary and secondary. */
+  newMuscles: 3,
   /** Drafts in one conversation (counted by the browser, clamped by the server). */
   perConversation: 3,
   perQuestion: 1,
@@ -29,7 +37,21 @@ export interface DraftItem {
   suggestedLb?: number;
 }
 export interface DraftDay { title: string; items: DraftItem[] }
-export interface ProgramDraft { title: string; days: DraftDay[] }
+/** An exercise a draft uses that is not in the person's library yet (brief ai-assistant-any-exercise, ADR 176): from the catalog (its row, read by the server) or a new one the model proposed. Muscles are `MUSCLES` keys, equipment an `EQUIPMENT` key. */
+export interface AddedExercise { source: 'catalog' | 'new'; name: string; equipment: string; primary: string[]; secondary: string[] }
+/** `added` has an entry for each catalog or new exercise a day uses, by the id the item carries (a catalog id, or `new:` plus the folded name); a library exercise has none. */
+export interface ProgramDraft { title: string; days: DraftDay[]; added?: Record<string, AddedExercise> }
+/** The id of a new exercise a draft proposes: `new:` plus its folded name. Never a library or catalog id. */
+export const NEW_PREFIX = 'new:';
+/** The fixed lists a new exercise's equipment and muscles come from (the app's own keys). */
+export const EQUIPMENT_KEYS: readonly string[] = Object.keys(EQUIPMENT);
+export const MUSCLE_KEYS: readonly string[] = Object.keys(MUSCLES);
+
+/** A name folded for matching: lower case, letters and digits only, one trailing s dropped, so Pull-ups, pull up and pullups are one exercise. */
+export function exerciseKey(name: string): string {
+  const k = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  return k.length > 3 && k.endsWith('s') ? k.slice(0, -1) : k;
+}
 
 /** What a person asks for (the inputs of the `draft_program` tool, after `cleanRequest`). */
 export interface DraftRequest {
@@ -43,9 +65,9 @@ export interface DraftRequest {
 }
 
 /** What was left out of a draft, and why, as counts. */
-export interface DraftLeft { unknown: number; repeats: number; invalid: number; emptyDays: number; extraDays: number; /** Days asked for that the draft does not have (after the drops above). */ missingDays: number }
-export const noneLeft = (): DraftLeft => ({ unknown: 0, repeats: 0, invalid: 0, emptyDays: 0, extraDays: 0, missingDays: 0 });
-export const totalLeft = (l: DraftLeft): number => l.unknown + l.repeats + l.invalid + l.emptyDays + l.extraDays + l.missingDays;
+export interface DraftLeft { unknown: number; repeats: number; invalid: number; /** New exercises past the limit of DRAFT_LIMITS.maxNew. */ extraNew: number; emptyDays: number; extraDays: number; /** Days asked for that the draft does not have (after the drops above). */ missingDays: number }
+export const noneLeft = (): DraftLeft => ({ unknown: 0, repeats: 0, invalid: 0, extraNew: 0, emptyDays: 0, extraDays: 0, missingDays: 0 });
+export const totalLeft = (l: DraftLeft): number => l.unknown + l.repeats + l.invalid + l.extraNew + l.emptyDays + l.extraDays + l.missingDays;
 
 /** JSON schema for the draft call's structured output. The numeric ranges are not in the schema (the API does not enforce them): `validateDraft` checks them. */
 export const DRAFT_SCHEMA: Record<string, unknown> = {
@@ -67,9 +89,21 @@ export const DRAFT_SCHEMA: Record<string, unknown> = {
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['ex', 'sets', 'phase'],
+              required: ['sets', 'phase'],
               properties: {
-                ex: { type: 'string', description: 'An exercise id from the allowed list, exactly as written.' },
+                ex: { type: 'string', description: 'An exercise id from the allowed list, exactly as written. Give this or new, never both.' },
+                new: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['name', 'equipment', 'primary'],
+                  description: 'Only for an exercise the allowed list does not have: a new exercise to add to the person\'s library. At most 6 in the whole program.',
+                  properties: {
+                    name: { type: 'string', description: 'The exercise\'s usual name, for example Farmer\'s walk.' },
+                    equipment: { type: 'string', enum: [...EQUIPMENT_KEYS] },
+                    primary: { type: 'array', items: { type: 'string', enum: [...MUSCLE_KEYS] }, description: '1 to 3 main muscles.' },
+                    secondary: { type: 'array', items: { type: 'string', enum: [...MUSCLE_KEYS] }, description: '0 to 3 helping muscles.' },
+                  },
+                },
                 sets: { type: 'integer', description: '1 to 8.' },
                 reps: { type: 'integer', description: 'Reps per set, 1 to 30. Leave out for a hold.' },
                 seconds: { type: 'integer', description: 'Hold seconds per set, 5 to 300. Leave out when reps are given.' },
@@ -93,19 +127,62 @@ export const rxText = (it: Pick<DraftItem, 'sets' | 'reps' | 'seconds'>): string
 
 export interface AllowedExercise { id: string; name: string; equipment: string; muscles: string[] }
 
+/** Whether an exercise's equipment passes the ticked equipment (none ticked: all; bodyweight is always allowed). The names are normalised (case, spaces, a plural such as dumbbells) so a near miss does not empty the list. */
+export function equipmentFilter(equipment: readonly string[]): (eq: string) => boolean {
+  const norm = (e: string) => e.trim().toLowerCase().replace(/s$/, '');
+  const ticked = new Set(equipment.map(norm));
+  return eq => !ticked.size || eq === 'bodyweight' || ticked.has(norm(eq));
+}
+const muscleLabels = (t?: MuscleTags | null): string[] => (t?.mob ? ['mobility'] : [...(t?.p ?? []), ...(t?.s ?? [])].map(m => MUSCLES[m]?.n ?? m));
+
+/** A catalog exercise as the draft step sees it: the row the server read from `catalog_items` (never what the browser sent). */
+export interface CatalogExercise { id: string; name: string; data: Pick<CatalogData, 'eq' | 'muscles'> }
+export const catalogAdded = (c: CatalogExercise): AddedExercise => ({ source: 'catalog', name: c.name, equipment: c.data.eq ?? 'other', primary: [...(c.data.muscles?.p ?? [])], secondary: [...(c.data.muscles?.s ?? [])] });
+/** The catalog exercises a draft may use, in the prompt's shape, after the ticked equipment. */
+export function catalogAllowed(items: readonly CatalogExercise[], equipment: readonly string[]): AllowedExercise[] {
+  const fits = equipmentFilter(equipment);
+  return items.flatMap(c => { const eq = c.data.eq ?? 'other'; return fits(eq) ? [{ id: c.id, name: c.name, equipment: eq, muscles: muscleLabels(c.data.muscles) }] : []; });
+}
+/** Folded name to id for the library's exercises: a proposed new exercise with one of these names is that exercise. */
+export function libraryByName(cfg: Cfg): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const id of Object.keys(cfg.ex ?? {})) { const k = exerciseKey(exInfo(cfg, id).n); if (k && !m.has(k)) m.set(k, id); }
+  return m;
+}
+
+/** What `validateDraft` may know beyond the library. */
+export interface DraftContext {
+  /** Catalog exercises the draft may use, by id: re-read from the catalog table by the server, never taken from the browser. Their ids must also be in `allowedIds`. */
+  catalog?: ReadonlyMap<string, AddedExercise>;
+  /** Folded name to the id of a library or catalog exercise: a proposed new exercise with such a name becomes that exercise instead of a duplicate. */
+  byName?: ReadonlyMap<string, string>;
+  /** The new exercises of the draft on screen, by their `new:` id (a revision): the model keeps one by repeating its id, since its own reply cannot carry an `added` list. */
+  known?: ReadonlyMap<string, AddedExercise>;
+}
+
+interface NewProposal { name: string; key: string; equipment: string; primary: string[]; secondary: string[] }
+/** A model's new exercise, cleaned: a usable name, equipment and muscles from the fixed lists. Null when it cannot be used (no name, no main muscle). */
+function cleanNew(v: unknown): NewProposal | null {
+  const o = isObj(v) ? v : {};
+  const name = clean(o.name, DRAFT_LIMITS.newName[1]);
+  const key = exerciseKey(name);
+  if (name.length < DRAFT_LIMITS.newName[0] || !key || /^\d+$/.test(key)) return null;
+  const muscles = (x: unknown, not: readonly string[] = []) => (Array.isArray(x) ? [...new Set(x.filter((m): m is string => typeof m === 'string' && Object.hasOwn(MUSCLES, m) && !not.includes(m)))].slice(0, DRAFT_LIMITS.newMuscles) : []);
+  const primary = muscles(o.primary);
+  if (!primary.length) return null;
+  const equipment = typeof o.equipment === 'string' && Object.hasOwn(EQUIPMENT, o.equipment) ? o.equipment : 'other';
+  return { name, key, equipment, primary, secondary: muscles(o.secondary, primary) };
+}
+
 /** The ids a draft may use: the keys of the person's own exercise library (`cfg.ex`), filtered by the equipment ticked (none ticked: all; bodyweight is always allowed; an exercise with no equipment counts as `other`).
  *  Sorted by sessions logged (when `logs` is given), then name, and cut to `cap` for the prompt. The browser passes no cap for its Save check. */
 export function allowedExercises(cfg: Cfg, equipment: readonly string[], logs?: Record<string, readonly unknown[]>, cap: number = DRAFT_LIMITS.allowed): AllowedExercise[] {
-  // The model's ids are normalised (case, spaces, a plural such as dumbbells) so a near miss does not empty the list.
-  const norm = (e: string) => e.trim().toLowerCase().replace(/s$/, '');
-  const ticked = new Set(equipment.map(norm));
+  const fits = equipmentFilter(equipment);
   const rows = Object.keys(cfg.ex ?? {}).flatMap(id => {
     const info = exInfo(cfg, id);
     const eq = info.eq ?? 'other';
-    if (ticked.size && eq !== 'bodyweight' && !ticked.has(norm(eq))) return [];
-    const t = tagsOf(cfg, id);
-    const muscles = t?.mob ? ['mobility'] : [...(t?.p ?? []), ...(t?.s ?? [])].map(m => MUSCLES[m]?.n ?? m);
-    return [{ id, name: info.n, equipment: eq, muscles, n: logs?.[id]?.length ?? 0 }];
+    if (!fits(eq)) return [];
+    return [{ id, name: info.n, equipment: eq, muscles: muscleLabels(tagsOf(cfg, id)), n: logs?.[id]?.length ?? 0 }];
   });
   rows.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)); // sort-ok: names
   return rows.slice(0, cap).map(({ n: _n, ...r }) => r);
@@ -139,10 +216,12 @@ export interface DraftCheck {
 
 /** Checks a draft against the allowed ids: an id not in the list is dropped (ADR 133), so is a repeat within a day, a bad number or phase, an item past 10 a day and a day left empty; days past `daysAsked` are dropped.
  *  Used on a model's draft and again on a draft the browser sends back for a revision, and in the browser before Save. Never throws. */
-export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, daysAsked: number): DraftCheck {
+export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, daysAsked: number, ctx: DraftContext = {}): DraftCheck {
   const left = noneLeft();
   const problems: string[] = [];
   const src = isObj(raw) ? raw : {};
+  const addedRaw = isObj(src.added) ? src.added : {};
+  const news = new Map<string, AddedExercise>(); // the new exercises kept so far, by their `new:` id
   const rawDays = Array.isArray(src.days) ? src.days : [];
   const days: DraftDay[] = [];
   rawDays.forEach((d, di) => {
@@ -152,13 +231,29 @@ export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, day
     const rawItems = Array.isArray(day.items) ? day.items : [];
     for (const r of rawItems) {
       const it = isObj(r) ? r : {};
-      const ex = typeof it.ex === 'string' ? it.ex : '';
-      if (!allowedIds.has(ex)) { left.unknown++; continue; }
+      let ex = typeof it.ex === 'string' ? it.ex : '';
+      // A new exercise: the model's `new` object, or (a draft sent back for a revision) the `added` entry of a `new:` id. One whose folded name is a library or catalog exercise becomes that exercise.
+      let proposal: NewProposal | null | undefined;
+      if (isObj(it.new)) proposal = cleanNew(it.new);
+      else if (!allowedIds.has(ex) && ex.startsWith(NEW_PREFIX)) { const a = ctx.known?.get(ex) ?? addedRaw[ex]; if (isObj(a) && a.source === 'new') proposal = cleanNew(a); }
+      if (proposal === null) { left.invalid++; continue; }
+      if (proposal) {
+        const hit = ctx.byName?.get(proposal.key);
+        if (hit && !allowedIds.has(hit)) { left.unknown++; continue; } // the person's own exercise that the ticked equipment rules out: not proposed again as a new one
+        ex = hit ?? NEW_PREFIX + proposal.key;
+      }
+      const isNew = ex.startsWith(NEW_PREFIX);
+      if (!isNew && !allowedIds.has(ex)) { left.unknown++; continue; }
+      if (isNew && !proposal) { left.unknown++; continue; }
       if (seen.has(ex)) { left.repeats++; continue; }
       const hold = it.seconds !== undefined && it.seconds !== null;
       const numbersOk = inRange(it.sets, DRAFT_LIMITS.sets) && (hold ? inRange(it.seconds, DRAFT_LIMITS.seconds) && (it.reps === undefined || it.reps === null) : inRange(it.reps, DRAFT_LIMITS.reps));
       if (!numbersOk || !DRAFT_PHASES.includes(it.phase as PhaseKey)) { left.invalid++; continue; }
       if (items.length >= DRAFT_LIMITS.maxItems) { left.invalid++; continue; }
+      if (isNew && proposal && !news.has(ex)) {
+        if (news.size >= DRAFT_LIMITS.maxNew) { left.extraNew++; continue; }
+        news.set(ex, { source: 'new', name: proposal.name, equipment: proposal.equipment, primary: proposal.primary, secondary: proposal.secondary });
+      }
       seen.add(ex);
       items.push({
         ex, sets: it.sets as number, phase: it.phase as PhaseKey,
@@ -171,12 +266,16 @@ export function validateDraft(raw: unknown, allowedIds: ReadonlySet<string>, day
   });
   if (left.unknown) problems.push(`${left.unknown} exercise${left.unknown === 1 ? '' : 's'} used an id that is not in the allowed list.`);
   if (left.repeats) problems.push(`${left.repeats} exercise${left.repeats === 1 ? ' was' : 's were'} repeated within one day.`);
-  if (left.invalid) problems.push(`${left.invalid} exercise${left.invalid === 1 ? ' had' : 's had'} numbers or a phase out of range.`);
+  if (left.invalid) problems.push(`${left.invalid} exercise${left.invalid === 1 ? ' had' : 's had'} numbers, a phase or a new exercise's name or muscles that could not be used.`);
+  if (left.extraNew) problems.push(`More than ${DRAFT_LIMITS.maxNew} new exercises were proposed; use ones from the allowed list instead.`);
   if (days.length > daysAsked) { left.extraDays = days.length - daysAsked; days.length = daysAsked; problems.push(`${daysAsked} training days were asked for, more were given.`); }
   else if (days.length < daysAsked) { left.missingDays = daysAsked - days.length; problems.push(`${daysAsked} training days were asked for, ${days.length} were valid.`); }
   const trusted = days.length > 0 && days.length * 2 >= daysAsked;
   const title = clean(src.title, DRAFT_LIMITS.title) || 'Drafted program';
-  return { draft: days.length ? { title, days } : null, left, problems, trusted };
+  // `added` lists only what the kept days use: the new exercises as the model proposed them, the catalog ones as the server read them.
+  const added: Record<string, AddedExercise> = {};
+  for (const day of days) for (const it of day.items) { const a = news.get(it.ex) ?? ctx.catalog?.get(it.ex); if (a) added[it.ex] = a; }
+  return { draft: days.length ? { title, days, ...(Object.keys(added).length ? { added } : {}) } : null, left, problems, trusted };
 }
 
 /** Whether a repair call is worth making: something was dropped or the day count is off. */
@@ -186,7 +285,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** What the card says was left out, in plain words; empty when nothing was. */
 export function leftText(l: DraftLeft): string {
   const parts: string[] = [];
-  if (l.unknown) parts.push(`${plural(l.unknown, 'exercise that is', 'exercises that are')} not in your library`);
+  if (l.unknown) parts.push(`${plural(l.unknown, 'exercise that is', 'exercises that are')} not in your library or the catalog`);
+  if (l.extraNew) parts.push(`${plural(l.extraNew, 'new exercise', 'new exercises')} past the limit of ${DRAFT_LIMITS.maxNew}`);
   if (l.repeats) parts.push(`${plural(l.repeats, 'repeat', 'repeats')} within a day`);
   if (l.invalid) parts.push(`${plural(l.invalid, 'exercise', 'exercises')} with numbers I could not use`);
   if (l.emptyDays) parts.push(`${plural(l.emptyDays, 'day', 'days')} with nothing usable`);

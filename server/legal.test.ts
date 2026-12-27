@@ -176,6 +176,11 @@ describe('the policy and the system agree', () => {
     // brief ai-assistant-phase-2, ADR 163: a draft request sends library exercise names, the form answers and the things-to-avoid note; no version bump until release.
     expect(text).toContain('A draft request also sends the names of the exercises in your exercise library');
     expect(text).toContain('an optional note of things to avoid');
+    // brief ai-assistant-any-exercise, ADR 176: a draft may search the public exercise list and propose new exercises; Save adds them to the library. No version bump until release.
+    expect(text).toContain('search a public list of exercises kept in our own database');
+    expect(text).toContain('the words it searches for and the exercises it finds');
+    expect(text).toContain('it may propose a few new exercises of its own, which you see on the draft before you save');
+    expect(text).toContain('any exercises in that draft that are not in your exercise library yet');
     expect(text).toContain('changes nothing until you tap Save on a draft');
     expect(text).toContain('not stored by us');
     expect(text).toContain('never its words');

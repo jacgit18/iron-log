@@ -2,6 +2,7 @@ import { sql, type Kysely, type RawBuilder } from 'kysely';
 import type { CatalogData, CatalogKind, RecipeCategory } from '../src/types.ts';
 import { servedNutrition } from '../src/shared/libraryNutrition.ts';
 import { RECIPE_CATEGORIES } from '../src/shared/recipes.ts';
+import { DRAFT_LIMITS, type CatalogExercise } from '../src/shared/programDraft.ts';
 import { inUserTransaction } from './auth.ts';
 import type { DB } from './db/types.ts';
 
@@ -114,4 +115,59 @@ export async function searchCatalog(db: Kysely<DB>, userId: string, { kind, word
     items: rows.slice(0, SEARCH_PAGE).map(r => ({ id: r.id, name: r.name, ...(r.brand ? { brand: r.brand } : {}), data: kind === 'recipe' ? withNutrition((r.data ?? {}) as CatalogData, r.nutrition) : (r.data ?? {}) as CatalogData })),
     more: rows.length > SEARCH_PAGE,
   };
+}
+
+// The assistant's exercise lookups (brief ai-assistant-any-exercise, ADR 176). The only place the assistant reads `catalog_items`: a shared table of public
+// exercises (free-exercise-db), no personal data, read through the API role like the browse list. Each returns only the name, equipment and muscles of live
+// `exercise` rows (never instructions), and each caps what it returns, so a tool result stays small.
+
+const exerciseRow = (r: { id: string; name: string; data: unknown }): CatalogExercise => {
+  const d = (r.data ?? {}) as CatalogData;
+  return { id: r.id, name: r.name, data: { ...(d.eq !== undefined ? { eq: d.eq } : {}), ...(d.muscles ? { muscles: d.muscles } : {}) } };
+};
+
+export interface ExerciseSearch {
+  /** Name words, from `searchWords`; every one must appear in the name. */
+  words: string[];
+  /** An `EQUIPMENT` key; `other` also matches an exercise the dataset gives no equipment. */
+  equipment?: string;
+  /** A `MUSCLES` key: the exercise's main muscles must include it. */
+  muscle?: string;
+}
+
+/** Catalog exercises matching name words, equipment and a main muscle (all that are given), best first: names starting with the phrase, then shorter names. At most `DRAFT_LIMITS.searchResults`.
+ *  With no words and no filter it returns nothing (the whole list is the browse endpoint's job). */
+export async function searchExercises(db: Kysely<DB>, userId: string, { words, equipment, muscle }: ExerciseSearch): Promise<CatalogExercise[]> {
+  if (!words.length && !equipment && !muscle) return [];
+  const nameText = normalized(sql`name`);
+  const phrase = escapeLike(words.join(' '));
+  const rows = await inUserTransaction(db, userId, trx => {
+    let q = trx.selectFrom('catalog_items').select(['id', 'name', 'data']).where('kind', '=', 'exercise').where('retired_at', 'is', null);
+    for (const w of words) q = q.where(nameText, 'like', `%${escapeLike(w)}%`);
+    if (equipment) q = equipment === 'other' ? q.where(sql<boolean>`coalesce(data ->> 'eq', 'other') = 'other'`) : q.where(sql`data ->> 'eq'`, '=', equipment);
+    if (muscle) q = q.where(sql<boolean>`data -> 'muscles' -> 'p' @> ${JSON.stringify([muscle])}::jsonb`);
+    if (words.length) q = q.orderBy(sql`${nameText} like ${`${phrase}%`}`, 'desc');
+    return q.orderBy(sql`char_length(name)`).orderBy(sql`lower(name)`).orderBy('id').limit(DRAFT_LIMITS.searchResults).execute();
+  });
+  return rows.map(exerciseRow);
+}
+
+/** The catalog exercises with these ids (live exercise rows only; an unknown, retired or non-exercise id is simply absent). Up to `DRAFT_LIMITS.catalogIds` ids are read. */
+export async function readCatalogExercises(db: Kysely<DB>, userId: string, ids: readonly string[]): Promise<CatalogExercise[]> {
+  const want = [...new Set(ids)].slice(0, DRAFT_LIMITS.catalogIds);
+  if (!want.length) return [];
+  const rows = await inUserTransaction(db, userId, trx => trx.selectFrom('catalog_items').select(['id', 'name', 'data'])
+    .where('kind', '=', 'exercise').where('retired_at', 'is', null).where('id', 'in', want).orderBy('id').execute());
+  return rows.map(exerciseRow);
+}
+
+/** The catalog exercises whose folded name (`exerciseKey`: letters and digits only, one trailing s dropped) is one of `keys`: a name the model proposed that the catalog already has. */
+export async function findCatalogExercisesByKey(db: Kysely<DB>, userId: string, keys: readonly string[]): Promise<CatalogExercise[]> {
+  const want = [...new Set(keys.filter(k => k.length > 0))].slice(0, DRAFT_LIMITS.maxNew * 4);
+  if (!want.length) return [];
+  const folded = sql<string>`regexp_replace(lower(name), ${sql.lit('[^[:alnum:]]+')}, '', 'g')`;
+  const forms = want.flatMap(k => [k, `${k}s`]);
+  const rows = await inUserTransaction(db, userId, trx => trx.selectFrom('catalog_items').select(['id', 'name', 'data'])
+    .where('kind', '=', 'exercise').where('retired_at', 'is', null).where(folded, 'in', forms).orderBy('id').execute());
+  return rows.map(exerciseRow);
 }
