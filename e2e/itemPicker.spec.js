@@ -162,7 +162,8 @@ test('typing a stretch you already have offers it, and picking it opens that str
 
 test('a stretch to try can be found in the catalog from the Stretches tab', async ({ page }) => {
   await openSynced(page);
-  await page.click('#sexp-add'); // Stretches to try sits under the Board's days
+  await page.click('#ideas-tab-stretches');
+  await page.click('#ideas-add'); // Ideas to try, Stretches tab, sits under the Board's days
   const name = page.getByRole('dialog').getByRole('combobox', { name: 'Name' });
   await name.fill('calf');
   await page.getByRole('option', { name: /Calf Stretch/ }).click();
@@ -170,7 +171,7 @@ test('a stretch to try can be found in the catalog from the Stretches tab', asyn
   await expect(page.getByRole('dialog')).toContainText('Group: Calves'); // the catalog's group comes along
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.expcard').filter({ hasText: 'Calf Stretch' })).toHaveCount(1);
-  await expect(page.locator('.expcard').filter({ hasText: 'Calf Stretch' }).locator('.tag')).toHaveText('Calves');
+  await expect(page.locator('.expcard').filter({ hasText: 'Calf Stretch' }).locator('.ideachip')).toHaveText('Calves');
 });
 
 // Supplements: the server searches (ADR 029). `products` answers GET /api/catalog/search by the words typed; `slowFor` holds one query back.

@@ -115,11 +115,13 @@ test.describe('desktop', () => {
       { id: 'a', n: 'Daily One', group: 'Back', tier: 'primary' }, { id: 'lib', n: 'Old Library Stretch', group: 'Hips', tier: '', url: 'https://youtu.be/x' }], experiments: [] })));
     await openBoard(page);
     await expect(page.locator('#col-3 .strrow').filter({ hasText: 'Old Library Stretch' })).toHaveCount(0);
+    await page.click('#ideas-tab-stretches');
     const card = page.locator('.explist .expcard').filter({ hasText: 'Old Library Stretch' });
     await expect(card).toHaveCount(1);
-    await expect(card.locator('.tag')).toContainText('moved from Library only');
+    await expect(card.locator('.ideachip')).toContainText('moved from Library only');
     // To my stretches opens the form filled in; saving with Occasional moves it off the try list
-    await card.getByRole('button', { name: /to my stretches/ }).click();
+    await card.getByRole('button', { name: /^More actions for/ }).click();
+    await card.getByRole('button', { name: /to my stretches/i }).click();
     await expect(dlg(page).getByRole('combobox', { name: 'Name' })).toHaveValue('Old Library Stretch');
     await dlg(page).getByLabel('How often').selectOption('sometimes');
     await dlg(page).getByRole('button', { name: 'Save' }).click();

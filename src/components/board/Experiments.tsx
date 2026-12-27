@@ -12,7 +12,7 @@ import IdeaFilters from './IdeaFilters.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
 import './Experiments.css';
 
-// The Experiment board: exercises to try, added to a day of the viewed week (Add opens the day sheet). Long lists get a search and Status and Muscle filters.
+// The Exercises tab of Ideas to try: exercises to try, added to a day of the viewed week (Add opens the day sheet). Long lists get a search and Status and Muscle filters.
 export default function Experiments({ onDragStart, onDragEnd }: { onDragStart: (e: DragEvent, id: string) => void; onDragEnd: () => void }) {
   const cfg = useAppStore(s => s.cfg);
   const items = useAppStore(s => s.experiments);
@@ -27,11 +27,7 @@ export default function Experiments({ onDragStart, onDragEnd }: { onDragStart: (
   const shown = hasFilter(items.length) ? facts.filter(f => matchesStatus(status, f) && matchesMuscle(muscle, f.mus) && matchesQuery(q, exInfo(cfg, f.e.ex).n, shownNote(cfg, f.e.ex, f.e.note))) : facts;
   const muscles = musclesPresent(facts.map(f => f.mus), M_KEYS).map(key => ({ key, label: MUSCLES[key].n }));
   return (
-    <section className="experiments" aria-labelledby="exp-h">
-      <div className="exphead">
-        <h2 id="exp-h" className="cond" tabIndex={-1}>Ideas to try</h2>
-        <button type="button" className="btn sm" onClick={() => st.openModal({ type: 'experiment' })}>+ Add idea</button>
-      </div>
+    <>
       <RemovedNotice scope="experiments" />
       {hasFilter(items.length) && <IdeaFilters q={q} onQ={setQ} status={status} onStatus={setStatus} muscle={muscle} onMuscle={setMuscle} muscles={muscles} shown={shown.length} total={items.length} />}
       {!items.length ? <p className="note">Exercises you saw somewhere and want to test. Keep them here, then add them to a day.</p> : !shown.length ? <p className="note">No idea matches. Clear the filters.</p> : (
@@ -46,6 +42,6 @@ export default function Experiments({ onDragStart, onDragEnd }: { onDragStart: (
           })}
         </ul>
       )}
-    </section>
+    </>
   );
 }

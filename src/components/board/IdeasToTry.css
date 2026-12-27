@@ -1,0 +1,11 @@
+@layer base, components;
+@layer components {
+.ideakinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+.ideakind {
+  min-height: 44px;
+}
+}
