@@ -33,6 +33,20 @@ export const TOOLS: ToolDef[] = [
 ];
 export const TOOL_NAMES: readonly string[] = TOOLS.map(t => t.name);
 
+/** The one tool that makes something (ADR 163): it only asks the server for a draft to show; nothing is written. It has no run function here: assistant.ts handles it, makes the draft in a separate checked call and sends it to the page as its own event. The model never writes the program. */
+export const DRAFT_TOOL: ToolDef = {
+  name: 'draft_program',
+  description: 'Draft a new workout program for the person to look at, made only of exercises in their own library. Call it when they ask for a program, a split or a plan, or ask for a change to the draft already shown. The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
+  input_schema: { type: 'object', additionalProperties: false, required: ['goal', 'daysPerWeek'], properties: {
+    goal: { type: 'string', description: 'What they want, in a few words: for example build muscle, a push/pull/legs split, strength.' },
+    daysPerWeek: { type: 'integer', description: 'Training days a week, 2 to 6.' },
+    minutes: { type: 'integer', description: 'Minutes a session, 20 to 120 (default 60).' },
+    equipment: { type: 'array', items: { type: 'string' }, description: 'Equipment ids they have, for example barbell, dumbbell, machine, cable, bodyweight. Leave empty for all of it.' },
+    avoid: { type: 'string', description: 'Things to avoid (an injury, a movement), in their words, up to 200 characters.' },
+    changes: { type: 'string', description: 'Only when changing the draft already shown: what to change, for example make Day 3 shorter.' },
+  } },
+};
+
 /** The person's data for one message, read once. `userId` is the session's, never a request field. */
 export async function loadAssistantData(db: Kysely<DB>, userId: string, today: string, since = ymdBack(today, LOG_WINDOW_DAYS)): Promise<AssistantData> {
   return inUserTransaction(db, userId, async trx => {

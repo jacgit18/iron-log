@@ -57,16 +57,18 @@ export interface TextReply { text: string; inputTokens: number; outputTokens: nu
 
 /** A text-only call whose reply is one JSON object that matches `schema` (structured output, effort low). Throws on any failure, a refusal or a cut-off reply (`stop_reason` is not `end_turn`); an error for a reply that did come back has `spent` (its tokens);
  *  the caller turns that into "not available". The user turn is data: the system prompt says so. */
-export async function askModelJson(ask: typeof fetch, key: string, model: string, p: { system: string; user: string; schema: Record<string, unknown>; maxTokens: number }): Promise<TextReply> {
+export async function askModelJson(ask: typeof fetch, key: string, model: string, p: { system: string; user: string; schema: Record<string, unknown>; maxTokens: number; timeoutMs?: number; effort?: string; signal?: AbortSignal }): Promise<TextReply> {
+  // `timeoutMs` (default 30 s), `effort` (default `low`) and `signal` (an outer deadline or the person leaving) are optional: the assistant's draft call needs longer and more thinking (ADR 163); every other caller is unchanged.
+  const timeout = AbortSignal.timeout(p.timeoutMs ?? TIMEOUT_MS);
   const r = await ask(API_URL, {
     method: 'POST',
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: p.signal ? AbortSignal.any([timeout, p.signal]) : timeout,
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': API_VERSION },
     body: JSON.stringify({
       model,
       max_tokens: p.maxTokens,
       system: p.system,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: p.schema } },
+      output_config: { effort: p.effort ?? 'low', format: { type: 'json_schema', schema: p.schema } },
       messages: [{ role: 'user', content: p.user }],
     }),
   });
@@ -83,7 +85,7 @@ export async function askModelJson(ask: typeof fetch, key: string, model: string
 
 export interface ModelUsage { inputTokens: number; outputTokens: number; cacheWriteTokens: number; cacheReadTokens: number }
 export interface ContentBlock { type: string; [key: string]: unknown }
-export interface ToolsReply { content: ContentBlock[]; stopReason: 'end_turn' | 'tool_use'; usage: ModelUsage }
+export interface ToolsReply { content: ContentBlock[]; stopReason: 'end_turn' | 'tool_use' | 'max_tokens'; usage: ModelUsage }
 
 const usageOf = (body: { usage?: Record<string, unknown> }): ModelUsage => {
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -91,7 +93,7 @@ const usageOf = (body: { usage?: Record<string, unknown> }): ModelUsage => {
 };
 
 /** One turn of a conversation that may call tools (the assistant, ADR 162): `messages` in the API's own shape, `tools` as definitions. Returns the reply's content blocks to be sent back as they are
- *  (thinking blocks carry a signature) and why it stopped: `tool_use` (run the tools, ask again) or `end_turn`. Throws on any failure or a cut-off reply (`stopped: max_tokens`, a refusal); an error for a reply
+ *  (thinking blocks carry a signature) and why it stopped: `tool_use` (run the tools, ask again) or `end_turn`. Throws on any failure or a refusal; a reply cut off at `max_tokens` comes back as such (the caller shows its text as "cut short" or fails it); an error for a reply
  *  that did come back has `spent` (its tokens, paid for even when unusable). The system prompt is cached (a five-minute prefix); effort is `low` where the model takes it. */
 export async function askModelWithTools(ask: typeof fetch, key: string, model: string, p: { system: string; messages: unknown[]; tools: unknown[]; maxTokens: number; signal: AbortSignal }): Promise<ToolsReply> {
   const r = await ask(API_URL, {
@@ -111,7 +113,7 @@ export async function askModelWithTools(ask: typeof fetch, key: string, model: s
   const body = (await r.json()) as { stop_reason?: unknown; content?: ContentBlock[]; usage?: Record<string, unknown> };
   const usage = usageOf(body);
   const paidFor = (message: string) => Object.assign(new Error(message), { spent: usage });
-  if (body.stop_reason !== 'end_turn' && body.stop_reason !== 'tool_use') throw paidFor(`stopped: ${typeof body.stop_reason === 'string' ? body.stop_reason : 'unknown'}`);
+  if (body.stop_reason !== 'end_turn' && body.stop_reason !== 'tool_use' && body.stop_reason !== 'max_tokens') throw paidFor(`stopped: ${typeof body.stop_reason === 'string' ? body.stop_reason : 'unknown'}`);
   if (!Array.isArray(body.content)) throw paidFor('no content in reply');
   return { content: body.content, stopReason: body.stop_reason, usage };
 }
