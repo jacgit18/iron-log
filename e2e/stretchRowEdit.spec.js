@@ -76,6 +76,8 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       await expect(dlg(page)).toHaveCount(0);
       await expect(rowOn(page, 1, 'Crab Position')).toHaveCount(0);
       if (w >= 700) await expect(rowOn(page, 2, 'Crab Position')).toHaveCount(0);
+      await page.click('#tab-program');
+      await expect(page.locator('#pstr-title')).toHaveCount(0); // the Program tab has no Stretches section (ADR 175)
     });
 
     test(`${name}: the name button stays inside its row (no taller than the 44px row, so it never covers a group header)`, async ({ page }) => {
