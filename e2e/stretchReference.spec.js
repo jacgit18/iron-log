@@ -25,7 +25,7 @@ for (const [name, w, h] of [['phone', 375, 812], ['desktop', 1280, 900]]) {
       const col = page.locator(name === 'phone' ? '.col.sel' : '#col-1');
       const row = col.locator('.strrow').first();
       await expect(row.locator('.exname')).toBeVisible();
-      await expect(row.getByRole('button', { name: /^Edit / })).toHaveCount(0); // a row is edited in Program > Stretches
+      await expect(row.getByRole('button', { name: /^Edit / })).toHaveCount(1); // the name is the edit button (brief stretch-row-edit)
       expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await expect(col.locator('.strrow a.watch-icon').first()).toHaveAttribute('aria-label', /\(opens in a new tab\)/);
     });
