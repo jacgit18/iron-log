@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, NOT_ENOUGH, spendCap, type Event } from './assistant.ts';
-import { DRAFT_MAX_TOKENS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
+import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, NOT_ENOUGH, spendCap, type Event } from './assistant.ts';
+import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
 import { DRAFT_TOOL, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { allowedExercises } from '../src/shared/programDraft.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
@@ -99,9 +99,9 @@ describe('the draft tool in the chat', () => {
   });
   it('says what was left out', async () => {
     const m = fakeModel(draftTool(), json({ title: 'x', days: [{ title: 'A', items: [item('e0'), item('ghost')] }, { title: 'B', items: [item('e1')] }] }, undefined), json(goodDraft), chat('ok'));
-    const { events } = await run(m, { s: { requestMs: 20_000 } });
+    const { events } = await run(m, { s: { userDailyUsd: 0.31 } }); // the first call leaves under $0.10 under the cap: the repair is skipped (item 7 of the follow-ups)
     expect(events.find(e => e.t === 'draft')).toMatchObject({ note: 'I left out 1 exercise that is not in your library.' });
-    expect(m.calls()).toBe(3); // no repair: under 35 s left
+    expect(m.calls()).toBe(3); // no repair: no room under the cap
   });
   it('refuses a draft that is not trustworthy, and counts it because the model replied', async () => {
     const m = fakeModel(draftTool(), json({ title: 'x', days: [{ title: 'A', items: [item('ghost')] }] }), json({ title: 'x', days: [] }));
@@ -165,9 +165,9 @@ describe('the draft tool in the chat', () => {
     await run(fresh, { body: { draft: forged } });
     expect(fresh.sent[1]!.messages[0].content).not.toContain('Current draft');
   });
-  it('shows a chat reply cut at max_tokens with "(cut short)" instead of an error', async () => {
+  it('shows a chat reply cut at max_tokens with a cut-off note instead of an error', async () => {
     const m = fakeModel({ stop_reason: 'max_tokens', content: [{ type: 'text', text: 'Your squat is' }], usage: { input_tokens: 1000, output_tokens: 1500 } });
-    expect((await run(m)).events.at(-1)).toMatchObject({ t: 'answer', text: 'Your squat is (cut short)' });
+    expect((await run(m)).events.at(-1)).toMatchObject({ t: 'answer', text: 'Your squat is (cut off: the reply hit its length limit)' });
   });
 });
 
@@ -252,6 +252,65 @@ describe('a revision keeps the original request (review of PR 1131)', () => {
     const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 4, equipment: ['dumbbell'], changes: 'make Day 3 shorter' }), json(four), chat('ok'));
     await run(m, { body: { draft: four, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: '' }, revise: true, draftsMade: 1 } });
+    expect(m.sent[1]!.messages[0].content as string).toContain('"equipmentTicked":["barbell"]');
+  });
+});
+
+describe('draft follow-ups (reviews of PR 1131 and 1154)', () => {
+  const four = { title: 'x', days: [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: [item(`e${n}`)] })) };
+  const sentOnce = { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: [] as string[], avoid: '' };
+  it('makeDraft skips the repair when the caps have no room for it', async () => {
+    const bad = { title: 'x', days: [{ title: 'A', items: [item('e0'), item('ghost')] }, { title: 'B', items: [item('e1')] }] };
+    let calls = 0;
+    const ask = async () => { calls++; return { text: JSON.stringify(bad), inputTokens: 1, outputTokens: 1 }; };
+    const allowed = allowedExercises(data().cfg, []);
+    const req = { goal: 'g', daysPerWeek: 2, minutes: 45, equipment: [], avoid: '' };
+    await makeDraft(ask, req, allowed, undefined, () => 90_000, () => false);
+    expect(calls).toBe(1);
+    await makeDraft(ask, req, allowed, undefined, () => 90_000, () => true);
+    expect(calls).toBe(3); // with room: one more first call and its repair
+  });
+  it('a second draft_program call in one question is refused without a model call', async () => {
+    const m = fakeModel(draftTool(), json(goodDraft), draftTool(), chat('ok'));
+    const cap = spendCap();
+    const { events } = await run(m, { cap });
+    expect(events.filter(e => e.t === 'draft')).toHaveLength(1);
+    expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD); // every hold is given back: only what was spent remains
+    expect(m.calls()).toBe(4); // chat, draft, chat (asks again), chat: the second ask made no draft call
+    expect(JSON.stringify(m.sent[3]!.messages)).toContain(DRAFT_ONE_PER_QUESTION);
+  });
+  it('does not start a draft call when too little time is left', async () => {
+    const m = fakeModel(draftTool(), json(goodDraft), chat('ok'));
+    const cap = spendCap();
+    const { events } = await run(m, { cap, s: { requestMs: DRAFT_MIN_MS - 5_000 } });
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: DRAFT_NO_TIME });
+    expect(m.calls()).toBe(1);
+    expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD); // the draft hold was never taken or was given back
+  });
+  it('a change to a draft that cannot be read is refused, not turned into a fresh paid draft', async () => {
+    for (const draft of [{ title: 'x', days: [{ title: 'A', items: [item('ghost')] }] }, undefined, 'junk']) {
+      const m = fakeModel(draftTool({ ...sentOnce, changes: 'make Day 1 shorter' }), json(goodDraft), chat('ok'));
+      const cap = spendCap();
+      const { events } = await run(m, { cap, body: { draft, revise: true, draftsMade: 1, draftRequest: sentOnce } });
+      expect(events.at(-1)).toMatchObject({ t: 'answer', text: DRAFT_STALE });
+      expect(m.calls()).toBe(1);
+      expect(1 - cap.left('assistant:u1', 1)).toBeLessThan(DRAFT_RESERVE_USD); // no hold left behind
+    }
+  });
+  it('shows what a chat reply said when it was cut off with a half-written tool call', async () => {
+    const m = fakeModel({ stop_reason: 'max_tokens', content: [{ type: 'text', text: 'Your squat is' }, { type: 'tool_use', id: 'tu_9', name: 'draft_program', input: {} }], usage: { input_tokens: 1000, output_tokens: 1500 } });
+    const { events } = await run(m);
+    expect(events.at(-1)).toMatchObject({ t: 'answer', text: 'Your squat is (cut off: the reply hit its length limit)' });
+    expect(events.some(e => e.t === 'draft')).toBe(false);
+  });
+  it('equipment the person no longer has is dropped from a revision', async () => {
+    const m = fakeModel(draftTool({ ...sentOnce, equipment: ['dumbbell'], changes: 'I no longer have any dumbbells' }), json(four), chat('ok'));
+    await run(m, { body: { draft: four, revise: true, draftsMade: 1, draftRequest: { ...sentOnce, equipment: ['barbell', 'dumbbell'] } } });
+    expect(m.sent[1]!.messages[0].content as string).toContain('"equipmentTicked":["barbell"]');
+  });
+  it('removing one piece from "all equipment" keeps the rest of the library', async () => {
+    const m = fakeModel(draftTool({ ...sentOnce, changes: 'without any dumbbells' }), json(four), chat('ok'));
+    await run(m, { body: { draft: four, revise: true, draftsMade: 1, draftRequest: sentOnce } });
     expect(m.sent[1]!.messages[0].content as string).toContain('"equipmentTicked":["barbell"]');
   });
 });

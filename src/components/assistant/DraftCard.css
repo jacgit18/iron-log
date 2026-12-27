@@ -56,7 +56,8 @@
   flex-wrap: wrap;
   gap: var(--sp-8);
 }
-.draftcard-actions p {
+.draftcard-actions p,
+.draftcard-saved p {
   margin: 0;
 }
 }

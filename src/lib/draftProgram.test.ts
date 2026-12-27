@@ -23,7 +23,7 @@ describe('lastLoggedWeight', () => {
 });
 
 describe('programFromDraft', () => {
-  const p = programFromDraft(draft, logs, 'N', '2026-12-20');
+  const p = programFromDraft(draft, logs, '2026-12-20');
   it('is seven days, single cards with the day title as the section and the prescription as the starters write it', () => {
     expect(p.days).toHaveLength(7);
     expect(p.days[0]!.title).toBe('Day 1');

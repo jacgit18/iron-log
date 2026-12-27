@@ -10,6 +10,9 @@ export const DRAFT_MAX_TOKENS = 8000;
 /** The repair call (about $0.05) runs only with at least this much of the request's time left. */
 export const REPAIR_MIN_MS = 35_000;
 
+/** A first draft call (up to the 8,000 tokens, usually 40 to 70 s) is not started with less than this left: it would only be cut off, and a cut-off call is paid for. */
+export const DRAFT_MIN_MS = 45_000;
+
 /** Asks the model once; the caller counts its spend and holds the time. */
 export type AskDraft = (system: string, user: string) => Promise<TextReply>;
 
@@ -41,14 +44,14 @@ export function draftUser(req: DraftRequest, allowed: readonly AllowedExercise[]
 
 const parse = (text: string): unknown => { try { return JSON.parse(text); } catch { return null; } };
 
-/** Makes a draft: one call, then (when a day or exercise was dropped or the day count is wrong, and `msLeft()` is at least REPAIR_MIN_MS) one repair call. After that what is valid is returned with what was left out;
+/** Makes a draft: one call, then (when a day or exercise was dropped or the day count is wrong, and `msLeft()` is at least REPAIR_MIN_MS and `roomForRepair()` says the caps have room) one repair call. After that what is valid is returned with what was left out;
  *  when fewer than half the asked days survive the answer is `untrusted`. A call that throws on the first try throws (the caller counts it); one that throws on the repair is ignored and the first result stands. */
-export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number): Promise<DraftOutcome> {
+export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number, roomForRepair: () => boolean = () => true): Promise<DraftOutcome> {
   const ids = new Set(allowed.map(a => a.id));
   const first = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current));
   let check: DraftCheck = validateDraft(parse(first.text), ids, req.daysPerWeek);
   let repaired = false;
-  if (needsRepair(check) && msLeft() >= REPAIR_MIN_MS) {
+  if (needsRepair(check) && msLeft() >= REPAIR_MIN_MS && roomForRepair()) {
     try {
       const again = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current, check.problems, first.text.slice(0, 12_000)));
       const second = validateDraft(parse(again.text), ids, req.daysPerWeek);

@@ -329,7 +329,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     if (get().blocked()) return 'Wait a moment and try again.';
     const issue = draftIssue(draft, get().cfg, names);
     if (issue) return issue;
-    const built = programFromDraft(draft, get().logs, 'N', ymd(weekStartOf(new Date())));
+    const built = programFromDraft(draft, get().logs, ymd(weekStartOf(new Date())));
     const it = get().libSnapshot(savedName(draft.title), built, 'A', false); it.created = true; delete it.from;
     reId(it.prog, slotsFor(built), 'P' + it.id.slice(-5), {}); // its own card ids, so nothing mixes with Program A's
     set({ library: get().library.map(x => (x.id === it.id ? it : x)) }); // the editor is pointed at it only when the person taps Open in the editor (DraftCard)
