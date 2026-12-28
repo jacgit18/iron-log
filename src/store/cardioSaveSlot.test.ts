@@ -70,6 +70,13 @@ describe('an exercise default of Cardio', () => {
     expect(st().saveExerciseDetails(ex, { ph: 'cardio' })).toBe('Cardio goes on a card of its own: make every exercise on this card Cardio, or none of them.');
     expect((st().cfg.exPh || {})[ex]).toBeUndefined();
   });
+  it('is judged without the slot default that saving it would delete (a slot default of strength does not hide the mix)', () => {
+    expect(st().saveSlot(card({ type: 'superset', days: [6], items: [{ ex: 'arnold', ph: '', w: 30 }, { ex: 'curl', ph: '', w: 20 }] }))).toBeNull();
+    const sl = st().activeSlots().find((x: any) => x.items.length === 2 && x.items[0].ex === 'arnold' && x.items[1].ex === 'curl');
+    st().mutateCfg((c: any) => { c.phDef[`${sl.id}:0`] = 'strength'; });
+    expect(st().saveExerciseDetails('arnold', { ph: 'cardio' })).toMatch(/^Cardio goes on a card of its own/);
+    expect((st().cfg.exPh || {}).arnold).toBeUndefined();
+  });
   it('is allowed for an exercise that only sits alone on its cards', () => {
     st().saveSlot(card({}));
     const id = cardioId();

@@ -68,7 +68,12 @@ export const cardioMixError = (phases: readonly (string | null | undefined)[]): 
 
 /** Setting this exercise's default phase to Cardio would put a cardio-phase item on a card that also holds lifts (the default fills every card where the exercise has no phase of its own). */
 export function cardioDefaultMixed(cfg: Cfg, programs: Record<string, Program>, library: readonly LibraryItem[], exId: string): boolean {
-  const next = { ...cfg, exPh: { ...(cfg.exPh || {}), [exId]: 'cardio' as const } };
   const progs = [...Object.values(programs), ...library.map(it => ({ ...it.prog, key: 'N' }))];
-  return progs.some(p => { try { return slotsFor(p as Program).some(sl => sl.items.some(x => x.ex === exId) && !!cardioMixError(sl.items.map((_, i) => defaultPhase(next, sl, i)))); } catch { return false; } }); // a malformed saved program has no card to mix
+  return progs.some(p => { try { return slotsFor(p as Program).some(sl => {
+    if (!sl.items.some(x => x.ex === exId)) return false;
+    // Saving the default drops the slot defaults of this exercise's items that have no phase of their own (setExerciseDefault), so judge the card without them.
+    const phDef = { ...(cfg.phDef || {}) }; sl.items.forEach((x, i) => { if (x.ex === exId && !x.ph) delete phDef[`${sl.id}:${i}`]; });
+    const next = { ...cfg, phDef, exPh: { ...(cfg.exPh || {}), [exId]: 'cardio' as const } };
+    return !!cardioMixError(sl.items.map((_, i) => defaultPhase(next, sl, i)));
+  }); } catch { return false; } }); // a malformed saved program has no card to mix
 }
