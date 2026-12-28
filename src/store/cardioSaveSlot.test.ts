@@ -90,3 +90,45 @@ describe('an exercise default of Cardio', () => {
     expect(st().cfg.ex[id].cardioAt).toBe('pre');
   });
 });
+
+describe('saved versions sharing a slot id (review follow-up)', () => {
+  const lib = (id: string, items: object[]) => ({ id, name: id, at: '2026-12-01', prog: { key: 'N', days: [{ slots: [{ type: items.length > 1 ? 'superset' : 'single', sec: 'Regular', items }] }] } });
+  it('saving a Cardio default keeps the slot defaults of a card that only shares the id', () => {
+    st().mutateCfg((c: any) => { c.phDef['N-d1s1:0'] = 'strength'; });
+    useAppStore.setState({ library: [lib('v1', [{ ex: 'bike', ph: '' }]), lib('v2', [{ ex: 'curl' }])] });
+    st().saveSlot(card({}));
+    const id = cardioId();
+    useAppStore.setState({ library: [lib('v1', [{ ex: id }]), lib('v2', [{ ex: 'curl' }])] });
+    expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
+    expect(st().cfg.phDef['N-d1s1:0']).toBe('strength');
+  });
+  it('still deletes the stale slot default of a live card that a saved version shares an id with', () => {
+    st().saveSlot(card({ items: [{ ex: '__new', nn: 'Zone 2 bike', ph: '', w: null }] }));
+    const id = cardioId();
+    const live = st().activeSlots().find((x: any) => x.items.length === 1 && x.items[0].ex === id);
+    st().mutateCfg((c: any) => { c.phDef[`${live.id}:0`] = 'strength'; });
+    useAppStore.setState({ library: [{ id: 'v', name: 'v', at: '2026-12-01', prog: structuredClone(st().programs.A) }] });
+    expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
+    expect(st().cfg.phDef[`${live.id}:0`]).toBeUndefined();
+  });
+  it('a live card and a saved card sharing a stored id with different items both keep their slot defaults', () => {
+    st().saveSlot(card({ type: 'superset', days: [6], items: [{ ex: 'arnold', ph: '', w: 30 }, { ex: 'curl', ph: '', w: 20 }] }));
+    const live = st().activeSlots().find((x: any) => x.items.length === 2 && x.items[0].ex === 'arnold' && x.items[1].ex === 'curl');
+    st().mutateCfg((c: any) => { c.phDef[`${live.id}:1`] = 'strength'; });
+    const other = { key: 'N', days: [{ slots: [{ id: live.id, type: 'superset', sec: 'Regular', items: [{ ex: 'bench' }, { ex: 'arnold' }] }] }] };
+    useAppStore.setState({ library: [{ id: 'v', name: 'v', at: '2026-12-01', prog: other }] });
+    expect(st().saveExerciseDetails('arnold', { ph: 'cardio' })).toMatch(/^Cardio goes on a card of its own/); // curl keeps its strength slot default: mixed
+  });
+  it('setExerciseDefault leaves the slot default of a shared card alone', async () => {
+    const { setExerciseDefault } = await import('./librarySlice.js');
+    const mk = (items: object[]) => ({ key: 'N', days: [{ slots: [{ id: 'A-d1s1', type: 'superset', sec: 'Regular', items }] }] });
+    const library: any[] = [{ id: 'v', name: 'v', at: 'x', prog: mk([{ ex: 'bench' }, { ex: 'arnold' }]) }];
+    const c: any = structuredClone(st().cfg); c.phDef['A-d1s1:1'] = 'strength';
+    const live = { A: { key: 'A', days: [{ slots: [{ id: 'A-d1s1', type: 'superset', sec: 'Regular', items: [{ ex: 'arnold' }, { ex: 'curl' }] }] }] } } as any;
+    c.phDef['A-d1s1:0'] = 'strength';
+    setExerciseDefault(c, 'arnold', 'cardio', live, library);
+    expect(c.phDef['A-d1s1:0']).toBe('strength'); // shared: kept
+    setExerciseDefault(c, 'arnold', 'cardio', { A: live.A }, []);
+    expect(c.phDef['A-d1s1:0']).toBeUndefined(); // alone: deleted
+  });
+});

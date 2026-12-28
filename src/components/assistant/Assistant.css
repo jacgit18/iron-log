@@ -55,6 +55,25 @@
   min-height: 44px;
   padding: 0 var(--sp-12);
 }
+.asst-hbtn {
+  font-size: var(--fs-lg);
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+}
+.asst-hword {
+  display: none;
+  font-size: var(--fs-md);
+}
+@media (min-width:701px) {
+  .asst-hbtn {
+    padding: 0 var(--sp-12);
+    width: auto;
+  }
+  .asst-hword {
+    display: inline;
+  }
+}
 .asst-empty {
   display: flex;
   flex-direction: column;
