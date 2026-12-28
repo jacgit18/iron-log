@@ -17,6 +17,7 @@ describe('assistantContext', () => {
     for (const t of ['board', 'daily', 'progress', 'program', 'plans', 'x']) for (const s of assistantContext(t).suggestions) { expect(s.trim()).toBe(s); expect(s.length).toBeGreaterThan(5); expect(s.length).toBeLessThanOrEqual(200); }
   });
   it('falls back to the general line for an unknown or missing screen', () => {
+    expect(assistantContext(null).line).toBe('Ask about your training, food or exercises.');
     for (const t of ['settings', 'nope', '', null, undefined]) { const c = assistantContext(t); expect(c.screen).toBe('general'); expect(c.suggestions).toBe(SUGGESTIONS); }
   });
 });
