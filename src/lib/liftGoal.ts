@@ -1,13 +1,14 @@
 import type { BodyEntry, Cfg, LiftGoal, LogEntry, MuscleKey, MuscleTags, PhaseKey } from '../types.ts';
 import { setsOfEntry } from './logic.js';
-import { PHASES, PH_KEYS } from './data.js';
+import { PHASES, LIFT_PH_KEYS } from './data.js';
+import { isCardioEntry } from './cardio.js';
 import { fmtLb } from './body.js';
 
 /* ---------- Lift weight goals ----------
    cfg.liftGoals[exId][key] = { w, start, by? }: the weight you want to lift, your best when you set it, and an optional date.
    The key is a phase, or 'any' for a goal that counts every phase. A phase goal only counts sets logged in that phase.
    Progress counts sets you logged yourself, not the planned numbers a check-off fills in. */
-export const GOAL_KEYS = ['any', ...PH_KEYS];
+export const GOAL_KEYS = ['any', ...LIFT_PH_KEYS]; // no Cardio key: a weight goal has no meaning for cardio (ADR 182)
 export const goalPhaseLabel = (k: string) => (k === 'any' ? 'Any phase' : PHASES[k as PhaseKey] ? PHASES[k as PhaseKey].label : k);
 const DAY_MS = 864e5;
 const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
@@ -44,7 +45,7 @@ export const liftGoalsOf = (cfg: Cfg, exId: string, body?: BodyEntry[] | null): 
 export function bestLift(entries: LogEntry[] | null | undefined, key = 'any') {
   let best = null as { w: number; d: string } | null;
   (entries || []).forEach(e => {
-    if (!e || e.auto) return;
+    if (!e || e.auto || isCardioEntry(e)) return;
     if (key !== 'any' && (e.ph || null) !== key) return;
     setsOfEntry(e).forEach(x => { const w = Number(x.w); if (x.w != null && (x.w as unknown) !== '' && w > 0 && (!best || w > best.w)) best = { w, d: e.d }; });
   });

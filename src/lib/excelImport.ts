@@ -2,6 +2,7 @@
    The workbook is a report, not a backup: it has every logged session, body weight and the main
    settings, but not weekly check-offs, edited programs, saved versions or phase defaults. This turns
    what it does have into the same shape as a parsed JSON data file, so the normal merge can add it. */
+import { cardioSet } from './cardio.js';
 import { EX, PHASES, PH_KEYS, builtinsAreListed } from './data.js';
 import { weekSlotsAll, weekProgram, normWeek, setItemDone, AUTO_NOTE, SKIPPED_NOTE } from './logic.js';
 import { MUSCLES, MUSCLE_MAP } from './muscles.js';
@@ -59,7 +60,7 @@ function slugFor(name: string, taken: Record<string, { n?: string }>) {
 export const entryKey = (e: LogEntry) => JSON.stringify([e.d, e.ph || null, e.w ?? null, e.s ?? null, e.r ?? null, e.sec ?? null, e.sets || null, e.n || null]);
 
 // Sessions rows (the Sessions sheet's columns, header first) → logs, new custom exercises and muscle tags.
-function readSessions(X: XLSX, sessions: Rows, cfg: Cfg) {
+function readSessions(X: XLSX, sessions: Rows, cfg: Cfg, cardio: Rows | null = null) {
   // Exercise names → ids: built-in names, then your custom exercises, then new custom ones.
   const known: Record<string, { n?: string }> = { ...(cfg.ex || {}) }; const byName: Record<string, string> = Object.create(null);
   Object.entries(EX).forEach(([id, e]) => { byName[e.n] = id; });
@@ -90,6 +91,20 @@ function readSessions(X: XLSX, sessions: Rows, cfg: Cfg) {
     (logs[id] = logs[id] || []).push(e);
     if (!tags[id]) tags[id] = { prim: String(prim || ''), sec: String(sec || '') };
   }
+  // The Cardio sheet (or the CSV's cardio block): Date, Week of, Exercise, Minutes, Effort, Distance (km), Avg heart rate, Max heart rate, Note, Program slot, Exercise id (ADR 182).
+  for (const r of (cardio || []).slice(1)) {
+    const [d0, wk0, name, minutes, effort, dist, hr, hrMax, note, slot, exId] = r.map(v => (typeof v === 'string' ? v.trim() : v));
+    const d = dateText(X, d0), wk = dateText(X, wk0);
+    if (!DATE_RE.test(String(d)) || !name) { skipped++; continue; }
+    const id = exId ? adopt(String(exId)) : idFor(String(name));
+    const min = num(minutes); const sec = min != null ? Math.round(min * 60) : null;
+    if (sec == null || UNSAFE_KEY.has(id)) { skipped++; continue; } // a cardio session with no time has nothing to keep
+    const e: LogEntry = { d: String(d), ph: 'cardio', w: null, s: 1, sec, sets: [cardioSet({ sec, eff: num(effort), dist: num(dist), hr: num(hr), hrMax: num(hrMax) })] };
+    if (note === AUTO_NOTE) e.auto = true; else if (note) e.n = String(note);
+    if (slot) e.slot = String(slot);
+    if (WEEK_RE.test(String(wk))) e.wk = String(wk);
+    (logs[id] = logs[id] || []).push(e);
+  }
   // Same cleaning as a JSON file: a session on a date that doesn't exist (2026-02-31) or with numbers out of range is fixed or skipped.
   Object.keys(logs).forEach(id => { const L = normEntries(logs[id]); skipped += logs[id].length - L.length; if (L.length) logs[id] = L.sort((a, b) => a.d.localeCompare(b.d)); else delete logs[id]; }); // sort-ok: ISO date strings
 
@@ -116,7 +131,7 @@ export async function parseExcelExport(buffer: ArrayBuffer, cfg: Cfg): Promise<E
     throw new Error('That isn’t a Loadbearer Excel export.');
   }
 
-  const { logs, newEx, muscleMap, skipped, idFor } = readSessions(X, sessions, cfg);
+  const { logs, newEx, muscleMap, skipped, idFor } = readSessions(X, sessions, cfg, rows('Cardio'));
 
   const body: BodyEntry[] = [];
   (rows('Body weight') || []).slice(1).forEach(([wk0, d0, w]) => {
@@ -246,7 +261,10 @@ function csvRows(text: string) {
 }
 export async function parseCsvExport(text: string, cfg: Cfg): Promise<ExcelImport> {
   const X = await loadXLSX();
-  const r = csvRows(text.replace(/^\uFEFF/, ''));
+  const all = csvRows(text.replace(/^\uFEFF/, ''));
+  const cardioAt = all.findIndex((row, i) => i > 0 && row[0]?.trim().toLowerCase() === 'date' && row[3]?.trim().toLowerCase() === 'minutes'); // the cardio block starts at its own header (ADR 182)
+  const r = cardioAt > 0 ? all.slice(0, cardioAt) : all;
+  const cardio = cardioAt > 0 ? all.slice(cardioAt).map(c => c.map(v => v.replace(/^'(?='*[=+\-@\t\r])/, ''))) : null;
   const head = (r[0] || []).map(v => v.trim().toLowerCase());
   if (head[0] !== 'date' || head[1] !== 'exercise') throw new Error('That isn’t a Loadbearer CSV export.');
   const at = (n: string) => head.indexOf(n);
@@ -254,6 +272,6 @@ export async function parseCsvExport(text: string, cfg: Cfg): Promise<ExcelImpor
     const g = (n: string) => (at(n) >= 0 ? (c[at(n)] ?? '').replace(/^'(?='*[=+\-@\t\r])/, '') : ''); // undo the formula guard added by buildCsv
     return [g('date'), g('week_of'), g('exercise'), g('phase'), g('weight_lb'), g('sets'), g('reps'), g('hold_s'), g('set_detail'), '', g('primary_muscles'), g('secondary_muscles'), g('note'), g('program_slot'), '', g('progression_step')];
   })];
-  const { logs, newEx, muscleMap, skipped } = readSessions(X, sessions, cfg);
+  const { logs, newEx, muscleMap, skipped } = readSessions(X, sessions, cfg, cardio);
   return { exportedAt: undefined, config: { rm: {}, ex: newEx, muscleMap, progNames: {} }, programs: {}, library: [], logs, weeks: {}, body: [], excel: { settings: {}, skipped, newExercises: Object.values(newEx).map(e => e.n), csv: true } };
 }

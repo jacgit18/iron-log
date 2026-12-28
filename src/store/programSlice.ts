@@ -99,7 +99,9 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
     const ex = s.items[idx].ex; const wk = get().weekKey(); const L = get().logs[ex] || [];
     const k = L.findIndex(e => e.auto && e.slot === slotId && e.wk === wk); if (k < 0) return;
     const others = { ...get().logs, [ex]: L.filter((_, j) => j !== k) };
-    const arr = [...L]; const { stepName: _today, ...redo } = autoEntry(get().cfg, others, s, idx, get().week, wk, L[k].d);
+    const arr = [...L]; const planned = autoEntry(get().cfg, others, s, idx, get().week, wk, L[k].d);
+    if (!planned) { arr.splice(k, 1); set(state => ({ logs: { ...state.logs, [ex]: arr } })); get().saveLog(ex); return; } // a cardio phase with no minutes to log: the old check-off has no plan to match
+    const { stepName: _today, ...redo } = planned;
     arr[k] = { ...redo, ...(L[k].stepName ? { stepName: L[k].stepName } : {}), id: L[k].id || newEntryId() }; // the redone check-off keeps exactly what it had, including no step (ADR 158)
     set(state => ({ logs: { ...state.logs, [ex]: arr } })); get().saveLog(ex);
   },

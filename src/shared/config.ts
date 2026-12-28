@@ -37,6 +37,7 @@ export function normConfig(c: any): Partial<Cfg> {
     let r = v;
     if ('step' in r && !validStep(r.step)) { const { step: _step, ...rest } = r; r = rest; }
     if ('note' in r && !(typeof r.note === 'string' && r.note.length <= EX_NOTE_MAX)) { const { note: _note, ...rest } = r; r = rest; }
+    if ('cardioAt' in r && r.cardioAt !== 'pre' && r.cardioAt !== 'post') { const { cardioAt: _c, ...rest } = r; r = rest; }
     if ('prog' in r || 'progAt' in r) { // steps are cleaned like a stretch's; a bad list drops with its place, a bad place drops alone
       const { prog: _p, progAt: _a, ...rest } = r; r = { ...rest, ...progFields(r.prog, r.progAt) };
     }
