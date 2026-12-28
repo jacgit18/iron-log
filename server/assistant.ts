@@ -159,7 +159,7 @@ interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd:
 /** What the browser sends along for a draft (ADR 163): the draft on screen (re-checked here, never trusted) and how many it has made in this conversation. */
 /** `revise` is true only when the page sends the card on screen for a free-text follow-up; the request form never sets it, so a second form answer is always a fresh draft. */
 /** `catalogIds`: catalog ids the page saw in this conversation (up to DRAFT_LIMITS.catalogIds); never trusted, each is read again from the catalog. */
-export interface DraftBody { draft?: unknown; draftRequest?: unknown; revise?: unknown; draftsMade?: unknown; catalogIds?: unknown }
+export interface DraftBody { draft?: unknown; draftRequest?: unknown; revise?: unknown; draftsMade?: unknown; catalogIds?: unknown; /** Program A or B chosen in the request form (checked again here). */ base?: unknown }
 
 /** What the card says when the catalog could not be read, so a missing exercise is not blamed on the person's library. */
 export const CATALOG_DOWN_NOTE = 'The exercise catalog could not be read just now, so no catalog exercises were used. Try again in a moment.';
@@ -278,7 +278,8 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     const d = await (data ??= load(today));
     const libraryEquipment = [...new Set(Object.values(d.cfg.ex ?? {}).map(e => (e as { eq?: string } | undefined)?.eq ?? 'other'))];
     // A new draft from Program A or B: the server reads the person's own program (never the browser's), and a program a draft cannot hold ends the question here, with no draft call.
-    const baseKey = !revising && asked.base ? asked.base : undefined;
+    const pickedBase = body.base === 'A' || body.base === 'B' ? body.base : undefined; // the form's Start from choice wins over what the model typed
+    const baseKey = !revising ? pickedBase ?? asked.base : undefined;
     if (baseKey && !(asked.changes || asked.goal)) return { text: JSON.stringify({ error: 'say what should change in the goal' }) }; // no paid call that changes nothing
     let baseDraft: ProgramDraft | undefined;
     let baseNotes: string[] = [];
@@ -288,7 +289,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       baseDraft = b.draft; baseNotes = b.notes;
     }
     const req: DraftRequest = baseDraft
-      ? { ...asked, daysPerWeek: baseDraft.days.length, minutes: 60, equipment: [], changes: asked.changes || asked.goal }
+      ? { ...asked, base: baseKey, daysPerWeek: baseDraft.days.length, minutes: 60, equipment: [], changes: asked.changes || asked.goal }
       : revising
       ? { ...original, equipment: reviseEquipment(original.equipment, (input as { equipment?: unknown } | null)?.equipment, asked.changes, libraryEquipment), daysPerWeek: modelChangedDays ? asked.daysPerWeek : cleanRequest({ daysPerWeek: rawDays }).daysPerWeek, changes: asked.changes || 'Revise the draft as the person asked.' }
       : asked;
@@ -453,7 +454,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
       { key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog }, cap,
       today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
       userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
-      { draft: (req.body as DraftBody | undefined)?.draft, draftRequest: (req.body as DraftBody | undefined)?.draftRequest, revise: (req.body as DraftBody | undefined)?.revise, draftsMade: (req.body as DraftBody | undefined)?.draftsMade, catalogIds: (req.body as DraftBody | undefined)?.catalogIds },
+      { draft: (req.body as DraftBody | undefined)?.draft, draftRequest: (req.body as DraftBody | undefined)?.draftRequest, revise: (req.body as DraftBody | undefined)?.revise, draftsMade: (req.body as DraftBody | undefined)?.draftsMade, catalogIds: (req.body as DraftBody | undefined)?.catalogIds, base: (req.body as DraftBody | undefined)?.base },
     );
     res.end();
   });
