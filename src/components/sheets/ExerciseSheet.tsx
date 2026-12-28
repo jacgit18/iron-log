@@ -24,9 +24,10 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const st = useAppStore.getState();
   const isNew = exId == null; const custom = isNew || isOwnExercise(exId);
   const info = isNew ? { n: '' } : exInfo(cfg, exId);
-  const [d, setD] = useState<{ name: string; url: string; eq: EquipmentId | ''; ph: PhaseChoice; rm: string }>(() => ({
+  const [d, setD] = useState<{ name: string; url: string; eq: EquipmentId | ''; ph: PhaseChoice; rm: string; cardioAt: 'pre' | 'post' }>(() => ({
     name: info.n, url: info.url || '', eq: info.eq || '',
     ph: (!isNew && cfg.exPh && cfg.exPh[exId]) || '', rm: !isNew && cfg.rm[exId] != null ? String(cfg.rm[exId]) : '',
+    cardioAt: info.cardioAt === 'pre' ? 'pre' : 'post',
   }));
   const [tags, setTags] = useState(() => (isNew ? { mob: false, st: {} } : draftOfTags(cfg, exId)));
   const [tagsTouched, setTagsTouched] = useState(false);
@@ -46,7 +47,8 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
     e.preventDefault();
     const stepIn = parseStep(stepTxt); if (!stepIn.ok) { setErr(STEP_ERR); return; }
     if (prog.error) { setErr(prog.error); return; }
-    const out = { ...d, prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
+    const showAt = d.ph === 'cardio' || !!info.cardioAt;
+    const out = { ...d, ...(showAt ? {} : { cardioAt: undefined }), prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
     const msg = isNew ? st.createLibraryExercise(out) : st.saveExerciseDetails(exId!, out);
     if (msg) setErr(msg);
   };
@@ -85,6 +87,15 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
             {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
           </select>
         </label>
+      {(d.ph === 'cardio' || !!info.cardioAt) && (
+        <label className="field">Cardio shows on the Board
+          <select id="ex-cardio-at" value={d.cardioAt} onChange={e => up({ cardioAt: e.target.value as 'pre' | 'post' })}>
+            <option value="pre">Pre-workout</option>
+            <option value="post">Post-workout</option>
+          </select>
+          <span className="note">As a row at the top of that half of each day it is on. Set the time on its card in the Program tab, for example 30 min, effort 5 to 6.</span>
+        </label>
+      )}
       <fieldset className="edit-item">
         <legend>Muscles</legend>
         <p className="note">Tap a muscle to cycle: not used → secondary → primary.</p>

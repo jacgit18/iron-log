@@ -8,7 +8,7 @@ import { cardWeek, cardLogs, type CardWeek } from '../../lib/cardView.js';
 import { logButtonLabel } from '../../lib/loggedEntry.js';
 import { movedFromLabel } from '../../lib/movedFromLabel.js';
 import { useTimerStore } from '../../store/useTimerStore.js';
-import { PHASES, PH_KEYS, exInfo } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS, exInfo } from '../../lib/data.js';
 import { eqName } from '../../lib/equipment.js';
 import { exerciseStepInfo, stepCaption } from '../../lib/exerciseStep.js';
 import { shownNote } from '../../lib/exerciseNote.js';
@@ -181,7 +181,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
                 <select className="phase" id={`ph-${s.id}-${idx}`} data-p={ph || ''} aria-label={`Phase for ${ex.n}, this week only`} value={ph || ''}
                   onChange={e => setPhase(s.id, idx, e.target.value as PhaseKey)}>
                   {!ph && <option value="">Set phase</option>}
-                  {PH_KEYS.map(k => <option key={k} value={k}>{PHASES[k].label}</option>)}
+                  {LIFT_PH_KEYS.map(k => <option key={k} value={k}>{PHASES[k].label}</option>)}
                 </select>
                 {rx && <span className="rx">{rx}</span>}
                 {t.w != null

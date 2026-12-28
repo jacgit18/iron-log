@@ -1,3 +1,4 @@
+import { workoutSlots } from '../lib/cardioBoard.js';
 import { create } from 'zustand';
 import type { AppState } from './types.ts';
 import type { GroceryMonth, Logs, Program, Stretch, Week } from '../types.ts';
@@ -298,6 +299,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeProgram: () => { const s = get(); return weekProgram(s.cfg, s.programs, s.week, s.weekKey()); },
   shownFromRecord: () => isFrozen(get().week, get().weekKey(), new Date()),
   activeSlots: () => weekSlots(get().activeProgram(), get().week, get().weekKey()),
+  boardSlots: () => workoutSlots(get().cfg, get().week, get().activeSlots()),
   slotById: id => get().activeSlots().find(x => x.id === id),
   // The log sheet needs both its card and the exercise at that position; a program replaced from elsewhere can remove either.
   logTargetExists: (slotId, idx) => { const s = get().slotById(slotId); return !!(s && s.items[idx]); },
