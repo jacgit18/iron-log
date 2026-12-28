@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Cfg, FlatSlot, LogEntry, Logs } from '../types.ts';
+import type { Cfg, FlatSlot, LibraryItem, LogEntry, Logs, Program } from '../types.ts';
 import { DEFAULT_CFG, normWeek, weekSlotsAll } from './logic.js';
-import type { LibraryItem, Program } from '../types.ts';
 import { cardioDefaultMixed, cardioEntryFor, cardioMixError, dayAddPhaseKeys, programCards, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, isCardioSlot, workoutSlots } from './cardioBoard.js';
 
 const cfg = (over: Partial<Cfg> = {}, ex: Cfg['ex'] = {}): Cfg => ({ ...structuredClone(DEFAULT_CFG), ...over, ex: { ...structuredClone(DEFAULT_CFG).ex, bike: { n: 'Zone 2 bike' }, ...ex } });
@@ -124,6 +123,14 @@ describe('saved versions share slot ids', () => {
   it('a card with its own stored id is not shared and keeps judging by its slot defaults', () => {
     const c = cfg({ phDef: { 'A-d1s1:1': 'cardio' } });
     expect(guard(c, { A: prog([sl([{ ex: 'arnold' }, { ex: 'curl' }], 'A-d1s1')], 'A') }, [])).toBe(false);
+  });
+});
+
+describe('a stored id copied into a saved version', () => {
+  it('is the same card, not a collision: the live card keeps its slot default cleanup', () => {
+    const live = prog([sl([{ ex: 'arnold' }], 'A-xabc')], 'A');
+    const cards = programCards({ A: live }, [lib('v1', [sl([{ ex: 'arnold' }], 'A-xabc')])]);
+    expect(cards.every(c => !c.shared)).toBe(true);
   });
 });
 

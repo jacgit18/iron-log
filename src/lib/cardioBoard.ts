@@ -66,12 +66,12 @@ export const cardioMixError = (phases: readonly (string | null | undefined)[]): 
   return n > 0 && n < phases.length ? 'Cardio goes on a card of its own: make every exercise on this card Cardio, or none of them.' : '';
 };
 
-/** Every card of every program and saved version, with `shared`: its id is also another card's id. A saved version has no key of its own, so its cards without a stored id all read `N-d1s1`, `N-d1s2`... and two versions collide. The slot defaults (`cfg.phDef`) of a shared id cannot be told apart. */
+/** Every card of every program and saved version, with `shared`: its generated `N-d1s1` id is also another card's id. A saved version has no key of its own, so its cards without a stored id all read `N-d1s1`, `N-d1s2`... and two versions collide. The slot defaults (`cfg.phDef`) of a shared id cannot be told apart. */
 export function programCards(programs: Record<string, Program>, library: readonly LibraryItem[]): { sl: FlatSlot; shared: boolean }[] {
   const out: FlatSlot[] = [];
   [...Object.values(programs), ...library.map(it => ({ ...it.prog, key: 'N' }))].forEach(p => { try { out.push(...slotsFor(p as Program)); } catch { /* a malformed saved program has no card */ } });
   const seen = new Map<string, number>(); out.forEach(sl => seen.set(sl.id, (seen.get(sl.id) || 0) + 1));
-  return out.map(sl => ({ sl, shared: (seen.get(sl.id) || 0) > 1 }));
+  return out.map(sl => ({ sl, shared: /^N-d\d+s\d+$/.test(sl.id) && (seen.get(sl.id) || 0) > 1 })); // only generated ids collide; a stored id copied into a version is the same card
 }
 
 /** The phases the Day add sheet offers: the lift phases, plus Cardio only when the chosen exercise's default is Cardio (a week-only card holds one exercise, so a cardio card there is always valid). */
