@@ -182,9 +182,23 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('it may propose a few new exercises of its own, which you see on the draft before you save');
     expect(text).toContain('any exercises in that draft that are not in your exercise library yet');
     expect(text).toContain('changes nothing until you tap Save on a draft');
-    expect(text).toContain('not stored by us');
+    // ADR 183 (privacy 1.15): History keeps recent conversations on the device only; the policy says so, and the app's own limit matches the policy's 30.
+    expect(text).toContain('We do not store the conversation on our servers');
+    expect(text).toContain('on your own device');
+    expect(text).toContain('up to 30 conversations');
+    expect(read('src/lib/assistantHistory.ts')).toMatch(/HISTORY_MAX_ITEMS\s*=\s*30/);
+    // ADR 181 (privacy 1.15): dictation is the browser's own speech service; the app never receives the audio.
+    expect(text).toContain('Voice dictation in the assistant (optional)');
+    expect(text).toContain('does not receive, record or store the audio');
     expect(text).toContain('never its words');
     expect(text).toContain('not medical advice');
+    // brief ai-assistant-general-fitness, ADR 185 (privacy 1.16): the assistant also answers general fitness and food questions from what the AI already knows; no web search.
+    expect(text).toContain('and general questions about training, exercises, food, sleep and healthy habits');
+    expect(text).toContain('A general question that is not about your own data sends only that question');
+    expect(text).toContain('it does not search the internet or look up articles');
+    expect(text).toContain('What you type into a question is sent as you typed it');
+    expect(text).toContain('the app does not send your saved notes, foods, recipes or nutrition data');
+    expect(text).toContain('it reads your workout data when a question needs it (or answers from general knowledge)');
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');
   });

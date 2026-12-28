@@ -82,7 +82,7 @@ export function typedSince(current: string, lastWritten: string): boolean {
 /** The question box's placeholder: the hint about holding the button only where dictation works. */
 export function placeholderFor(opts: { online: boolean; dictation: boolean }): string {
   if (!opts.online) return 'The assistant needs a connection';
-  return opts.dictation ? 'Type, or hold the star and talk' : 'Ask about your program or your log';
+  return opts.dictation ? 'Type, or hold the star and talk' : 'Ask about your training, food or exercises';
 }
 
 /** The words a screen reader hears from the mic button's live region. */

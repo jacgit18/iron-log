@@ -156,7 +156,7 @@ export type ProgKey = 'A' | 'B';
 export interface Cfg extends ProgramCfg {
   ex: Record<string, Partial<ExerciseInfo>>; // what you set on an exercise, layered over the built-in entry
   muscleMap: Record<string, MuscleTags>;
-  mode: 1 | 2 | 3;
+  mode: 1 | 2 | 3 | 4;
   m3Start: number;
   m3First: ProgKey;
   m2Even: ProgKey;

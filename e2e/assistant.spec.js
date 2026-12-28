@@ -48,6 +48,15 @@ test('an admin opens the chat from Progress, asks, reads the answer, and the con
   await expect(page.locator('.asst-msg')).toHaveCount(0);
 });
 
+test('the empty state and the small print say it also answers general fitness and food questions, and that what you type is sent', async ({ page }) => {
+  // brief ai-assistant-general-fitness: text only; the box hint without dictation is checked in assistantDictation.spec.js
+  await open(page, {}, '/#/progress');
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  await expect(page.getByText('answers general fitness and food questions too')).toBeVisible();
+  await expect(page.getByText('Anything you type, such as what you ate, is sent too; it cannot see your food log.')).toBeVisible();
+  await expect(page.getByText('your name and email are not')).toBeVisible();
+});
+
 test('the chat opens over Program, Progress and the Board, the context line names the screen, and an old #/assistant address opens the Board', async ({ page }) => {
   await open(page, {}, '/#/progress');
   await page.getByRole('button', { name: 'Open the assistant' }).click();

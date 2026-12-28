@@ -1,8 +1,9 @@
 import type { Kysely } from 'kysely';
 import { inUserTransaction } from './auth.ts';
 import type { DB } from './db/types.ts';
-import { cfgFrom, exerciseHistory, exerciseList, knownIds, programFacts, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
+import { cfgFrom, compareFacts, exerciseHistory, exerciseList, knownIds, programDetail, programList, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
 import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
+import { normLibrary } from '../src/shared/validate.ts';
 import type { LogEntry, LogSet, Program } from '../src/types.ts';
 
 // The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
@@ -11,7 +12,7 @@ import type { LogEntry, LogSet, Program } from '../src/types.ts';
 
 /** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). `catalog_items` is the shared public exercise list (ADR 176): no personal data, read only by the three
  *  functions in `server/catalog.ts` (`searchExercises`, `readCatalogExercises`, `findCatalogExercisesByKey`), which a test checks. */
-export const TABLES_READ = ['config', 'programs', 'log_entries', 'catalog_items'] as const;
+export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items'] as const;
 
 /** How far back the log is loaded (days); the tools answer from this window. */
 export const LOG_WINDOW_DAYS = 400;
@@ -25,7 +26,8 @@ const none = { type: 'object', additionalProperties: false, properties: {} };
 const withNumber = (key: string, description: string) => ({ type: 'object', additionalProperties: false, properties: { [key]: { type: 'integer', description } } });
 
 export const TOOLS: ToolDef[] = [
-  { name: 'get_program', description: 'The person\'s saved workout programs (A and B): each day, its cards and exercises with phase, prescription (sets × reps) and planned weight in lb.', input_schema: none },
+  { name: 'get_program', description: 'The person\'s workout programs: the two rotation programs (A and B) and every saved program in their Program library (for example a program named for a year). With no key it lists each one compactly: key, name, days, exercise counts. With a key from that list it returns that one program in full: each day, its cards and exercises with phase, prescription (sets × reps) and planned weight in lb.', input_schema: { type: 'object', additionalProperties: false, properties: { key: { type: 'string', description: 'A key from the list (A, B or a saved program\'s id). Leave out to list every program.' } } } },
+  { name: 'compare_programs', description: 'Compare two programs by their keys from get_program. The differences are worked out by the app: exercises only in one, exercises in both whose day, phase, planned weight or custom sets × reps differ, each day\'s exercise count and the totals. Quote the result; never compare by yourself.', input_schema: { type: 'object', additionalProperties: false, required: ['first', 'second'], properties: { first: { type: 'string', description: 'Key of the first program.' }, second: { type: 'string', description: 'Key of the second program.' } } } },
   { name: 'list_exercises', description: 'The exercises in the person\'s library and log: id, name, equipment, primary and secondary muscles, sessions logged, last logged date, progression step. Use it to find an exercise id.', input_schema: none },
   { name: 'get_exercise_history', description: 'The most recent logged sessions of one exercise, newest first: date, phase, and each set\'s weight (lb), reps or seconds.', input_schema: { type: 'object', additionalProperties: false, required: ['exercise_id'], properties: { exercise_id: { type: 'string', description: 'An id from list_exercises or get_program.' }, limit: { type: 'integer', description: 'How many sessions, 1 to 30 (default 10).' } } } },
   { name: 'get_stalled_exercises', description: 'Lifts the app itself flags as stalled (same rule as the Board). The numbers come from the app, not from you.', input_schema: none },
@@ -49,7 +51,7 @@ export const SEARCH_TOOL: ToolDef = {
 
 export const DRAFT_TOOL: ToolDef = {
   name: 'draft_program',
-  description: 'Draft a new workout program for the person to look at, made of exercises in their own library, exercises you found with search_exercise_catalog, and (only when neither has what the request needs) a few new exercises the draft proposes. Call it when they ask for a program, a split or a plan, or ask for a change to the draft already shown. The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
+  description: 'Draft a new workout program for the person to look at, made of exercises in their own library, exercises you found with search_exercise_catalog, and (only when neither has what the request needs) a few new exercises the draft proposes. Call it when they ask for a program, a split or a plan, ask for a change to the draft already shown, or ask to change their Program A or B (give base). The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
   input_schema: { type: 'object', additionalProperties: false, required: ['goal', 'daysPerWeek'], properties: {
     goal: { type: 'string', description: 'What they want, in a few words: for example build muscle, a push/pull/legs split, strength.' },
     daysPerWeek: { type: 'integer', description: 'Training days a week, 2 to 6.' },
@@ -57,6 +59,7 @@ export const DRAFT_TOOL: ToolDef = {
     equipment: { type: 'array', items: { type: 'string' }, description: 'Equipment ids they have, for example barbell, dumbbell, machine, cable, bodyweight. Leave empty for all of it.' },
     avoid: { type: 'string', description: 'Things to avoid (an injury, a movement), in their words, up to 200 characters.' },
     changes: { type: 'string', description: 'Only when changing the draft already shown: what to change, for example make Day 3 shorter.' },
+    base: { type: 'string', enum: ['A', 'B'], description: 'Only to change the person\'s own Program A or B: then goal is what should change (for example swap barbell bench for dumbbell press, drop the third set of curls) and daysPerWeek is ignored. The result is a changed copy; their program is not touched. Leave out for a new program.' },
   } },
 };
 
@@ -65,6 +68,7 @@ export async function loadAssistantData(db: Kysely<DB>, userId: string, today: s
   return inUserTransaction(db, userId, async trx => {
     const config = await trx.selectFrom('config').select('data').where('user_id', '=', userId).where('deleted_at', 'is', null).executeTakeFirst();
     const progRows = await trx.selectFrom('programs').select(['key', 'data']).where('user_id', '=', userId).where('deleted_at', 'is', null).execute();
+    const libRows = await trx.selectFrom('library_items').select(['data']).where('user_id', '=', userId).where('deleted_at', 'is', null).execute();
     const rows = await trx.selectFrom('log_entries')
       .select(['exercise_id', 'd', 'phase', 'weight_lb', 'sets_count', 'reps', 'hold_sec', 'sets', 'wk', 'step_name', 'auto'])
       .where('user_id', '=', userId).where('deleted_at', 'is', null).where('d', '>=', since)
@@ -77,7 +81,8 @@ export async function loadAssistantData(db: Kysely<DB>, userId: string, today: s
     const logs: AssistantData['logs'] = {};
     for (const r of rows) (logs[r.exercise_id] ??= []).push(entryOf(r));
     for (const list of Object.values(logs)) list.sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO dates, oldest first as the app keeps them
-    return { cfg: cfgFrom(config?.data), programs, logs, today };
+    const library = normLibrary(libRows.map(r => r.data));
+    return { cfg: cfgFrom(config?.data), programs, library, libraryUnreadable: libRows.length - library.length, logs, today };
   });
 }
 
@@ -115,7 +120,16 @@ const int = (v: unknown): number | undefined => (typeof v === 'number' && Number
 export function runTool(name: string, input: unknown, d: AssistantData): ToolResult {
   const args = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   switch (name) {
-    case 'get_program': return { ok: true, text: capResult(programFacts(d)) };
+    case 'get_program': {
+      const key = typeof args.key === 'string' ? args.key.slice(0, 80) : '';
+      if (!key) return { ok: true, text: capResult(programList(d)) };
+      const out = programDetail(d, key);
+      return 'error' in out ? { ok: false, text: JSON.stringify(out) } : { ok: true, text: capResult(out) };
+    }
+    case 'compare_programs': {
+      const out = compareFacts(d, typeof args.first === 'string' ? args.first.slice(0, 80) : '', typeof args.second === 'string' ? args.second.slice(0, 80) : '');
+      return 'error' in out ? { ok: false, text: JSON.stringify(out) } : { ok: true, text: capResult(out) };
+    }
     case 'list_exercises': return { ok: true, text: capResult(exerciseList(d)) };
     case 'get_exercise_history': {
       const id = typeof args.exercise_id === 'string' ? args.exercise_id : '';

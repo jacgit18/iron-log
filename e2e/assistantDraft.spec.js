@@ -89,6 +89,7 @@ test('a card goes back with revise only after Change this draft; the form and a 
   expect(sent[2].draft.title).toBe('Upper lower');
   expect(sent[2].draftsMade).toBe(1);
   expect(sent[2]).toHaveProperty('draftRequest');
+  await expect(page.getByText('Compared with the draft it changed: the same exercises')).toHaveCount(1); // only the changed card says what changed; the first has no line
 });
 
 test('Save adds exactly one program to the library and the Board is as it was; the card then offers only Open in the editor', async ({ page }) => {
