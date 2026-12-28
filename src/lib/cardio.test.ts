@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Cfg, LogEntry, Logs } from '../types.ts';
+import type { Cfg, LogEntry, Logs, PhaseKey } from '../types.ts';
 import { cardioEfforts, cardioEntries, cardioHeartRateAt, cardioLine, cardioMinutesByWeek, cardioPace, cardioPlanEntry, cardioSet, isCardio, isCardioEntry, parseCardioRx, withoutCardio } from './cardio.js';
 import { DEFAULT_CFG, autoEntry, autoLogs, normWeek } from './logic.js';
 import type { FlatSlot } from '../types.ts';
@@ -10,9 +10,9 @@ const run = (d: string, sec: number, extra: Partial<LogEntry['sets'] extends (in
 describe('isCardio', () => {
   it('is true for the cardio phase only', () => {
     expect(isCardio('cardio')).toBe(true);
-    expect(['strength', 'iso', 'hyp', 'exp', 'mob', null, undefined].some(p => isCardio(p))).toBe(false);
+    expect((['strength', 'iso', 'hyp', 'exp', 'mob', null, undefined] as (PhaseKey | null | undefined)[]).some(p => isCardio(p))).toBe(false);
     expect(isCardioEntry(run('2026-12-01', 60))).toBe(true);
-    expect(isCardioEntry({ d: '2026-12-01', ph: 'hyp' })).toBe(false);
+    const hyp: LogEntry = { d: '2026-12-01', ph: 'hyp' }; expect(isCardioEntry(hyp)).toBe(false);
     expect(isCardioEntry(null)).toBe(false);
   });
   it('withoutCardio drops cardio entries and an exercise left with none', () => {
