@@ -65,10 +65,10 @@
   .sheet.asstsheet {
     border-radius: 0;
     margin-bottom: 0;
-    height: 100vh;
-    height: 100dvh;
-    max-height: 100vh;
-    max-height: 100dvh;
+    height: calc(100vh - var(--asst-kb, 0px));
+    height: calc(100dvh - var(--asst-kb, 0px));
+    max-height: calc(100vh - var(--asst-kb, 0px));
+    max-height: calc(100dvh - var(--asst-kb, 0px));
     max-width: 380px;
     width: 380px;
   }

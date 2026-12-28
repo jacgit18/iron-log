@@ -10,6 +10,10 @@ describe('keyboardInset', () => {
     expect(keyboardInset(800, 500, 0)).toBe(300);
     expect(keyboardInset(800, 480, 20)).toBe(300); // the visual viewport panned down 20px
   });
+  it('is 0 while the page is pinch-zoomed, whatever the visual viewport says', () => {
+    expect(keyboardInset(800, 400, 100, 2)).toBe(0);
+    expect(keyboardInset(800, 400, 100, 1.005)).toBe(300);
+  });
   it('ignores a bad reading', () => {
     expect(keyboardInset(NaN, 500, 0)).toBe(0);
     expect(keyboardInset(800, 900, 0)).toBe(0);
