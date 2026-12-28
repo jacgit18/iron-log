@@ -66,7 +66,7 @@ describe('small helpers', () => {
   });
   it('the placeholder gives the hint only where dictation works and the chat is online', () => {
     expect(placeholderFor({ online: true, dictation: true })).toBe('Type, or hold the star and talk');
-    expect(placeholderFor({ online: true, dictation: false })).toBe('Ask about your program or your log');
+    expect(placeholderFor({ online: true, dictation: false })).toBe('Ask about your training, food or exercises');
     expect(placeholderFor({ online: false, dictation: true })).toBe('The assistant needs a connection');
   });
   it('the live region says Listening, then Stopped once, then nothing', () => {

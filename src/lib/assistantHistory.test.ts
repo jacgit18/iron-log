@@ -28,6 +28,14 @@ describe('building a record', () => {
     expect(hasDraft(c)).toBe(true);
     expect(draftsIn(c.turns)).toBe(1);
   });
+  it('keeps a revision\'s change line through storage and drops one that is not the exact shape', () => {
+    const change = { added: 1, removed: 2, kept: 3, days: [{ before: 3, after: 2 }] };
+    const c = toConversation('a', 5, [turns[0]!, { role: 'assistant', content: 'Here', draft: { event, names: {}, change } as never }])!;
+    const r = restoreTurns(cleanStore(JSON.parse(JSON.stringify(toStored([c], 'u1'))), 'u1').items[0]!);
+    expect(r[1]!.draft!.change).toEqual(change);
+    const bad = JSON.parse(JSON.stringify(toStored([c], 'u1'))); bad.items[0].turns[1].draft.change = { added: 'x' };
+    expect(restoreTurns(cleanStore(bad, 'u1').items[0]!)[1]!.draft!.change).toBeUndefined();
+  });
   it('round-trips through storage and the cleaner, with a restored card still saved', () => {
     const c = toConversation('a', 5, [turns[0]!, { role: 'assistant', content: 'Here', draft: { event, names: { bench: 'Bench' }, saved: { id: 'p1', name: 'Upper', added: 2 }, frozen: [{ title: 'Day 1', rows: [{ id: 'bench', name: 'Bench', rx: '3 × 5', lastLb: null, suggestedLb: 20, source: 'library', finalId: 'bench', detail: '' }] }] } as never }])!;
     const back = cleanStore(JSON.parse(JSON.stringify(toStored([c], 'u1'))), 'u1');

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '../lib/assistantClient.js';
 import { askExtra, countsAsDraft, MESSAGES, readChips, revisingAfter, dropRevising } from '../lib/assistantView.js';
+import { draftChange, type DraftChange } from '../lib/draftChange.js';
 import { namesOf, type CardDay } from '../lib/draftProgram.js';
 import { cleanStore, draftsIn, HISTORY_KEY, restoreTurns, toConversation, toStored, upsert, type Conversation, type HistoryStore } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
@@ -11,7 +12,7 @@ import { useAppStore } from './useAppStore.js';
 // New conversation or a reload clears it. Each conversation is also kept on this device after every answer (History, ADR 183); nothing goes to the server. The request itself lives here, not in the sheet, so closing the sheet while an answer is
 // on its way loses nothing; only New conversation cuts a request off.
 export interface SavedDraft { id: string; name: string; added: number }
-export interface Turn extends ChatMessage { read?: string[]; draft?: { event: DraftEvent; names: Record<string, string>; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
+export interface Turn extends ChatMessage { read?: string[]; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
 
 export interface ChatState {
   /** The screen the sheet was opened from (a tab name); display only, never sent. */
@@ -39,7 +40,8 @@ export interface ChatState {
   loadStatus(): Promise<void>;
   setText(text: string): void;
   setRevising(turn: number | null): void;
-  send(text: string): Promise<void>;
+  /** `opts.base`: the request form's Start from choice, sent so the server starts the draft from that program. */
+  send(text: string, opts?: { base?: 'A' | 'B' }): Promise<void>;
   restart(): void;
   /** Replaces the live conversation with a past one; false (and nothing changes) while an answer is on its way. */
   openConversation(c: Conversation): boolean;
@@ -100,7 +102,7 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   setText: text => set({ text }),
   setRevising: revising => set({ revising }),
   /** The card goes back with `revise: true` only when the person tapped Change this draft on it and then sends. The request form, the suggestion buttons and a plain typed question never send a card, so they always make a fresh draft or a plain question. */
-  send: async text => {
+  send: async (text, opts) => {
     const q = text.trim();
     const s0 = get();
     if (!q || chatBlocked(s0, typeof navigator === 'undefined' || navigator.onLine !== false)) return;
@@ -109,12 +111,12 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     // The card being changed goes back with its request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
     const target = s0.revising !== null ? s0.turns[s0.revising]?.draft : undefined;
     const shownEvent = target && !target.gone && !target.saved ? target.event : undefined;
-    const r = await ask([...s0.turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => { if (!ctrl.signal.aborted) set(s => ({ tools: [...s.tools, name] })); }, ctrl.signal, { ...askExtra(shownEvent, s0.draftsMade, seen), onFound: ids => { if (ctrl.signal.aborted) return; seen = [...new Set([...seen, ...ids])].slice(-DRAFT_LIMITS.catalogIds); } });
+    const r = await ask([...s0.turns.map(({ role, content }) => ({ role, content })), { role: 'user', content: q }], name => { if (!ctrl.signal.aborted) set(s => ({ tools: [...s.tools, name] })); }, ctrl.signal, { ...askExtra(shownEvent, s0.draftsMade, seen), ...(opts?.base ? { base: opts.base } : {}), onFound: ids => { if (ctrl.signal.aborted) return; seen = [...new Set([...seen, ...ids])].slice(-DRAFT_LIMITS.catalogIds); } });
     const aborted = ctrl.signal.aborted;
     if (aborted) return; // New conversation cut this request off: nothing it returns counts, and it must not clear a Change tapped since
     set(s => ({ revising: revisingAfter(s.revising, { ok: r.ok, aborted }), ...(countsAsDraft({ ok: r.ok, hasDraft: r.ok && !!r.draft, aborted }) ? { draftsMade: s.draftsMade + 1 } : {}), pending: null }));
     if (r.ok) {
-      const draft = r.draft ? { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg) } : undefined;
+      const draft = r.draft ? { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg), ...(shownEvent ? { change: draftChange(shownEvent.draft, r.draft.draft) } : {}) } : undefined;
       set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}) }] }));
       keepLive();
       return;

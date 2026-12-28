@@ -9,7 +9,7 @@ const scenario: Scenario = {
     'Press "Cancel".'
   ],
   expected: [
-    'Step 1: an empty conversation with "Try one of these:" and the "Draft a program" button after the four questions.',
+    'Step 1: an empty conversation with "Try one of these" (no colon) and the "Draft a program" row after the four question rows.',
     'Step 2: a sheet titled "Draft a program" opens with Goal, Days a week, Session length, the equipment ticks of your library, Things to avoid (optional), the line "Sent to Anthropic with this request: the names of the exercises in your library, your answers here and the note below. Nothing is stored." and the cost "about $0.10"; buttons Cancel and Draft it.',
     'Step 3: the box stops at 200 characters and the counter reads "0 characters left".',
     'Step 4: the sheet closes, nothing is sent, and the "Draft a program" button has the focus ring.'

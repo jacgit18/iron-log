@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, spendCap, type Event } from './assistant.ts';
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
 import { DRAFT_TOOL, TOOL_NAMES, TOOLS } from './assistantTools.ts';
-import { allowedExercises } from '../src/shared/programDraft.ts';
+import { allowedExercises, removedByEquipment } from '../src/shared/programDraft.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
 
 // The draft step (brief ai-assistant-phase-2, ADR 163). No real model call: `fetch` answers as the Messages API does.
@@ -142,7 +142,7 @@ describe('the draft tool in the chat', () => {
     const back = JSON.stringify(m.sent[2]!.messages);
     expect(back).toContain('shown');
     expect(back).not.toContain('Exercise 0'); // the program never re-enters the conversation
-    expect(m.sent[2]!.messages.at(-1).content[0].content).toBe('{"shown":true,"days":2,"exercises":4}');
+    expect(JSON.parse(m.sent[2]!.messages.at(-1).content[0].content)).toEqual({ shown: true, days: 2, exercises: 4, exercisesPerDay: [2, 2], leftOut: 'nothing', repaired: false });
   });
   it('uses ASSISTANT_DRAFT_EFFORT for the draft call only', async () => {
     const m = fakeModel(draftTool(), json(goodDraft), chat('ok'));
@@ -365,5 +365,127 @@ describe('draft follow-ups (reviews of PR 1131 and 1154)', () => {
     const m = fakeModel(draftTool({ ...sentOnce, changes: 'without any dumbbells' }), json(four), chat('ok'));
     await run(m, { body: { draft: four, revise: true, draftsMade: 1, draftRequest: sentOnce } });
     expect(m.sent[1]!.messages[0].content as string).toContain('"equipmentTicked":["barbell"]');
+  });
+});
+
+describe('a revision that loses exercises (the 39-exercise report)', () => {
+  const six = { title: 'x', days: [{ title: 'A', items: ['e0', 'e1', 'e2'].map(item) }, { title: 'B', items: ['e3', 'e4', 'e5'].map(item) }] };
+  const lost = { title: 'x', days: [{ title: 'A', items: ['e0'].map(item) }, { title: 'B', items: ['e3', 'e4'].map(item) }] };
+  const allowed = allowedExercises(data().cfg, []);
+  const req = { goal: 'muscle', daysPerWeek: 2, minutes: 45, equipment: [], avoid: '', changes: 'swap Exercise 1 for Exercise 6' };
+  const asker = (...texts: string[]) => { let i = 0; const calls: string[] = []; return { calls, ask: async (_s: string, u: string) => { calls.push(u); return { text: texts[Math.min(i++, texts.length - 1)]!, inputTokens: 1, outputTokens: 1 }; } }; };
+
+  it('repairs a revision that came back smaller, naming the counts, and keeps the fuller one', async () => {
+    const a = asker(JSON.stringify(lost), JSON.stringify(six));
+    const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS);
+    expect(a.calls).toHaveLength(2);
+    expect(a.calls[1]).toContain('had 6 exercises and your answer has 3');
+    expect(r).toMatchObject({ ok: true, repaired: true, before: 6 });
+    if (r.ok) expect(r.shrunk).toBeUndefined();
+  });
+  it('flags a shrink that stays when no repair is possible', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS - 1);
+    expect(r).toMatchObject({ ok: true, before: 6, shrunk: 3 });
+  });
+  it('does not flag a change that asks for fewer exercises', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: 'make Day 1 shorter' }, allowed, six, () => 90_000);
+    expect(a.calls).toHaveLength(1);
+    if (r.ok) expect(r.shrunk).toBeUndefined();
+  });
+  it('tells the chat model the counts and the card the shrink, never the exercises', async () => {
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, changes: 'swap Exercise 1 for Exercise 6' }), json(lost), chat('ok'));
+    const { events } = await run(m, { body: { draft: six, draftRequest: { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 } });
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 3 exercises; the draft you changed had 6') });
+    const result = JSON.stringify(m.sent.at(-1)!.messages.at(-1));
+    expect(result).toContain('exercisesBefore');
+    expect(result).toContain('exercisesPerDay');
+    expect(result).not.toContain('Exercise 3');
+  });
+  it('still guards a swap worded with remove, drop, without or minutes', async () => {
+    for (const changes of ['remove Exercise 1 and add Exercise 6', 'swap it without changing the rest', 'drop Exercise 1 for Exercise 6, still 45 minutes']) {
+      const a = asker(JSON.stringify(lost));
+      const r = await makeDraft(a.ask, { ...req, changes }, allowed, six, () => REPAIR_MIN_MS - 1);
+      expect(r).toMatchObject({ ok: true, shrunk: 3 });
+    }
+  });
+  it('reads the person\'s own words when the model leaves the change empty', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: 'Revise the draft as the person asked.' }, allowed, six, () => 90_000, () => true, { said: 'trim it down' });
+    expect(a.calls).toHaveLength(1);
+    if (r.ok) expect(r.shrunk).toBeUndefined();
+  });
+  it('keeps a cleaner repair that has fewer exercises when the first answer was not a shrink', async () => {
+    const bad = { title: 'x', days: [{ title: 'A', items: [...['e0', 'e1', 'e2', 'e3'].map(item), item('ghost'), item('ghost2')] }, { title: 'B', items: ['e4', 'e5'].map(item) }] };
+    const clean = { title: 'x', days: [{ title: 'A', items: ['e0', 'e1', 'e2'].map(item) }, { title: 'B', items: ['e4', 'e5'].map(item) }] };
+    const a = asker(JSON.stringify(bad), JSON.stringify(clean));
+    const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS);
+    expect(r).toMatchObject({ ok: true, repaired: true, left: { unknown: 0 } });
+  });
+  it('does not read a negated phrase as a request for fewer', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: "swap Exercise 1 for Exercise 6, don't make it shorter" }, allowed, six, () => REPAIR_MIN_MS - 1);
+    expect(r).toMatchObject({ ok: true, shrunk: 3 });
+  });
+  it('lets a revision come back smaller by the exercises that used removed equipment, no more', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: 'without dumbbells' }, allowed, six, () => 90_000, () => true, { fewerBy: 3 });
+    expect(a.calls).toHaveLength(1);
+    if (r.ok) expect(r.shrunk).toBeUndefined();
+    const b = asker(JSON.stringify(lost));
+    const r2 = await makeDraft(b.ask, { ...req, changes: 'without dumbbells' }, allowed, six, () => REPAIR_MIN_MS - 1, () => true, { fewerBy: 1 });
+    expect(r2).toMatchObject({ ok: true, shrunk: 2 });
+  });
+  it('rejects a cleaner repair that is smaller still when the first answer already shrank', async () => {
+    const first = { title: 'x', days: [{ title: 'A', items: [...['e0', 'e1'].map(item), item('ghost')] }, { title: 'B', items: ['e3', 'e4'].map(item) }] };
+    const a = asker(JSON.stringify(first), JSON.stringify(lost));
+    const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS);
+    expect(r).toMatchObject({ ok: true, repaired: true, left: { unknown: 1 }, shrunk: 2 });
+    if (r.ok) expect(r.draft.days[0]!.items).toHaveLength(2);
+  });
+  it('passes the person\'s last message to the guard: "trim it down" allows a smaller revision', async () => {
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, changes: 'Revise the draft as the person asked.' }), json(lost), chat('ok'));
+    const events: Event[] = [];
+    await answerQuestion(settings(m.fetch), spendCap(), async () => data(), 'u1', [{ role: 'user', content: 'trim it down' }], e => events.push(e), new AbortController().signal, '2026-12-20', { draft: six, draftRequest: { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 });
+    const draft = events.find(e => e.t === 'draft');
+    expect(draft).toBeDefined();
+    expect(JSON.stringify(draft)).not.toContain('has 3 exercises');
+    expect(m.calls()).toBe(3); // chat, draft, closing sentence: no repair
+  });
+  it('counts only the exercises that fit the original equipment but not the revised', () => {
+    const eq = (ex: string) => (Number(ex.slice(1)) < 8 ? 'barbell' : 'dumbbell');
+    const mixed = { title: 'x', days: [{ title: 'A', items: ['e0', 'e8'].map(item) }, { title: 'B', items: ['e9', 'e1'].map(item) }] };
+    expect(removedByEquipment(mixed, ['barbell', 'dumbbell'], ['barbell'], eq)).toBe(2);
+    expect(removedByEquipment(mixed, ['barbell'], ['barbell', 'dumbbell'], eq)).toBe(0); // adding equipment removes nothing
+    expect(removedByEquipment(mixed, [], [], eq)).toBe(0);
+    expect(removedByEquipment(mixed, [], ['barbell'], eq)).toBe(2);
+    expect(removedByEquipment(mixed, ['barbell'], ['barbell'], eq)).toBe(0); // the same list: nothing removed
+    expect(removedByEquipment(mixed, ['Barbells', 'DUMBBELL'], ['barbell'], eq)).toBe(2); // ids in another case or plural are read like the library's
+    expect(removedByEquipment(mixed, ['barbell', 'dumbbell'], ['BARBELLS'], eq)).toBe(2);
+  });
+  const mixedSix = { title: 'x', days: [{ title: 'A', items: ['e0', 'e1', 'e8'].map(item) }, { title: 'B', items: ['e2', 'e9', 'e3'].map(item) }] };
+  const askedWithout = (reply: object) => fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell'], changes: 'without dumbbells' }), json(reply), json(reply), chat('ok'));
+  const dbRequest = { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: ['barbell', 'dumbbell'], avoid: '' };
+  it('lets a revision that removes dumbbells drop the dumbbell exercises, with no repair and no note', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0', 'e1'].map(item) }, { title: 'B', items: ['e2', 'e3'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: dbRequest, revise: true, draftsMade: 1 } });
+    expect(JSON.stringify(events.find(e => e.t === 'draft'))).not.toContain('the draft you changed had');
+    expect(m.calls()).toBe(3); // chat, draft, closing sentence
+  });
+  it('still flags a dumbbell-removing revision that lost more than the dumbbell exercises', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0'].map(item) }, { title: 'B', items: ['e2'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: dbRequest, revise: true, draftsMade: 1 } });
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 2 exercises; the draft you changed had 6') });
+  });
+  it('a revision with equipment ids in another case or plural still gets no shrink note (the unit test above pins the normalising)', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0', 'e1'].map(item) }, { title: 'B', items: ['e2', 'e3'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: { ...dbRequest, equipment: ['Barbells', 'DUMBBELL'] }, revise: true, draftsMade: 1 } });
+    expect(JSON.stringify(events.find(e => e.t === 'draft'))).not.toContain('the draft you changed had');
+  });
+  it('keeps the guard on when a revision adds equipment', async () => {
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell', 'dumbbell'], changes: 'swap Exercise 1 for Exercise 6, I have dumbbells now' }), json(lost), json(lost), chat('ok'));
+    const { events } = await run(m, { body: { draft: six, draftRequest: { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: ['barbell'], avoid: '' }, revise: true, draftsMade: 1 } });
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 3 exercises; the draft you changed had 6') });
   });
 });
