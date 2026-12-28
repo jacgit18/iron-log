@@ -13,6 +13,8 @@ interface SpeechRecognitionLike {
   interimResults: boolean;
   maxAlternatives: number;
   onstart: (() => void) | null;
+  /** Fires once the microphone is open (after any permission prompt). */
+  onaudiostart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((e: SpeechRecognitionErrorEventLike) => void) | null;
   onresult: ((e: SpeechRecognitionResultEventLike) => void) | null;

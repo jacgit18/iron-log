@@ -17,7 +17,7 @@ function stub({ supported, startThrows }) {
   const s = { calls: [], last: null, sent: 0, emit(parts) { const results = parts.map(([t, f]) => Object.assign([{ transcript: t }], { isFinal: f })); s.last.onresult?.({ resultIndex: 0, results }); }, fail(code) { s.last.onerror?.({ error: code }); s.last.onend?.(); } };
   class Recognition {
     constructor() { s.last = this; s.calls.push('new'); }
-    start() { if (startThrows) throw new Error('not allowed to start'); s.calls.push('start'); s.last = this; this.onstart?.(); }
+    start() { if (startThrows) throw new Error('not allowed to start'); s.calls.push('start'); s.last = this; this.onstart?.(); setTimeout(() => this.onaudiostart?.(), 0); }
     stop() { s.calls.push('stop'); setTimeout(() => this.onend?.(), 0); }
     abort() { s.calls.push('abort'); setTimeout(() => this.onend?.(), 0); }
   }

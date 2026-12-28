@@ -85,9 +85,14 @@ export function useDictation(opts: DictationOptions): Dictation {
       () => stop('timeout'),
       () => { if (!s.heard) setProblem('nothing'); stop('silence'); },
     );
-    rec.onspeechstart = () => timers.current?.heard();
+    // The clocks start when the microphone is actually open, not at `start()`: the first time, the browser's permission prompt can stay up longer than 8 s, and that wait is not silence.
+    let clocks = false;
+    const begin = () => { if (clocks || s.stopped || live.current !== s) return; clocks = true; timers.current?.start(); };
+    rec.onaudiostart = begin;
+    rec.onspeechstart = () => { begin(); timers.current?.heard(); };
     rec.onresult = e => {
       if (s.dead || (live.current !== s && !s.stopped)) return;
+      begin(); // a browser that never fires `audiostart` still gets its clocks from the first result
       const phrases: Phrase[] = [];
       for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r && r[0]) phrases.push({ text: r[0].transcript, final: r.isFinal }); }
       const heard = heardText(phrases);
@@ -111,7 +116,6 @@ export function useDictation(opts: DictationOptions): Dictation {
     }
     live.current = s;
     setListening(true); setByHold(by === 'hold');
-    timers.current.start();
     try { navigator.vibrate?.(BUZZ_MS); } catch { /* not allowed here */ }
   }, [Engine, stop, finish]);
 

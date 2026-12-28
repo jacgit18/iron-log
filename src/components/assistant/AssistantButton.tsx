@@ -25,7 +25,7 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
   try { target.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
   const apply = (r: ReturnType<typeof stepHold>) => {
     state = r.state;
-    if (r.effect === 'ignore-click') swallowClick();
+    if (r.effect === 'ignore-click') { slid = true; swallowClick(); }
     if (r.effect === 'hold') {
       held = true;
       swallowClick();
@@ -35,11 +35,14 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
     if (r.effect === 'release') useAssistantHold.getState().set(false);
   };
   let held = false;
-  const timer = window.setTimeout(() => apply(stepHold(state, { type: 'tick', at: performance.now() })), HOLD_MS);
+  let slid = false; // a slide is over only at the lift: the click that follows it must be ignored then, however long the slide lasted
+  // The timer firing is the signal: some browsers fire a timer a millisecond early against `performance.now()`, which would leave a real hold read as a tap.
+  const timer = window.setTimeout(() => apply(stepHold(state, { type: 'tick', at: Math.max(performance.now(), state.at + HOLD_MS) })), HOLD_MS);
   const quiet = (ev: Event) => ev.preventDefault(); // no context menu or text select while the finger is down
   const done = (ev: PointerEvent) => {
     if (ev.pointerId !== e.pointerId) return;
     window.clearTimeout(timer);
+    if (slid) swallowClick();
     apply(stepHold(state, { type: ev.type === 'pointerup' ? 'up' : 'cancel', id: e.pointerId }));
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', done);
