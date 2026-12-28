@@ -110,3 +110,12 @@ test('at 390 x 700 the note is in the scrolling conversation area and the questi
   await note.scrollIntoViewIfNeeded();
   await expect(note).toBeInViewport(); // reachable by scrolling the conversation area
 });
+
+test('the question box is measured again when its width changes', async ({ page }) => {
+  await open(page, 'light');
+  const box = page.getByLabel('Your question');
+  await box.fill('word '.repeat(9)); // two rows in the desktop panel, more in a 320 px phone sheet (the box stops growing at four rows)
+  const wide = (await box.boundingBox()).height;
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(async () => (await box.boundingBox()).height).toBeGreaterThan(wide);
+});
