@@ -27,6 +27,7 @@ export function programFor(cfg: Cfg, date: Date): ProgKey {
   const m = date.getMonth() + 1; // 1..12
   if (cfg.mode === 2) { const even = m % 2 === 0; const evenProg = cfg.m2Even || 'A'; return even ? evenProg : (evenProg === 'A' ? 'B' : 'A'); }
   if (cfg.mode === 3) { const idx = Math.floor((((m - cfg.m3Start) % 12) + 12) % 12 / 6); return idx === 0 ? cfg.m3First : (cfg.m3First === 'A' ? 'B' : 'A'); }
+  if (cfg.mode === 4) { const idx = Math.floor((((m - cfg.m3Start) % 6) + 6) % 6 / 3); return idx === 0 ? cfg.m3First : (cfg.m3First === 'A' ? 'B' : 'A'); } // quarterly: three months on one program, three on the other, from the same start month and first program as mode 3
   return 'A';
 }
 export const progName = (cfg: Cfg, k: string) => (cfg.progNames && cfg.progNames[k]) || `Program ${k}`;
