@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+let statusNow: unknown;
 const ok = { ok: true as const, on: true, capped: false, retryAfterSec: null, maxQuestion: 1000, maxMessages: 20 };
 const calls: { messages: { role: string; content: string }[]; extra: Record<string, unknown> }[] = [];
 let reply: unknown = { ok: true, text: 'Fine.', tools: ['get_program'] };
 let gate: Promise<void> | null = null;
 vi.mock('../lib/assistantClient.js', () => ({
-  getStatus: async () => ok,
+  getStatus: async () => statusNow ?? ok,
   ask: async (messages: { role: string; content: string }[], _t: unknown, signal: AbortSignal, extra: Record<string, unknown>) => { calls.push({ messages, extra }); if (gate) await gate; if (signal.aborted) return { ok: false, reason: 'unavailable', retryAfterSec: null }; return reply; },
 }));
 vi.mock('./useAppStore.js', () => ({ useAppStore: { getState: () => ({ cfg: { ex: {} } }) } }));
@@ -14,7 +15,7 @@ const { useAssistantChat, chatBlocked } = await import('./assistantChat.js');
 const st = () => useAssistantChat.getState();
 const draftReply = { ok: true, text: 'Here.', tools: ['draft_program'], draft: { draft: { title: 'P', days: [] }, left: {}, note: '' } };
 
-beforeEach(async () => { calls.length = 0; reply = { ok: true, text: 'Fine.', tools: ['get_program'] }; gate = null; st().restart(); useAssistantChat.setState({ from: null, text: '' }); await st().loadStatus(); });
+beforeEach(async () => { statusNow = undefined; calls.length = 0; reply = { ok: true, text: 'Fine.', tools: ['get_program'] }; gate = null; st().restart(); useAssistantChat.setState({ from: null, text: '' }); await st().loadStatus(); });
 
 describe('the in-memory conversation', () => {
   it('keeps the turns while nothing clears them (the sheet closing does not touch the store)', async () => {
@@ -74,7 +75,34 @@ describe('the in-memory conversation', () => {
   });
 });
 
+describe('the status asked each time the sheet opens', () => {
+  it('clears a used-up allowance once the server says it is back', async () => {
+    reply = { ok: false, reason: 'cap', retryAfterSec: 60 };
+    await st().send('x');
+    expect(chatBlocked(st(), true)).toBe(true);
+    await st().loadStatus(); // the server still says capped: false in this stub, so the allowance is back
+    expect(st().capSec).toBeNull();
+    expect(chatBlocked(st(), true)).toBe(false);
+  });
+  it('keeps the allowance used up while the server says capped', async () => {
+    statusNow = { ...ok, capped: true, retryAfterSec: 300 };
+    await st().loadStatus();
+    expect(chatBlocked(st(), true)).toBe(true);
+  });
+  it('a failed status call does not replace a good status', async () => {
+    statusNow = { ok: false, reason: 'offline' };
+    await st().loadStatus();
+    expect(st().status?.ok).toBe(true);
+  });
+});
+
 describe('a draft card', () => {
+  it('keeps which days were open', async () => {
+    reply = draftReply;
+    await st().send('draft');
+    st().setDraftOpen(1, [0, 2]);
+    expect(st().turns[1]!.draft!.open).toEqual([0, 2]);
+  });
   it('stays saved after the sheet is closed and opened again, and a saved card is never sent back for a change', async () => {
     reply = draftReply;
     await st().send('draft');

@@ -11,10 +11,11 @@ import './DraftCard.css';
 
 // The draft program card in the chat (brief ai-assistant-phase-2, ADR 163). Nothing is written until Save; Save adds a NEW saved program and nothing else.
 // The saved state and the rows the card showed at Save live on the turn in the chat store (so closing and reopening the sheet keeps them), not here. Days fold open (the first is open). The model's own weight guess is shown labelled and never saved; a saved weight is the person's last logged one.
-export default function DraftCard({ event, names, saved = null, frozen, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; saved?: SavedDraft | null; frozen?: CardDay[]; onChange?: () => void; onDiscard: () => void; onSaved?: (saved: SavedDraft, shown: CardDay[]) => void }) {
+export default function DraftCard({ event, names, saved = null, frozen, openDays, onOpenDays, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; saved?: SavedDraft | null; frozen?: CardDay[]; openDays?: number[]; onOpenDays?: (days: number[]) => void; onChange?: () => void; onDiscard: () => void; onSaved?: (saved: SavedDraft, shown: CardDay[]) => void }) {
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
-  const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
+  const [localOpen, setLocalOpen] = useState<number[]>([0]);
+  const open = new Set(openDays ?? localOpen); // the chat store keeps it, so reopening the sheet shows the days as they were left
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (saved) heading.current?.focus({ preventScroll: true }); }, [saved]); // the Save button is gone: focus goes to the card heading
   const [problem, setProblem] = useState('');
@@ -23,7 +24,7 @@ export default function DraftCard({ event, names, saved = null, frozen, onChange
   const issue = saved ? null : draftIssue(event.draft, cfg, names, exIdsInUse(useAppStore.getState(), cfg)); // the same check Save makes, with the exercises your programs and log use
   const adds = useMemo(() => addedNames(days), [days]);
   const count = days.reduce((n, d) => n + d.rows.length, 0);
-  const toggle = (i: number) => setOpen(o => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  const toggle = (i: number) => { const n = new Set(open); if (n.has(i)) n.delete(i); else n.add(i); const next = [...n].sort((a, b) => a - b); setLocalOpen(next); onOpenDays?.(next); };
   const save = () => {
     const fail = useAppStore.getState().createProgramFromDraft(event.draft, names);
     if (fail) { setProblem(fail); return; }

@@ -9,7 +9,7 @@ import { useAppStore } from './useAppStore.js';
 // New conversation or a reload clears it. Nothing is written to the device or the server. The request itself lives here, not in the sheet, so closing the sheet while an answer is
 // on its way loses nothing; only New conversation cuts a request off.
 export interface SavedDraft { id: string; name: string; added: number }
-export interface Turn extends ChatMessage { read?: string[]; draft?: { event: DraftEvent; names: Record<string, string>; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[] } }
+export interface Turn extends ChatMessage { read?: string[]; draft?: { event: DraftEvent; names: Record<string, string>; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
 
 export interface ChatState {
   /** The screen the sheet was opened from (a tab name); display only, never sent. */
@@ -36,6 +36,8 @@ export interface ChatState {
   send(text: string): Promise<void>;
   restart(): void;
   saveDraft(turn: number, saved: SavedDraft, frozen: CardDay[]): void;
+  /** Which days of a draft card are open, kept so reopening the sheet shows the card as it was left. */
+  setDraftOpen(turn: number, days: number[]): void;
   discardDraft(turn: number): void;
 }
 
@@ -58,7 +60,12 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   ...initial(),
   setReturnFocus: returnFocus => set({ returnFocus }),
   setFrom: from => set({ from }),
-  loadStatus: async () => { const s = await getStatus(); set({ status: s }); },
+  // Asked each time the sheet opens. A good answer that says the allowance is back clears the used-up state kept from earlier; a failed call (offline) never replaces a good status, so a working chat stays usable.
+  loadStatus: async () => {
+    const s = await getStatus();
+    if (s.ok) set(cur => ({ status: s, ...(!s.capped && cur.capSec !== null ? { capSec: null } : {}) }));
+    else if (get().status?.ok !== true) set({ status: s });
+  },
   setText: text => set({ text }),
   setRevising: revising => set({ revising }),
   /** The card goes back with `revise: true` only when the person tapped Change this draft on it and then sends. The request form, the suggestion buttons and a plain typed question never send a card, so they always make a fresh draft or a plain question. */
@@ -87,5 +94,6 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   restart: () => { abort?.abort(); abort = null; seen = []; set({ ...initial(), status: get().status, text: get().text }); },
   /** A saved card cannot be changed, so its Change tap ends; it keeps what it showed and its Saved line, so reopening the sheet does not offer Save a second time. */
   saveDraft: (turn, saved, frozen) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, saved, frozen } } : t)), revising: dropRevising(s.revising, turn) })),
+  setDraftOpen: (turn, open) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, open } } : t)) })),
   discardDraft: turn => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })),
 }));
