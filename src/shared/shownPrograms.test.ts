@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cfgFrom, compareFacts, programDetail, programList, type AssistantData } from './assistantFacts.js';
+import { baseAsDraft } from './programDraft.js';
 import { withShownPrograms } from './shownPrograms.js';
 
 const card = (id: string, ex: string) => ({ id, sec: 'Upper', items: [{ ex, ph: 'strength' as const, w: 135, rx: '3 × 8' }] });
@@ -36,5 +37,15 @@ describe('withShownPrograms (what get_program, compare_programs and the draft ba
   it('is idempotent', () => {
     const once = withShownPrograms(data({ key: 'A', days }));
     expect(withShownPrograms(once)).toEqual(once);
+  });
+});
+
+describe('the sled card in a base draft', () => {
+  it('adds no "section names" or "card notes" note by itself, but a real section name still does', () => {
+    const plain = { key: 'A', days: days.map(d => ({ ...d, slots: d.slots.map(s => ({ ...s, sec: d.title })) })) };
+    const b = baseAsDraft(withShownPrograms(data(plain)).programs.A, cfgFrom({ ex }));
+    expect('notes' in b && b.notes).toEqual([]);
+    const b2 = baseAsDraft(withShownPrograms(data({ key: 'A', days })).programs.A, cfgFrom({ ex }));
+    expect('notes' in b2 && b2.notes).toEqual(['Section names become the day names.']); // `Upper` on the Lower day's card is the person's own
   });
 });
