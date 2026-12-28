@@ -9,9 +9,9 @@ const scenario: Scenario = {
     'Ask the same suggestion again, wait for the answer, press "Back", then press the assistant button again.',
   ],
   expected: [
-    'Step 1: no "New conversation" button is shown, and the page shows "Try one of these:".',
-    'Step 2: the question and answer show, and the button "New conversation" appears next to the heading.',
-    'Step 3: the conversation is gone, "Try one of these:" is back, and the box "Your question" is ready.',
+    'Step 1: no "New conversation" button is shown, and the page shows "Try one of these".',
+    'Step 2: the question and answer show, and the button "New conversation" (with a plus icon) appears at the right of the heading row.',
+    'Step 3: the conversation is gone, "Try one of these" is back, and the box "Your question" is ready.',
     'Step 4: on the reopened page there is no earlier question or answer (nothing is saved).',
   ],
 };

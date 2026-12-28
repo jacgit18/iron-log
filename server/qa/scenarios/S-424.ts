@@ -8,7 +8,7 @@ const scenario: Scenario = {
   ],
   expected: [
     'Step 1: the round assistant button is there.',
-    'Step 2: the address ends in #/assistant and the page has the heading "Assistant" and the "Try one of these:" buttons.',
+    'Step 2: the address ends in #/assistant and the page has the heading "Assistant" and the "Try one of these" rows.',
   ],
 };
 

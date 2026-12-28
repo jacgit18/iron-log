@@ -29,6 +29,13 @@ function Reply({ text }: { text: string }) {
   );
 }
 
+// Sets the question box's height to its text (a run-time height). The border counts with the padding (the box is border-box, `scrollHeight` has no border).
+function fitField(el: HTMLTextAreaElement) {
+  const cs = getComputedStyle(el); const borderY = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + borderY;
+  el.style.height = 'auto'; el.style.height = `${fieldHeight(el.scrollHeight + borderY, parseFloat(cs.lineHeight) || 22, padY)}px`;
+}
+
 export default function Assistant({ onClose }: { onClose: () => void }) {
   const { status, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
   const { send, restart, setText, setRevising, saveDraft, discardDraft, setDraftOpen } = useAssistantChat.getState();
@@ -62,20 +69,23 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   useEffect(() => { if (view === 'history' && dictation.listening) stopDictation('closed'); }, [view, dictation.listening, stopDictation]); // the question box is not on screen in History: listening ends, and nothing it hears lands later
   useEffect(() => { if (blocked && dictation.listening) stopDictation('typed'); }, [blocked, dictation.listening, stopDictation]); // Send (a question on its way) ends listening
   useEffect(() => () => useAssistantHold.getState().set(false), []);
-  // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element). The border counts with the padding (the box is border-box, `scrollHeight` has no border),
-  // and it is measured again when the box's width changes (a rotated phone, a resized window), since the lines wrap differently.
+  // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element; see `fitField`).
   useLayoutEffect(() => {
     const el = field.current; if (!el) return;
-    const fit = () => {
-      const cs = getComputedStyle(el); const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
-      el.style.height = 'auto'; el.style.height = `${fieldHeight(el.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), parseFloat(cs.lineHeight) || 22, padY)}px`;
-    };
-    fit();
-    let width = el.clientWidth;
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
-    ro?.observe(el);
-    return () => ro?.disconnect();
+    fitField(el);
   }, [draft, view]);
+  // The width watcher is made once per view, not on each keystroke; it measures again only when the box's width changes (a rotated phone, a resized window).
+  useLayoutEffect(() => {
+    const el = field.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitField(el);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view]);
 
   const focusChat = () => { const box = field.current; (chatFocus(!!box && !box.disabled) === 'box' ? box : head.current)?.focus(); };
   // The form is its own sheet (one modal at a time): it opens in place of this one and sends the question through the store, then brings the chat back (DraftForm.tsx).
@@ -141,10 +151,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
             </>
           )}
         </div>
-        <details className="asst-more">
-          <summary>What else it can do and send</summary>
-          <p>It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>
-        </details>
+        <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>
       </section>
       <div className="asst-foot">
         {problem && <p className="notice" role="alert">{problem}</p>}
