@@ -120,6 +120,45 @@ test('the draft form swaps in for the chat and back, keeping the conversation, a
   await expect(page).toHaveURL(/#\/board/);
 });
 
+test('the sheet lifts by the keyboard height read from visualViewport, not while zoomed, and lets go on close', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.addInitScript(() => { // a stand-in visual viewport the test can resize
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    window.__vv = vv;
+  });
+  await open(page, '/#/board');
+  await btn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  const kb = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--asst-kb'));
+  const bottom = () => page.locator('.sheet.asstsheet').evaluate(el => Math.round(el.getBoundingClientRect().bottom));
+  expect(await kb()).toBe('0px');
+  await page.evaluate(() => Promise.all(document.getAnimations().map(x => x.finished))); // the slide-in moves the box
+  const rest = await bottom();
+  await page.evaluate(() => { __vv.height = window.innerHeight - 300; __vv.dispatchEvent(new Event('resize')); });
+  expect(await kb()).toBe('300px');
+  expect(await bottom()).toBe(rest - 300);
+  await page.evaluate(() => { __vv.scale = 2; __vv.dispatchEvent(new Event('resize')); });
+  expect(await kb()).toBe('0px');
+  await page.evaluate(() => { __vv.scale = 1; __vv.dispatchEvent(new Event('resize')); });
+  await page.getByRole('button', { name: 'Close the assistant' }).click();
+  expect(await kb()).toBe('');
+});
+
+test('from 700px the right panel also ends above the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    window.__vv = vv;
+  });
+  await open(page, '/#/board');
+  await btn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  await page.evaluate(() => { __vv.height = window.innerHeight - 300; __vv.dispatchEvent(new Event('resize')); });
+  expect(await page.locator('.sheet.asstsheet').evaluate(el => Math.round(el.getBoundingClientRect().bottom))).toBe(500);
+});
+
 test('reduced motion: the sheet has no slide animation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, '/#/board', { reduce: true });

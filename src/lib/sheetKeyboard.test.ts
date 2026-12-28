@@ -14,6 +14,9 @@ describe('keyboardInset', () => {
     expect(keyboardInset(800, 400, 100, 2)).toBe(0);
     expect(keyboardInset(800, 400, 100, 1.005)).toBe(300);
   });
+  it('ignores a negative top (an overscroll bounce)', () => {
+    expect(keyboardInset(800, 500, -40)).toBe(300);
+  });
   it('ignores a bad reading', () => {
     expect(keyboardInset(NaN, 500, 0)).toBe(0);
     expect(keyboardInset(800, 900, 0)).toBe(0);

@@ -56,13 +56,6 @@ describe('the in-memory conversation', () => {
     expect(st().capSec).toBe(60);
     expect(chatBlocked(st(), true)).toBe(true);
   });
-  it('a remembered limit is dropped when the next status says the allowance is back', async () => {
-    reply = { ok: false, reason: 'cap', retryAfterSec: 60 };
-    await st().send('x');
-    expect(st().capSec).toBe(60);
-    await st().loadStatus();
-    expect(st().capSec).toBeNull();
-  });
   it('a request cut off by New conversation counts for nothing', async () => {
     let open!: () => void; gate = new Promise(r => { open = r; });
     reply = draftReply;

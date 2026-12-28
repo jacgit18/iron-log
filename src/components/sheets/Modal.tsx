@@ -78,7 +78,7 @@ export default function Modal() {
     case 'restdate': return <RestDateSheet key={modal.day as number} day={modal.day as number} />;
     case 'qapicker': return <QaPickerSheet />;
     case 'draftform': return <DraftForm />;
-    case 'assistant': return <Suspense fallback={<div className="scrim" aria-hidden="true" />}><AssistantSheet /></Suspense>;
+    case 'assistant': return <Suspense fallback={<div className="scrim" aria-hidden="true" onClick={() => useAppStore.getState().closeModal()} />}><AssistantSheet /></Suspense>;
     case 'barcode': return <BarcodeSheet />;
     case 'boardfilter': return <BoardFilterSheet />;
     case 'bulkshare': return <BulkShareSheet />;

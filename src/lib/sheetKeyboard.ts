@@ -3,6 +3,6 @@
 export const MIN_KEYBOARD_INSET = 80;
 export function keyboardInset(layoutHeight: number, visualHeight: number, visualTop: number, scale = 1): number {
   if (!(Math.abs(scale - 1) < 0.01)) return 0;
-  const inset = Math.round(layoutHeight - visualHeight - visualTop);
+  const inset = Math.round(layoutHeight - visualHeight - Math.max(0, visualTop)); // an overscroll bounce can make offsetTop negative; that is not keyboard
   return Number.isFinite(inset) && inset >= MIN_KEYBOARD_INSET ? inset : 0;
 }
