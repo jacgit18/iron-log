@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAssistantChat, type SavedDraft } from '../../store/assistantChat.js';
-import { addLine, addedNames, cardDays, type CardDay, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
+import { addLine, addedNames, cardDays, type CardDay, changeView, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
 import { MESSAGES } from '../../lib/assistantView.js';
 import { exIdsInUse } from '../../lib/exerciseLibrary.js';
@@ -14,6 +14,7 @@ import './DraftCard.css';
 export default function DraftCard({ event, names, saved = null, frozen, openDays, onOpenDays, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; saved?: SavedDraft | null; frozen?: CardDay[]; openDays?: number[]; onOpenDays?: (days: number[]) => void; onChange?: () => void; onDiscard: () => void; onSaved?: (saved: SavedDraft, shown: CardDay[]) => void }) {
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
+  const programs = useAppStore(s => s.programs);
   const [localOpen, setLocalOpen] = useState<number[]>([0]);
   const open = new Set(openDays ?? localOpen); // the chat store keeps it, so reopening the sheet shows the days as they were left
   const heading = useRef<HTMLHeadingElement>(null);
@@ -21,12 +22,14 @@ export default function DraftCard({ event, names, saved = null, frozen, openDays
   const [problem, setProblem] = useState('');
   const live = useMemo(() => cardDays(event.draft, cfg, logs), [event.draft, cfg, logs]);
   const days = saved && frozen ? frozen : live; // after Save the rows would resolve to library exercises: the card keeps what it showed
-  const issue = saved ? null : draftIssue(event.draft, cfg, names, exIdsInUse(useAppStore.getState(), cfg)); // the same check Save makes, with the exercises your programs and log use
+  const change = useMemo(() => changeView(event.request, event.draft, cfg, programs), [event.request, event.draft, cfg, programs]); // a draft made from Program A or B: what differs from it, read against the program as it is now
+  const none = !!change?.ok && change.lines.length === 0;
+  const issue = saved ? null : (change && !change.ok ? change.issue : null) ?? draftIssue(event.draft, cfg, names, exIdsInUse(useAppStore.getState(), cfg)); // the same check Save makes, with the exercises your programs and log use
   const adds = useMemo(() => addedNames(days), [days]);
   const count = days.reduce((n, d) => n + d.rows.length, 0);
   const toggle = (i: number) => { const n = new Set(open); if (n.has(i)) n.delete(i); else n.add(i); const next = [...n].sort((a, b) => a - b); setLocalOpen(next); onOpenDays?.(next); };
   const save = () => {
-    const fail = useAppStore.getState().createProgramFromDraft(event.draft, names);
+    const fail = useAppStore.getState().createProgramFromDraft(event.draft, names, change?.ok ? change.base : undefined);
     if (fail) { setProblem(fail); return; }
     const made = useAppStore.getState().library.at(-1);
     setProblem(''); if (made) onSaved?.({ id: made.id, name: made.name, added: adds.length }, live); // a saved card cannot be changed, so its Change tap ends
@@ -37,6 +40,13 @@ export default function DraftCard({ event, names, saved = null, frozen, openDays
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
       <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
       <p className="note">{days.length} days, {count} exercises, from {sourcesText(days)}.</p>
+      {change?.ok && (
+        <div className="draftcard-changes">
+          <h4 className="draftcard-chh">{change.lines.length === 0 ? 'No changes' : `${change.lines.length} change${change.lines.length === 1 ? '' : 's'} to ${change.label}`}</h4>
+          {change.lines.length === 0 ? <p className="note">This draft is the same as {change.label}.</p> : <ul>{change.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
+          <p className="note">{change.label} stays as it is: Save adds a new program.</p>
+        </div>
+      )}
       {event.note && <p className="note draftcard-left">{event.note}</p>}
       {days.map((d, i) => (
         <div key={i} className="draftcard-day">
@@ -71,7 +81,7 @@ export default function DraftCard({ event, names, saved = null, frozen, openDays
           {adds.length > 0 && <p className="note">{addLine(adds)}</p>}
           {(issue || problem) && <p className="notice" role="alert">{issue || problem}</p>}
           <div className="draftcard-actions">
-            <button type="button" className="btn primary" disabled={!!issue} onClick={save}>Save as a new program</button>
+            <button type="button" className="btn primary" disabled={!!issue || none} onClick={save}>{change ? 'Save as new program' : 'Save as a new program'}</button>
             {onChange && <button type="button" className="btn" onClick={onChange}>Change this draft</button>}
             <button type="button" className="btn" onClick={onDiscard}>Discard</button>
           </div>
