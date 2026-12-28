@@ -73,6 +73,12 @@
     width: 380px;
   }
 }
+/* A short window (a phone in landscape, or the keyboard up on a short screen) keeps the room for the conversation: the context line goes. */
+@media (max-height:500px) {
+  .asstsheet .asst-context {
+    display: none;
+  }
+}
 /* Reduced motion: the sheet and panel just appear; with motion allowed they slide in. */
 @media (prefers-reduced-motion:no-preference) {
   .sheet.asstsheet {

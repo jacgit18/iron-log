@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useLayoutEffect } from 'react';
 import type { ProductName } from '../../shared/barcode.js';
 import type { CatalogItem } from '../../types.js';
 import type { NutrientUnit } from '../../shared/nutrientKeys.js';
@@ -51,6 +51,16 @@ import DraftForm from '../assistant/DraftForm.js';
 
 const AssistantSheet = lazy(() => import('../assistant/AssistantSheet.js')); // its own chunk (ADR 180): the chat loads when the button is first pressed
 
+// Shown while the assistant's chunk loads: dims the screen, closes on a tap, and keeps the page behind out of reach like a Sheet does.
+function LoadingScrim() {
+  useLayoutEffect(() => {
+    const bg = [...document.querySelectorAll('.wrap, .timer-region, .skip')];
+    bg.forEach(el => { (el as HTMLElement).inert = true; });
+    return () => { bg.forEach(el => { (el as HTMLElement).inert = false; }); };
+  }, []);
+  return <div className="scrim" aria-hidden="true" onClick={() => useAppStore.getState().closeModal()} />;
+}
+
 // The open sheet, if any (state.modal). Its own chunk: App loads it after the first screen.
 export default function Modal() {
   const modal = useAppStore(s => s.modal);
@@ -78,7 +88,7 @@ export default function Modal() {
     case 'restdate': return <RestDateSheet key={modal.day as number} day={modal.day as number} />;
     case 'qapicker': return <QaPickerSheet />;
     case 'draftform': return <DraftForm />;
-    case 'assistant': return <Suspense fallback={<div className="scrim" aria-hidden="true" onClick={() => useAppStore.getState().closeModal()} />}><AssistantSheet /></Suspense>;
+    case 'assistant': return <Suspense fallback={<LoadingScrim />}><AssistantSheet /></Suspense>;
     case 'barcode': return <BarcodeSheet />;
     case 'boardfilter': return <BoardFilterSheet />;
     case 'bulkshare': return <BulkShareSheet />;
