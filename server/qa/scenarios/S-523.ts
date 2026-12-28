@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-518', feature: 'Assistant button', title: 'With the rest timer running the assistant button floats above the timer bar and covers none of its buttons', persona: 'assistant-tester', brief: 'ai-assistant-floating-button',
+  id: 'S-523', feature: 'Assistant button', title: 'With the rest timer running the assistant button floats above the timer bar and covers none of its buttons', persona: 'assistant-tester', brief: 'ai-assistant-floating-button',
   steps: [
     'On the Board, start the rest timer from the "Rest timer" pill.',
     'Look at the timer bar and the round assistant button.',

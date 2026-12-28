@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-519', feature: 'Assistant button', title: 'The Ask chips are gone from Program and Progress, and the button hides while a sheet is open', persona: 'assistant-tester', brief: 'ai-assistant-floating-button', edge: true,
+  id: 'S-524', feature: 'Assistant button', title: 'The Ask chips are gone from Program and Progress, and the button hides while a sheet is open', persona: 'assistant-tester', brief: 'ai-assistant-floating-button', edge: true,
   steps: [
     'Open the Program tab and look under the program header card.',
     'Open the Progress tab and look at the top of the overview (wide screen) or above the first chart (phone).',

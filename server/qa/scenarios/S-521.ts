@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-516', feature: 'Assistant button', title: 'The round assistant button sits bottom-right on every tab except Settings and opens the Assistant page', persona: 'assistant-tester', brief: 'ai-assistant-floating-button',
+  id: 'S-521', feature: 'Assistant button', title: 'The round assistant button sits bottom-right on every tab except Settings and opens the Assistant page', persona: 'assistant-tester', brief: 'ai-assistant-floating-button',
   steps: [
     'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the Board and look at the bottom-right corner.',
     'Open each other tab in the tab bar in turn (Daily, Progress, Program) and look at the same corner.',
