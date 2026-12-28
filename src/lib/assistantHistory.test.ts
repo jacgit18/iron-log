@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { cardDays } from './draftProgram.js';
 import { capItems, cleanStore, draftsIn, groupOf, hasDraft, HISTORY_MAX_ITEMS, matches, removeItem, restoreTurns, sections, snippetOf, timeLabel, titleOf, toConversation, toStored, upsert, type Conversation } from './assistantHistory.js';
 
-const event = { draft: { title: 'Upper', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'strength' }] }] }, left: {}, note: '' };
+const LEFT = { unknown: 0, repeats: 0, invalid: 0, extraNew: 0, emptyDays: 0, extraDays: 0, missingDays: 0 };
+const event = { draft: { title: 'Upper', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'strength' }] }] }, left: LEFT, note: '' };
 const turns = [
   { role: 'user' as const, content: 'Which exercises have stalled?' },
   { role: 'assistant' as const, content: '**Bench** has stalled.\n- rows too', read: ['your program'] },
@@ -57,23 +58,30 @@ describe('reading storage', () => {
   it('drops a card whose items have the right id but the wrong numbers, so nothing throws when it is drawn', () => {
     const bad = [{ sets: '3', reps: 5, phase: 'strength' }, { sets: 3, reps: 5, phase: 'main' }, { sets: 3, phase: 'strength' }, { sets: 3, reps: 5, seconds: 30, phase: 'strength' }, { sets: 3, reps: '5', phase: 'strength' }];
     for (const item of bad) {
-      const raw = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{ ex: 'bench', ...item }] }] }, left: {}, note: '' }, names: {} } }] }] };
+      const raw = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{ ex: 'bench', ...item }] }] }, left: LEFT, note: '' }, names: {} } }] }] };
       const t = cleanStore(raw, null).items[0]!.turns[1]!;
       expect(t.draft).toBeUndefined();
       expect(t.content).toBe('a');
     }
     const left = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [] }, left: { unknown: 'x' }, note: '' }, names: {} } }] }] };
     expect(cleanStore(left, null).items[0]!.turns[1]!.draft).toBeUndefined();
+    const withLeft = (l: unknown) => cleanStore({ v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [] }, left: l, note: '' }, names: {} } }] }] }, null).items[0]!.turns[1]!;
+    for (const bad of [{}, [], [0, 0, 0, 0, 0, 0, 0], 'x', null, { ...LEFT, unknown: NaN }, { ...LEFT, repeats: 'x' }, { ...LEFT, invalid: Infinity }, { unknown: 0 }]) {
+      const t = withLeft(bad);
+      expect(t.draft).toBeUndefined(); // the draft goes, the turn text stays
+      expect(t.content).toBe('a');
+    }
+    expect(withLeft(LEFT).draft).toBeDefined();
   });
   it('keeps a card whose items pass, and a hold item', () => {
-    const ok = (item: object) => cleanStore({ v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{ ex: 'plank', phase: 'iso', ...item }] }] }, left: { unknown: 0 }, note: '' }, names: {} } }] }] }, null).items[0]!.turns[1]!.draft;
+    const ok = (item: object) => cleanStore({ v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{ ex: 'plank', phase: 'iso', ...item }] }] }, left: LEFT, note: '' }, names: {} } }] }] }, null).items[0]!.turns[1]!.draft;
     expect(ok({ sets: 3, seconds: 30 })).toBeDefined();
     expect(ok({ sets: 3, reps: 8, suggestedLb: 20 })).toBeDefined();
     const d = ok({ sets: 3, seconds: 30 })!;
     expect(() => cardDays(d.event.draft, { ex: {} } as never, {} as never)).not.toThrow(); // what survives the cleaner can be drawn
   });
   it('drops frozen rows that are not the exact shape but keeps the saved state', () => {
-    const raw = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [] }, left: {}, note: '' }, names: {}, saved: { id: 'p', name: 'T', added: 0 }, frozen: [{ title: 'D', rows: [{ name: 'x' }] }] } }] }] };
+    const raw = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [] }, left: LEFT, note: '' }, names: {}, saved: { id: 'p', name: 'T', added: 0 }, frozen: [{ title: 'D', rows: [{ name: 'x' }] }] } }] }] };
     const d = cleanStore(raw, null).items[0]!.turns[1]!.draft!;
     expect(d.saved).toBeDefined();
     expect(d.frozen).toBeUndefined();
