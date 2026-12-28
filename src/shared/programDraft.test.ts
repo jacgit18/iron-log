@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cfgFrom } from './assistantFacts.js';
-import { allowedExercises, baseAllowed, baseAsDraft, changeRemoves, cleanRequest, diffDraft, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
+import { allowedExercises, baseAllowed, baseAsDraft, changeAsksForLess, changeRemoves, cleanRequest, diffDraft, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
 
 // The draft's checks (brief ai-assistant-phase-2): an id outside the person's library, a repeat, bad numbers and too few days never reach the card or Save.
 const cfg = cfgFrom({ ex: { squat: { n: 'Back squat', eq: 'barbell' }, bench: { n: 'Bench press', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' }, pushup: { n: 'Push-up', eq: 'bodyweight' }, plank: { n: 'Plank' } } });
@@ -233,5 +233,16 @@ describe('changeRemoves', () => {
   it('reads a removal request, not a negated one', () => {
     for (const t of ['drop the calf raise and the leg curl', 'remove curls', 'cut the third set of curls', 'take out lunges', 'train without the barbell']) expect(changeRemoves(t)).toBe(true);
     for (const t of ['swap bench for dumbbell press', 'add a set of curls', "don't drop the squat", 'do not remove the curls']) expect(changeRemoves(t)).toBe(false);
+  });
+});
+
+describe('changeAsksForLess', () => {
+  it('reads plain asks for less', () => { for (const t of ['make Day 3 shorter', 'trim it down', 'fewer exercises please']) expect(changeAsksForLess(t)).toBe(true); });
+  it('does not read reduce (weight, rest) as an ask for fewer exercises', () => { for (const t of ['swap lunges for split squats and reduce the rest times', 'reduce the weight on squats']) expect(changeAsksForLess(t)).toBe(false); });
+  it('does not read a negated ask, wherever it sits in the sentence', () => {
+    for (const t of ["swap X for Y, don't make it shorter, and add Z", "don't make it shorter", "swap X for Y, don't make the plan any shorter", 'I do not want it to be shorter', "swap X for Y, don\u2019t make it shorter", 'don\u2018t trim it', 'not fewer exercises', 'never trim anything']) expect(changeAsksForLess(t)).toBe(false);
+  });
+  it('keeps a real ask that follows a negated clause', () => {
+    for (const t of ["don't touch Day 1 and make Day 2 shorter", "don't change the rest but trim Day 3", "do not drop anything, then make it quicker", "I don\u2019t want Day 1 changed and make Day 2 shorter", 'I have no time so make it shorter', 'make it shorter not longer']) expect(changeAsksForLess(t)).toBe(true);
   });
 });

@@ -461,6 +461,8 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     expect(removedByEquipment(mixed, [], [], eq)).toBe(0);
     expect(removedByEquipment(mixed, [], ['barbell'], eq)).toBe(2);
     expect(removedByEquipment(mixed, ['barbell'], ['barbell'], eq)).toBe(0); // the same list: nothing removed
+    expect(removedByEquipment(mixed, ['Barbells', 'DUMBBELL'], ['barbell'], eq)).toBe(2); // ids in another case or plural are read like the library's
+    expect(removedByEquipment(mixed, ['barbell', 'dumbbell'], ['BARBELLS'], eq)).toBe(2);
   });
   const mixedSix = { title: 'x', days: [{ title: 'A', items: ['e0', 'e1', 'e8'].map(item) }, { title: 'B', items: ['e2', 'e9', 'e3'].map(item) }] };
   const askedWithout = (reply: object) => fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell'], changes: 'without dumbbells' }), json(reply), json(reply), chat('ok'));
@@ -475,6 +477,11 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0'].map(item) }, { title: 'B', items: ['e2'].map(item) }] });
     const { events } = await run(m, { body: { draft: mixedSix, draftRequest: dbRequest, revise: true, draftsMade: 1 } });
     expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 2 exercises; the draft you changed had 6') });
+  });
+  it('a revision with equipment ids in another case or plural still gets no shrink note (the unit test above pins the normalising)', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0', 'e1'].map(item) }, { title: 'B', items: ['e2', 'e3'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: { ...dbRequest, equipment: ['Barbells', 'DUMBBELL'] }, revise: true, draftsMade: 1 } });
+    expect(JSON.stringify(events.find(e => e.t === 'draft'))).not.toContain('the draft you changed had');
   });
   it('keeps the guard on when a revision adds equipment', async () => {
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell', 'dumbbell'], changes: 'swap Exercise 1 for Exercise 6, I have dumbbells now' }), json(lost), json(lost), chat('ok'));
