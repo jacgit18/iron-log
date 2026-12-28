@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIN_LIMIT, staysPinned } from './pinCard.js';
+import { PIN_LIMIT, staysPinned, tallestScreen } from './pinCard.js';
 
 describe('staysPinned', () => {
   it('pins at a normal phone size (about 215px of 812px)', () => {
@@ -18,5 +18,20 @@ describe('staysPinned', () => {
   it('keeps the card pinned when the screen height is unknown', () => {
     expect(staysPinned(300, 0)).toBe(true);
     expect(staysPinned(300, Number.NaN)).toBe(true);
+  });
+});
+
+describe('tallestScreen', () => {
+  it('starts from the first reading', () => {
+    expect(tallestScreen(null, { w: 375, h: 812 })).toEqual({ w: 375, h: 812 });
+  });
+  it('ignores a keyboard or toolbar that only shrinks the height at the same width', () => {
+    expect(tallestScreen({ w: 375, h: 812 }, { w: 375, h: 480 })).toEqual({ w: 375, h: 812 });
+  });
+  it('grows when the browser toolbar hides', () => {
+    expect(tallestScreen({ w: 375, h: 700 }, { w: 375, h: 760 })).toEqual({ w: 375, h: 760 });
+  });
+  it('starts over at a different width (rotation)', () => {
+    expect(tallestScreen({ w: 375, h: 812 }, { w: 812, h: 375 })).toEqual({ w: 812, h: 375 });
   });
 });

@@ -28,6 +28,17 @@ test('the week card is pinned at a normal size and scrolls with the page at 320p
   await expect.poll(pos).toBe('sticky');
 });
 
+// The on-screen keyboard shrinks the live height; the card must not flip to scrolling while someone types in Body weight (review of PR 1175).
+test('the week card stays pinned when the keyboard shrinks the screen height at a normal text size', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  const pos = () => page.locator('.wdc').evaluate(el => getComputedStyle(el).position);
+  expect(await pos()).toBe('sticky');
+  await page.setViewportSize({ width: 375, height: 420 }); // the keyboard is up
+  await page.waitForTimeout(300);
+  expect(await pos()).toBe('sticky');
+});
+
 test('the mode menu is on the Board, and Mode 2 adds the A / B switch to the week bar', async ({ page }) => {
   const mode = page.locator('#board-mode');
   await expect(mode).toBeVisible();
