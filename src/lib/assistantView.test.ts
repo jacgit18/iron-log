@@ -37,16 +37,6 @@ describe('words', () => {
   });
 });
 
-describe('Back from the Assistant', () => {
-  it('goes to the screen the assistant button was pressed on (Program, Progress, Daily, Plans), else the Board', async () => {
-    const { backTarget } = await import('./assistantView.js');
-    expect(backTarget('program')).toBe('program');
-    expect(backTarget('progress')).toBe('progress');
-    expect(backTarget('daily')).toBe('daily');
-    expect(backTarget('plans')).toBe('plans');
-    for (const odd of [null, '', 'settings', 'assistant', 'progress/trends']) expect(backTarget(odd)).toBe('board');
-  });
-});
 
 describe('the question box', () => {
   it('shows the characters-left count only under 50', () => {

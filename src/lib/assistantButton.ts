@@ -6,8 +6,8 @@ export const PILL_SHIFT_PX = 52;
 /** The button's width and the gap to the pill beside it, for the e2e box checks and the CSS comment above. */
 export const BUTTON_PX = 44;
 
-/** The tabs the button never shows on: Settings holds the account and the assistant's own privacy text, and the Assistant page is the chat itself. */
-const NO_BUTTON_TABS: readonly string[] = ['settings', 'assistant'];
+/** The tabs the button never shows on: Settings holds the account and the assistant's own privacy text. */
+const NO_BUTTON_TABS: readonly string[] = ['settings'];
 
 /** Whether the button is drawn: an admin (the `assistant` flag), not on Settings or the Assistant page, and not while a sheet is open. */
 export function showAssistantButton(input: { on: boolean; tab: string; sheetOpen: boolean }): boolean {

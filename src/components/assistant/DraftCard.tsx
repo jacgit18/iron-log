@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addLine, addedNames, cardDays, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
+import { useAssistantChat, type SavedDraft } from '../../store/assistantChat.js';
+import { addLine, addedNames, cardDays, type CardDay, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
 import { MESSAGES } from '../../lib/assistantView.js';
 import { exIdsInUse } from '../../lib/exerciseLibrary.js';
@@ -9,19 +10,16 @@ import { navigate } from '../useRoute.js';
 import './DraftCard.css';
 
 // The draft program card in the chat (brief ai-assistant-phase-2, ADR 163). Nothing is written until Save; Save adds a NEW saved program and nothing else.
-// Days fold open (the first is open). The model's own weight guess is shown labelled and never saved; a saved weight is the person's last logged one.
-export default function DraftCard({ event, names, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; onChange?: () => void; onDiscard: () => void; onSaved?: () => void }) {
+// The saved state and the rows the card showed at Save live on the turn in the chat store (so closing and reopening the sheet keeps them), not here. Days fold open (the first is open). The model's own weight guess is shown labelled and never saved; a saved weight is the person's last logged one.
+export default function DraftCard({ event, names, saved = null, frozen, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; saved?: SavedDraft | null; frozen?: CardDay[]; onChange?: () => void; onDiscard: () => void; onSaved?: (saved: SavedDraft, shown: CardDay[]) => void }) {
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
-  const [saved, setSaved] = useState<{ id: string; name: string; added: number } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (saved) heading.current?.focus({ preventScroll: true }); }, [saved]); // the Save button is gone: focus goes to the card heading
   const [problem, setProblem] = useState('');
   const live = useMemo(() => cardDays(event.draft, cfg, logs), [event.draft, cfg, logs]);
-  const shownDays = useRef(live);
-  if (!saved) shownDays.current = live; // after Save the rows would resolve to library exercises: the card keeps what it showed
-  const days = shownDays.current;
+  const days = saved && frozen ? frozen : live; // after Save the rows would resolve to library exercises: the card keeps what it showed
   const issue = saved ? null : draftIssue(event.draft, cfg, names, exIdsInUse(useAppStore.getState(), cfg)); // the same check Save makes, with the exercises your programs and log use
   const adds = useMemo(() => addedNames(days), [days]);
   const count = days.reduce((n, d) => n + d.rows.length, 0);
@@ -30,9 +28,10 @@ export default function DraftCard({ event, names, onChange, onDiscard, onSaved }
     const fail = useAppStore.getState().createProgramFromDraft(event.draft, names);
     if (fail) { setProblem(fail); return; }
     const made = useAppStore.getState().library.at(-1);
-    setProblem(''); setSaved(made ? { id: made.id, name: made.name, added: adds.length } : null); onSaved?.(); // a saved card cannot be changed, so its Change tap ends
+    setProblem(''); if (made) onSaved?.({ id: made.id, name: made.name, added: adds.length }, live); // a saved card cannot be changed, so its Change tap ends
   };
-  const edit = () => { if (saved) { useAppStore.getState().setEdProg('L:' + saved.id); useAppStore.getState().setEdDay(1); } navigate('program', 'push'); useAppStore.getState().setTab('program'); };
+  // The sheet closes and the tab changes in one store update, so the sheet's history entry becomes Program's (backNav.ts); Back then returns to the screen the sheet was opened over.
+  const edit = () => { if (saved) { useAppStore.getState().setEdProg('L:' + saved.id); useAppStore.getState().setEdDay(1); } useAssistantChat.getState().setReturnFocus(false); useAppStore.setState({ modal: null, tab: 'program' }); navigate('program', 'replace'); };
   return (
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
       <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
