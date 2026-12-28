@@ -32,7 +32,9 @@ export async function prepareFreshReload(d: SwUpdateDeps): Promise<'activated' |
   const reg = d.registration;
   if (!reg) return 'none';
   try {
-    await Promise.race([reg.update(), wait(ms)]);
+    // Wipe only on a clear answer: the check finished, nothing is installing and nothing waits. A timeout, a slow install or a failed install
+    // proves nothing about the worker, so the offline copy is left alone and the caller just reloads.
+    const checked = await Promise.race([reg.update().then(() => 'done' as const), wait(ms)]);
     if (reg.installing) await installed(reg.installing, ms);
     const w = reg.waiting;
     if (w) {
@@ -41,12 +43,18 @@ export async function prepareFreshReload(d: SwUpdateDeps): Promise<'activated' |
       await Promise.race([took, wait(ms)]);
       return 'activated';
     }
+    if (checked !== 'done' || reg.installing) return 'none';
     // Nothing newer to install: the worker is current yet the page is old (an http-cached shell). Start clean from the network.
     await d.wipe();
     return 'wiped';
   } catch {
     return 'none';
   }
+}
+
+/** Whether the Terms screen may fetch the new version and reload by itself: not twice within a minute, and never while a timer runs or a refused write is held only in memory. */
+export function mayAutoReload(i: { lastMs: number; nowMs: number; timing: boolean; unsavedCount: number }): boolean {
+  return i.nowMs - i.lastMs > 60_000 && !i.timing && i.unsavedCount === 0;
 }
 
 /** Browser wiring: the real registration, controllerchange and a wipe of workers and caches. */

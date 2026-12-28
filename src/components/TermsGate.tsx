@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { forgetSession } from '../lib/gate.js';
 import { disablePush } from '../lib/pushClient.js';
 import { signOutFlow } from '../lib/signOutFlow.js';
-import { browserSwUpdateDeps, prepareFreshReload } from '../lib/swUpdate.js';
+import { browserSwUpdateDeps, mayAutoReload, prepareFreshReload } from '../lib/swUpdate.js';
 import { LS } from '../lib/storage.js';
 import { TERMS_TICK_KEY, termsHeading, tickIsFresh, type TermsDecision } from '../lib/termsGate.js';
 import { createAccountClient } from '../sync/account.js';
 import { signIn as devHeaders } from '../sync/devUser.js';
 import { useAppStore } from '../store/useAppStore.js';
+import { useTimerStore } from '../store/useTimerStore.js';
 import TermsCheckbox from './TermsCheckbox.js';
 import './Landing.css'; // the page frame and button sizes are the landing page's
 import './TermsGate.css';
@@ -27,6 +28,15 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
   const [stale, setStale] = useState(false);
   const autoTried = useRef(false);
 
+  // The precached shell can be the old bundle that just got the 409: the new version waits in the service worker until told to take over, so
+  // find it, install it and activate it first, then reload (a plain reload showed the old app again and looped).
+  const reloadFresh = async () => {
+    setBusy(true);
+    try { await prepareFreshReload(await browserSwUpdateDeps()); } catch { /* reload anyway */ }
+    window.location.reload();
+    setTimeout(() => setBusy(false), 3000); // a blocked reload must not leave both buttons dead
+  };
+
   const accept = async () => {
     setBusy(true);
     setMessage('');
@@ -35,10 +45,10 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
     setBusy(false);
     if (out === 'stale') {
       setStale(true);
-      // Fetch the new version by itself, once a minute at most (a second try inside the minute shows the button, never a loop).
+      // Fetch the new version by itself, once a minute at most and only when nothing would be lost (no running timer, no refused write held in memory); otherwise the button does it when pressed.
       let last = 0;
       try { last = Number(sessionStorage.getItem(STALE_RELOAD_KEY)) || 0; } catch { /* ignore */ }
-      if (Date.now() - last > 60_000) {
+      if (mayAutoReload({ lastMs: last, nowMs: Date.now(), timing: !!useTimerStore.getState().mode, unsavedCount: useAppStore.getState().unsaved.length })) {
         try { sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now())); } catch { /* ignore */ }
         setMessage('Updating to the latest version…');
         void reloadFresh();
@@ -57,14 +67,6 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
     else { try { sessionStorage.removeItem(TERMS_TICK_KEY); } catch { /* ignore */ } }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, []);
-
-  // The precached shell can be the old bundle that just got the 409: the new version waits in the service worker until told to take over, so
-  // find it, install it and activate it first, then reload (a plain reload showed the old app again and looped).
-  const reloadFresh = async () => {
-    setBusy(true);
-    try { await prepareFreshReload(await browserSwUpdateDeps()); } catch { /* reload anyway */ }
-    window.location.reload();
-  };
 
   const signOut = async () => {
     setBusy(true);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { prepareFreshReload, type RegistrationLike, type WorkerLike } from './swUpdate.js';
+import { mayAutoReload, prepareFreshReload, type RegistrationLike, type WorkerLike } from './swUpdate.js';
 
 function worker(state: string): WorkerLike & { fire(next: string): void; posted: unknown[] } {
   const fns = new Set<() => void>();
@@ -53,4 +53,29 @@ describe('prepareFreshReload', () => {
     const reg: RegistrationLike = { update: async () => {}, waiting: worker('installed'), installing: null };
     expect(await prepareFreshReload({ registration: reg, nextControllerChange: () => new Promise(() => {}), wipe: async () => {}, timeoutMs: 20 })).toBe('activated');
   });
+});
+
+describe('prepareFreshReload keeps the offline copy unless the answer is clear', () => {
+  it('does not wipe when the update check times out', async () => {
+    const wipe = vi.fn(async () => {});
+    const reg: RegistrationLike = { update: () => new Promise(() => {}), waiting: null, installing: null };
+    expect(await prepareFreshReload({ registration: reg, nextControllerChange: async () => {}, wipe, timeoutMs: 20 })).toBe('none');
+    expect(wipe).not.toHaveBeenCalled();
+  });
+  it('does not wipe when the new worker is still installing after the wait', async () => {
+    const wipe = vi.fn(async () => {});
+    const reg: RegistrationLike = { update: async () => {}, waiting: null, installing: worker('installing') };
+    expect(await prepareFreshReload({ registration: reg, nextControllerChange: async () => {}, wipe, timeoutMs: 20 })).toBe('none');
+    expect(wipe).not.toHaveBeenCalled();
+  });
+});
+
+describe('mayAutoReload', () => {
+  const ok = { lastMs: 0, nowMs: 120_000, timing: false, unsavedCount: 0 };
+  it('is true when idle and the last try was over a minute ago', () => expect(mayAutoReload(ok)).toBe(true));
+  it.each([
+    ['tried under a minute ago', { lastMs: 90_000 }],
+    ['a timer is running', { timing: true }],
+    ['a refused write is held in memory', { unsavedCount: 1 }],
+  ] as [string, Partial<typeof ok>][])('is false when %s', (_, o) => expect(mayAutoReload({ ...ok, ...o })).toBe(false));
 });
