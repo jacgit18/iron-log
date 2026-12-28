@@ -29,6 +29,13 @@
 .wsec .seg.modesel {
   margin-left: 0;
 }
+.wsec .modelab {
+  align-self: center;
+  padding-left: var(--sp-8);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
 .wsec .bwrow {
   flex-wrap: wrap;
   gap: var(--sp-4) var(--sp-8);

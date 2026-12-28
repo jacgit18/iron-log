@@ -226,7 +226,6 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         <Icon name="filter" /><span aria-hidden="true">Sort</span>{boardFilterCount(filter) > 0 && <span className="filterbadge" aria-hidden="true">{boardFilterCount(filter)}</span>}
       </button>
       <InjurySwitch />
-      <ModeSelect caption />
       {boardFilterCount(filter) > 0 && (
         <div className="filtersummary" role="status">
           <span>{boardFilterSummary(muscleName, eqLabel)}</span>
@@ -287,7 +286,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         <>
           {missingNotice}
           {firstRun}
-          <WeekDayCard header={cardHead} under={<BodyWeightRow draft={bodyWeight} />} tabs={tabs} selected={String(day)} idPrefix="daytab-" controls={id => `col-${id}`} onPick={id => st.setMDay(Number(id))} afterClick={() => window.scrollTo({ top: 0, behavior: motionOK() ? 'auto' : 'instant' })}>{weekRow}</WeekDayCard>
+          <WeekDayCard header={cardHead} caption={<ModeSelect caption />} under={<BodyWeightRow draft={bodyWeight} />} tabs={tabs} selected={String(day)} idPrefix="daytab-" controls={id => `col-${id}`} onPick={id => st.setMDay(Number(id))} afterClick={() => window.scrollTo({ top: 0, behavior: motionOK() ? 'auto' : 'instant' })}>{weekRow}</WeekDayCard>
           {notices}
         </>
       )}
