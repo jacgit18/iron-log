@@ -12,14 +12,14 @@ const data: AssistantData = { cfg: cfgFrom({}), programs: {}, logs: { legext: [{
 
 describe('the tool list', () => {
   it('is exactly the read-only tools, each named get_ or list_, with no write, delete, save or user id', () => {
-    expect(TOOL_NAMES).toEqual(['get_program', 'list_exercises', 'get_exercise_history', 'get_stalled_exercises', 'get_weekly_sets_by_muscle', 'get_recent_personal_bests', 'get_training_frequency']);
+    expect(TOOL_NAMES).toEqual(['get_program', 'compare_programs', 'list_exercises', 'get_exercise_history', 'get_stalled_exercises', 'get_weekly_sets_by_muscle', 'get_recent_personal_bests', 'get_training_frequency']);
     for (const t of TOOLS) {
-      expect(t.name).toMatch(/^(get|list)_/);
+      expect(t.name).toMatch(/^(get|list|compare)_/);
       expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account/i);
     }
   });
   it('reads only the program, the settings, the log and the public exercise catalog: no recipe, food, nutrition or grocery table', () => {
-    expect([...TABLES_READ]).toEqual(['config', 'programs', 'log_entries', 'catalog_items']);
+    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items']);
     for (const t of TOOLS) expect(`${t.name} ${t.description}`).not.toMatch(/recipe|food|meal|nutrition|grocery|supplement/i);
   });
 });
@@ -60,6 +60,27 @@ describe('runTool', () => {
   });
 });
 
+describe('the program tools through runTool', () => {
+  const withLibrary: AssistantData = { ...data, programs: { A: { key: 'A', days: [{ title: 'Legs', slots: [{ id: 's', items: [{ ex: 'legext', ph: 'strength', w: 100 }] }] }] } }, library: [{ id: 'v1', name: 'Plan 2027', at: '2026-12-01', prog: { days: [{ title: 'Legs', slots: [{ id: 't', items: [{ ex: 'legext', ph: 'hyp', w: null }, { ex: 'curl', ph: 'hyp', w: null }] }] }] } }] };
+  it('get_program lists every program without a key and reads one with its key', () => {
+    const list = runTool('get_program', {}, withLibrary);
+    expect(list.ok).toBe(true);
+    expect(JSON.parse(list.text).programs.map((p: { key: string }) => p.key)).toEqual(['A', 'v1']);
+    expect(JSON.parse(runTool('get_program', { key: 'v1' }, withLibrary).text)).toMatchObject({ name: 'Plan 2027', exerciseCount: 2 });
+    expect(runTool('get_program', { key: 'nope' }, withLibrary)).toMatchObject({ ok: false });
+  });
+  it('compare_programs returns the difference, and refuses a missing, unknown or repeated key', () => {
+    const r = runTool('compare_programs', { first: 'A', second: 'v1' }, withLibrary);
+    expect(r.ok).toBe(true);
+    expect(JSON.parse(r.text).counts).toMatchObject({ onlyInSecond: 1, changed: 1, exerciseCountDifference: 1 });
+    expect(runTool('compare_programs', { first: 'A' }, withLibrary)).toMatchObject({ ok: false });
+    expect(runTool('compare_programs', { first: 'A', second: 'A' }, withLibrary)).toMatchObject({ ok: false });
+  });
+  it('declares the new tool with only the two keys', () => {
+    expect(Object.keys((TOOLS.find(t => t.name === 'compare_programs')!.input_schema as { properties: object }).properties)).toEqual(['first', 'second']);
+  });
+});
+
 describe('loadAssistantData reads the caller\'s own rows only', () => {
   let owner: Kysely<DB>;
   let app: Kysely<DB>;
@@ -78,6 +99,12 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
       { user_id: b, seq: 3, client_id: 'b1', exercise_id: 'bench-of-b', d: '2026-12-02', phase: 'strength', weight_lb: 200, sets_count: 3, reps: 5 },
     ]).execute();
     await owner.insertInto('programs').values([{ user_id: a, seq: 4, key: 'A', data: JSON.stringify({ days: [{ title: 'A day', slots: [] }] }) }, { user_id: b, seq: 5, key: 'A', data: JSON.stringify({ days: [{ title: 'B day', slots: [] }] }) }]).execute();
+    const item = (id: string, name: string) => JSON.stringify({ id, name, at: '2026-12-01', prog: { days: [{ title: 'D', slots: [{ id: 's1', items: [{ ex: 'legext', ph: 'strength', w: 100 }] }] }, ...Array.from({ length: 6 }, (_, i) => ({ title: `Rest ${i}`, slots: [] }))] } }); // a saved program always has six or seven days
+    await owner.insertInto('library_items').values([
+      { user_id: a, seq: 6, client_id: 'v-a', data: item('v-a', 'Plan 2027') },
+      { user_id: a, seq: 7, client_id: 'v-gone', data: item('v-gone', 'Deleted'), deleted_at: new Date() },
+      { user_id: b, seq: 8, client_id: 'v-b', data: item('v-b', 'B only') },
+    ]).execute();
   }, 120_000);
   afterAll(async () => { await app.destroy(); await stop?.(); });
 
@@ -88,6 +115,7 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect(d.logs.legext![0]).toMatchObject({ d: '2026-12-01', ph: 'strength', w: 100, s: 4, r: 6 });
     expect(JSON.stringify(d)).not.toContain('private');
     expect(d.programs.A?.days[0]?.title).toBe('A day');
+    expect((d.library ?? []).map(l => l.name)).toEqual(['Plan 2027']); // a saved program, not a deleted one or another person's
     const other = await loadAssistantData(app, b, '2026-12-20');
     expect(Object.keys(other.logs)).toEqual(['bench-of-b']);
     expect(other.programs.A?.days[0]?.title).toBe('B day');
@@ -96,5 +124,6 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     const d = await loadAssistantData(app, '999999', '2026-12-20');
     expect(d.logs).toEqual({});
     expect(d.programs).toEqual({});
+    expect(d.library).toEqual([]);
   });
 });

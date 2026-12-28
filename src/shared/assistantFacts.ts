@@ -8,12 +8,14 @@ import { DEFAULT_CFG, progName, rxOf, stallOf } from '../lib/logic.js';
 import { M_KEYS, MUSCLES, tagsOf } from '../lib/muscles.js';
 import { isSkipMark } from '../lib/skipMark.js';
 import { entryWeek, personalBests } from '../lib/trends.js';
-import type { Cfg, LogEntry, LogSet, Logs, PhaseKey, Program } from '../types.ts';
+import type { Cfg, LibraryItem, LogEntry, LogSet, Logs, PhaseKey, Program } from '../types.ts';
 import { addDays, parseDate, ymd } from './dates.js';
 
 export interface AssistantData {
   cfg: Cfg;
   programs: Partial<Record<'A' | 'B', Program>>;
+  /** The person's saved programs (the Program library, `library_items`): a saved version such as "2027" is here, not in `programs`. Absent in older tests. */
+  library?: LibraryItem[];
   logs: Logs;
   /** Today, YYYY-MM-DD (the server's day; passed in so tests are fixed). */
   today: string;
@@ -32,29 +34,94 @@ const daysAgo = (today: string, n: number) => ymd(addDays(parseDate(today), -n))
 /** Every exercise id the person has: in a program card, in the exercise settings, or in the log. The only ids a tool accepts. */
 export function knownIds(d: AssistantData): Set<string> {
   const ids = new Set<string>([...Object.keys(d.cfg.ex ?? {}), ...Object.keys(d.logs)]);
-  for (const p of Object.values(d.programs)) for (const day of p?.days ?? []) for (const s of day.slots ?? []) for (const it of s.items ?? []) if (typeof it.ex === 'string') ids.add(it.ex);
+  for (const p of [...Object.values(d.programs), ...(d.library ?? []).map(l => l.prog)]) for (const day of p?.days ?? []) for (const s of day.slots ?? []) for (const it of s.items ?? []) if (typeof it.ex === 'string') ids.add(it.ex);
   return ids;
 }
 
-export function programFacts(d: AssistantData) {
-  const programs = (['A', 'B'] as const).flatMap(k => {
-    const p = d.programs[k];
-    if (!p) return [];
-    return [{
-      key: k,
-      name: progName(d.cfg, k),
-      days: (p.days ?? []).map((day, i) => ({
-        day: i + 1,
-        title: day.title,
-        cards: (day.slots ?? []).filter(s => !s.off).map(s => ({
-          section: s.sec ?? null,
-          kind: s.type ?? 'single',
-          exercises: (s.items ?? []).map(it => ({ id: it.ex, name: nameOf(d, it.ex), phase: it.ph, prescription: rxOf(d.cfg, it, it.ph) || null, plannedWeightLb: num(it.w) })),
-        })).filter(c => c.exercises.length > 0),
-      })).filter(day => day.cards.length > 0),
-    }];
+/** How many saved programs the list names (newest first), so a person with a long library cannot fill the result. */
+export const MAX_LISTED_PROGRAMS = 60;
+
+interface Described { key: string; name: string; kind: 'rotation' | 'saved'; archived?: true; prog: Program }
+
+/** Every program the assistant can read: the rotation programs A and B, then each saved program in the library (newest first, by its saved date). The key is `A`, `B` or the library id. */
+function describedPrograms(d: AssistantData): Described[] {
+  const out: Described[] = [];
+  for (const k of ['A', 'B'] as const) { const p = d.programs[k]; if (p) out.push({ key: k, name: progName(d.cfg, k), kind: 'rotation', prog: p }); }
+  const lib = [...(d.library ?? [])].sort((a, b) => (b.at || '').localeCompare(a.at || '')); // sort-ok: ISO-like saved dates, newest first
+  for (const l of lib.slice(0, MAX_LISTED_PROGRAMS)) out.push({ key: l.id, name: l.name, kind: 'saved', ...(l.archived ? { archived: true as const } : {}), prog: l.prog });
+  return out;
+}
+
+const cardsOf = (d: AssistantData, day: Program['days'][number]) => (day.slots ?? []).filter(s => !s.off).map(s => ({
+  section: s.sec ?? null,
+  kind: s.type ?? 'single',
+  exercises: (s.items ?? []).map(it => ({ id: it.ex, name: nameOf(d, it.ex), phase: it.ph, prescription: rxOf(d.cfg, it, it.ph) || null, plannedWeightLb: num(it.w) })),
+})).filter(c => c.exercises.length > 0);
+
+/** The days of a program with only the cards that have exercises (the app's own `off` cards are skipped), each with its exercise count. */
+function daysOf(d: AssistantData, p: Program) {
+  return (p.days ?? []).map((day, i) => {
+    const cards = cardsOf(d, day);
+    return { day: i + 1, title: day.title, exerciseCount: cards.reduce((n, c) => n + c.exercises.length, 0), cards };
   });
-  return { programs, note: programs.length ? undefined : 'No program is saved yet.' };
+}
+
+/** One program in full by its key: days, cards and exercises. An unknown key is an error naming the valid keys. */
+export function programDetail(d: AssistantData, key: string) {
+  const all = describedPrograms(d);
+  const p = all.find(x => x.key === key);
+  if (!p) return { error: 'unknown program key; use one of the keys from the list', keys: all.map(x => x.key) } as const;
+  const days = daysOf(d, p.prog).filter(day => day.cards.length > 0);
+  return { key: p.key, name: p.name, kind: p.kind, ...(p.archived ? { archived: true } : {}), exerciseCount: days.reduce((n, day) => n + day.exerciseCount, 0), days: days.map(({ exerciseCount: _c, ...rest }) => rest) };
+}
+
+/** A compact list of every program the assistant can read: key, name, days and exercise counts. */
+export function programList(d: AssistantData) {
+  const programs = describedPrograms(d).map(p => {
+    const days = daysOf(d, p.prog).filter(day => day.cards.length > 0);
+    return { key: p.key, name: p.name, kind: p.kind, ...(p.archived ? { archived: true } : {}), dayCount: days.length, exerciseCount: days.reduce((n, day) => n + day.exerciseCount, 0), days: days.map(day => ({ day: day.day, title: day.title, exerciseCount: day.exerciseCount })) };
+  });
+  const more = Math.max(0, (d.library?.length ?? 0) - MAX_LISTED_PROGRAMS);
+  return { programs, ...(more > 0 ? { notListed: more } : {}), note: programs.length ? 'Call get_program with a key for one program in full, or compare_programs with two keys.' : 'No program is saved yet.' };
+}
+
+interface Placement { day: number; phase: string | null; prescription: string | null; plannedWeightLb: number | null }
+const placementText = (p: Placement) => `${p.day}|${p.phase}|${p.prescription ?? ''}|${p.plannedWeightLb ?? ''}`;
+
+function placements(d: AssistantData, p: Program): Map<string, { name: string; at: Placement[] }> {
+  const m = new Map<string, { name: string; at: Placement[] }>();
+  for (const day of daysOf(d, p)) for (const c of day.cards) for (const e of c.exercises) {
+    const row = m.get(e.id) ?? { name: e.name, at: [] };
+    row.at.push({ day: day.day, phase: e.phase, prescription: e.prescription, plannedWeightLb: e.plannedWeightLb });
+    m.set(e.id, row);
+  }
+  return m;
+}
+
+/** What differs between two programs, worked out here so the model never counts: exercises only in one, exercises in both whose day, phase, sets × reps or planned weight differ, the exercise count of each day, and the totals. Exercises are matched by id. */
+export function compareFacts(d: AssistantData, keyA: string, keyB: string) {
+  const all = describedPrograms(d);
+  const a = all.find(x => x.key === keyA);
+  const b = all.find(x => x.key === keyB);
+  if (!a || !b) return { error: 'unknown program key; use keys from get_program', keys: all.map(x => x.key) };
+  if (a.key === b.key) return { error: 'those are the same program; give two different keys' };
+  const pa = placements(d, a.prog);
+  const pb = placements(d, b.prog);
+  const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name); // sort-ok: names
+  const removed = [...pa].filter(([id]) => !pb.has(id)).map(([id, v]) => ({ id, name: v.name, in: v.at })).sort(byName);
+  const added = [...pb].filter(([id]) => !pa.has(id)).map(([id, v]) => ({ id, name: v.name, in: v.at })).sort(byName);
+  const changed = [...pa].filter(([id, v]) => pb.has(id) && v.at.map(placementText).sort().join('\n') !== pb.get(id)!.at.map(placementText).sort().join('\n')) // sort-ok: strings, order-free comparison
+    .map(([id, v]) => ({ id, name: v.name, first: v.at, second: pb.get(id)!.at })).sort(byName);
+  const dayCounts = (p: Described) => daysOf(d, p.prog).map(day => ({ day: day.day, title: day.title, exerciseCount: day.exerciseCount }));
+  const total = (p: Described) => daysOf(d, p.prog).reduce((n, day) => n + day.exerciseCount, 0);
+  const distinct = (m: Map<string, unknown>) => m.size;
+  return {
+    first: { key: a.key, name: a.name, dayCount: daysOf(d, a.prog).filter(x => x.cards.length > 0).length, exerciseCount: total(a), distinctExercises: distinct(pa), days: dayCounts(a) },
+    second: { key: b.key, name: b.name, dayCount: daysOf(d, b.prog).filter(x => x.cards.length > 0).length, exerciseCount: total(b), distinctExercises: distinct(pb), days: dayCounts(b) },
+    onlyInFirst: removed, onlyInSecond: added, changed,
+    counts: { onlyInFirst: removed.length, onlyInSecond: added.length, changed: changed.length, inBoth: [...pa.keys()].filter(id => pb.has(id)).length, exerciseCountDifference: total(b) - total(a) },
+    note: 'In each exercise, `day` is the day number, `first` and `second` are where it sits in each program. exerciseCountDifference is second minus first.',
+  };
 }
 
 export function exerciseList(d: AssistantData) {
