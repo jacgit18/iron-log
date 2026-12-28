@@ -151,7 +151,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
             </>
           )}
         </div>
-        <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>
+        {on && <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>}
       </section>
       <div className="asst-foot">
         {problem && <p className="notice" role="alert">{problem}</p>}
