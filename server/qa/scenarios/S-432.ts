@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-432', feature: 'AI assistant', title: 'A question is capped at 1,000 characters, and Send stays off for an empty or blank box', persona: 'assistant-tester', brief: 'ai-assistant', edge: true,
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); nothing is sent in this scenario. Open the Assistant page (Program tab, "Ask the assistant").',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY); nothing is sent in this scenario. Open the Assistant page (press the round assistant button at the bottom-right).',
     'Click "Your question", type three spaces and look at "Send".',
     'Select all, then paste a block of text longer than 1,000 characters (copy any long page text first) and look at the line under the box.',
     'Delete the text.',

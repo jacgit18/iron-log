@@ -2,7 +2,6 @@ import type { PhaseKey } from '../../types.ts';
 import { useEffect, useMemo } from 'react';
 import { withoutSkipMarks } from '../../lib/skipMark.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import AskChip from '../assistant/AskChip.jsx';
 import EmptyState from '../EmptyState.jsx';
 import Icon from '../Icon.jsx';
 import { useToday } from '../../store/useToday.js';
@@ -142,7 +141,7 @@ function ProgressMain() {
   // A wide screen: every section on one page, the same components the hub and its pages use. `progress/<page>` scrolls to its section (OnePage).
   if (onePage) return (
     <OnePage sections={{
-      overview: <><AskChip /><Overview /></>,
+      overview: <Overview />,
       history: <History />,
       muscles: <><Muscles /><MuscleChip /></>,
       goals: <GoalsArea byMuscle />,
@@ -169,7 +168,6 @@ function ProgressMain() {
   );
   return (
     <>
-      <AskChip />
       <Trends />
       <History weeks={6} more={() => setPage('hist')} />
       <Muscles />

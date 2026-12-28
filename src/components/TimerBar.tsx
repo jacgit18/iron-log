@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { liftAboveTimerBar } from '../lib/assistantButton.js';
 import { useTimerStore, mmss } from '../store/useTimerStore.js';
 import { useAppStore } from '../store/useAppStore.js';
 import './TimerBar.css';
@@ -7,6 +8,20 @@ export default function TimerBar() {
   const t = useTimerStore();
   const tab = useAppStore(s => s.tab);
   useEffect(() => { document.body.classList.toggle('timing', !!t.mode); }, [t.mode]);
+  // The bar's measured height goes to --timerbar-h so the round assistant button floats above the bar (AssistantButton.css); no bar, no variable.
+  const barRef = useRef<HTMLDivElement>(null);
+  const barUp = !!t.mode;
+  useEffect(() => {
+    const root = document.documentElement.style;
+    const el = barRef.current;
+    if (!barUp || !el) { root.removeProperty('--timerbar-h'); return; }
+    const publish = () => root.setProperty('--timerbar-h', `${liftAboveTimerBar(el.getBoundingClientRect().height)}px`);
+    publish();
+    if (typeof ResizeObserver === 'undefined') return () => root.removeProperty('--timerbar-h');
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => { ro.disconnect(); root.removeProperty('--timerbar-h'); };
+  }, [barUp]);
 
   if (!t.mode) {
     if (tab !== 'board') return null;
@@ -15,7 +30,7 @@ export default function TimerBar() {
   const r = t.remaining();
   const label = t.mode === 'hold' && t.sets ? `Hold ${t.set}/${t.sets} · ${t.exName}` : t.label;
   return (
-    <div className="timerbar" role="timer" aria-live="off" data-mode={t.mode === 'hold' ? 'hold' : 'rest'}>
+    <div className="timerbar" ref={barRef} role="timer" aria-live="off" data-mode={t.mode === 'hold' ? 'hold' : 'rest'}>
       <div className="tb-bar"><i style={{ width: `${Math.max(0, Math.min(100, (1 - r / t.dur) * 100))}%` }} /></div>
       <div className="tb-row">
         <div className="tb-main">
