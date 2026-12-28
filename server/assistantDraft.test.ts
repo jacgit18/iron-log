@@ -434,4 +434,20 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     expect(a.calls).toHaveLength(1);
     if (r.ok) expect(r.shrunk).toBeUndefined();
   });
+  it('rejects a cleaner repair that is smaller still when the first answer already shrank', async () => {
+    const first = { title: 'x', days: [{ title: 'A', items: [...['e0', 'e1'].map(item), item('ghost')] }, { title: 'B', items: ['e3', 'e4'].map(item) }] };
+    const a = asker(JSON.stringify(first), JSON.stringify(lost));
+    const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS);
+    expect(r).toMatchObject({ ok: true, repaired: true, left: { unknown: 1 }, shrunk: 2 });
+    if (r.ok) expect(r.draft.days[0]!.items).toHaveLength(2);
+  });
+  it('passes the person\'s last message to the guard: "trim it down" allows a smaller revision', async () => {
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, changes: 'Revise the draft as the person asked.' }), json(lost), chat('ok'));
+    const events: Event[] = [];
+    await answerQuestion(settings(m.fetch), spendCap(), async () => data(), 'u1', [{ role: 'user', content: 'trim it down' }], e => events.push(e), new AbortController().signal, '2026-12-20', { draft: six, draftRequest: { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: [], avoid: '' }, revise: true, draftsMade: 1 });
+    const draft = events.find(e => e.t === 'draft');
+    expect(draft).toBeDefined();
+    expect(JSON.stringify(draft)).not.toContain('has 3 exercises');
+    expect(m.calls()).toBe(3); // chat, draft, closing sentence: no repair
+  });
 });
