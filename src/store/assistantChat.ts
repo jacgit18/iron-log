@@ -58,7 +58,12 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   ...initial(),
   setReturnFocus: returnFocus => set({ returnFocus }),
   setFrom: from => set({ from }),
-  loadStatus: async () => { const s = await getStatus(); set({ status: s }); },
+  // Asked each time the sheet opens. A good answer that says the allowance is back clears the used-up state kept from earlier; a failed call (offline) never replaces a good status, so a working chat stays usable.
+  loadStatus: async () => {
+    const s = await getStatus();
+    if (s.ok) set(cur => ({ status: s, ...(!s.capped && cur.capSec !== null ? { capSec: null } : {}) }));
+    else if (get().status?.ok !== true) set({ status: s });
+  },
   setText: text => set({ text }),
   setRevising: revising => set({ revising }),
   /** The card goes back with `revise: true` only when the person tapped Change this draft on it and then sends. The request form, the suggestion buttons and a plain typed question never send a card, so they always make a fresh draft or a plain question. */
