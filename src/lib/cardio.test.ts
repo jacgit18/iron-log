@@ -135,3 +135,12 @@ describe('the Progress series', () => {
     expect(cardioPace(lifts)).toEqual([]); expect(cardioHeartRateAt(lifts, 5)).toEqual([]); expect(cardioEfforts(lifts)).toEqual([]);
   });
 });
+
+describe('parseCardioRx hours and minutes together', () => {
+  it('adds them', () => {
+    expect(parseCardioRx('1 h 30 min').minutes).toBe(90);
+    expect(parseCardioRx('1 hr 15 minutes, effort 4')).toEqual({ minutes: 75, effort: 4 });
+    expect(parseCardioRx('2 hours').minutes).toBe(120);
+    expect(parseCardioRx('45 min').minutes).toBe(45);
+  });
+});

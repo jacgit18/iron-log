@@ -3,6 +3,7 @@
 import { PHASES, LIFT_PH_KEYS, BUILTIN, exInfo, withAllDays, DAY_COUNT } from './data.js';
 import { cardioSeconds, cardioSetOf, isCardioEntry } from './cardio.js';
 import { shownNote } from './exerciseNote.js';
+import { isSkipMark } from './skipMark.js';
 import { ymd } from '../shared/dates.js';
 import type { DayDraft, Cfg, DataFile, LogEntry, Logs, PhaseKey, Program, Snapshot, Week } from '../types.ts';
 import { weekSlotsAll, weekProgram, defaultPhase, normExperiments, setsOfEntry, setVal, rxOf, isItemDone, isItemSkipped, isSkipped, normWeek, colOf, progName, AUTO_NOTE } from './logic.js';
@@ -57,7 +58,7 @@ export const CARDIO_HEAD = ['Date', 'Week of', 'Exercise', 'Minutes', 'Effort', 
 export function cardioRows(S: Snapshot, filter?: (e: LogEntry) => boolean): any[][] {
   const { cfg, logs } = S; const rows: any[][] = [];
   Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => {
-    if (!isCardioEntry(e) || (filter && !filter(e))) return;
+    if (!isCardioEntry(e) || isSkipMark(e) || (filter && !filter(e))) return; // a skip mark is not a session: it has no minutes and would come back as a skipped row
     const s = cardioSetOf(e); const sec = cardioSeconds(e);
     rows.push([e.d, e.wk || weekOfDate(e.d), exInfo(cfg, id).n, sec ? Math.round(sec / 6) / 10 : '', s.eff ?? '', s.dist ?? '', s.hr ?? '', s.hrMax ?? '', noteOf(e), e.slot || '', id]);
   }));

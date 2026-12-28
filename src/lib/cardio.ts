@@ -25,7 +25,7 @@ export function parseCardioRx(rx: string | null | undefined): { minutes: number 
   const text = (rx || '').toLowerCase();
   let minutes: number | null = null;
   const min = text.match(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)\b/); const hr = text.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/);
-  if (min) minutes = Number(min[1]); else if (hr) minutes = Number(hr[1]) * 60;
+  if (min || hr) minutes = (hr ? Number(hr[1]) * 60 : 0) + (min ? Number(min[1]) : 0); // '1 h 30 min' is 90
   if (minutes != null && !(minutes > 0 && minutes <= MAX_CARDIO_MIN)) minutes = null;
   let effort: number | null = null;
   const e = text.match(/effort\s*(?:of\s*)?(\d+)(?!\s*(?:to|-|–|—)\s*\d)(?!\d)/);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LogEntry, Snapshot } from '../types.ts';
 import { BUILTIN } from './data.js';
 import { DEFAULT_CFG } from './logic.js';
-import { buildCsv, buildDataFile, buildOverallWorkbook, parseDataFile } from './export.js';
+import { buildCsv, buildDataFile, cardioRows, buildOverallWorkbook, parseDataFile } from './export.js';
 import { parseCsvExport, parseExcelExport } from './excelImport.js';
 import { normConfig } from '../shared/config.js';
 
@@ -43,5 +43,15 @@ describe('the exercise setting for Pre or Post-workout (cardioAt)', () => {
     expect(ex.b).toEqual({ n: 'Row', cardioAt: 'post', step: 5 });
     expect(ex.c).toEqual({ n: 'Run' });
     expect(ex.d).toEqual({ n: 'Swim' });
+  });
+  it('a skip mark is not exported as a cardio session', async () => {
+    const skip: LogEntry = { d: '2026-12-10', ph: 'cardio', auto: true, n: 'Skipped', id: 's1' } as LogEntry;
+    const S = snap(); S.logs.bike = [cardio, skip];
+    const rows = cardioRows(S);
+    expect(rows).toHaveLength(2); // header and the one real session
+    expect(rows.slice(1).map(r => r[0])).toEqual(['2026-12-09']);
+    const X = await import('xlsx');
+    const buf = X.write(buildOverallWorkbook(X, S, {}), { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    expect((await parseExcelExport(buf, S.cfg)).excel.skipped).toBe(0);
   });
 });
