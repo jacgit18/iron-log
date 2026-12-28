@@ -102,4 +102,13 @@ describe('saved versions sharing a slot id (review follow-up)', () => {
     expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
     expect(st().cfg.phDef['N-d1s1:0']).toBe('strength');
   });
+  it('still deletes the stale slot default of a live card that a saved version shares an id with', () => {
+    st().saveSlot(card({ items: [{ ex: '__new', nn: 'Zone 2 bike', ph: '', w: null }] }));
+    const id = cardioId();
+    const live = st().activeSlots().find((x: any) => x.items.length === 1 && x.items[0].ex === id);
+    st().mutateCfg((c: any) => { c.phDef[`${live.id}:0`] = 'strength'; });
+    useAppStore.setState({ library: [{ id: 'v', name: 'v', at: '2026-12-01', prog: structuredClone(st().programs.A) }] });
+    expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
+    expect(st().cfg.phDef[`${live.id}:0`]).toBeUndefined();
+  });
 });

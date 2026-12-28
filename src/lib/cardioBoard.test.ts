@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Cfg, FlatSlot, LibraryItem, LogEntry, Logs, Program } from '../types.ts';
 import { DEFAULT_CFG, normWeek, weekSlotsAll } from './logic.js';
-import { cardioDefaultMixed, cardioEntryFor, cardioMixError, dayAddPhaseKeys, programCards, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, isCardioSlot, workoutSlots } from './cardioBoard.js';
+import { cardioDefaultMixed, cardioEntryFor, cardioMixError, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, dayAddPhaseKeys, isCardioSlot, programCards, workoutSlots } from './cardioBoard.js';
 
 const cfg = (over: Partial<Cfg> = {}, ex: Cfg['ex'] = {}): Cfg => ({ ...structuredClone(DEFAULT_CFG), ...over, ex: { ...structuredClone(DEFAULT_CFG).ex, bike: { n: 'Zone 2 bike' }, ...ex } });
 const wk = '2026-12-20';
@@ -104,7 +104,7 @@ describe('the Cardio default guard on other card shapes', () => {
     expect(guard(cfg(), { A: prog([sl([{ ex: 'arnold' }], 'A-d1s1')], 'A') }, [])).toBe(false);
     expect(guard(cfg(), { A: prog([sl([{ ex: 'curl' }], 'A-d1s1')], 'A') }, [])).toBe(false);
   });
-  it('a card added for one week only holds one exercise, so it can never mix (week-level cards are not a gap)', () => {
+  it('characterization (passes before and after this PR): a card added for one week only holds one exercise, so it cannot mix; a week-level phase override on a program card is not covered', () => {
     const w = normWeek({ extra: [{ id: 'X-1', day: 3, ex: 'arnold', ph: null, add: true }] });
     expect(weekSlotsAll(prog([]), w).filter(s => s.id === 'X-1').every(s => s.items.length === 1)).toBe(true);
   });
@@ -119,6 +119,12 @@ describe('saved versions share slot ids', () => {
   it('another card’s slot default (same id) no longer hides a mix: arnold and curl on version 1, curl’s key set to Cardio by version 2’s card', () => {
     const c = cfg({ phDef: { 'N-d1s1:1': 'cardio' } });
     expect(guard(c, {}, [lib('v1', [sl([{ ex: 'arnold' }, { ex: 'curl' }])]), lib('v2', [sl([{ ex: 'bike' }])])])).toBe(true);
+  });
+  it('a live card whose id a saved version also carries is not shared and still judges by its slot defaults', () => {
+    const live = prog([sl([{ ex: 'arnold' }, { ex: 'curl' }], 'A-d1s1')], 'A');
+    const ver = lib('v1', [sl([{ ex: 'arnold' }, { ex: 'curl' }], 'A-d1s1')]);
+    expect(programCards({ A: live }, [ver]).map(c => c.shared)).toEqual([false, false]);
+    expect(guard(cfg({ phDef: { 'A-d1s1:1': 'cardio' } }), { A: live }, [])).toBe(false);
   });
   it('a card with its own stored id is not shared and keeps judging by its slot defaults', () => {
     const c = cfg({ phDef: { 'A-d1s1:1': 'cardio' } });
