@@ -1,17 +1,22 @@
 import type { LogEntry, PhaseKey } from '../../types.ts';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
-import { PHASES, PH_KEYS } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS } from '../../lib/data.js';
 import { isTimed, setsOfEntry, summarizeSets } from '../../lib/logic.js';
 import { setError } from '../../shared/validate.js';
 import { selectOnFocus, advanceOnEnter, cellHint } from '../../lib/setCells.js';
 import Kg from '../Kg.jsx';
+import { EditCardioEntry } from './CardioLog.jsx';
 import './SetRows.css';
 
 const num = (v: string | number) => (v === '' ? null : Number(v));
 
 // `cancelLabel`, `children` (extra rows above the buttons) and `footer` (a button at the left of them) are for the Log sheet; Progress passes none.
-export default function EditEntry({ exId, entry, onDone, cancelLabel = 'Cancel', footer, children }: { exId: string; entry: LogEntry; onDone: () => void; cancelLabel?: string; footer?: ReactNode; children?: ReactNode }) {
+export default function EditEntry(props: { exId: string; entry: LogEntry; onDone: () => void; cancelLabel?: string; footer?: ReactNode; children?: ReactNode }) {
+  return props.entry.ph === 'cardio' ? <EditCardioEntry {...props} /> : <EditLiftEntry {...props} />; // a cardio session has its own fields (brief cardio-logging)
+}
+
+function EditLiftEntry({ exId, entry, onDone, cancelLabel = 'Cancel', footer, children }: { exId: string; entry: LogEntry; onDone: () => void; cancelLabel?: string; footer?: ReactNode; children?: ReactNode }) {
   const { updateLog } = useAppStore.getState();
   const [date, setDate] = useState(entry.d);
   const [ph, setPh] = useState<PhaseKey | ''>(entry.ph || '');
@@ -38,7 +43,7 @@ export default function EditEntry({ exId, entry, onDone, cancelLabel = 'Cancel',
         <label className="field">Phase
           <select value={ph} onChange={e => setPh(e.target.value as PhaseKey | '')}>
             <option value="">None</option>
-            {PH_KEYS.map(k => <option key={k} value={k}>{PHASES[k].label}</option>)}
+            {LIFT_PH_KEYS.map(k => <option key={k} value={k}>{PHASES[k].label}</option>)}
           </select>
         </label>
       </div>
