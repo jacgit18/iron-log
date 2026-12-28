@@ -224,7 +224,8 @@ describe('a revision through the route keeps the original request', () => {
 describe('change Program A or B (base)', () => {
   const ex = Object.fromEntries(['squat', 'bench', 'curl', 'dbpress'].map(id => [id, { n: id, eq: 'barbell' }]));
   const single = (id: string, e: string, rx: string) => ({ id, sec: 'Upper', items: [{ ex: e, ph: 'strength', w: 135, rx }] });
-  const programA = { key: 'A', days: [{ title: 'Upper', slots: [single('s1', 'squat', '3 × 8'), single('s2', 'bench', '3 × 8'), single('s3', 'curl', '3 × 10')] }, { title: 'Lower', slots: [single('s4', 'squat', '4 × 6')] }] };
+  // A saved program carries sledAdded (the Board adds the sled card once and saves the flag); `unflagged` is one that never was.
+  const programA = { key: 'A', sledAdded: true, sledTop: true, days: [{ title: 'Upper', slots: [single('s1', 'squat', '3 × 8'), single('s2', 'bench', '3 × 8'), single('s3', 'curl', '3 × 10')] }, { title: 'Lower', slots: [single('s4', 'squat', '4 × 6')] }, ...[3, 4, 5, 6].map(n => ({ title: `Day ${n}`, slots: [] }))] }; // 6 days: a stored program always has at least that many
   const withProgram = (a: object): AssistantData => ({ ...data, cfg: cfgFrom({ ex }), programs: { A: a as never } });
   const swapped = { title: 'x', days: [{ title: 'Upper', items: [{ ex: 'squat', sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' }, { ex: 'dbpress', sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' }, { ex: 'curl', sets: 3, reps: 10, seconds: null, suggestedLb: null, phase: 'strength' }] }, { title: 'Lower', items: [{ ex: 'squat', sets: 4, reps: 6, seconds: null, suggestedLb: null, phase: 'strength' }] }] };
   const draftReply = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(swapped) }], usage: { input_tokens: 10_000, output_tokens: 3000 } };
@@ -247,6 +248,16 @@ describe('change Program A or B (base)', () => {
     expect(draft.request).toMatchObject({ base: 'A', daysPerWeek: 2 });
     expect(draft.draft.days.map(d => d.items.map(i => i.ex))).toEqual([['squat', 'dbpress', 'curl'], ['squat']]);
     expect(m.calls()).toBe(3);
+  });
+  it('reads the base as the person sees it: a program with no sledAdded flag gets the built-in sled card, one with the flag does not', async () => {
+    const seenBase = async (a: object) => {
+      const m = fakeModel(toolUse('draft_program', { goal: 'swap bench for dumbbell press', daysPerWeek: 4, base: 'A' }), draftReply, draftReply, text('ok'));
+      await run(m, { ...withProgram(a), cfg: cfgFrom({ ex: dbpress }) });
+      return m.sent[1]!.messages[0].content as string;
+    };
+    const { sledAdded: _a, sledTop: _t, ...unflagged } = programA;
+    expect(await seenBase(unflagged)).toContain('"ex":"sledlat"'); // Program A on the Board and in the editor has it
+    expect(await seenBase(programA)).not.toContain('sled'); // deleted on purpose: stays gone
   });
   it('refuses a program with a superset, or none, with a sentence and no draft call', async () => {
     const sup = { days: [{ title: 'Upper', slots: [{ id: 'ss', type: 'superset', items: [{ ex: 'squat', ph: 'strength', w: null }, { ex: 'bench', ph: 'strength', w: null }] }] }] };
