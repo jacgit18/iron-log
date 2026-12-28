@@ -124,7 +124,7 @@ export function programFromDraft(draft: ProgramDraft, logs: Logs, from?: string,
       id: `N-d${di + 1}s${si + 1}`,
       sec: d.title,
       ...(from ? { from } : {}),
-      items: [{ ex: it.ex, ph: it.phase, w: base?.weights[di]?.[it.ex] ?? lastLoggedWeight(logs, it.ex), rx: rxText(it) } satisfies ProgramItem],
+      items: [{ ex: it.ex, ph: it.phase, w: base && Object.hasOwn(base.weights[di] ?? {}, it.ex) ? base.weights[di]![it.ex]! : lastLoggedWeight(logs, it.ex), rx: rxText(it) } satisfies ProgramItem],
     })),
   }));
   return { ...withAllDays({ days, sledAdded: true, sledTop: true } as never), key: 'N' };

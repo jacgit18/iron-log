@@ -163,9 +163,10 @@ describe('baseWeights and the weights a saved change keeps', () => {
     const w = Object.fromEntries(p.days.flatMap(d => d.slots).flatMap(s => s.items).map(i => [i.ex, i.w]));
     expect(w).toEqual({ squat: 225, plank: null, curl: 30, extra: 65 });
   });
-  it('an exercise whose base card had no weight falls back to the log, as a draft with no base does', () => {
+  it('an exercise that stays keeps the base\'s empty weight; one the base lacks takes the log', () => {
     const p = programFromDraft(draft, logs, undefined, { weights: [{ squat: null }] });
-    expect(p.days[0]!.slots[0]!.items[0]!.w).toBe(120);
+    expect(p.days[0]!.slots[0]!.items[0]!.w).toBeNull(); // squat was in the base with no weight
+    expect(p.days[1]!.slots[0]!.items[0]!.w).toBeNull(); // curl is not in the base: the log has none
   });
 });
 
