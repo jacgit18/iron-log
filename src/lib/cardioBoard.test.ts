@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Cfg, FlatSlot, LogEntry, Logs } from '../types.ts';
-import { DEFAULT_CFG, normWeek } from './logic.js';
-import { cardioEntryFor, cardioMixError, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, isCardioSlot, workoutSlots } from './cardioBoard.js';
+import { DEFAULT_CFG, normWeek, weekSlotsAll } from './logic.js';
+import type { LibraryItem, Program } from '../types.ts';
+import { cardioDefaultMixed, cardioEntryFor, cardioMixError, dayAddPhaseKeys, programCards, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, isCardioSlot, workoutSlots } from './cardioBoard.js';
 
 const cfg = (over: Partial<Cfg> = {}, ex: Cfg['ex'] = {}): Cfg => ({ ...structuredClone(DEFAULT_CFG), ...over, ex: { ...structuredClone(DEFAULT_CFG).ex, bike: { n: 'Zone 2 bike' }, ...ex } });
 const wk = '2026-12-20';
@@ -82,5 +83,54 @@ describe('cardioMixError', () => {
     expect(cardioMixError(['strength', 'hyp'])).toBe('');
     expect(cardioMixError(['cardio', 'strength'])).not.toBe('');
     expect(cardioMixError(['cardio', null])).not.toBe('');
+  });
+});
+
+// Review follow-ups of PR 1177: the guard on a Cardio exercise default.
+const prog = (slots: object[], key = 'N'): Program => ({ key, days: [{ slots }] } as unknown as Program);
+const sl = (items: object[], id?: string) => ({ ...(id ? { id } : {}), type: items.length > 1 ? 'superset' : 'single', sec: 'Regular', items });
+const lib = (id: string, slots: object[]): LibraryItem => ({ id, name: id, at: '2026-12-01', prog: prog(slots) } as unknown as LibraryItem);
+const guard = (c: Cfg, programs: Record<string, Program>, library: LibraryItem[], ex = 'arnold') => cardioDefaultMixed(c, programs, library, ex);
+
+describe('the Cardio default guard on other card shapes', () => {
+  it('allows an own-phase cardio sibling next to a phase-less lift whose default becomes Cardio (every item ends up Cardio)', () => {
+    const p = prog([sl([{ ex: 'arnold' }, { ex: 'bike', ph: 'cardio' }], 'A-d1s1')], 'A');
+    expect(guard(cfg(), { A: p }, [])).toBe(false);
+  });
+  it('refuses a phase-less lift next to an own-phase strength lift', () => {
+    const p = prog([sl([{ ex: 'arnold' }, { ex: 'curl', ph: 'strength' }], 'A-d1s1')], 'A');
+    expect(guard(cfg(), { A: p }, [])).toBe(true);
+  });
+  it('allows a lift alone on its card, and an exercise nowhere in a program', () => {
+    expect(guard(cfg(), { A: prog([sl([{ ex: 'arnold' }], 'A-d1s1')], 'A') }, [])).toBe(false);
+    expect(guard(cfg(), { A: prog([sl([{ ex: 'curl' }], 'A-d1s1')], 'A') }, [])).toBe(false);
+  });
+  it('a card added for one week only holds one exercise, so it can never mix (week-level cards are not a gap)', () => {
+    const w = normWeek({ extra: [{ id: 'X-1', day: 3, ex: 'arnold', ph: null, add: true }] });
+    expect(weekSlotsAll(prog([]), w).filter(s => s.id === 'X-1').every(s => s.items.length === 1)).toBe(true);
+  });
+});
+
+describe('saved versions share slot ids', () => {
+  it('two versions without stored ids walk as the same id and are marked shared', () => {
+    const cards = programCards({}, [lib('v1', [sl([{ ex: 'arnold' }, { ex: 'curl' }])]), lib('v2', [sl([{ ex: 'bike' }])])]);
+    expect(cards.map(c => c.sl.id)).toEqual(['N-d1s1', 'N-d1s1']);
+    expect(cards.every(c => c.shared)).toBe(true);
+  });
+  it('another card’s slot default (same id) no longer hides a mix: arnold and curl on version 1, curl’s key set to Cardio by version 2’s card', () => {
+    const c = cfg({ phDef: { 'N-d1s1:1': 'cardio' } });
+    expect(guard(c, {}, [lib('v1', [sl([{ ex: 'arnold' }, { ex: 'curl' }])]), lib('v2', [sl([{ ex: 'bike' }])])])).toBe(true);
+  });
+  it('a card with its own stored id is not shared and keeps judging by its slot defaults', () => {
+    const c = cfg({ phDef: { 'A-d1s1:1': 'cardio' } });
+    expect(guard(c, { A: prog([sl([{ ex: 'arnold' }, { ex: 'curl' }], 'A-d1s1')], 'A') }, [])).toBe(false);
+  });
+});
+
+describe('the Day add sheet phases', () => {
+  it('offers Cardio only while the chosen exercise defaults to Cardio, so the picker shows what is submitted', () => {
+    expect(dayAddPhaseKeys('strength')).not.toContain('cardio');
+    expect(dayAddPhaseKeys(null)).not.toContain('cardio');
+    expect(dayAddPhaseKeys('cardio')).toContain('cardio');
   });
 });

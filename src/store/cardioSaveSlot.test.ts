@@ -90,3 +90,16 @@ describe('an exercise default of Cardio', () => {
     expect(st().cfg.ex[id].cardioAt).toBe('pre');
   });
 });
+
+describe('saved versions sharing a slot id (review follow-up)', () => {
+  const lib = (id: string, items: object[]) => ({ id, name: id, at: '2026-12-01', prog: { key: 'N', days: [{ slots: [{ type: items.length > 1 ? 'superset' : 'single', sec: 'Regular', items }] }] } });
+  it('saving a Cardio default keeps the slot defaults of a card that only shares the id', () => {
+    st().mutateCfg((c: any) => { c.phDef['N-d1s1:0'] = 'strength'; });
+    useAppStore.setState({ library: [lib('v1', [{ ex: 'bike', ph: '' }]), lib('v2', [{ ex: 'curl' }])] });
+    st().saveSlot(card({}));
+    const id = cardioId();
+    useAppStore.setState({ library: [lib('v1', [{ ex: id }]), lib('v2', [{ ex: 'curl' }])] });
+    expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
+    expect(st().cfg.phDef['N-d1s1:0']).toBe('strength');
+  });
+});
