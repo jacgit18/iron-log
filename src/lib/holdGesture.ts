@@ -6,6 +6,8 @@
 export const HOLD_MS = 500;
 /** How far the finger may move before the hold time is up; past it the press is a scroll, not a hold. */
 export const MOVE_PX = 10;
+/** A timer set for HOLD_MS can fire a few milliseconds early against `performance.now()`; that still counts as the hold. */
+export const HOLD_SLACK_MS = 5;
 
 export type HoldPhase = 'idle' | 'pressed' | 'holding' | 'moved';
 export interface HoldState { phase: HoldPhase; x: number; y: number; at: number; id: number | null }
@@ -32,7 +34,7 @@ export function stepHold(s: HoldState, e: HoldEvent): { state: HoldState; effect
       return { state: s, effect: 'none' };
     }
     case 'tick':
-      if (s.phase === 'pressed' && e.at - s.at >= HOLD_MS) return { state: { ...s, phase: 'holding' }, effect: 'hold' };
+      if (s.phase === 'pressed' && e.at - s.at >= HOLD_MS - HOLD_SLACK_MS) return { state: { ...s, phase: 'holding' }, effect: 'hold' };
       return { state: s, effect: 'none' };
     case 'up':
     case 'cancel':

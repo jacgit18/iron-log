@@ -36,8 +36,7 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
   };
   let held = false;
   let slid = false; // a slide is over only at the lift: the click that follows it must be ignored then, however long the slide lasted
-  // The timer firing is the signal: some browsers fire a timer a millisecond early against `performance.now()`, which would leave a real hold read as a tap.
-  const timer = window.setTimeout(() => apply(stepHold(state, { type: 'tick', at: Math.max(performance.now(), state.at + HOLD_MS) })), HOLD_MS);
+  const timer = window.setTimeout(() => apply(stepHold(state, { type: 'tick', at: performance.now() })), HOLD_MS); // `stepHold` allows a few ms of early timer
   const quiet = (ev: Event) => ev.preventDefault(); // no context menu or text select while the finger is down
   const done = (ev: PointerEvent) => {
     if (ev.pointerId !== e.pointerId) return;
@@ -48,7 +47,8 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
     window.removeEventListener('pointerup', done);
     window.removeEventListener('pointercancel', done);
     if (held) { // the release can land on the scrim that has taken the button's place: that click is not a tap on anything
-      const eat = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+      // only a click on the scrim (or the gone button's place) is eaten: a quick tap on something in the sheet, such as the mic, still works
+      const eat = (ev: Event) => { const t = ev.target as Element | null; if (t?.classList?.contains('scrim') || t?.id === 'asstbtn') { ev.stopPropagation(); ev.preventDefault(); } };
       window.addEventListener('click', eat, true);
       window.setTimeout(() => window.removeEventListener('click', eat, true), 400);
     }
@@ -79,14 +79,11 @@ export default function AssistantButton() {
     document.getElementById('asstbtn')?.focus({ preventScroll: true });
   }, [shown]);
   const ignoreClick = useRef(false); // set by a hold or a slide: the click that follows it is not a tap
-  const swallowClick = () => {
-    ignoreClick.current = true;
-    window.setTimeout(() => { ignoreClick.current = false; }, 600);
-  };
+  const swallowClick = () => { ignoreClick.current = true; }; // cleared by the click it swallows or by the next press, never by a clock: a slow slide still ends in an ignored click
   if (!shown) return null;
   return (
     <button type="button" id="asstbtn" className="asstbtn" aria-label="Open the assistant"
-      onPointerDown={e => { if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) trackHold(e, tab, swallowClick); }}
+      onPointerDown={e => { if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) { ignoreClick.current = false; trackHold(e, tab, swallowClick); } }}
       onClick={() => {
         if (ignoreClick.current) { ignoreClick.current = false; return; }
         openChat(tab);

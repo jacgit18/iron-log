@@ -5,6 +5,8 @@
 export const MAX_LISTEN_MS = 60_000;
 /** Listening ends with a note when nothing has been heard for this long. */
 export const SILENCE_MS = 8_000;
+/** The microphone must open (after any permission prompt) within this long of starting, or listening ends with a note. */
+export const START_GUARD_MS = 15_000;
 /** How long the finger must have been down to be a hold is in `holdGesture.ts`. A short buzz when listening starts (Android only). */
 export const BUZZ_MS = 15;
 
@@ -81,17 +83,21 @@ export function liveText(listening: boolean, stoppedAnnounce: boolean): string {
   return listening ? 'Listening' : stoppedAnnounce ? 'Stopped' : '';
 }
 
-export interface ListenTimers { start(): void; heard(): void; stop(): void }
-/** The two clocks of a listening session: `onMax` after 60 s whatever happens, `onSilence` after 8 s with nothing heard (`heard()` starts the 8 s again). Either one firing stops both. */
-export function listenTimers(onMax: () => void, onSilence: () => void, set = setTimeout, clear = clearTimeout): ListenTimers {
+export interface ListenTimers { wait(): void; start(): void; heard(): void; stop(): void }
+/** The clocks of a listening session. `wait()` is called as the recogniser is started: the browser's permission prompt may stay up a long time and that is not silence, so only `onNoStart` runs (after 15 s) until `start()`
+ *  is called when the microphone is really open. Then `onMax` after 60 s whatever happens, and `onSilence` after 8 s with nothing heard (`heard()` starts the 8 s again). Any one firing stops all. */
+export function listenTimers(onMax: () => void, onSilence: () => void, onNoStart: () => void = () => {}, set = setTimeout, clear = clearTimeout): ListenTimers {
   let max: ReturnType<typeof setTimeout> | null = null;
   let quiet: ReturnType<typeof setTimeout> | null = null;
+  let guard: ReturnType<typeof setTimeout> | null = null;
   const stopQuiet = () => { if (quiet !== null) clear(quiet); quiet = null; };
+  const stopGuard = () => { if (guard !== null) clear(guard); guard = null; };
   const arm = () => { stopQuiet(); quiet = set(() => { api.stop(); onSilence(); }, SILENCE_MS); };
   const api: ListenTimers = {
-    start() { api.stop(); max = set(() => { api.stop(); onMax(); }, MAX_LISTEN_MS); arm(); },
+    wait() { api.stop(); guard = set(() => { api.stop(); onNoStart(); }, START_GUARD_MS); },
+    start() { stopGuard(); if (max !== null) clear(max); max = set(() => { api.stop(); onMax(); }, MAX_LISTEN_MS); arm(); },
     heard() { if (max !== null) arm(); },
-    stop() { if (max !== null) clear(max); max = null; stopQuiet(); },
+    stop() { if (max !== null) clear(max); max = null; stopQuiet(); stopGuard(); },
   };
   return api;
 }

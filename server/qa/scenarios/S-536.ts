@@ -7,7 +7,7 @@ const scenario: Scenario = {
     'Close the chat, open the same QA page in Firefox (no speech recognition), sign in as the same account and open the chat.',
   ],
   expected: [
-    'Step 1: two small lines show: "Your questions and the data each answer needs are sent to Anthropic; your name and email are not." and "The mic uses your browser’s speech service (Google for Chrome, Apple for Safari), which hears your voice; this app never receives or stores the audio."',
+    'Step 1: two small lines show: "Your questions and the data each answer needs are sent to Anthropic; your name and email are not." and "The mic uses your browser’s own speech service (for example Google in Chrome and Apple in Safari), which hears your voice; this app never receives or stores the audio."',
     'Step 2: there is no mic button, the second line is not shown and the box hint reads "Ask about your program or your log".',
   ],
 };

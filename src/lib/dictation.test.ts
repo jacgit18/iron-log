@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DICTATION_MESSAGES, heardText, listenTimers, liveText, MAX_LISTEN_MS, mergeDictation, placeholderFor, problemOf, SILENCE_MS, typedSince } from './dictation.js';
+import { DICTATION_MESSAGES, heardText, listenTimers, liveText, MAX_LISTEN_MS, mergeDictation, placeholderFor, problemOf, SILENCE_MS, START_GUARD_MS, typedSince } from './dictation.js';
 
 describe('mergeDictation', () => {
   it('an empty box gets the words as they are', () => {
@@ -81,22 +81,39 @@ describe('listenTimers', () => {
   afterEach(() => { vi.useRealTimers(); });
   it('8 s of silence ends it with the silence callback', () => {
     const max = vi.fn(), quiet = vi.fn();
-    listenTimers(max, quiet).start();
+    (() => { const t = listenTimers(max, quiet); t.wait(); t.start(); })();
     vi.advanceTimersByTime(SILENCE_MS - 1); expect(quiet).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1); expect(quiet).toHaveBeenCalledTimes(1);
     expect(max).not.toHaveBeenCalled();
   });
   it('hearing something restarts the 8 s, and 60 s ends it whatever happens', () => {
     const max = vi.fn(), quiet = vi.fn();
-    const t = listenTimers(max, quiet); t.start();
+    const t = listenTimers(max, quiet); t.wait(); t.start();
     for (let i = 0; i < 12; i++) { vi.advanceTimersByTime(SILENCE_MS - 1000); t.heard(); }
     expect(quiet).not.toHaveBeenCalled();
     expect(max).toHaveBeenCalledTimes(1); // 12 x 7 s passed 60 s
     expect(MAX_LISTEN_MS).toBe(60_000);
   });
+  it('a microphone that opens late (a permission prompt past 8 s) is not silence', () => {
+    const max = vi.fn(), quiet = vi.fn(), none = vi.fn();
+    const t = listenTimers(max, quiet, none); t.wait();
+    vi.advanceTimersByTime(SILENCE_MS + 4000); // the prompt is still up
+    expect(quiet).not.toHaveBeenCalled(); expect(none).not.toHaveBeenCalled();
+    t.start(); // the microphone opens
+    vi.advanceTimersByTime(SILENCE_MS - 1); expect(quiet).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1); expect(quiet).toHaveBeenCalledTimes(1);
+    expect(none).not.toHaveBeenCalled();
+  });
+  it('a recogniser that never opens ends after 15 s with the no-start callback only', () => {
+    const max = vi.fn(), quiet = vi.fn(), none = vi.fn();
+    listenTimers(max, quiet, none).wait();
+    vi.advanceTimersByTime(START_GUARD_MS - 1); expect(none).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1); expect(none).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(MAX_LISTEN_MS); expect(quiet).not.toHaveBeenCalled(); expect(max).not.toHaveBeenCalled();
+  });
   it('stop clears both clocks', () => {
     const max = vi.fn(), quiet = vi.fn();
-    const t = listenTimers(max, quiet); t.start(); t.stop();
+    const t = listenTimers(max, quiet); t.wait(); t.start(); t.stop();
     vi.advanceTimersByTime(MAX_LISTEN_MS * 2);
     expect(max).not.toHaveBeenCalled(); expect(quiet).not.toHaveBeenCalled();
     t.heard(); vi.advanceTimersByTime(SILENCE_MS * 2); expect(quiet).not.toHaveBeenCalled(); // a late heard() after stop starts nothing

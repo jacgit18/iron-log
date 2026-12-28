@@ -56,6 +56,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
     if (holding && ready && !heldStart.current) { heldStart.current = true; startDictation('hold'); }
     if (!holding && heldStart.current) { heldStart.current = false; stopDictation('release'); }
   }, [holding, ready, startDictation, stopDictation]);
+  useEffect(() => { if (blocked && dictation.listening) stopDictation('typed'); }, [blocked, dictation.listening, stopDictation]); // Send (a question on its way) ends listening
   useEffect(() => () => useAssistantHold.getState().set(false), []);
   // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element). The border counts with the padding (the box is border-box, `scrollHeight` has no border),
   // and it is measured again when the box's width changes (a rotated phone, a resized window), since the lines wrap differently.
@@ -155,7 +156,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           <span id="asst-count" className={countShown(left) ? 'asst-count' : 'vh'}>{left} characters left</span>
         </form>
         <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not.</p>
-        {dictation.supported && <p className="asst-fine">The mic uses your browser’s speech service (Google for Chrome, Apple for Safari), which hears your voice; this app never receives or stores the audio.</p>}
+        {dictation.supported && <p className="asst-fine">The mic uses your browser’s own speech service (for example Google in Chrome and Apple in Safari), which hears your voice; this app never receives or stores the audio.</p>}
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ export function engineOf(w: SpeechWindow = window as unknown as SpeechWindow): S
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+let startsThisSession = 0; // how many times listening has been started since the app opened
 let brokenForSession = false; // the first start threw (an installed iPhone app may do this): the mic stays hidden until the app is reloaded
 
 export interface DictationOptions {
@@ -63,7 +64,7 @@ export function useDictation(opts: DictationOptions): Dictation {
     const s = live.current;
     if (!s) return;
     s.stopped = true;
-    const hard = reason === 'closed' || reason === 'typed' || reason === 'screen' || reason === 'hidden';
+    const hard = reason === 'closed' || reason === 'error' || reason === 'typed' || reason === 'screen' || reason === 'hidden';
     if (hard) s.dead = true; // a late result must not write into a box that has moved on
     try { if (hard) s.rec.abort(); else s.rec.stop(); } catch { /* already ended */ }
     finish(s, reason !== 'closed');
@@ -84,10 +85,13 @@ export function useDictation(opts: DictationOptions): Dictation {
     timers.current = listenTimers(
       () => stop('timeout'),
       () => { if (!s.heard) setProblem('nothing'); stop('silence'); },
+      () => { setProblem('microphone'); stop('error'); }, // the microphone never opened
     );
+    const firstStart = startsThisSession++ === 0;
     // The clocks start when the microphone is actually open, not at `start()`: the first time, the browser's permission prompt can stay up longer than 8 s, and that wait is not silence.
     let clocks = false;
     const begin = () => { if (clocks || s.stopped || live.current !== s) return; clocks = true; timers.current?.start(); };
+    rec.onstart = () => { /* the service is starting; the microphone may still be waiting on its permission prompt */ };
     rec.onaudiostart = begin;
     rec.onspeechstart = () => { begin(); timers.current?.heard(); };
     rec.onresult = e => {
@@ -98,7 +102,7 @@ export function useDictation(opts: DictationOptions): Dictation {
       const heard = heardText(phrases);
       if (heard) { s.heard = true; timers.current?.heard(); }
       // The person typed since the last write: their text wins and dictation ends.
-      if (typedSince(o.current.getText(), s.last)) { stop('typed'); return; }
+      if (typedSince(o.current.getText(), s.last)) { if (live.current === s) stop('typed'); return; } // a late result of an older session must not stop a newer one
       const merged = mergeDictation(s.base, heard, o.current.max());
       if (merged.text !== s.last) { o.current.setText(merged.text); s.last = merged.text; }
       if (merged.truncated) { setProblem('full'); stop('ended'); }
@@ -107,10 +111,14 @@ export function useDictation(opts: DictationOptions): Dictation {
       if (s.dead) return;
       const p = problemOf(e.error);
       if (p) setProblem(p);
+      // The very first start failing with service-not-allowed is how an installed iPhone app says it cannot do this at all: hide the mic for the session, keep the message. Later refusals can be fixed in settings.
+      if (e.error === 'service-not-allowed' && firstStart && !s.heard) { brokenForSession = true; setBroken(true); }
       finish(s, false);
     };
     rec.onend = () => { if (live.current === s) finish(s, true); };
+    timers.current.wait();
     try { rec.start(); } catch {
+      timers.current.stop();
       brokenForSession = true; setBroken(true); setProblem('unsupported');
       return;
     }

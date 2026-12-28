@@ -288,10 +288,63 @@ test.describe('failures and stop rules', () => {
     await expect(mic(page)).toHaveCount(0);
   });
 
+  test('a slow slide (longer than 600 ms) then a lift on the button still opens nothing', async ({ page }) => {
+    await open(page);
+    const b = await btn(page).boundingBox();
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 15, cy, { steps: 3 });
+    await page.waitForTimeout(900);
+    await page.mouse.up();
+    await expect(dlg(page)).toHaveCount(0);
+    await btn(page).click(); // the next press is a tap again
+    await expect(dlg(page)).toBeVisible();
+  });
+
+  test('a quick tap on the mic right after a hold is let through, not eaten', async ({ page }) => {
+    await open(page);
+    await holdDown(page);
+    await page.mouse.up();
+    await mic(page).click();
+    await expect(mic(page)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('service-not-allowed on the very first start hides the mic for the session and keeps the blocked message; a later one does not', async ({ page }) => {
+    await open(page);
+    await btn(page).click();
+    await page.getByRole('button', { name: 'Dictate' }).click();
+    await page.evaluate(() => window.__speech.fail('service-not-allowed'));
+    await expect(page.getByRole('alert').filter({ hasText: 'The microphone is blocked' })).toBeVisible();
+    await expect(mic(page)).toHaveCount(0);
+  });
+
+  test('a service-not-allowed after a working start keeps the mic', async ({ page }) => {
+    await open(page);
+    await btn(page).click();
+    await page.getByRole('button', { name: 'Dictate' }).click();
+    await page.evaluate(() => window.__speech.emit([['hello', true]]));
+    await page.getByRole('button', { name: 'Stop dictating' }).click();
+    await page.getByRole('button', { name: 'Dictate' }).click();
+    await page.evaluate(() => window.__speech.fail('service-not-allowed'));
+    await expect(page.getByRole('alert').filter({ hasText: 'The microphone is blocked' })).toBeVisible();
+    await expect(mic(page)).toHaveCount(1);
+  });
+
+  test('sending the question stops listening', async ({ page }) => {
+    await open(page);
+    await startByMic(page);
+    await page.evaluate(() => window.__speech.emit([['how is my bench', true]]));
+    await expect(box(page)).toHaveValue('how is my bench');
+    await box(page).press('Control+Enter');
+    await expect(mic(page)).toHaveAttribute('aria-pressed', 'false');
+    expect((await calls(page)).includes('abort')).toBe(true);
+  });
+
   test('the privacy line names the browser speech service and says the audio is never stored', async ({ page }) => {
     await open(page);
     await btn(page).click();
-    await expect(page.getByText(/Google for Chrome, Apple for Safari/)).toBeVisible();
+    await expect(page.getByText(/for example Google in Chrome and Apple in Safari/)).toBeVisible();
     await expect(page.getByText(/never receives or stores the audio/)).toBeVisible();
   });
 });
