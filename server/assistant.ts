@@ -6,7 +6,7 @@ import { findCatalogExercisesByKey, readCatalogExercises, searchExercises, searc
 import { DRAFT_TOOL, loadAssistantData, MAX_RESULT_CHARS, runTool, SEARCH_TOOL, TOOLS } from './assistantTools.ts';
 import type { DB } from './db/types.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
-import { allowedExercises, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
+import { allowedExercises, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, narrowsEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
 // The assistant (brief ai-assistant, ADR 162): an admin-only chat over the signed-in person's own workout program, log and exercise library. The model asks for
 // read-only tools (assistantTools.ts); this file runs the loop, keeps a spend cap in dollars and answers as a stream of JSON lines. Nothing is stored: the
@@ -304,7 +304,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     if (revising && !current) return { final: { t: 'answer', text: DRAFT_STALE, tools: used } }; // a change to a draft that cannot be read is never a fresh paid draft
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);
     try {
-      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, said: history.at(-1)?.content, fewerOk: revising && [...req.equipment].sort().join() !== [...original.equipment].sort().join() });
+      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, said: history.at(-1)?.content, fewerOk: revising && narrowsEquipment(original.equipment, req.equipment) });
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
       const total = countExercises(out.draft);

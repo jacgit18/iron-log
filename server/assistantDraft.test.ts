@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, spendCap, type Event } from './assistant.ts';
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
 import { DRAFT_TOOL, TOOL_NAMES, TOOLS } from './assistantTools.ts';
-import { allowedExercises } from '../src/shared/programDraft.ts';
+import { allowedExercises, narrowsEquipment } from '../src/shared/programDraft.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
 
 // The draft step (brief ai-assistant-phase-2, ADR 163). No real model call: `fetch` answers as the Messages API does.
@@ -449,5 +449,17 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     expect(draft).toBeDefined();
     expect(JSON.stringify(draft)).not.toContain('has 3 exercises');
     expect(m.calls()).toBe(3); // chat, draft, closing sentence: no repair
+  });
+  it('counts only removed equipment as narrowing, never added', () => {
+    expect(narrowsEquipment(['barbell'], ['barbell', 'cable'])).toBe(false);
+    expect(narrowsEquipment(['barbell', 'dumbbell'], ['barbell'])).toBe(true);
+    expect(narrowsEquipment([], [])).toBe(false);
+    expect(narrowsEquipment([], ['barbell', 'cable'])).toBe(true);
+    expect(narrowsEquipment(['barbell'], ['dumbbell'])).toBe(true);
+  });
+  it('keeps the guard on when a revision adds equipment', async () => {
+    const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell', 'dumbbell'], changes: 'swap Exercise 1 for Exercise 6, I have dumbbells now' }), json(lost), json(lost), chat('ok'));
+    const { events } = await run(m, { body: { draft: six, draftRequest: { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: ['barbell'], avoid: '' }, revise: true, draftsMade: 1 } });
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 3 exercises; the draft you changed had 6') });
   });
 });
