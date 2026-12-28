@@ -1,6 +1,7 @@
 import type { Cfg, LogEntry, LogSet, Logs, PersonalBest, Program, Week, WeightChange } from '../types.ts';
 import { BUILTIN, exInfo } from './data.js';
 import { weekStartOf, ymd, parseDate, addDays } from '../shared/dates.js';
+import { workoutSlots } from './cardioBoard.js';
 import { weekProgKey, weekProgram, weekSlots, tally, currentLayout, DAYS, isUniform, normWeek } from './logic.js';
 import { isCardioEntry } from './cardio.js';
 import { M_KEYS, tagsOf } from './muscles.js';
@@ -21,7 +22,7 @@ export const WEEK_GOAL_DAYS = 6;
 export function weekSummary(cfg: Cfg, programs: Record<string, Program>, key: string, w: Week) {
   const start = parseDate(key);
   const pk = weekProgKey(cfg, w, key);
-  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = weekSlots(prog, w, key); // Board-facing: an off card is not a day's to-do, so it never blocks a complete day
+  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = workoutSlots(cfg, w, weekSlots(prog, w, key)); // cardio rows are not counted (brief cardio-logging); Board-facing: an off card is not a day's to-do, so it never blocks a complete day
   const cols = currentLayout({ ...w, moved: w.moved || {} }, slots);
   const tallies = DAYS.map(d => tally(cols[d], w));
   const days = tallies.map(t => (t.full ? 2 : t.done > 0 ? 1 : 0));

@@ -13,17 +13,18 @@ import { ProgressionBlock, type ProgressionValue } from '../StepRows.jsx';
 import './SlotSheet.css';
 
 // Weight stays a string while editing so "12." can be typed; saveSlot gets a number.
-type ItemState = { ex: string; ph: PhaseChoice; w: string | number | null; bw: boolean; rx: string; note: string; nt?: boolean; nm: string; nu?: string; ne?: EquipmentId | ''; cat?: CatalogItem | null; prog?: StretchStep[]; progAt?: number; progErr?: string | null; progTouched?: boolean }; // nt: the Note field was typed in, so choosing another exercise leaves it alone
+type ItemState = { ex: string; ph: PhaseChoice; w: string | number | null; bw: boolean; rx: string; note: string; nt?: boolean; cardioAt?: 'pre' | 'post'; nm: string; nu?: string; ne?: EquipmentId | ''; cat?: CatalogItem | null; prog?: StretchStep[]; progAt?: number; progErr?: string | null; progTouched?: boolean }; // nt: the Note field was typed in, so choosing another exercise leaves it alone
 type SlotState = { id: string | null; sec: string; tier: string; type: SlotType; note: string; day: number; days: number[]; idx: number | null; target?: { key: string; day: number } | null; items: ItemState[] };
 
 function ItemFields({ it, k, type, cfg, onChange }: { it: ItemState; k: number; type: SlotType; cfg: Cfg; onChange: (k: number, patch: Partial<ItemState>) => void }) {
   const up = (patch: Partial<ItemState>) => onChange(k, patch);
   const noteFor = (name: string) => { const id = findExId(cfg, name); return id ? shownNote(cfg, id) : ''; }; // an exercise's note shows as soon as it is picked
+  const cardio = it.ph === 'cardio'; // a cardio exercise has no weight or reps: a target such as 30 min, and where it shows on the Board
   const legend = type === 'superset' ? (k ? 'B' : 'A') : type === 'either' ? (k ? 'Or' : 'Option 1') : 'Exercise';
   return (
     <fieldset className="edit-item">
       <legend>{legend}</legend>
-      <ExerciseField cfg={cfg} id={`slot-ex-${k}`} name={it.nm} url={it.nu || ''} eq={it.ne || ''} onName={nm => up({ nm, ...(it.nt ? {} : { note: noteFor(nm) }) })} onUrl={nu => up({ nu })} onEq={ne => up({ ne: ne as EquipmentId | '' })} cat={it.cat} onCat={cat => up({ cat })} />
+      <ExerciseField cfg={cfg} id={`slot-ex-${k}`} name={it.nm} url={it.nu || ''} eq={it.ne || ''} onName={nm => up({ nm, ...(it.nt ? {} : { note: noteFor(nm) }), cardioAt: (() => { const id = findExId(cfg, nm); return id && exInfo(cfg, id).cardioAt === 'pre' ? 'pre' : 'post'; })() })} onUrl={nu => up({ nu })} onEq={ne => up({ ne: ne as EquipmentId | '' })} cat={it.cat} onCat={cat => up({ cat })} />
       <div className="fields">
         <label className="field">Program phase
           <select value={it.ph || ''} onChange={e => up({ ph: (e.target.value || null) as PhaseChoice })}>
@@ -31,12 +32,23 @@ function ItemFields({ it, k, type, cfg, onChange }: { it: ItemState; k: number; 
             {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
           </select>
         </label>
-        <label className="field">Weight (lb)
+        {!cardio && <label className="field">Weight (lb)
           <input type="number" inputMode="decimal" step="any" min="0" value={it.w ?? ''} placeholder="—" onChange={e => up({ w: e.target.value })} />
-        </label>
-        <label className="field">Sets × reps<input value={it.rx} placeholder="phase default" onChange={e => up({ rx: e.target.value })} /></label>
+        </label>}
+        {cardio
+          ? <label className="field">Target<input id={`slot-rx-${k}`} value={it.rx} placeholder="30 min, effort 5 to 6" onChange={e => up({ rx: e.target.value })} /></label>
+          : <label className="field">Sets × reps<input value={it.rx} placeholder="phase default" onChange={e => up({ rx: e.target.value })} /></label>}
       </div>
-      <label className="inline"><input type="checkbox" checked={!!it.bw} onChange={e => up({ bw: e.target.checked })} /> Bodyweight</label>
+      {cardio && (
+        <label className="field">Shows on the Board
+          <select id={`slot-cardio-at-${k}`} value={it.cardioAt === 'pre' ? 'pre' : 'post'} onChange={e => up({ cardioAt: e.target.value as 'pre' | 'post' })}>
+            <option value="pre">Pre-workout</option>
+            <option value="post">Post-workout</option>
+          </select>
+          <span className="note">A row at the top of that half of the day. Ticking it logs the minutes in the target; with none in it, ticking opens the Log sheet.</span>
+        </label>
+      )}
+      {!cardio && <label className="inline"><input type="checkbox" checked={!!it.bw} onChange={e => up({ bw: e.target.checked })} /> Bodyweight</label>}
       <label className="field">Note (shown on every {it.nm.trim() || 'this exercise'})<input maxLength={200} value={it.note} placeholder="Form cue, setup" onChange={e => up({ note: e.target.value, nt: true })} /></label>
       {/* The steps are the exercise's: another exercise picked here starts from its own (the key), and saving writes them onto it. */}
       {/* Rows already typed in this form are kept when the name starts matching an exercise (the key changes); an untouched block follows the exercise. */}
@@ -54,7 +66,7 @@ export default function SlotSheet({ idx, col, target, fromExp }: { idx: number |
     const exp = idx == null && fromExp ? st.experiments.find(x => x.id === fromExp) : null; // promoted from the Experiment list: its exercise, phase and note start the card
     const src: any = idx == null ? { id: null, sec: 'Regular', tier: 'Accessory', type: 'single', items: [exp ? { ...blankItem(), ex: exp.ex, ph: exp.ph, note: exp.note } : blankItem()], note: '' } : structuredClone(st.edProgram().days[edDay - 1].slots[idx]); // a new card or a clone of the one being edited
     // Weight stays a string while editing so "12." can be typed; saveSlot gets a number.
-    return { ...src, type: src.type || 'single', day: edDay, days: [edDay], idx, target, note: src.note || '', tier: src.tier || '', items: src.items.map((it: any) => ({ ...blankItem(), ...it, nm: it.ex ? exInfo(cfg, it.ex).n : '', w: it.w ?? '', rx: it.rx || '', note: it.ex ? shownNote(cfg, it.ex, it.note) : '' })) }; // the note is the exercise's; an old per-card note shows until the exercise has one
+    return { ...src, type: src.type || 'single', day: edDay, days: [edDay], idx, target, note: src.note || '', tier: src.tier || '', items: src.items.map((it: any) => ({ ...blankItem(), ...it, nm: it.ex ? exInfo(cfg, it.ex).n : '', cardioAt: it.ex && exInfo(cfg, it.ex).cardioAt === 'pre' ? 'pre' : 'post', w: it.w ?? '', rx: it.rx || '', note: it.ex ? shownNote(cfg, it.ex, it.note) : '' })) }; // the note is the exercise's; an old per-card note shows until the exercise has one
   });
   const [err, setErr] = useState('');
   const manyDays = idx == null && col == null; // adding from the Program tab: tick every day it goes on

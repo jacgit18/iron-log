@@ -24,7 +24,7 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
   // Cards a rest day on column n would push off the board and that are still in play (not skipped). None when the rest takes an
   // empty day's place (restInPlace): nothing shifts then.
   restOverflow(n) {
-    const w = get().week; const slots = get().activeSlots();
+    const w = get().week; const slots = get().boardSlots();
     if (restsOf(w).includes(n) || restInPlace(w, slots, n)) return [];
     return overflowSlots(w, slots, n).filter(s => !isSkipped(s, w));
   },
@@ -32,7 +32,7 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
   // week. Otherwise it pushes later workouts one day later; one workout that no longer fits is skipped for the week (with a
   // message), two or more are refused unless skipOverflow is set. Unticking puts everything back (skipped workouts show again).
   setRestDay(n, { skipOverflow = false } = {}) {
-    const w = get().week; const rests = restsOf(w); const on = rests.includes(n); const slots = get().activeSlots();
+    const w = get().week; const rests = restsOf(w); const on = rests.includes(n); const slots = get().boardSlots();
     const inPlace = on ? null : restInPlace(w, slots, n);
     const over = on || inPlace ? [] : overflowSlots(w, slots, n).filter(s => !isSkipped(s, w)); // same as restOverflow, without computing restInPlace again
     const workouts = workoutsOf(w, over);
