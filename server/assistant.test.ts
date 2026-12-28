@@ -249,6 +249,16 @@ describe('change Program A or B (base)', () => {
     expect(prompt).not.toContain("person's own Program");
     expect(prompt).not.toContain('Change only what the person asked for');
   });
+  it('applies main\'s shrink guard to a base: a copy that lost exercises is repaired once, then shown with a note naming the program', async () => {
+    const it = (e: string) => ({ ex: e, sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' });
+    const small = { title: 'x', days: [{ title: 'Upper', items: [it('squat')] }, { title: 'Lower', items: [it('squat')] }] }; // 2 exercises of 4
+    const shrunk = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(small) }], usage: { input_tokens: 10_000, output_tokens: 3000 } };
+    const m = fakeModel(toolUse('draft_program', { goal: 'swap bench for dumbbell press', daysPerWeek: 2, base: 'A' }), shrunk, shrunk, text('ok'));
+    const events = await run(m, { ...withProgram(programA), cfg: cfgFrom({ ex: dbpress }) });
+    const draft = events.find(e => e.t === 'draft') as Extract<Event, { t: 'draft' }>;
+    expect(m.sent[2]!.messages[0].content).toContain('Only the requested change may differ'); // the repair call names the loss
+    expect(draft.note).toContain('This copy has 2 exercises; Program A had 4.');
+  });
   it('answers a base with no goal and no change as a tool error, with no draft call', async () => {
     const m = fakeModel(toolUse('draft_program', { goal: '   ', daysPerWeek: 2, base: 'A' }), text('Tell me what to change.'));
     await run(m, withProgram(programA));
