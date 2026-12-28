@@ -30,6 +30,16 @@ describe('parseCardioFields', () => {
   });
 });
 
+describe('heart rate against the max', () => {
+  it('refuses a max below the average, and accepts equal or higher, or either alone', () => {
+    expect(parseCardioFields(f({ hr: '150', hrMax: '149' }))).toEqual({ ok: false, error: 'Max heart rate cannot be below the average.' });
+    expect(parseCardioFields(f({ hr: '150', hrMax: '150' })).ok).toBe(true);
+    expect(parseCardioFields(f({ hr: '150', hrMax: '180' })).ok).toBe(true);
+    expect(parseCardioFields(f({ hrMax: '120' })).ok).toBe(true);
+    expect(parseCardioFields(f({ hr: '150' })).ok).toBe(true);
+  });
+});
+
 describe('cardioFieldsOf', () => {
   it('starts a new session from the planned minutes and effort, or blank', () => {
     expect(cardioFieldsOf(null)).toEqual({ min: '', eff: '', dist: '', hr: '', hrMax: '' });
