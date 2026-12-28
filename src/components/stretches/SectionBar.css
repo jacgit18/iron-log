@@ -25,6 +25,9 @@
   text-align: left;
   cursor: pointer;
 }
+.secbar-static {
+  cursor: default;
+}
 .secbar-name {
   flex: 1;
   min-width: 0;
