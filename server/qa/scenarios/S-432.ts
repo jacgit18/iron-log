@@ -11,7 +11,7 @@ const scenario: Scenario = {
   expected: [
     'Step 2: "Send" is disabled (spaces alone are not a question).',
     'Step 3: the box takes only the first 1,000 characters and the line under it reads "0 characters left".',
-    'Step 4: the line reads "1000 characters left" again and "Send" is disabled.',
+    'Step 4: the count disappears again (it first appears at 50 left or fewer) and "Send" is disabled.',
   ],
 };
 

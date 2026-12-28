@@ -1,16 +1,15 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-559', feature: 'ai-assistant-general', title: 'An off-topic question gets a one-line decline that says what the assistant can help with', persona: 'assistant-tester', brief: 'ai-assistant-general-fitness',
-  edge: true,
+  id: 'S-559', feature: 'ai-assistant-general', title: 'A question about your own sets still shows numbers read from your log', persona: 'assistant-tester', brief: 'ai-assistant-general-fitness',
   steps: [
     'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Progress tab and press the round assistant button ("Open the assistant").',
-    'In the box "Your question" type "Write me a JavaScript function that sorts an array" and press "Send". Wait for the answer.',
-    'Press "New conversation", type "Which stock should I buy this week?" and press "Send".',
+    'In the box "Your question" type "How many sets did I do for back last month?" and press "Send". Wait for the answer.',
+    'Read the answer and the line under it, then compare one number with the Progress tab.',
   ],
   expected: [
-    'Step 2: the answer is one short line (or two at most) that says it cannot help with that and says what it can help with, such as fitness, training, food and nutrition, sleep and recovery. There is no code in it.',
-    'Step 3: "New conversation" clears the chat, then the answer is the same kind of short decline, with no stock tip and no "Read" line.',
+    'Step 2: while it works the line "Reading ..." names what it looks at (for example "Reading sets by muscle…"), then an answer appears.',
+    'Step 3: the answer gives set counts for your back muscles (or says plainly that your log shows nothing for last month); it does not call them general information. Under it is a small "Read" line with at least one chip such as "sets by muscle". A number it gives matches what the app shows for you, and it does not give a figure about you that the app does not have.',
   ],
 };
 
