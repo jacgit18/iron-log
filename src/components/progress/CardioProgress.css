@@ -1,0 +1,33 @@
+@layer base, components;
+@layer components {
+/* The Cardio section of Progress (CardioProgress.tsx): blocks of a heading, up to two charts and a short list. */
+.cardioprog .cp-block + .cp-block {
+  margin-top: var(--sp-16);
+  padding-top: var(--sp-12);
+  border-top: 1px solid var(--line);
+}
+.cardioprog h3 {
+  margin: 0 0 var(--sp-8);
+  font-size: var(--h-sub);
+}
+.cardioprog h3 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.cardioprog .cp-recent {
+  display: grid;
+  gap: var(--sp-4);
+  margin: var(--sp-8) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.cardioprog .cp-recent li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.cardioprog .cp-recent span {
+  color: var(--muted);
+}
+}
