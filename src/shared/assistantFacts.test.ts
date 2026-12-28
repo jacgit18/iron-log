@@ -48,11 +48,27 @@ describe('programList and programDetail', () => {
     expect(programDetail(withLib(), 'v-2027')).toMatchObject({ name: 'Plan 2027', exerciseCount: 3, days: [{ cards: [{ exercises: [{ id: 'legext' }, { id: 'newlift' }] }] }, {}] });
     expect(programDetail(withLib(), 'nope')).toEqual({ error: expect.any(String), keys: ['A', 'v-2027', 'v-old'] });
   });
-  it('names at most 60 saved programs and says how many were left out', () => {
-    const library = Array.from({ length: 65 }, (_, i) => ({ id: `v${i}`, name: `P${i}`, at: `2026-01-${String(i % 28 + 1).padStart(2, '0')}`, prog: { days: [] } }));
-    const l = programList(data({ library }));
+  it('names at most 60 saved programs in the list but still opens and compares one past the cap', () => {
+    const library = Array.from({ length: 65 }, (_, i) => ({ id: `v${i}`, name: `P${i}`, at: `2026-01-${String(i % 28 + 1).padStart(2, '0')}`, prog: i === 0 ? lib27 : { days: [] } }));
+    const d = data({ library });
+    const l = programList(d);
     expect(l.programs).toHaveLength(61);
     expect(l.notListed).toBe(5);
+    const hidden = library.map(x => x.id).filter(id => !l.programs.some(p => p.key === id));
+    expect(hidden).toHaveLength(5);
+    for (const id of hidden) expect(programDetail(d, id)).toMatchObject({ key: id });
+    expect(compareFacts(d, 'A', hidden[0]!)).toMatchObject({ second: { key: hidden[0] } });
+    expect((programDetail(d, 'nope') as { keys: string[] }).keys).toHaveLength(66);
+  });
+  it('says how many saved programs could not be read, so they are not taken for missing', () => {
+    expect(programList(data({ libraryUnreadable: 2 }))).toMatchObject({ unreadable: 2, unreadableNote: expect.stringContaining('2 saved') });
+    expect(programList(data())).not.toHaveProperty('unreadable');
+  });
+  it('gives a saved program whose id is A or B its own key, so it does not hide the rotation program', () => {
+    const d = data({ library: [{ id: 'A', name: 'Lookalike', at: '', prog: lib27 }] });
+    expect(programList(d).programs.map(p => p.key)).toEqual(['A', 'saved:A']);
+    expect(programDetail(d, 'A')).toMatchObject({ name: 'Program A' });
+    expect(programDetail(d, 'saved:A')).toMatchObject({ name: 'Lookalike' });
   });
   it('counts a saved program\'s exercise ids as known', () => {
     expect(knownIds(withLib()).has('newlift')).toBe(true);

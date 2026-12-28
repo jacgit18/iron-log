@@ -103,6 +103,7 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     await owner.insertInto('library_items').values([
       { user_id: a, seq: 6, client_id: 'v-a', data: item('v-a', 'Plan 2027') },
       { user_id: a, seq: 7, client_id: 'v-gone', data: item('v-gone', 'Deleted'), deleted_at: new Date() },
+      { user_id: a, seq: 9, client_id: 'v-short', data: JSON.stringify({ id: 'v-short', name: 'Too short', at: '2026-12-02', prog: { days: [{ title: 'D', slots: [] }] } }) },
       { user_id: b, seq: 8, client_id: 'v-b', data: item('v-b', 'B only') },
     ]).execute();
   }, 120_000);
@@ -115,7 +116,8 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect(d.logs.legext![0]).toMatchObject({ d: '2026-12-01', ph: 'strength', w: 100, s: 4, r: 6 });
     expect(JSON.stringify(d)).not.toContain('private');
     expect(d.programs.A?.days[0]?.title).toBe('A day');
-    expect((d.library ?? []).map(l => l.name)).toEqual(['Plan 2027']); // a saved program, not a deleted one or another person's
+    expect((d.library ?? []).map(l => l.name)).toEqual(['Plan 2027']);
+    expect(d.libraryUnreadable).toBe(1); // the one-day program is dropped by the app's own check and counted; a saved program, not a deleted one or another person's
     const other = await loadAssistantData(app, b, '2026-12-20');
     expect(Object.keys(other.logs)).toEqual(['bench-of-b']);
     expect(other.programs.A?.days[0]?.title).toBe('B day');
@@ -125,5 +127,6 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect(d.logs).toEqual({});
     expect(d.programs).toEqual({});
     expect(d.library).toEqual([]);
+    expect(d.libraryUnreadable).toBe(0);
   });
 });

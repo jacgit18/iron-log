@@ -16,6 +16,8 @@ export interface AssistantData {
   programs: Partial<Record<'A' | 'B', Program>>;
   /** The person's saved programs (the Program library, `library_items`): a saved version such as "2027" is here, not in `programs`. Absent in older tests. */
   library?: LibraryItem[];
+  /** Saved programs that were read but could not be understood (the app's own check dropped them); the tools say so instead of hiding them. */
+  libraryUnreadable?: number;
   logs: Logs;
   /** Today, YYYY-MM-DD (the server's day; passed in so tests are fixed). */
   today: string;
@@ -38,7 +40,7 @@ export function knownIds(d: AssistantData): Set<string> {
   return ids;
 }
 
-/** How many saved programs the list names (newest first), so a person with a long library cannot fill the result. */
+/** How many saved programs the list names (newest first); the rest stay readable by key. So a person with a long library cannot fill the result. */
 export const MAX_LISTED_PROGRAMS = 60;
 
 interface Described { key: string; name: string; kind: 'rotation' | 'saved'; archived?: true; prog: Program }
@@ -47,8 +49,13 @@ interface Described { key: string; name: string; kind: 'rotation' | 'saved'; arc
 function describedPrograms(d: AssistantData): Described[] {
   const out: Described[] = [];
   for (const k of ['A', 'B'] as const) { const p = d.programs[k]; if (p) out.push({ key: k, name: progName(d.cfg, k), kind: 'rotation', prog: p }); }
+  const taken = new Set(out.map(x => x.key));
   const lib = [...(d.library ?? [])].sort((a, b) => (b.at || '').localeCompare(a.at || '')); // sort-ok: ISO-like saved dates, newest first
-  for (const l of lib.slice(0, MAX_LISTED_PROGRAMS)) out.push({ key: l.id, name: l.name, kind: 'saved', ...(l.archived ? { archived: true as const } : {}), prog: l.prog });
+  for (const l of lib) {
+    const key = taken.has(l.id) ? `saved:${l.id}` : l.id; // a library id of A or B must not hide a rotation program
+    taken.add(key);
+    out.push({ key, name: l.name, kind: 'saved', ...(l.archived ? { archived: true as const } : {}), prog: l.prog });
+  }
   return out;
 }
 
@@ -77,12 +84,15 @@ export function programDetail(d: AssistantData, key: string) {
 
 /** A compact list of every program the assistant can read: key, name, days and exercise counts. */
 export function programList(d: AssistantData) {
-  const programs = describedPrograms(d).map(p => {
+  const all = describedPrograms(d);
+  const shown = all.filter((p, i) => p.kind === 'rotation' || i < all.filter(x => x.kind === 'rotation').length + MAX_LISTED_PROGRAMS); // the cap trims this list only; lookup and compare see every program
+  const programs = shown.map(p => {
     const days = daysOf(d, p.prog).filter(day => day.cards.length > 0);
     return { key: p.key, name: p.name, kind: p.kind, ...(p.archived ? { archived: true } : {}), dayCount: days.length, exerciseCount: days.reduce((n, day) => n + day.exerciseCount, 0), days: days.map(day => ({ day: day.day, title: day.title, exerciseCount: day.exerciseCount })) };
   });
-  const more = Math.max(0, (d.library?.length ?? 0) - MAX_LISTED_PROGRAMS);
-  return { programs, ...(more > 0 ? { notListed: more } : {}), note: programs.length ? 'Call get_program with a key for one program in full, or compare_programs with two keys.' : 'No program is saved yet.' };
+  const more = all.length - shown.length;
+  const unreadable = d.libraryUnreadable ?? 0;
+  return { programs, ...(more > 0 ? { notListed: more, notListedNote: 'Their keys still work in get_program and compare_programs.' } : {}), ...(unreadable > 0 ? { unreadable, unreadableNote: `${unreadable} saved program(s) exist but could not be read (not a valid week), so they cannot be shown or compared.` } : {}), note: programs.length ? 'Call get_program with a key for one program in full, or compare_programs with two keys.' : 'No program is saved yet.' };
 }
 
 interface Placement { day: number; phase: string | null; prescription: string | null; plannedWeightLb: number | null }

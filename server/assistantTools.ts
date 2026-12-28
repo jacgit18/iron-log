@@ -27,7 +27,7 @@ const withNumber = (key: string, description: string) => ({ type: 'object', addi
 
 export const TOOLS: ToolDef[] = [
   { name: 'get_program', description: 'The person\'s workout programs: the two rotation programs (A and B) and every saved program in their Program library (for example a program named for a year). With no key it lists each one compactly: key, name, days, exercise counts. With a key from that list it returns that one program in full: each day, its cards and exercises with phase, prescription (sets × reps) and planned weight in lb.', input_schema: { type: 'object', additionalProperties: false, properties: { key: { type: 'string', description: 'A key from the list (A, B or a saved program\'s id). Leave out to list every program.' } } } },
-  { name: 'compare_programs', description: 'Compare two programs by their keys from get_program. The differences are worked out by the app: exercises only in one, exercises in both whose day, phase, sets × reps or planned weight differ, each day\'s exercise count and the totals. Quote the result; never compare by yourself.', input_schema: { type: 'object', additionalProperties: false, required: ['first', 'second'], properties: { first: { type: 'string', description: 'Key of the first program.' }, second: { type: 'string', description: 'Key of the second program.' } } } },
+  { name: 'compare_programs', description: 'Compare two programs by their keys from get_program. The differences are worked out by the app: exercises only in one, exercises in both whose day, phase, planned weight or custom sets × reps differ, each day\'s exercise count and the totals. Quote the result; never compare by yourself.', input_schema: { type: 'object', additionalProperties: false, required: ['first', 'second'], properties: { first: { type: 'string', description: 'Key of the first program.' }, second: { type: 'string', description: 'Key of the second program.' } } } },
   { name: 'list_exercises', description: 'The exercises in the person\'s library and log: id, name, equipment, primary and secondary muscles, sessions logged, last logged date, progression step. Use it to find an exercise id.', input_schema: none },
   { name: 'get_exercise_history', description: 'The most recent logged sessions of one exercise, newest first: date, phase, and each set\'s weight (lb), reps or seconds.', input_schema: { type: 'object', additionalProperties: false, required: ['exercise_id'], properties: { exercise_id: { type: 'string', description: 'An id from list_exercises or get_program.' }, limit: { type: 'integer', description: 'How many sessions, 1 to 30 (default 10).' } } } },
   { name: 'get_stalled_exercises', description: 'Lifts the app itself flags as stalled (same rule as the Board). The numbers come from the app, not from you.', input_schema: none },
@@ -81,7 +81,7 @@ export async function loadAssistantData(db: Kysely<DB>, userId: string, today: s
     for (const r of rows) (logs[r.exercise_id] ??= []).push(entryOf(r));
     for (const list of Object.values(logs)) list.sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO dates, oldest first as the app keeps them
     const library = normLibrary(libRows.map(r => r.data));
-    return { cfg: cfgFrom(config?.data), programs, library, logs, today };
+    return { cfg: cfgFrom(config?.data), programs, library, libraryUnreadable: libRows.length - library.length, logs, today };
   });
 }
 
