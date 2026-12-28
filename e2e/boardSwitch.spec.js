@@ -1,17 +1,31 @@
 import { test, expect } from './fixtures.js';
 
-// The program mode menu is the last row of the phone's filter row, under Sort and Injury prevention (owner, 2026-12-27: picked a line in the week card; it scrolls away with the filter row so the pinned part stays short, brief merged-board part 2, Q9); there is no Workout / Stretches row.
-test('on a phone the mode menu is a row under Sort and Injury prevention, above the week row', async ({ page }) => {
+// The program mode menu is one thin line of the phone's joined week card, between the week row and the day tabs (owner picked option E from a preview, 2026-12-27, and again with Fix 2 on 2026-12-28); there is no Workout / Stretches row.
+test('on a phone the mode menu is the line between the week row and the day tabs', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
-  const sort = await page.locator('.wdc-head .wdc-sort').boundingBox();
-  const mode = await page.locator('.wdc-head #board-mode').boundingBox();
   const week = await page.locator('.wdc .wdc-week').boundingBox();
-  expect(mode.y).toBeGreaterThanOrEqual(sort.y + sort.height - 1);
-  expect(mode.y + mode.height).toBeLessThanOrEqual(week.y + 1);
+  const mode = await page.locator('.wdc-caption #board-mode').boundingBox();
+  const tabs = await page.locator('.wdc .wdc-tabs').boundingBox();
+  expect(mode.y).toBeGreaterThanOrEqual(week.y + week.height - 1);
+  expect(mode.y + mode.height).toBeLessThanOrEqual(tabs.y + 1);
   expect(mode.x + mode.width).toBeLessThanOrEqual(375);
-  await expect(page.locator('.wdc-caption')).toHaveCount(0);
+  await expect(page.locator('.wdc-head #board-mode')).toHaveCount(0);
   await expect(page.locator('.boardtabtop')).toHaveCount(0);
+});
+
+// Fix 2 (lib/pinCard.ts): the card stays pinned at a normal phone size and scrolls with the page when its pinned part is over half the screen, so the Rest timer button cannot sit on a card being tapped.
+test('the week card is pinned at a normal size and scrolls with the page at 320px wide with 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  const pos = () => page.locator('.wdc').evaluate(el => getComputedStyle(el).position);
+  expect(await pos()).toBe('sticky');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+  await expect.poll(pos).toBe('static');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.addStyleTag({ content: 'html{font-size:100%!important}' });
+  await expect.poll(pos).toBe('sticky');
 });
 
 test('the mode menu is on the Board, and Mode 2 adds the A / B switch to the week bar', async ({ page }) => {
@@ -129,7 +143,7 @@ test('phone: the body weight sits in the joined week card, not next to the mode 
   await page.reload();
   await expect(page.locator('.wsec .bwrow')).toHaveCount(0);
   await expect(page.locator('.wsec')).toHaveCount(0); // the desktop card is not drawn
-  await expect(page.locator('.wdc-head #board-mode')).toHaveCount(1); // the mode menu is the last row of the filter row
+  await expect(page.locator('.wdc-caption #board-mode')).toHaveCount(1); // the mode menu is the line above the day tabs
   await expect(page.locator('.wdc .bwrow')).toHaveCount(1);
 });
 
