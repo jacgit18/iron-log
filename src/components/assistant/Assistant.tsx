@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { assistantContext } from '../../lib/assistantContext.js';
 import { placeholderFor } from '../../lib/dictation.js';
 import { blocksOf, chatFocus, checkingText, countShown, fieldHeight, MESSAGES, resetText, type Inline } from '../../lib/assistantView.js';
@@ -12,8 +12,10 @@ import { chatBlocked, useAssistantChat } from '../../store/assistantChat.js';
 import { useAssistantHold } from '../../store/assistantHold.js';
 import './Assistant.css';
 
+const AssistantHistory = lazy(() => import('./AssistantHistory.js')); // its own chunk: History is not in the first load
+
 // The assistant chat (brief ai-assistant, ADR 162; a sheet or side panel over the current screen since ADR 180): a chat about your own program, log and exercise library. Admin-only (features.ts `assistant`).
-// The conversation lives in the in-memory chat store (store/assistantChat.ts), so closing and reopening the sheet resumes it; nothing is saved to the device or the server.
+// The conversation lives in the in-memory chat store (store/assistantChat.ts), so closing and reopening the sheet resumes it; each answer is also kept on this device for History (ADR 183), never on the server.
 
 const inline = (parts: Inline[]) => parts.map((p, i) => (p.bold ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>));
 
@@ -31,6 +33,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const { status, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
   const { send, restart, setText, setRevising, saveDraft, discardDraft, setDraftOpen } = useAssistantChat.getState();
   const online = useOnline();
+  const [view, setView] = useState<'chat' | 'history'>('chat'); // History is a view inside this sheet, not a screen: closing the sheet resets it, so opening always shows the chat
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { void useAssistantChat.getState().loadStatus(); }, []);
@@ -50,12 +53,13 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const tab = useAppStore(s => s.tab);
   const holding = useAssistantHold(s => s.holding);
   const heldStart = useRef(false);
-  const dictation = useDictation({ getText: () => useAssistantChat.getState().text, setText, max: () => max, enabled: () => on && !blocked, screen: tab });
+  const dictation = useDictation({ getText: () => useAssistantChat.getState().text, setText, max: () => max, enabled: () => on && !blocked && view === 'chat', screen: tab });
   const { start: startDictation, stop: stopDictation } = dictation;
   useEffect(() => {
-    if (holding && ready && !heldStart.current) { heldStart.current = true; startDictation('hold'); }
+    if (holding && ready && view === 'chat' && !heldStart.current) { heldStart.current = true; startDictation('hold'); }
     if (!holding && heldStart.current) { heldStart.current = false; stopDictation('release'); }
-  }, [holding, ready, startDictation, stopDictation]);
+  }, [holding, ready, view, startDictation, stopDictation]);
+  useEffect(() => { if (view === 'history' && dictation.listening) stopDictation('closed'); }, [view, dictation.listening, stopDictation]); // the question box is not on screen in History: listening ends, and nothing it hears lands later
   useEffect(() => { if (blocked && dictation.listening) stopDictation('typed'); }, [blocked, dictation.listening, stopDictation]); // Send (a question on its way) ends listening
   useEffect(() => () => useAssistantHold.getState().set(false), []);
   // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element). The border counts with the padding (the box is border-box, `scrollHeight` has no border),
@@ -71,7 +75,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [draft]);
+  }, [draft, view]);
 
   const focusChat = () => { const box = field.current; (chatFocus(!!box && !box.disabled) === 'box' ? box : head.current)?.focus(); };
   // The form is its own sheet (one modal at a time): it opens in place of this one and sends the question through the store, then brings the chat back (DraftForm.tsx).
@@ -79,12 +83,21 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
   const reset = () => { restart(); field.current?.focus(); };
 
+  const showChat = () => { setView('chat'); setTimeout(focusChat, 0); };
   const who = (t: string) => <span className="vh">{t}</span>;
+  if (view === 'history') {
+    return (
+      <Suspense fallback={<p role="status" className="asst-hist-loading">Loading…</p>}>
+        <AssistantHistory onBack={showChat} onOpened={showChat} onClose={onClose} />
+      </Suspense>
+    );
+  }
   return (
     <div className="asstchat">
       <header className="asst-top">
         <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>
-        {(turns.length > 0 || pending !== null) && <button type="button" className="asst-new" onClick={reset}><Icon name="plus" /> New conversation</button>}
+        <button type="button" className="asst-new asst-hbtn" onClick={() => setView('history')} aria-label="History"><Icon name="history" /><span className="asst-hword">History</span></button>
+        {(turns.length > 0 || pending !== null) && <button type="button" className="asst-new asst-hbtn" onClick={reset} aria-label="New conversation"><Icon name="plus" /><span className="asst-hword">New conversation</span></button>}
         <button type="button" className="asst-icon" aria-label="Close the assistant" onClick={onClose}><Icon name="close" /></button>
       </header>
       <p className="asst-context" data-screen={ctx.screen}>{ctx.line}</p>

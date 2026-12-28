@@ -88,7 +88,7 @@ test('the empty state greets, lists the suggestions and the draft button, and th
   await expect(page.getByRole('button', { name: 'Draft a program' })).toBeVisible();
   await expect(page.getByText('your name and email are not')).toBeVisible();
   await expect(page.getByRole('button', { name: 'New conversation' })).toHaveCount(0); // nothing to start over yet
-  await expect(page.getByRole('button', { name: 'History' })).toHaveCount(0); // History is the next PR
+  await expect(page.getByRole('button', { name: 'History' })).toHaveCount(1); // History is in the header (brief ai-assistant-chat-restyle-history)
   await page.getByText('What else it can do and send').click();
   await expect(page.getByText('It is not medical advice.')).toBeVisible();
 });
