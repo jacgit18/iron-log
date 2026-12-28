@@ -120,6 +120,45 @@ test('the draft form swaps in for the chat and back, keeping the conversation, a
   await expect(page).toHaveURL(/#\/board/);
 });
 
+test('the sheet lifts by the keyboard height read from visualViewport, not while zoomed, and lets go on close', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.addInitScript(() => { // a stand-in visual viewport the test can resize
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    window.__vv = vv;
+  });
+  await open(page, '/#/board');
+  await btn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  const kb = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--asst-kb'));
+  const bottom = () => page.locator('.sheet.asstsheet').evaluate(el => Math.round(el.getBoundingClientRect().bottom));
+  expect(await kb()).toBe('0px');
+  await page.evaluate(() => Promise.all(document.getAnimations().map(x => x.finished))); // the slide-in moves the box
+  const rest = await bottom();
+  await page.evaluate(() => { __vv.height = window.innerHeight - 300; __vv.dispatchEvent(new Event('resize')); });
+  expect(await kb()).toBe('300px');
+  expect(await bottom()).toBe(rest - 300);
+  await page.evaluate(() => { __vv.scale = 2; __vv.dispatchEvent(new Event('resize')); });
+  expect(await kb()).toBe('0px');
+  await page.evaluate(() => { __vv.scale = 1; __vv.dispatchEvent(new Event('resize')); });
+  await page.getByRole('button', { name: 'Close the assistant' }).click();
+  expect(await kb()).toBe('');
+});
+
+test('from 700px the right panel also ends above the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    window.__vv = vv;
+  });
+  await open(page, '/#/board');
+  await btn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  await page.evaluate(() => { __vv.height = window.innerHeight - 300; __vv.dispatchEvent(new Event('resize')); });
+  expect(await page.locator('.sheet.asstsheet').evaluate(el => Math.round(el.getBoundingClientRect().bottom))).toBe(500);
+});
+
 test('reduced motion: the sheet has no slide animation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, '/#/board', { reduce: true });
@@ -135,4 +174,39 @@ test('a typed #/assistant opens the Board with no error and no chat', async ({ p
   await expect(dlg(page)).toHaveCount(0);
   await expect(btn(page)).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('while the chat loads the page behind is inert and a tap closes; once it is up the page stays inert and closing frees it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  let release;
+  const gate = new Promise(r => { release = r; });
+  await page.route(/AssistantSheet[^/]*\.js/, async route => { await gate; await route.continue(); });
+  await open(page, '/#/board');
+  const wrapInert = () => page.evaluate(() => document.querySelector('.wrap').inert);
+  await btn(page).click();
+  await expect(page.locator('.scrim')).toBeAttached();
+  await expect(dlg(page)).toHaveCount(0);
+  expect(await wrapInert()).toBe(true);
+  await page.waitForTimeout(500); // past the double-tap window
+  await page.locator('.scrim').click();
+  await expect(page.locator('.scrim')).toHaveCount(0);
+  expect(await wrapInert()).toBe(false);
+  await btn(page).click();
+  await expect(page.locator('.scrim')).toBeAttached();
+  release();
+  await expect(dlg(page)).toBeVisible();
+  expect(await wrapInert()).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dlg(page)).toHaveCount(0);
+  expect(await wrapInert()).toBe(false);
+});
+
+test('a short window hides the context line', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await open(page, '/#/board');
+  await btn(page).click();
+  await expect(dlg(page)).toBeVisible();
+  await expect(page.locator('.asstsheet .asst-context')).toBeVisible(); // there is a line to hide
+  await page.setViewportSize({ width: 800, height: 450 });
+  await expect(page.locator('.asstsheet .asst-context')).toBeHidden();
 });

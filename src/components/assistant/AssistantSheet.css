@@ -6,10 +6,11 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  height: 85vh;
-  height: 85dvh;
-  max-height: 85vh;
-  max-height: 85dvh;
+  height: calc((100vh - var(--asst-kb, 0px)) * .85);
+  height: calc((100dvh - var(--asst-kb, 0px)) * .85);
+  margin-bottom: var(--asst-kb, 0px);
+  max-height: calc((100vh - var(--asst-kb, 0px)) * .85);
+  max-height: calc((100dvh - var(--asst-kb, 0px)) * .85);
   max-width: 560px;
   overflow: hidden;
   padding: 0;
@@ -63,12 +64,19 @@
   }
   .sheet.asstsheet {
     border-radius: 0;
-    height: 100vh;
-    height: 100dvh;
-    max-height: 100vh;
-    max-height: 100dvh;
+    margin-bottom: 0;
+    height: calc(100vh - var(--asst-kb, 0px));
+    height: calc(100dvh - var(--asst-kb, 0px));
+    max-height: calc(100vh - var(--asst-kb, 0px));
+    max-height: calc(100dvh - var(--asst-kb, 0px));
     max-width: 380px;
     width: 380px;
+  }
+}
+/* A short layout viewport (under 500px high: a phone in landscape, Android with the keyboard up, a short desktop window) keeps the room for the conversation: the context line goes. iOS portrait does not shrink the layout for the keyboard, so it keeps the line. */
+@media (max-height:500px) {
+  .asstsheet .asst-context {
+    display: none;
   }
 }
 /* Reduced motion: the sheet and panel just appear; with motion allowed they slide in. */

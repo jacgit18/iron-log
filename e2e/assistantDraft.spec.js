@@ -134,6 +134,18 @@ test('a reload loses the draft; a non-admin sees no chip', async ({ page, browse
   await other.context().close();
 });
 
+test('the days a card had open are kept when the sheet is closed and opened again', async ({ page }) => {
+  await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
+  await page.getByLabel('Your question').fill('draft me a program');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
+  await card.getByRole('button', { name: /Day 2: Lower/ }).click();
+  await page.getByRole('button', { name: 'Close the assistant' }).click();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  await expect(card.getByRole('button', { name: /Day 2: Lower/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(card.getByRole('button', { name: /Day 1: Upper/ })).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('at 320 px the form and the card do not run off the page', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));

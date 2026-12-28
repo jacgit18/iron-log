@@ -26,7 +26,7 @@ function Reply({ text }: { text: string }) {
 
 export default function Assistant({ onClose }: { onClose: () => void }) {
   const { status, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
-  const { send, restart, setText, setRevising, saveDraft, discardDraft } = useAssistantChat.getState();
+  const { send, restart, setText, setRevising, saveDraft, discardDraft, setDraftOpen } = useAssistantChat.getState();
   const online = useOnline();
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -98,7 +98,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
                   <div className="asst-reply">
                     {who('Assistant: ')}
                     <Reply text={t.content} />
-                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
+                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} openDays={t.draft.open} onOpenDays={days => setDraftOpen(i, days)} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
                     {t.read && t.read.length > 0 && <div className="asst-read"><span>Read</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
                   </div>
                 </>
