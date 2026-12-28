@@ -312,10 +312,10 @@ export function leftText(l: DraftLeft, fromBase = false): string {
 
 /** Exercises in a draft, all days together. */
 export const countExercises = (d: ProgramDraft): number => d.days.reduce((n, day) => n + day.items.length, 0);
-const LESS = '(?:shorter|shorten|fewer|trim|reduce|simpl(?:er|ify)|quicker)';
+const LESS = '(?:shorter|shorten|fewer|trim|simpl(?:er|ify)|quicker)';
 const NEGATION = /\b(?:don'?t|do not|doesn'?t|does not|not|never|no)\b/i;
 const CLAUSE_BREAK = /[,;.!?\n]|\b(?:and|but|then|also|so|because|since|though|although)\b/i;
-/** Whether a change asks for fewer exercises (shorter, fewer, trim, reduce); a bare "short" or "take it out" also fits a swap, so they are left out: then a smaller revision is what was asked for. Words that also fit a swap (remove, drop, cut, without, minutes, lighter) are left out on purpose: a miss means the shrink is flagged, which is the safe side. */
+/** Whether a change asks for fewer exercises (shorter, fewer, trim); a bare "short" or "take it out" also fits a swap, so they are left out: then a smaller revision is what was asked for. Words that also fit a swap or a change that keeps every exercise (reduce the weight or the rest, remove, drop, cut, without, minutes, lighter) are left out on purpose: a miss means the shrink is flagged, which is the safe side. */
 export const changeAsksForLess = (changes: string): boolean =>
   // Decided clause by clause: a negation cancels the word asking for less only in its own clause and only before it ("don't make the plan any shorter", "I do not want it to be shorter"), so a real ask in another clause ("don't touch Day 1 and make Day 2 shorter") still counts. A curly apostrophe from a phone keyboard is read as a plain one.
   changes.replace(/[\u2018\u2019\u02bc]/g, "'").split(new RegExp(CLAUSE_BREAK.source, 'gi')).some(clause => {

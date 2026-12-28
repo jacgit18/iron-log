@@ -238,6 +238,7 @@ describe('changeRemoves', () => {
 
 describe('changeAsksForLess', () => {
   it('reads plain asks for less', () => { for (const t of ['make Day 3 shorter', 'trim it down', 'fewer exercises please']) expect(changeAsksForLess(t)).toBe(true); });
+  it('does not read reduce (weight, rest) as an ask for fewer exercises', () => { for (const t of ['swap lunges for split squats and reduce the rest times', 'reduce the weight on squats']) expect(changeAsksForLess(t)).toBe(false); });
   it('does not read a negated ask, wherever it sits in the sentence', () => {
     for (const t of ["swap X for Y, don't make it shorter, and add Z", "don't make it shorter", "swap X for Y, don't make the plan any shorter", 'I do not want it to be shorter', "swap X for Y, don\u2019t make it shorter", 'don\u2018t trim it', 'not fewer exercises', 'never trim anything']) expect(changeAsksForLess(t)).toBe(false);
   });
