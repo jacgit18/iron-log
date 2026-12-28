@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cfgFrom, exerciseHistory, exerciseList, knownIds, programFacts, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from './assistantFacts.js';
+import { cfgFrom, exerciseHistory, exerciseList, knownIds, programDetail, programList, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from './assistantFacts.js';
 import type { LogEntry } from '../types.ts';
 
 // The edges of the assistant's facts (brief ai-assistant): missing and odd fields in what a phone saved, empty windows, limits that are clamped. No new rules: each test pins what the tools answer instead of failing.
@@ -14,19 +14,19 @@ describe('cfgFrom', () => {
   });
 });
 
-describe('knownIds and programFacts with missing fields', () => {
+describe('knownIds and programList with missing fields', () => {
   it('reads a program whose days, slots or items are missing, and an item with no exercise name', () => {
     const d = base({ cfg: cfgFrom({ ex: undefined }), programs: { A: { key: 'A', days: [{ title: 'Empty' }, { title: 'Slots', slots: [{ id: 's1' }, { id: 's2', items: [{ ex: 5 as unknown as string, ph: 'hyp' }] }] }] } as never, B: {} as never } });
     expect(knownIds(d).size).toBeGreaterThanOrEqual(0);
-    const p = programFacts(d);
+    const p = programList(d);
     expect(p.programs).toHaveLength(2);
     expect(p.programs[1]!.days).toEqual([]);
   });
   it('says no program is saved, and defaults a card\'s section and kind', () => {
-    expect(programFacts(base()).note).toBe('No program is saved yet.');
+    expect(programList(base()).note).toBe('No program is saved yet.');
     const d = base({ programs: { A: { key: 'A', days: [{ title: 'Day', slots: [{ id: 's', items: [{ ex: 'legext', ph: 'strength', w: null }] }] }] } } });
-    expect(programFacts(d).programs[0]!.days[0]!.cards[0]).toMatchObject({ section: null, kind: 'single' });
-    expect(programFacts(d).programs[0]!.days[0]!.cards[0]!.exercises[0]).toMatchObject({ plannedWeightLb: null });
+    expect((programDetail(d, 'A') as { days: { cards: unknown[] }[] }).days[0]!.cards[0]).toMatchObject({ section: null, kind: 'single' });
+    expect((programDetail(d, 'A') as { days: { cards: { exercises: unknown[] }[] }[] }).days[0]!.cards[0]!.exercises[0]).toMatchObject({ plannedWeightLb: null });
   });
 });
 

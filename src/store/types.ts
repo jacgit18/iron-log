@@ -10,6 +10,7 @@ import type {
 import type { SkippedDay } from '../lib/dayPicker.ts';
 import type { Micro } from '../shared/foodMicro.ts';
 import type { ProgramDraft } from '../shared/programDraft.ts';
+import type { ChangeBase } from '../lib/draftProgram.js';
 import type { TimeChoice } from '../lib/supplementTimes.ts';
 import type { ExcelImport } from '../lib/excelImport.ts';
 import type { BackupInfo } from '../lib/autoBackup.ts';
@@ -288,7 +289,7 @@ export interface EditorSlice {
   /** Makes a library program from a starter (lib/starterPrograms.ts) and opens it in the editor; the open sheet stays. Returns why it could not, or null. */
   createStarterProgram(starterId: string, perWeek: number, name: string): string | null;
   /** Saves an assistant draft as a new library program (ADR 163); `names` are the exercise names the card showed. Returns an error sentence, or null when saved. */
-  createProgramFromDraft(draft: ProgramDraft, names?: Record<string, string>): string | null;
+  createProgramFromDraft(draft: ProgramDraft, names?: Record<string, string>, base?: ChangeBase): string | null;
   saveSlot(d: SlotForm): string | null;
 }
 

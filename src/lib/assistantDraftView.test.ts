@@ -7,6 +7,14 @@ import type { ProgramDraft } from '../shared/programDraft.js';
 import type { Cfg } from '../types.ts';
 
 // The words and small rules of the draft form and card (brief ai-assistant-phase-2).
+describe('draftMessage from Program A or B', () => {
+  it('asks for a changed copy, names the program and what should change, and ignores days, minutes and equipment', () => {
+    const m = draftMessage({ goal: 'swap barbell bench for dumbbell press', days: 4, minutes: 55, equipment: ['barbell'], equipmentNames: ['Barbell'], avoid: '', base: 'A' });
+    expect(m).toBe('Change my Program A: draft a changed copy of it, starting from Program A. What should change: swap barbell bench for dumbbell press.');
+    expect(draftMessage({ goal: 'x', days: 4, minutes: 55, equipment: [], equipmentNames: [], avoid: 'overhead', base: 'B' })).toContain('Things to avoid: overhead.');
+  });
+});
+
 describe('draftMessage', () => {
   const f = { goal: ' build muscle ', days: 4, minutes: 55, equipment: ['barbell', 'dumbbell'], equipmentNames: ['Barbell', 'Dumbbell'], avoid: ' overhead pressing ' };
   it('writes the form as one ordinary chat message', () => {
