@@ -1,5 +1,5 @@
 import type { TextReply } from './claudeApi.ts';
-import { DRAFT_LIMITS, needsRepair, totalLeft, validateDraft, type AllowedExercise, type DraftCheck, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
+import { countExercises, DRAFT_LIMITS, needsRepair, revisionShrink, totalLeft, validateDraft, type AllowedExercise, type DraftCheck, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
 // The draft step of the assistant (brief ai-assistant-phase-2, ADR 163): a second, separate model call that returns a program as JSON matching DRAFT_SCHEMA, so a draft
 // is never squeezed through the chat call's token limit and the chat model never writes it. Code checks every id against the person's own library and the catalog (ADR 133, ADR 176). This file has
@@ -17,7 +17,7 @@ export const DRAFT_MIN_MS = 45_000;
 export type AskDraft = (system: string, user: string) => Promise<TextReply>;
 
 export type DraftOutcome =
-  | { ok: true; draft: ProgramDraft; left: DraftLeft; repaired: boolean }
+  | { ok: true; draft: ProgramDraft; left: DraftLeft; repaired: boolean; /** Exercises in the draft that was revised (a revision only). */ before?: number; /** Set when a revision has this many fewer exercises than the draft it changed, beyond what the change asked for. */ shrunk?: number }
   | { ok: false; reason: 'untrusted' };
 
 export const DRAFT_SYSTEM = [
@@ -63,7 +63,14 @@ export interface DraftExtra { ids?: Set<string>; ctx?: DraftContext; resolve?: (
  *  when fewer than half the asked days survive the answer is `untrusted`. A call that throws on the first try throws (the caller counts it); one that throws on the repair is ignored and the first result stands. */
 export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number, roomForRepair: () => boolean = () => true, extra: DraftExtra = {}): Promise<DraftOutcome> {
   const ids = extra.ids ?? new Set(allowed.map(a => a.id));
-  const checked = async (text: string): Promise<DraftCheck> => { const raw = parse(text); await extra.resolve?.(raw); return validateDraft(raw, ids, req.daysPerWeek, extra.ctx); };
+  const checked = async (text: string): Promise<DraftCheck> => {
+    const raw = parse(text); await extra.resolve?.(raw);
+    const c = validateDraft(raw, ids, req.daysPerWeek, extra.ctx);
+    // A revision that quietly lost exercises is a problem to repair, not a draft to show as it is: the change was one thing, the rest stays.
+    const lost = current && c.draft ? revisionShrink(current, c.draft, req.changes ?? '') : 0;
+    if (lost) c.problems.push(`The current draft had ${countExercises(current!)} exercises and your answer has ${countExercises(c.draft!)}. Only the requested change may differ: return every exercise of the current draft with just that change made.`);
+    return c;
+  };
   const first = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current));
   let check: DraftCheck = await checked(first.text);
   let repaired = false;
@@ -72,9 +79,10 @@ export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: reado
       const again = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current, check.problems, first.text.slice(0, 12_000), check.left));
       const second = await checked(again.text);
       repaired = true;
-      if ((second.draft?.days.length ?? 0) > (check.draft?.days.length ?? 0) || (second.draft && second.draft.days.length === (check.draft?.days.length ?? 0) && totalLeft(second.left) <= totalLeft(check.left))) check = second;
+      if ((second.draft?.days.length ?? 0) > (check.draft?.days.length ?? 0) || (second.draft && second.draft.days.length === (check.draft?.days.length ?? 0) && totalLeft(second.left) <= totalLeft(check.left) && (!current || countExercises(second.draft) >= countExercises(check.draft!)))) check = second;
     } catch { /* the first result stands; the failed call's cost was counted by the caller */ }
   }
   if (!check.trusted || !check.draft) return { ok: false, reason: 'untrusted' };
-  return { ok: true, draft: check.draft, left: check.left, repaired };
+  const shrunk = current ? revisionShrink(current, check.draft, req.changes ?? '') : 0;
+  return { ok: true, draft: check.draft, left: check.left, repaired, ...(current ? { before: countExercises(current) } : {}), ...(shrunk ? { shrunk } : {}) };
 }

@@ -305,6 +305,19 @@ export function leftText(l: DraftLeft): string {
   return parts.length ? `I left out ${parts.join(', ')}.` : '';
 }
 
+/** Exercises in a draft, all days together. */
+export const countExercises = (d: ProgramDraft): number => d.days.reduce((n, day) => n + day.items.length, 0);
+/** Whether a change asks for fewer exercises (shorter, fewer, remove, cut, trim, drop, fewer minutes): then a smaller revision is what was asked for. A miss means the shrink is flagged, which is the safe side. */
+export const changeAllowsFewer = (changes: string): boolean => /\b(?:short(?:er|en)?|fewer|less|remove|delete|drop|cut|trim|reduce|skip|without|minutes?|quicker|lighter|simpl(?:er|ify))\b/i.test(changes);
+/** How many exercises a revision lost beyond the one a swap can account for; 0 when the day count changed or the change asked for fewer. */
+export function revisionShrink(before: ProgramDraft, after: ProgramDraft, changes: string): number {
+  if (before.days.length !== after.days.length || changeAllowsFewer(changes)) return 0;
+  const lost = countExercises(before) - countExercises(after);
+  return lost > 1 ? lost : 0;
+}
+/** The nonzero parts of what was left out, by name, for the chat model. */
+export const leftCounts = (l: DraftLeft): Partial<DraftLeft> => Object.fromEntries(Object.entries(l).filter(([, n]) => n > 0)) as Partial<DraftLeft>;
+
 const NUM = 'one|two|three|four|five|six|\\d+';
 const ORD = 'second|third|fourth|fifth|sixth|extra|another';
 /** Whether a revision's change text asks for a different number of training days: "make it a 5-day plan", "five day split", "4 days a week", "make it 5 days", "change to 5 days", "add a fifth day", "remove the fifth day".
