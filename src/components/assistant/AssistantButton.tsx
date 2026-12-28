@@ -16,10 +16,11 @@ export default function AssistantButton() {
   const tab = useAppStore(s => s.tab);
   const sheetOpen = useAppStore(s => s.modal !== null);
   const shown = showAssistantButton({ on, tab, sheetOpen });
+  const placed = showAssistantButton({ on, tab, sheetOpen: false }); // body.asst follows this, not `shown`: the pills keep their place while a sheet hides only the button
   useEffect(() => {
-    document.body.classList.toggle('asst', shown);
+    document.body.classList.toggle('asst', placed);
     return () => document.body.classList.remove('asst');
-  }, [shown]);
+  }, [placed]);
   if (!shown) return null;
   return (
     <button type="button" className="asstbtn" aria-label="Open the assistant" onClick={() => {

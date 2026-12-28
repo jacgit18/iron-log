@@ -27,4 +27,14 @@
     bottom: calc(var(--tabbar) + 14px + var(--timerbar-h, 0px) + env(safe-area-inset-bottom, 0px));
   }
 }
+/* From 700px the running timer bar sits at the very bottom and its measured height already includes its own safe-area padding, so the inset is not added a second time. */
+@media (min-width:701px) {
+  body.timing .asstbtn {
+    bottom: calc(16px + var(--timerbar-h, 0px));
+  }
+}
+/* The Grocery Add an item dock (EditDock.tsx) is a full-width fixed bar on the same layer, with Add and More at its right end: the button steps aside while it is up. */
+body:has(.gdock) .asstbtn {
+  display: none;
+}
 }

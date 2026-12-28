@@ -89,9 +89,12 @@ test('the button is on every screen but Settings, hidden while a sheet is open, 
   await open(page, '/#/board');
   for (const tab of ['daily', 'progress', 'program']) { await page.locator(`#tab-${tab}`).click(); await expect(btn(page)).toBeVisible(); }
   await page.locator('#tab-board').click();
+  const pillBefore = await box(page.getByRole('button', { name: 'Rest timer' }));
   await page.locator('#help-btn').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(btn(page)).toHaveCount(0);
+  const pillUnder = await box(page.getByRole('button', { name: 'Rest timer' }));
+  expect(pillUnder.x).toBe(pillBefore.x); // the pill keeps its place behind the sheet: only the button hides
   await page.keyboard.press('Escape');
   await expect(btn(page)).toBeVisible();
   await page.goto('/#/settings');
@@ -105,4 +108,21 @@ test('the button is on every screen but Settings, hidden while a sheet is open, 
   const pill = await box(other.getByRole('button', { name: 'Rest timer' }));
   expect(pill.x + pill.width).toBeGreaterThan(390 - 20); // not shifted: it keeps its old place at the right edge
   await other.context().close();
+});
+
+test('the button steps aside while the Grocery Add an item dock is up, and returns when it is done', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, '/#/board');
+  await page.locator('#tab-daily').click();
+  await page.locator('#daily-grocery').click();
+  await expect(btn(page)).toBeVisible();
+  await page.locator('#groc-edit').click();
+  const dock = page.getByRole('region', { name: 'Add an item' });
+  await expect(dock).toBeVisible();
+  await expect(btn(page)).toHaveCount(0); // it would sit on the dock's Add and More buttons
+  const add = await box(page.locator('#groc-add'));
+  expect(add.x + add.width).toBeLessThanOrEqual(390);
+  await page.locator('#groc-done').click();
+  await expect(dock).toHaveCount(0);
+  await expect(btn(page)).toBeVisible();
 });
