@@ -1,15 +1,17 @@
 @layer base, components;
 @layer components {
 .draftcard {
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-sheet);
   display: flex;
   flex-direction: column;
   gap: var(--sp-8);
   overflow-wrap: anywhere;
-  padding: var(--sp-10);
+  padding: var(--sp-12);
 }
 .draftcard-h {
+  font-size: var(--fs-lg);
   margin: 0;
 }
 .draftcard-left {
@@ -69,6 +71,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-8);
+}
+.draftcard-actions .btn {
+  border-radius: var(--r-pill);
+  min-height: 44px;
+  padding: 0 var(--sp-16);
 }
 .draftcard-actions p,
 .draftcard-saved p {
