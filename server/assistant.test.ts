@@ -253,11 +253,29 @@ describe('change Program A or B (base)', () => {
     const seenBase = async (a: object) => {
       const m = fakeModel(toolUse('draft_program', { goal: 'swap bench for dumbbell press', daysPerWeek: 4, base: 'A' }), draftReply, draftReply, text('ok'));
       await run(m, { ...withProgram(a), cfg: cfgFrom({ ex: dbpress }) });
-      return m.sent[1]!.messages[0].content as string;
+      const line = (m.sent[1]!.messages[0].content as string).split('\n').find(l => l.includes("This is the person's own Program A"))!;
+      return [...line.matchAll(/"ex":"(\w+)"/g)].map(x => x[1]); // the exercises of the base, in order
     };
     const { sledAdded: _a, sledTop: _t, ...unflagged } = programA;
-    expect(await seenBase(unflagged)).toContain('"ex":"sledlat"'); // Program A on the Board and in the editor has it
-    expect(await seenBase(programA)).not.toContain('sled'); // deleted on purpose: stays gone
+    expect(await seenBase(unflagged)).toEqual(['sledlat', 'squat', 'bench', 'curl', 'sledlat', 'squat']); // Program A on the Board and in the editor has it
+    expect(await seenBase(programA)).toEqual(['squat', 'bench', 'curl', 'squat']); // deleted on purpose: stays gone
+  });
+  it('get_program and compare_programs read the same program as the draft base: the sled card is in them when sledAdded is not set', async () => {
+    const { sledAdded: _a, sledTop: _t, ...unflagged } = programA;
+    const toolText = async (name: string, input: object) => {
+      const m = fakeModel(toolUse(name, input), text('ok'));
+      await run(m, { ...withProgram(unflagged), programs: { A: unflagged as never, B: programA as never } }, {}, {});
+      return JSON.stringify(m.sent[1]!.messages.at(-1)!.content);
+    };
+    expect(await toolText('get_program', { key: 'A' })).toContain('sledlat');
+    expect(await toolText('get_program', { key: 'B' })).not.toContain('sledlat');
+    expect(await toolText('compare_programs', { first: 'A', second: 'B' })).toContain('sledlat');
+  });
+  it('a Program A that was never stored reads as no exercises, which is what the Board of a synced account shows (empty days)', async () => {
+    const m = fakeModel(toolUse('draft_program', { goal: 'g', daysPerWeek: 3, base: 'A' }), text('never reached'));
+    const events = await run(m, { ...data, cfg: cfgFrom({ ex }), programs: {} });
+    expect(JSON.stringify(events)).toContain('no exercises');
+    expect(m.calls()).toBe(1); // the chat call only: no draft call
   });
   it('refuses a program with a superset, or none, with a sentence and no draft call', async () => {
     const sup = { days: [{ title: 'Upper', slots: [{ id: 'ss', type: 'superset', items: [{ ex: 'squat', ph: 'strength', w: null }, { ex: 'bench', ph: 'strength', w: null }] }] }] };
