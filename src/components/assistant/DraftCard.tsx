@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAssistantChat, type SavedDraft } from '../../store/assistantChat.js';
 import { addLine, addedNames, cardDays, type CardDay, changeView, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
+import { changeText, type DraftChange } from '../../lib/draftChange.js';
 import { MESSAGES } from '../../lib/assistantView.js';
 import { exIdsInUse } from '../../lib/exerciseLibrary.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -11,7 +12,7 @@ import './DraftCard.css';
 
 // The draft program card in the chat (brief ai-assistant-phase-2, ADR 163). Nothing is written until Save; Save adds a NEW saved program and nothing else.
 // The saved state and the rows the card showed at Save live on the turn in the chat store (so closing and reopening the sheet keeps them), not here. Days fold open (the first is open). The model's own weight guess is shown labelled and never saved; a saved weight is the person's last logged one.
-export default function DraftCard({ event, names, saved = null, frozen, openDays, onOpenDays, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; saved?: SavedDraft | null; frozen?: CardDay[]; openDays?: number[]; onOpenDays?: (days: number[]) => void; onChange?: () => void; onDiscard: () => void; onSaved?: (saved: SavedDraft, shown: CardDay[]) => void }) {
+export default function DraftCard({ event, names, saved = null, frozen, revision, openDays, onOpenDays, onChange, onDiscard, onSaved }: { event: DraftEvent; names: Record<string, string>; saved?: SavedDraft | null; frozen?: CardDay[]; /** What this revision changed against the draft it replaced (counts only). */ revision?: DraftChange; openDays?: number[]; onOpenDays?: (days: number[]) => void; onChange?: () => void; onDiscard: () => void; onSaved?: (saved: SavedDraft, shown: CardDay[]) => void }) {
   const cfg = useAppStore(s => s.cfg);
   const logs = useAppStore(s => s.logs);
   const programs = useAppStore(s => s.programs);
@@ -40,6 +41,7 @@ export default function DraftCard({ event, names, saved = null, frozen, openDays
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
       <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
       <p className="note">{days.length} days, {count} exercises, from {sourcesText(days)}.</p>
+      {revision && <p className="note draftcard-change">{changeText(revision)}</p>}
       {change?.ok && (
         <div className="draftcard-changes">
           <h4 className="draftcard-chh">{change.lines.length === 0 ? 'No changes' : `${change.lines.length} change${change.lines.length === 1 ? '' : 's'} to ${change.label}`}</h4>

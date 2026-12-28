@@ -16,7 +16,7 @@ import { readFile } from 'node:fs/promises';
 import { askModelJson, takesEffort } from '../server/claudeApi.ts';
 import { DRAFT_MAX_TOKENS, makeDraft } from '../server/assistantDraft.ts';
 import { cfgFrom } from '../src/shared/assistantFacts.ts';
-import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, DRAFT_LIMITS, DRAFT_PHASES, DRAFT_SCHEMA, diffDraft, exerciseKey, libraryByName, validateDraft } from '../src/shared/programDraft.ts';
+import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, DRAFT_LIMITS, DRAFT_PHASES, DRAFT_SCHEMA, diffDraft, exerciseKey, libraryByName, revisionShrink, validateDraft } from '../src/shared/programDraft.ts';
 
 const args = process.argv.slice(2);
 const opt = name => args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -177,6 +177,8 @@ for (const c of cases) {
     if (c.touch.length && !changes.some(ch => c.touch.includes(ch.ex) || (c.touchNew && c.touchNew.test(nameOf(ch.ex, out.draft))))) problems.push('the requested change is not in the draft');
     console.log(`    ${changes.length} change${changes.length === 1 ? '' : 's'}: ${changes.map(ch => `${ch.kind} ${nameOf(ch.ex, out.draft)}${ch.what ? ` ${ch.from}>${ch.to}` : ''}`).join(', ') || 'none'}`);
   }
+  // A revision (cases 10 and 11) that kept its days but lost more than one exercise, when the change did not ask for fewer, is a failure: the guard repairs or flags it in the app, the eval must still count it against the model.
+  if (current) { const lost = revisionShrink(current, out.draft, c.req.changes ?? ''); if (lost) problems.push(`the revision lost ${lost} exercises (the draft it changed had ${current.days.reduce((n, d) => n + d.items.length, 0)}) and the change did not ask for fewer`); }
   const addedList = Object.entries(out.draft.added ?? {});
   if (addedList.filter(([, a]) => a.source === 'new').length > DRAFT_LIMITS.maxNew) problems.push('more new exercises than the limit');
   if (c.wantAdded && !addedList.length) problems.push('expected catalog or new exercises in a draft for an empty library');
