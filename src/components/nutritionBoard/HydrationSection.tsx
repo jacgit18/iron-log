@@ -42,5 +42,5 @@ function quickAdd(day: string, oz: number) {
     const ok = s.removeWater(day, i);
     useAppStore.getState().dismissRemoved('water:' + day); // removeWater offers its own Undo for the drink sheet; this one is already undone
     return ok;
-  }, { verb: 'Added', undone: 'Drink taken back' });
+  }, { verb: 'Added', undone: 'Drink taken back', quiet: true });
 }

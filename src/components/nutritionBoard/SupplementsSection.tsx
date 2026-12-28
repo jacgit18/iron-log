@@ -89,8 +89,10 @@ function TakeAllButton({ day, slotLabel, items }: { day: string; slotLabel: stri
     v.ids.forEach(id => st.setSupplementTaken(day, id, on));
     const taken = (id: string) => !!useAppStore.getState().supp.taken[day]?.[id];
     st.noteRemoved('diet', takeAllNote(v.ids.length, slotLabel), () => {
-      undoIds(v.ids, v.mode, taken).forEach(id => useAppStore.getState().setSupplementTaken(day, id, !on));
-    }, { verb: on ? 'Took' : 'Unticked', undone: on ? 'Supplements put back' : 'Supplements ticked again' });
+      const ids = undoIds(v.ids, v.mode, taken);
+      if (ids.length === 0) return false; // another device changed them: nothing to reverse
+      ids.forEach(id => useAppStore.getState().setSupplementTaken(day, id, !on));
+    }, { verb: on ? 'Took' : 'Unticked', undone: on ? 'Supplements put back' : 'Supplements ticked again', quiet: true });
   };
   return <button type="button" className="ql-all" id={`nb-supp-all-${day}-${slotLabel}`} aria-label={`${v.label} on ${shortDay(day)}, ${slotLabel}`} onClick={run}>{v.label}</button>;
 }

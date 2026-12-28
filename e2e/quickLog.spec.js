@@ -76,3 +76,10 @@ test('the Now tag shows on today only, on one time of day, and the new targets a
   await expect(page.locator('.nb-col:not(.today) .ql-now')).toHaveCount(0);
   for (const b of await todayCol(page).locator('.ql-chip, .ql-all').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
 });
+
+test('a chip tap leaves the page where it is: the Undo notice does not take focus', async ({ page }) => {
+  await boot(page);
+  await chip(todayCol(page), /^\+16 oz your usual/).click();
+  await expect(page.getByText('Added 16 oz of water.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).not.toBeFocused();
+});
