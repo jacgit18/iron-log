@@ -100,4 +100,24 @@ describe('createProgramFromDraft', () => {
     expect(st().cfg.ex!['c:fedb:farmers-walk']).toBeUndefined();
     expect(st().library[0].prog.days[0].slots[1].items[0].ex).toBe('old-walk');
   });
+
+  describe('from Program A or B (ADR 178)', () => {
+    const changed: ProgramDraft = { title: 'Changed program', days: [{ title: 'Lower', items: [{ ex: 'squat', sets: 4, reps: 8, phase: 'strength', suggestedLb: 900 }] }, { title: 'Upper', items: [{ ex: 'curl', sets: 3, reps: 12, phase: 'hyp' }] }] };
+    it('saves one program named <name> (changed) that keeps the base weights, and leaves A, B, the log and the library as they were', () => {
+      const before = { programs: st().programs, logs: st().logs, ex: structuredClone(st().cfg.ex), week: st().week };
+      expect(st().createProgramFromDraft(changed, {}, { name: 'Push pull', weights: [{ squat: 225 }, { curl: null }] })).toBeNull();
+      expect(st().library).toHaveLength(1);
+      expect(st().library[0]).toMatchObject({ name: 'Push pull (changed)', created: true });
+      expect(st().library[0].prog.days.flatMap(d => d.slots).flatMap(s => s.items).map(i => [i.ex, i.w])).toEqual([['squat', 225], ['curl', null]]);
+      expect(st().programs).toBe(before.programs);
+      expect(st().logs).toBe(before.logs);
+      expect(st().cfg.ex).toEqual(before.ex);
+      expect(st().week).toBe(before.week);
+    });
+    it('refuses like any draft when an exercise has left the library, and saves nothing', () => {
+      useAppStore.setState({ cfg: { ...cfg(), ex: { squat: { n: 'Back squat' } } } });
+      expect(st().createProgramFromDraft(changed, { curl: 'DB curl' }, { name: 'A', weights: [] })).toContain('no longer in your library');
+      expect(st().library).toEqual([]);
+    });
+  });
 });

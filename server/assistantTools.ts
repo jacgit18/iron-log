@@ -51,7 +51,7 @@ export const SEARCH_TOOL: ToolDef = {
 
 export const DRAFT_TOOL: ToolDef = {
   name: 'draft_program',
-  description: 'Draft a new workout program for the person to look at, made of exercises in their own library, exercises you found with search_exercise_catalog, and (only when neither has what the request needs) a few new exercises the draft proposes. Call it when they ask for a program, a split or a plan, or ask for a change to the draft already shown. The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
+  description: 'Draft a new workout program for the person to look at, made of exercises in their own library, exercises you found with search_exercise_catalog, and (only when neither has what the request needs) a few new exercises the draft proposes. Call it when they ask for a program, a split or a plan, ask for a change to the draft already shown, or ask to change their Program A or B (give base). The draft is shown to them as a card; you never see its exercises, so write one short sentence after it and do not list or describe the program. Ask first if the goal or days a week are missing.',
   input_schema: { type: 'object', additionalProperties: false, required: ['goal', 'daysPerWeek'], properties: {
     goal: { type: 'string', description: 'What they want, in a few words: for example build muscle, a push/pull/legs split, strength.' },
     daysPerWeek: { type: 'integer', description: 'Training days a week, 2 to 6.' },
@@ -59,6 +59,7 @@ export const DRAFT_TOOL: ToolDef = {
     equipment: { type: 'array', items: { type: 'string' }, description: 'Equipment ids they have, for example barbell, dumbbell, machine, cable, bodyweight. Leave empty for all of it.' },
     avoid: { type: 'string', description: 'Things to avoid (an injury, a movement), in their words, up to 200 characters.' },
     changes: { type: 'string', description: 'Only when changing the draft already shown: what to change, for example make Day 3 shorter.' },
+    base: { type: 'string', enum: ['A', 'B'], description: 'Only to change the person\'s own Program A or B: then goal is what should change (for example swap barbell bench for dumbbell press, drop the third set of curls) and daysPerWeek is ignored. The result is a changed copy; their program is not touched. Leave out for a new program.' },
   } },
 };
 
