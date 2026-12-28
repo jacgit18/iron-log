@@ -221,6 +221,22 @@ describe('a revision through the route keeps the original request', () => {
   });
 });
 
+describe('a non-base revision that says drop is still guarded', () => {
+  it('repairs a revision that lost exercises even when the change says "drop the bench and the curls"', async () => {
+    const ex = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`e${i}`, { n: `Exercise ${i}`, eq: 'barbell' }]));
+    const item = (e: string) => ({ ex: e, sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' });
+    const days = (per: number) => [1, 2, 3, 4].map(n => ({ title: `D${n}`, items: Array.from({ length: per }, (_, k) => item(`e${n + 4 * k}`)) }));
+    const before = { title: 'x', days: days(2) }; // 8 exercises
+    const shrunk = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ title: 'x', days: days(1) }) }], usage: { input_tokens: 10_000, output_tokens: 3000 } }; // 4 left
+    const m = fakeModel(toolUse('draft_program', { goal: 'g', daysPerWeek: 4, equipment: [], avoid: '', changes: 'drop the bench and the curls' }), shrunk, shrunk, text('done'));
+    const { call } = await start({ key: 'k', fetch: m.fetch, load: async () => ({ ...data, cfg: cfgFrom({ ex }) }) });
+    const res = await call('boss', 'POST', '/chat', { messages: [{ role: 'user', content: 'drop the bench and the curls' }], draft: before, revise: true, draftsMade: 1, draftRequest: { goal: 'muscle', daysPerWeek: 4, minutes: 50, equipment: ['barbell'], avoid: '' } });
+    await res.text();
+    expect(m.calls()).toBe(4); // chat, draft, repair, chat: the guard ran
+    expect(m.sent[2]!.messages[0].content).toContain('Only the requested change may differ');
+  });
+});
+
 describe('change Program A or B (base)', () => {
   const ex = Object.fromEntries(['squat', 'bench', 'curl', 'dbpress'].map(id => [id, { n: id, eq: 'barbell' }]));
   const single = (id: string, e: string, rx: string) => ({ id, sec: 'Upper', items: [{ ex: e, ph: 'strength', w: 135, rx }] });

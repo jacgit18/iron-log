@@ -231,8 +231,17 @@ describe('leftText for a base', () => {
 
 describe('changeRemoves', () => {
   it('reads a removal request, not a negated one', () => {
-    for (const t of ['drop the calf raise and the leg curl', 'remove curls', 'cut the third set of curls', 'take out lunges', 'train without the barbell']) expect(changeRemoves(t)).toBe(true);
+    for (const t of ['drop the calf raise and the leg curl', 'remove curls', 'cut the third set of curls', 'take out lunges']) expect(changeRemoves(t)).toBe(true);
     for (const t of ['swap bench for dumbbell press', 'add a set of curls', "don't drop the squat", 'do not remove the curls']) expect(changeRemoves(t)).toBe(false);
+  });
+  it('reads inflected forms', () => {
+    for (const t of ['dropping the curls', 'removing the bench', 'she drops curls', 'removed the bench', 'deleting the lunges', 'cutting the curls', 'dropped the squat', 'skipping the lunges', 'taking out lunges', 'getting rid of curls']) expect(changeRemoves(t)).toBe(true);
+  });
+  it('ignores negated inflected forms', () => {
+    for (const t of ["don't drop the squat", 'do not remove the bench', "didn't cut the curls", 'never skip the squat', 'not removing the bench']) expect(changeRemoves(t)).toBe(false);
+  });
+  it('does not read without, shortening or moving on as removal', () => {
+    for (const t of ['a workout without equipment', 'train without the barbell', 'cut the rest short', 'cut the session short', 'skip ahead', 'cut 10 minutes', 'cut the rest time', 'cut back']) expect(changeRemoves(t)).toBe(false);
   });
 });
 

@@ -322,9 +322,17 @@ export const changeAsksForLess = (changes: string): boolean =>
     const key = new RegExp(`\\b${LESS}\\b`, 'i').exec(clause);
     return !!key && !NEGATION.test(clause.slice(0, key.index));
   });
-/** Whether a change to the person's own program removes exercises (drop, remove, delete, cut, take out, get rid of, skip, without): for a base, removing is the request, so a smaller copy is what was asked for (unlike a revision, where a miss is the safe side). */
-export const changeRemoves = (changes: string): boolean => /\b(?:drop|remove|delete|cut|take\s+out|get\s+rid\s+of|skip|without)\b/i.test(changes.replace(/\b(?:don'?t|do not|doesn'?t|not|never|no)\s+(?:to\s+)?(?:drop|remove|delete|cut|take\s+out|skip)\b/gi, ' '));
-/** How many exercises of a draft fit the original equipment list but not the revised one: the most a revision may shrink by without it being a loss the change did not ask for. An empty list means all equipment (nothing removed). `equipmentOf` gives an exercise's equipment key. */
+const REMOVE_VERBS = "(?:drop(?:s|ped|ping)?|remov(?:e|es|ed|ing)|delet(?:e|es|ed|ing)|(?:take|takes|took|taking|taken)\\s+out|(?:get|gets|got|getting)\\s+rid\\s+of)";
+const REMOVE_NEGATED = new RegExp(`\\b(?:don'?t|do not|doesn'?t|did not|didn'?t|not|never|no)\\s+(?:to\\s+)?(?:${REMOVE_VERBS}|cut(?:s|ting)?|skip(?:s|ped|ping)?)\\b`, 'gi');
+const REMOVE_STRONG = new RegExp(`\\b${REMOVE_VERBS}\\b`, 'i');
+// cut and skip also mean "shorten" and "move on" ("cut the rest short", "skip ahead", "cut 10 minutes"): they count only with an object that reads as an exercise, never a time, rest or direction.
+const REMOVE_WEAK = /\b(?:cut(?:s|ting)?|skip(?:s|ped|ping)?)\s+(?:the|a|an|my|all|any|some|those|these|\d+|one|two|three)\s+(?!(?:rest|time|volume|weight|min(?:ute)?s?|sec(?:ond)?s?|hours?)\b)\w+/i;
+const SHORTEN = /\b(?:cut|cutting|cuts)\b[^.,;]*\bshort\b/gi;
+/** Whether a change to the person's own program removes exercises (drop, remove, delete, take out, get rid of in any form; cut or skip with an exercise-like object): for a base, removing is the request, so a smaller copy is what was asked for (unlike a revision, where a miss is the safe side). "without" is not removal ("a workout without equipment"); a negated phrase ("don't drop the squat") is not either. */
+export const changeRemoves = (changes: string): boolean => {
+  const t = changes.replace(REMOVE_NEGATED, ' ').replace(SHORTEN, ' ');
+  return REMOVE_STRONG.test(t) || REMOVE_WEAK.test(t);
+};/** How many exercises of a draft fit the original equipment list but not the revised one: the most a revision may shrink by without it being a loss the change did not ask for. An empty list means all equipment (nothing removed). `equipmentOf` gives an exercise's equipment key. */
 export const removedByEquipment = (d: ProgramDraft, original: readonly string[], revised: readonly string[], equipmentOf: (ex: string) => string): number => {
   if (!revised.length) return 0;
   const was = equipmentFilter(original);
