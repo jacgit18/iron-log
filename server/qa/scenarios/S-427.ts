@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-427', feature: 'AI assistant', title: 'Type your own question about personal bests and read what it checked', persona: 'assistant-tester', brief: 'ai-assistant',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Assistant page (press the round assistant button at the bottom-right).',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Assistant sheet (press the round assistant button at the bottom-right).',
     'Click the box "Your question" and type "What are my recent personal bests?". Note the line under the box.',
     'Press "Send" (or Ctrl+Enter in the box).',
     'Read the answer and the "Read" chips.',

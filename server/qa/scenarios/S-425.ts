@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-425', feature: 'AI assistant', title: 'Ask which exercises have stalled; the answer names the lift the app already calls stalled and says what it read', persona: 'assistant-tester', brief: 'ai-assistant',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Assistant page (press the round assistant button at the bottom-right).',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Assistant sheet (press the round assistant button at the bottom-right).',
     'Press the suggestion "Which exercises have stalled?" and watch the line under your question while it works.',
     'Read the answer and the "Read" chips under it.',
   ],

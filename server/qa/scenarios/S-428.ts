@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-428', feature: 'AI assistant', title: 'A question about recipes or food is declined: the assistant only knows workouts', persona: 'assistant-tester', brief: 'ai-assistant', edge: true,
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Assistant page (press the round assistant button at the bottom-right).',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Assistant sheet (press the round assistant button at the bottom-right).',
     'Type "What can I cook with chicken and rice tonight?" in "Your question" and press "Send".',
     'Read the answer and look under it for a "Read" line.',
   ],
