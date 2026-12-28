@@ -17,6 +17,9 @@
   background: var(--accent-ink);
   color: var(--accent-fill);
   box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  -webkit-touch-callout: none;
+  touch-action: none;
+  user-select: none;
 }
 .asstbtn svg {
   width: 22px;

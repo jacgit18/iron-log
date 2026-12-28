@@ -243,4 +243,43 @@
   margin: 0;
   max-width: 60ch;
 }
+/* Dictation (ADR 181): the round mic button beside Send, and the listening look. The ring is static; the pulse runs only when motion is allowed. */
+.asst-mic {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font-size: var(--fs-2xl);
+  height: 48px;
+  justify-content: center;
+  width: 48px;
+}
+.asst-mic[aria-pressed="true"] {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .asst-mic[aria-pressed="true"] {
+    animation: asst-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes asst-pulse {
+  50% {
+    outline-offset: 6px;
+  }
+}
+.asst-listen {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin: 0;
+  padding-left: var(--sp-16);
+}
 }

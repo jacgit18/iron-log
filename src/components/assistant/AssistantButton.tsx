@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFeature } from '../../features.js';
 import { showAssistantButton } from '../../lib/assistantButton.js';
+import { HOLD_MS, IDLE, stepHold, type HoldState } from '../../lib/holdGesture.js';
 import { useAssistantChat } from '../../store/assistantChat.js';
+import { useAssistantHold } from '../../store/assistantHold.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
 import './AssistantButton.css';
@@ -9,6 +11,55 @@ import './AssistantButton.css';
 /** The round assistant button (brief ai-assistant-floating-button, ADR 179, 180): one entry point on every screen but Settings, admin-only, hidden while a sheet is open. It opens the chat as a sheet or
  *  side panel over the screen (the `assistant` Modal type), so the screen behind keeps its place and its address. While drawn it sets body.asst, which moves the Rest timer pill and the New program
  *  pill 52px left (TimerBar.css), the way body.timing is set; a sheet hides only the button. The button is not drawn while the sheet is up, so it takes focus back the moment it is drawn again. */
+const openChat = (tab: string) => {
+  useAssistantChat.getState().setFrom(tab);
+  useAssistantChat.getState().setReturnFocus(true);
+  useAppStore.getState().openModal({ type: 'assistant' });
+};
+
+/** Press and hold (brief ai-assistant-voice-dictation, ADR 181): the pure state machine in lib/holdGesture.ts decides; this wires pointer events to it. The chat opens at the hold and the button is then
+ *  not drawn, so the release is read by window listeners set up here (they outlive the button), and the click or text-select or context menu a long press may bring is swallowed. */
+function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallowClick: () => void) {
+  const target = e.currentTarget;
+  let state: HoldState = stepHold(IDLE, { type: 'down', x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId }).state;
+  try { target.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+  const apply = (r: ReturnType<typeof stepHold>) => {
+    state = r.state;
+    if (r.effect === 'ignore-click') swallowClick();
+    if (r.effect === 'hold') {
+      held = true;
+      swallowClick();
+      useAssistantHold.getState().set(true);
+      openChat(tab);
+    }
+    if (r.effect === 'release') useAssistantHold.getState().set(false);
+  };
+  let held = false;
+  const timer = window.setTimeout(() => apply(stepHold(state, { type: 'tick', at: performance.now() })), HOLD_MS);
+  const quiet = (ev: Event) => ev.preventDefault(); // no context menu or text select while the finger is down
+  const done = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    window.clearTimeout(timer);
+    apply(stepHold(state, { type: ev.type === 'pointerup' ? 'up' : 'cancel', id: e.pointerId }));
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', done);
+    window.removeEventListener('pointercancel', done);
+    if (held) { // the release can land on the scrim that has taken the button's place: that click is not a tap on anything
+      const eat = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', eat, true);
+      window.setTimeout(() => window.removeEventListener('click', eat, true), 400);
+    }
+    // the menu that a long press raises can arrive just after the release
+    window.setTimeout(() => { window.removeEventListener('contextmenu', quiet); window.removeEventListener('selectstart', quiet); }, 400);
+  };
+  const move = (ev: PointerEvent) => apply(stepHold(state, { type: 'move', x: ev.clientX, y: ev.clientY, id: ev.pointerId }));
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', done);
+  window.addEventListener('pointercancel', done);
+  window.addEventListener('contextmenu', quiet);
+  window.addEventListener('selectstart', quiet);
+}
+
 export default function AssistantButton() {
   const on = useFeature('assistant');
   const tab = useAppStore(s => s.tab);
@@ -24,12 +75,18 @@ export default function AssistantButton() {
     useAssistantChat.getState().setReturnFocus(false);
     document.getElementById('asstbtn')?.focus({ preventScroll: true });
   }, [shown]);
+  const ignoreClick = useRef(false); // set by a hold or a slide: the click that follows it is not a tap
+  const swallowClick = () => {
+    ignoreClick.current = true;
+    window.setTimeout(() => { ignoreClick.current = false; }, 600);
+  };
   if (!shown) return null;
   return (
-    <button type="button" id="asstbtn" className="asstbtn" aria-label="Open the assistant" onClick={() => {
-      useAssistantChat.getState().setFrom(tab);
-      useAssistantChat.getState().setReturnFocus(true);
-      useAppStore.getState().openModal({ type: 'assistant' });
-    }}><Icon name="spark" /></button>
+    <button type="button" id="asstbtn" className="asstbtn" aria-label="Open the assistant"
+      onPointerDown={e => { if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) trackHold(e, tab, swallowClick); }}
+      onClick={() => {
+        if (ignoreClick.current) { ignoreClick.current = false; return; }
+        openChat(tab);
+      }}><Icon name="spark" /></button>
   );
 }
