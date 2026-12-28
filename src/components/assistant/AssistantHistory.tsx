@@ -14,14 +14,15 @@ export default function AssistantHistory({ onBack, onOpened, onClose }: { onBack
   const [query, setQuery] = useState('');
   const [undo, setUndo] = useState<Conversation | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [failed, setFailed] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
   const [now] = useState(() => Date.now()); // when History was opened: the groups and times are read from it
   const list = useMemo(() => sections(items, now, query), [items, now, query]);
   const open = (c: Conversation) => { if (useAssistantChat.getState().openConversation(c)) onOpened(); };
-  const del = (c: Conversation) => { const next = removeItem(readHistory().items, c.id); if (!writeHistory(next)) return; setItems(next); setUndo(c); }; // a refused write keeps the row (the notice says why)
-  const restore = () => { if (!undo) return; const next = upsert(readHistory().items, undo); if (!writeHistory(next)) return; setItems(next); setUndo(null); };
-  const clearAll = () => { clearHistory(); setItems([]); setConfirm(false); setUndo(null); };
+  const del = (c: Conversation) => { const next = removeItem(readHistory().items, c.id); if (!writeHistory(next)) { setFailed(true); return; } setFailed(false); setItems(next); setUndo(c); }; // a refused write keeps the row and says so
+  const restore = () => { if (!undo) return; const next = upsert(readHistory().items, undo); if (!writeHistory(next)) { setFailed(true); return; } setFailed(false); setItems(next); setUndo(null); };
+  const clearAll = () => { setFailed(false); clearHistory(); setItems([]); setConfirm(false); setUndo(null); };
   const empty = items.length === 0;
   return (
     <div className="asstchat asst-hist">
@@ -37,7 +38,8 @@ export default function AssistantHistory({ onBack, onOpened, onClose }: { onBack
           <div className="actions"><button type="button" className="btn danger" onClick={clearAll}>Clear all history</button><button type="button" className="btn" onClick={() => setConfirm(false)}>Cancel</button></div>
         </div>
       )}
-      {keepFailed && <p className="notice" role="status">{HISTORY_WORDS.blocked}</p>}
+      {keepFailed && !failed && <p className="notice" role="status">{HISTORY_WORDS.blocked}</p>}
+      {failed && <p className="notice" role="status">{HISTORY_WORDS.deleteFailed}</p>}
       {pending && <p className="asst-hist-banner" role="status">{HISTORY_WORDS.busy}</p>}
       {empty ? (
         <div className="asst-hist-empty">
