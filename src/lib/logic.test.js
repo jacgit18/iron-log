@@ -28,6 +28,11 @@ describe('programFor', () => {
     expect(['2026-04-01', '2026-09-30'].map(d => programFor(c, parseDate(d)))).toEqual(['A', 'A']);
     expect(['2026-10-01', '2027-03-31'].map(d => programFor(c, parseDate(d)))).toEqual(['B', 'B']);
   });
+  it('mode 4 swaps every three months from the start month', () => {
+    const c = cfg({ mode: 4, m3Start: 2, m3First: 'B' });
+    expect(['2026-02-01', '2026-04-30', '2026-08-01', '2026-10-31'].map(d => programFor(c, parseDate(d)))).toEqual(['B', 'B', 'B', 'B']);
+    expect(['2026-05-01', '2026-07-31', '2026-11-01', '2027-01-31'].map(d => programFor(c, parseDate(d)))).toEqual(['A', 'A', 'A', 'A']);
+  });
 });
 
 describe('small helpers', () => {
