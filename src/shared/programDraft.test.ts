@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cfgFrom } from './assistantFacts.js';
-import { allowedExercises, baseAllowed, baseAsDraft, cleanRequest, diffDraft, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
+import { allowedExercises, baseAllowed, baseAsDraft, changeRemoves, cleanRequest, diffDraft, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
 
 // The draft's checks (brief ai-assistant-phase-2): an id outside the person's library, a repeat, bad numbers and too few days never reach the card or Save.
 const cfg = cfgFrom({ ex: { squat: { n: 'Back squat', eq: 'barbell' }, bench: { n: 'Bench press', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' }, pushup: { n: 'Push-up', eq: 'bodyweight' }, plank: { n: 'Plank' } } });
@@ -226,5 +226,12 @@ describe('leftText for a base', () => {
     const l = { ...noneLeft(), missingDays: 1 };
     expect(leftText(l, true)).toBe('I left out 1 day of your program that I could not keep.');
     expect(leftText(l)).toBe('I left out 1 day you asked for that I could not make.');
+  });
+});
+
+describe('changeRemoves', () => {
+  it('reads a removal request, not a negated one', () => {
+    for (const t of ['drop the calf raise and the leg curl', 'remove curls', 'cut the third set of curls', 'take out lunges', 'train without the barbell']) expect(changeRemoves(t)).toBe(true);
+    for (const t of ['swap bench for dumbbell press', 'add a set of curls', "don't drop the squat", 'do not remove the curls']) expect(changeRemoves(t)).toBe(false);
   });
 });

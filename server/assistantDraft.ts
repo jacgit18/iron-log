@@ -1,5 +1,5 @@
 import type { TextReply } from './claudeApi.ts';
-import { countExercises, DRAFT_LIMITS, needsRepair, revisionShrink, totalLeft, validateDraft, type AllowedExercise, type DraftCheck, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
+import { changeRemoves, countExercises, DRAFT_LIMITS, needsRepair, revisionShrink, totalLeft, validateDraft, type AllowedExercise, type DraftCheck, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
 // The draft step of the assistant (brief ai-assistant-phase-2, ADR 163): a second, separate model call that returns a program as JSON matching DRAFT_SCHEMA, so a draft
 // is never squeezed through the chat call's token limit and the chat model never writes it. Code checks every id against the person's own library and the catalog (ADR 133, ADR 176). This file has
@@ -64,7 +64,8 @@ export interface DraftExtra { /** The person's own last message: the guard reads
  *  when fewer than half the asked days survive the answer is `untrusted`. A call that throws on the first try throws (the caller counts it); one that throws on the repair is ignored and the first result stands. */
 export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number, roomForRepair: () => boolean = () => true, extra: DraftExtra = {}): Promise<DraftOutcome> {
   const ids = extra.ids ?? new Set(allowed.map(a => a.id));
-  const asked = `${req.changes ?? ''} ${extra.said ?? ''}`;
+  // For a change to the person's own program, a removal is what was asked for: the shrink guard (meant for a revision of a draft) must not repair it away.
+  const asked = `${req.changes ?? ''} ${extra.said ?? ''}${extra.fromBase && changeRemoves(`${req.changes ?? ''} ${extra.said ?? ''}`) ? ' fewer' : ''}`;
   const checked = async (text: string): Promise<DraftCheck> => {
     const raw = parse(text); await extra.resolve?.(raw);
     const c = validateDraft(raw, ids, req.daysPerWeek, extra.ctx);

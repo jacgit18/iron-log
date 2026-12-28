@@ -259,6 +259,15 @@ describe('change Program A or B (base)', () => {
     expect(m.sent[2]!.messages[0].content).toContain('Only the requested change may differ'); // the repair call names the loss
     expect(draft.note).toContain('This copy has 2 exercises; Program A had 4.');
   });
+  it('does not repair away a removal the person asked for (drop two exercises from a base)', async () => {
+    const it = (e: string) => ({ ex: e, sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' });
+    const fewer = { title: 'x', days: [{ title: 'Upper', items: [it('squat')] }, { title: 'Lower', items: [it('squat')] }] }; // 2 of 4: bench and curl dropped
+    const reply = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(fewer) }], usage: { input_tokens: 10_000, output_tokens: 3000 } };
+    const m = fakeModel(toolUse('draft_program', { goal: 'drop the bench and the curls', daysPerWeek: 2, base: 'A' }), reply, text('ok'));
+    const events = await run(m, { ...withProgram(programA), cfg: cfgFrom({ ex: dbpress }) });
+    expect(m.calls()).toBe(3); // chat, one draft call (no repair), chat
+    expect((events.find(e => e.t === 'draft') as Extract<Event, { t: 'draft' }>).note).not.toContain('This copy has');
+  });
   it('answers a base with no goal and no change as a tool error, with no draft call', async () => {
     const m = fakeModel(toolUse('draft_program', { goal: '   ', daysPerWeek: 2, base: 'A' }), text('Tell me what to change.'));
     await run(m, withProgram(programA));

@@ -329,7 +329,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       const shrinkNote = out.shrunk ? (baseDraft ? `This copy has ${total} exercises; Program ${req.base} had ${out.before}.` : `This revision has ${total} exercises; the draft you changed had ${out.before}.`) : '';
       emit({ t: 'draft', draft: out.draft, left: out.left, note: [leftText(out.left, !!baseDraft), ...baseNotes, shrinkNote, catalogDown ? CATALOG_DOWN_NOTE : ''].filter(Boolean).join(' '), request: { ...req, changes: undefined } as DraftRequest });
       // The model sees the draft's size and shape, never its exercises (so it is not paid for again each turn): counts per day, what was left out, and for a revision the count before. It can then report these and nothing more.
-      return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: total, exercisesPerDay: out.draft.days.map(d => d.items.length), leftOut: leftText(out.left) || 'nothing', ...(out.before !== undefined ? { exercisesBefore: out.before } : {}), ...(out.shrunk ? { exercisesLost: out.shrunk } : {}), repaired: out.repaired }) };
+      return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: total, exercisesPerDay: out.draft.days.map(d => d.items.length), leftOut: leftText(out.left, !!baseDraft) || 'nothing', ...(out.before !== undefined ? { exercisesBefore: out.before } : {}), ...(out.shrunk ? { exercisesLost: out.shrunk } : {}), repaired: out.repaired }) };
     } catch (err) {
       if (err instanceof Error && err.message === 'stopped: max_tokens') return { final: { t: 'answer', text: DRAFT_TOO_LONG, tools: used } };
       throw err;
