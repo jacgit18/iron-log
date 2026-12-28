@@ -26,6 +26,7 @@ test.describe('desktop', () => {
     await openBoard(page);
     await page.click('#sday-add-dynamic-0');
     await expect(dlg(page).getByRole('heading')).toHaveText('New stretch');
+    await expect(dlg(page).getByLabel('How often')).toHaveValue('every'); // a section-end Add stretch row sets no day preset
     await expect(dlg(page).getByLabel('How often').locator('option')).toHaveText(['Every day', 'Occasional', 'Pick days']); // no Library only
     await expect(dlg(page).getByRole('button', { name: 'Mon', exact: true })).toHaveCount(0); // the day chips show only for Pick days
     await dlg(page).getByRole('button', { name: 'Cancel' }).click();
