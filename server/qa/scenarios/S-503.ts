@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-503', feature: 'AI assistant', title: 'Draft a program: the chip opens the request form, the avoid note stops at 200 characters and Cancel returns focus to the chip', persona: 'assistant-tester', brief: 'ai-assistant-phase-2',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the Assistant page (Program, then "Ask the assistant").',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the Assistant page (press the round assistant button at the bottom-right).',
     'Press "Draft a program" next to the suggested questions.',
     'In "Things to avoid (optional)" type or paste 250 characters.',
     'Press "Cancel".'

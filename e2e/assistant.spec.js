@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// The Assistant page (brief ai-assistant, #/assistant). A unit test cannot catch the wiring this checks: the Ask chip on Program and Progress only, its address,
+// The Assistant page (brief ai-assistant, #/assistant). A unit test cannot catch the wiring this checks: the assistant button on every screen but Settings, its address,
 // Back, reload, who sees it, and a question going out and an answer (a stream of JSON lines) coming back. There is no real API behind `vite preview`, so /api is scripted.
 const json = (body, status = 200) => route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const me = (account = {}) => ({ ok: true, userId: 'u1', account: { kind: 'session', email: 'boss@example.com', name: 'Boss', isAdmin: true, isPaid: false, plan: 'free', ...account } });
@@ -30,7 +30,7 @@ test('an admin opens the page from Program, asks, reads the answer, and Back and
     sent = route.request().postDataJSON();
     return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: lines({ t: 'tool', name: 'get_stalled_exercises' }, { t: 'answer', text: 'Two lifts have stalled:\n- **Leg extension** at 100 lb', tools: ['get_stalled_exercises'] }) });
   }));
-  await page.getByRole('button', { name: 'Ask the assistant' }).click();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(page).toHaveURL(/#\/assistant$/);
   await expect(page.getByRole('heading', { name: 'Assistant' })).toBeVisible();
   await expect(page.getByText('your name and email are not')).toBeVisible(); // the "what is sent" line
@@ -49,13 +49,13 @@ test('an admin opens the page from Program, asks, reads the answer, and Back and
 
 test('Back returns to the screen the page was opened from: Progress here, also after a reload; a pasted address goes to the Board', async ({ page }) => {
   await open(page, {}, '/#/progress');
-  await page.getByRole('button', { name: 'Ask the assistant' }).first().click();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(page).toHaveURL(/#\/assistant$/);
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/#\/progress$/);
   await expect(page.locator('#tab-progress')).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: 'Ask the assistant' }).first().click();
-  await page.reload(); // nothing below the page now: Back uses where the chip was pressed
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  await page.reload(); // nothing below the page now: Back uses where the button was pressed
   await expect(page.getByRole('heading', { name: 'Assistant' })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/#\/progress$/);
@@ -67,16 +67,16 @@ test('Back returns to the screen the page was opened from: Progress here, also a
   await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Progress has the chip too, and the Board does not', async ({ page }) => {
+test('Progress opens the page from the button, and the Board has the button too', async ({ page }) => {
   await open(page, {}, '/#/progress');
-  await page.getByRole('button', { name: 'Ask the assistant' }).click();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(page).toHaveURL(/#\/assistant$/);
   await page.getByRole('button', { name: 'Back', exact: true }).click(); // goes back to where it was opened, not always Program
   await expect(page).toHaveURL(/#\/progress/);
-  await expect(page.getByRole('button', { name: 'Ask the assistant' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the assistant' })).toBeVisible();
   await page.goto('/#/board');
   await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('button', { name: 'Ask the assistant' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open the assistant' })).toBeVisible();
 });
 
 test('a question that cannot be answered is not counted: it stays in the box with a plain message', async ({ page }) => {
@@ -88,7 +88,7 @@ test('a question that cannot be answered is not counted: it stays in the box wit
   await expect(page.locator('.asst-msg')).toHaveCount(0);
 });
 
-test('a capped day disables the box and says when it comes back; an account that is not an admin sees no chip and lands on the Board', async ({ page, browser }) => {
+test('a capped day disables the box and says when it comes back; an account that is not an admin sees no button and lands on the Board', async ({ page, browser }) => {
   await open(page, {}, '/#/assistant', () => page.route('**/api/assistant/status', json(status({ capped: true, retryAfterSec: 7200 }))));
   await expect(page.getByText('Today’s limit is used up. It comes back in about 2 hours.')).toBeVisible();
   await expect(page.getByLabel('Your question')).toBeDisabled();
@@ -96,6 +96,6 @@ test('a capped day disables the box and says when it comes back; an account that
   await open(other, { isAdmin: false }, '/#/assistant');
   await expect(other.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
   await other.goto('/#/program');
-  await expect(other.getByRole('button', { name: 'Ask the assistant' })).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Open the assistant' })).toHaveCount(0);
   await other.context().close();
 });

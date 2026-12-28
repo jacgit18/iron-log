@@ -122,7 +122,7 @@ export const MESSAGES = {
 /** Where the chip was pressed (a screen name only, kept for this tab so Back works after a reload). */
 export const ORIGIN_KEY = 'ironlog:assistant-from';
 /** Back from the page when there is no step below it: Program or Progress if that is where it was opened, else the Board. */
-export const backTarget = (from: string | null): 'program' | 'progress' | 'board' => (from === 'program' || from === 'progress' ? from : 'board');
+export const backTarget = (from: string | null): 'program' | 'progress' | 'daily' | 'plans' | 'board' => (from === 'program' || from === 'progress' || from === 'daily' || from === 'plans' ? from : 'board');
 
 /** The question box grows with what is typed, up to this many rows, then scrolls. */
 export const FIELD_MAX_ROWS = 4;
