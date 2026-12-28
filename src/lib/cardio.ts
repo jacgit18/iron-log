@@ -2,7 +2,7 @@ import type { LogEntry, LogSet, Logs, PhaseKey } from '../types.ts';
 import { weekStartOf, ymd, parseDate } from '../shared/dates.js';
 import { isSkipMark } from './skipMark.js';
 
-/* ---------- Cardio (brief cardio-logging, ADR 180) ----------
+/* ---------- Cardio (brief cardio-logging, ADR 182) ----------
    A cardio exercise is an exercise whose phase is `cardio`. A session is one log entry with one set: the time in `sec`
    (seconds), plus the optional cardio fields `dist` (km), `eff` (effort 1 to 10), `hr` and `hrMax` (bpm). Pure helpers only.
    Lift maths never reads these entries (it asks `isCardio` / `isCardioEntry`); cardio has its own series below. */

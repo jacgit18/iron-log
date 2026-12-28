@@ -343,7 +343,7 @@ describe('log-session restores a deleted entry', () => {
   });
 });
 
-describe('log-session: a cardio session (ADR 180)', () => {
+describe('log-session: a cardio session (ADR 182)', () => {
   const cardio = { d: '2026-12-27', ph: 'cardio', s: 1, sec: 1800, sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }] };
   const make = (clientId: string, e: object) => post({ clientId, baseVersion: null, input: { exerciseId: 'bike', entry: e } });
 

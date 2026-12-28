@@ -91,7 +91,7 @@ function readSessions(X: XLSX, sessions: Rows, cfg: Cfg, cardio: Rows | null = n
     (logs[id] = logs[id] || []).push(e);
     if (!tags[id]) tags[id] = { prim: String(prim || ''), sec: String(sec || '') };
   }
-  // The Cardio sheet (or the CSV's cardio block): Date, Week of, Exercise, Minutes, Effort, Distance (km), Avg heart rate, Max heart rate, Note, Program slot, Exercise id (ADR 180).
+  // The Cardio sheet (or the CSV's cardio block): Date, Week of, Exercise, Minutes, Effort, Distance (km), Avg heart rate, Max heart rate, Note, Program slot, Exercise id (ADR 182).
   for (const r of (cardio || []).slice(1)) {
     const [d0, wk0, name, minutes, effort, dist, hr, hrMax, note, slot, exId] = r.map(v => (typeof v === 'string' ? v.trim() : v));
     const d = dateText(X, d0), wk = dateText(X, wk0);
@@ -262,7 +262,7 @@ function csvRows(text: string) {
 export async function parseCsvExport(text: string, cfg: Cfg): Promise<ExcelImport> {
   const X = await loadXLSX();
   const all = csvRows(text.replace(/^\uFEFF/, ''));
-  const cardioAt = all.findIndex((row, i) => i > 0 && row[0]?.trim().toLowerCase() === 'date' && row[3]?.trim().toLowerCase() === 'minutes'); // the cardio block starts at its own header (ADR 180)
+  const cardioAt = all.findIndex((row, i) => i > 0 && row[0]?.trim().toLowerCase() === 'date' && row[3]?.trim().toLowerCase() === 'minutes'); // the cardio block starts at its own header (ADR 182)
   const r = cardioAt > 0 ? all.slice(0, cardioAt) : all;
   const cardio = cardioAt > 0 ? all.slice(cardioAt).map(c => c.map(v => v.replace(/^'(?='*[=+\-@\t\r])/, ''))) : null;
   const head = (r[0] || []).map(v => v.trim().toLowerCase());

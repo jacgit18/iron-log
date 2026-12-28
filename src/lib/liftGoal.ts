@@ -8,7 +8,7 @@ import { fmtLb } from './body.js';
    cfg.liftGoals[exId][key] = { w, start, by? }: the weight you want to lift, your best when you set it, and an optional date.
    The key is a phase, or 'any' for a goal that counts every phase. A phase goal only counts sets logged in that phase.
    Progress counts sets you logged yourself, not the planned numbers a check-off fills in. */
-export const GOAL_KEYS = ['any', ...LIFT_PH_KEYS]; // no Cardio key: a weight goal has no meaning for cardio (ADR 180)
+export const GOAL_KEYS = ['any', ...LIFT_PH_KEYS]; // no Cardio key: a weight goal has no meaning for cardio (ADR 182)
 export const goalPhaseLabel = (k: string) => (k === 'any' ? 'Any phase' : PHASES[k as PhaseKey] ? PHASES[k as PhaseKey].label : k);
 const DAY_MS = 864e5;
 const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };

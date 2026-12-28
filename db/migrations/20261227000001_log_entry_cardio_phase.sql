@@ -1,6 +1,6 @@
 -- migrate:up
 
--- Cardio logging (brief cardio-logging, PR 1, ADR 180): a log entry can have the phase `cardio`. The phase check on log_entries is widened by one value.
+-- Cardio logging (brief cardio-logging, PR 1, ADR 182): a log entry can have the phase `cardio`. The phase check on log_entries is widened by one value.
 -- Expand only: no column, index, policy, grant or trigger changes. The time is hold_sec; distance, effort and heart rate live inside the existing `sets` jsonb,
 -- so nothing else moves. The check was written inline on the column, so Postgres named it log_entries_phase_check.
 alter table log_entries drop constraint log_entries_phase_check;

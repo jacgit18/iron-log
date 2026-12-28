@@ -18,7 +18,7 @@ describe('fromServerRow', () => {
     });
   });
 
-  it('log entry: a cardio row keeps its phase, its time and the distance, effort and heart rate in sets (ADR 180)', () => {
+  it('log entry: a cardio row keeps its phase, its time and the distance, effort and heart rate in sets (ADR 182)', () => {
     const r = fromServerRow('log_entries', row({
       client_id: 'K1', exercise_id: 'bike', d: '2026-12-27', phase: 'cardio', weight_lb: null, sets_count: 1, reps: null, hold_sec: '1800.00',
       sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }], note: null, slot: null, wk: null, auto: false,

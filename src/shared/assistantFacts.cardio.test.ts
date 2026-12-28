@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cfgFrom, exerciseHistory, exerciseList, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from './assistantFacts.js';
 import type { LogEntry, PhaseKey } from '../types.ts';
 
-// The assistant's facts never see a cardio entry (ADR 180). Each test feeds the same sessions as strength (the control) and as cardio.
+// The assistant's facts never see a cardio entry (ADR 182). Each test feeds the same sessions as strength (the control) and as cardio.
 const session = (ph: PhaseKey, d: string, w: number, r: number): LogEntry => ({ d, ph, w, r, s: 4, sets: Array.from({ length: 4 }, () => ({ w, r })) });
 const data = (ph: PhaseKey, dates: string[], w: (i: number) => number, r = 3): AssistantData => ({
   cfg: cfgFrom({ muscleMap: { legext: { p: ['quads'] } } }),

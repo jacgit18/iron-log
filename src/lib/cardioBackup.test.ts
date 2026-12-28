@@ -6,7 +6,7 @@ import { buildCsv, buildDataFile, buildOverallWorkbook, parseDataFile } from './
 import { parseCsvExport, parseExcelExport } from './excelImport.js';
 import { normConfig } from '../shared/config.js';
 
-// A backup, an Excel workbook and a CSV each carry a cardio session through export and import without loss (ADR 180).
+// A backup, an Excel workbook and a CSV each carry a cardio session through export and import without loss (ADR 182).
 const cardio: LogEntry = { d: '2026-12-09', ph: 'cardio', s: 1, sec: 1800, sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }], wk: '2026-12-06', id: 'c1' };
 const lift: LogEntry = { d: '2026-12-08', ph: 'strength', w: 135, s: 3, r: 5, sets: [{ w: 135, r: 5 }, { w: 135, r: 5 }, { w: 135, r: 5 }], id: 'l1' };
 const snap = (): Snapshot => ({ cfg: { ...structuredClone(DEFAULT_CFG), ex: { bike: { n: 'Zone 2 bike' } } }, logs: { bike: [cardio], squat: [lift] }, programs: { A: BUILTIN.A, B: BUILTIN.B }, library: [], body: [] } as unknown as Snapshot);

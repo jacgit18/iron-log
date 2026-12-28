@@ -120,7 +120,7 @@ export function backoffOf(cfg: Cfg, logs: Logs, item: Pick<CardItem, 'ex'> & Par
   return { w, lo: Math.min(round(w * 0.9), hi), hi, since: L[0].d };
 }
 export function progressionOf(cfg: Cfg, logs: Logs, item: Pick<CardItem, 'ex'> & Partial<CardItem>, ph: PhaseKey | null | undefined) {
-  if (isCardio(ph)) return null; // cardio has no weight to raise (ADR 180)
+  if (isCardio(ph)) return null; // cardio has no weight to raise (ADR 182)
   const L = sessionsOf(logs, item.ex, ph);
   if (L.length < 2) return null;
   const [a, b] = L.slice(-2); const w = Number(b.w);
@@ -139,7 +139,7 @@ export function targetOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey | nu
 // The starting weight: the weight last logged for this exercise in this phase (on any card), else the program's weight.
 // A 1RM is kept for reference but does not set targets.
 export function baseTargetOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey | null | undefined): { w: number | null; src: string } {
-  if (isCardio(ph)) return { w: null, src: '' }; // cardio has no weight (ADR 180)
+  if (isCardio(ph)) return { w: null, src: '' }; // cardio has no weight (ADR 182)
   const last = lastSession(logs, item.ex, ph);
   if (last && last.w != null && (last.w as unknown) !== '' && Number(last.w) > 0) return { w: Number(last.w), src: 'last session' };
   if (item.w != null) return { w: item.w, src: 'program' };
@@ -493,7 +493,7 @@ export function dayDate(cards: Slot[], logs: Logs, wk: string, week: WeekIn): st
 // removeLogged: unticking also removes what you logged yourself for the card this week (the checkboxes do; skipping doesn't).
 export const newEntryId = () => 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 // The planned numbers a check-off logs for item i of card s. A cardio exercise logs its planned minutes as one set (`cardioPlanEntry`); with no minutes in its
-// target there is nothing to log, so the result is null and the caller opens the Log sheet instead (ADR 180).
+// target there is nothing to log, so the result is null and the caller opens the Log sheet instead (ADR 182).
 export function autoEntry(cfg: Cfg, logs: Logs, s: Slot, i: number, week: WeekIn, wk: string, date: string): LogEntry | null {
   const it = s.items[i]; const ph = phaseOf(cfg, week, s, i);
   if (isCardio(ph)) {

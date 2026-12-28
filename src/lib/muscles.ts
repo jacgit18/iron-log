@@ -122,7 +122,7 @@ export function muscleVolume(cfg: Cfg, week: Week, prog: Program, live: boolean,
   const untagged = new Set<string>();
   (live ? weekSlotsAll(prog, week) : slotsFor(prog)).forEach(sl => sl.items.forEach((it, idx) => {
     const ph = live ? phaseOf(cfg, week, sl, idx) : defaultPhase(cfg, sl, idx);
-    if (isCardio(ph)) return; // cardio trains no muscle on this map (ADR 180)
+    if (isCardio(ph)) return; // cardio trains no muscle on this map (ADR 182)
     const tg = tagsOf(cfg, it.ex); if (!tg) { untagged.add(it.ex); return; } if (tg.mob) return;
     const m = rxOf(cfg, it, ph).match(/(\d+)\s*×/); const sets = (m ? Number(m[1]) : 3) * (sl.type === 'either' ? 0.5 : 1);
     const day = live ? colOf(week, week.moved[sl.id] || sl.day) : sl.day;

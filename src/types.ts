@@ -13,7 +13,7 @@ export interface LogSet {
   w?: number | null;
   r?: number | null;
   sec?: number | null;
-  /** Cardio only (ADR 180): distance in km, effort 1 to 10, average and highest heart rate in bpm. */
+  /** Cardio only (ADR 182): distance in km, effort 1 to 10, average and highest heart rate in bpm. */
   dist?: number | null;
   eff?: number | null;
   hr?: number | null;
@@ -117,7 +117,7 @@ export interface ExerciseInfo {
   prog?: StretchStep[];
   /** The current progression step (1-based), stored only past step 1. */
   progAt?: number;
-  /** Cardio only: whether the exercise sits in the Pre-workout or Post-workout section of the Board; absent means Post (ADR 180). */
+  /** Cardio only: whether the exercise sits in the Pre-workout or Post-workout section of the Board; absent means Post (ADR 182). */
   cardioAt?: 'pre' | 'post';
 }
 

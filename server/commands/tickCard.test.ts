@@ -245,7 +245,7 @@ describe('tick-card restores an unticked check-off', () => {
   });
 });
 
-describe('tick-card: a cardio check-off (ADR 180)', () => {
+describe('tick-card: a cardio check-off (ADR 182)', () => {
   const planned = { d: '2026-12-27', ph: 'cardio', s: 1, sec: 1800, sets: [{ sec: 1800, eff: 6 }], slot: 'A-d1s1', wk: '2026-12-20', auto: true };
   it('stores the planned minutes as one auto set, and an untick removes exactly that row', async () => {
     const res = await tick('c1', planned, 'bike');

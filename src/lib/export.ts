@@ -42,7 +42,7 @@ export function buildCsv(S: Snapshot) {
   Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => { if (!isCardioEntry(e)) rows.push([e.d, exInfo(cfg, id).n, phaseLabel(e.ph), e.w ?? '', e.s ?? '', e.r ?? '', e.sec ?? '', setDetail(e), muscleNames(cfg, id, 'p'), muscleNames(cfg, id, 's'), noteOf(e), e.slot || '', e.wk || '', e.stepName || '']); }));
   rows.sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0]))); // sort-ok: export rows keep their sheet order
   const lifts = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
-  const cardio = cardioRows(S); // cardio is its own block after the lifts, with its own header (ADR 180); left out when there is none, so the file reads as before
+  const cardio = cardioRows(S); // cardio is its own block after the lifts, with its own header (ADR 182); left out when there is none, so the file reads as before
   return cardio.length > 1 ? `${lifts}\r\n\r\n${cardio.map(r => r.map(csvCell).join(',')).join('\r\n')}` : lifts;
 }
 
@@ -52,7 +52,7 @@ function sheet(X: XLSX, rows: Row[], widths: number[]) {
   if (rows.length > 1) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) };
   return ws;
 }
-// Cardio sessions, one row each: the time in minutes, then effort, distance, average and highest heart rate. Row 0 is the header. The Sessions sheet and the lift CSV never hold these (ADR 180).
+// Cardio sessions, one row each: the time in minutes, then effort, distance, average and highest heart rate. Row 0 is the header. The Sessions sheet and the lift CSV never hold these (ADR 182).
 export const CARDIO_HEAD = ['Date', 'Week of', 'Exercise', 'Minutes', 'Effort', 'Distance (km)', 'Avg heart rate', 'Max heart rate', 'Note', 'Program slot', 'Exercise id'];
 export function cardioRows(S: Snapshot, filter?: (e: LogEntry) => boolean): any[][] {
   const { cfg, logs } = S; const rows: any[][] = [];
@@ -84,7 +84,7 @@ export function buildOverallWorkbook(X: XLSX, S: Snapshot, weeks: Record<string,
   });
   X.utils.book_append_sheet(wb, sheet(X, sum, [34, 13, 9, 12, 12, 15, 16, 15, 11, 9]), 'Summary');
   X.utils.book_append_sheet(wb, sheet(X, sessionRows(S), SESSION_COLS), 'Sessions');
-  const cardio = cardioRows(S); if (cardio.length > 1) X.utils.book_append_sheet(wb, sheet(X, cardio, CARDIO_COLS), 'Cardio'); // its own sheet, only when there is cardio (ADR 180)
+  const cardio = cardioRows(S); if (cardio.length > 1) X.utils.book_append_sheet(wb, sheet(X, cardio, CARDIO_COLS), 'Cardio'); // its own sheet, only when there is cardio (ADR 182)
   // Logged sets per muscle per week (secondary work counts half)
   const mv: Record<string, { k: string; m: string; p: number; s: number }> = {};
   Object.keys(logs).forEach(id => {

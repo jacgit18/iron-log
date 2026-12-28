@@ -16,7 +16,7 @@ const epley = (w: number, r: number) => w * (1 + r / 30);
 export function liftsOf(entries: readonly LogEntry[] | null | undefined): Lift[] {
   const out: Lift[] = [];
   for (const e of entries || []) {
-    if (isCardioEntry(e)) continue; // no weight or reps (ADR 180)
+    if (isCardioEntry(e)) continue; // no weight or reps (ADR 182)
     const ph = e.ph ?? null;
     const sets = e.sets?.length ? e.sets : [{ w: e.w, r: e.r }];
     for (const x of sets) { const w = Number(x.w), r = Number(x.r); if (w > 0 && r >= 1) out.push({ w, r, ph }); }
