@@ -307,8 +307,11 @@ export function leftText(l: DraftLeft): string {
 
 /** Exercises in a draft, all days together. */
 export const countExercises = (d: ProgramDraft): number => d.days.reduce((n, day) => n + day.items.length, 0);
+const LESS = '(?:shorter|shorten|fewer|trim|reduce|simpl(?:er|ify)|quicker)';
+/** A negation, up to three plain words, then the word asking for less ("don't make it shorter", "not fewer"): only that phrase is struck, so "don't touch Day 1 and make Day 2 shorter" still asks for less (a clause word such as and, but, then or also ends the phrase). */
+const NEGATED_LESS = new RegExp(`\\b(?:don'?t|do not|doesn'?t|not|never|no)\\b(?:\\s+(?!(?:and|but|then|also|so)\\b)[\\w'-]+){0,3}?\\s+${LESS}\\b`, 'gi');
 /** Whether a change asks for fewer exercises (shorter, fewer, trim, reduce); a bare "short" or "take it out" also fits a swap, so they are left out: then a smaller revision is what was asked for. Words that also fit a swap (remove, drop, cut, without, minutes, lighter) are left out on purpose: a miss means the shrink is flagged, which is the safe side. */
-export const changeAsksForLess = (changes: string): boolean => /\b(?:shorter|shorten|fewer|trim|reduce|simpl(?:er|ify)|quicker)\b/i.test(changes.replace(/\b(?:don'?t|do not|doesn'?t|not|never|no)\b[^.,;!]{0,30}/gi, ' ')); // a negated phrase ("don't make it shorter") asks for the opposite
+export const changeAsksForLess = (changes: string): boolean => new RegExp(`\\b${LESS}\\b`, 'i').test(changes.replace(NEGATED_LESS, ' ')); // a negated phrase ("don't make it shorter") asks for the opposite
 /** How many exercises of a draft fit the original equipment list but not the revised one: the most a revision may shrink by without it being a loss the change did not ask for. An empty list means all equipment (nothing removed). `equipmentOf` gives an exercise's equipment key. */
 export const removedByEquipment = (d: ProgramDraft, original: readonly string[], revised: readonly string[], equipmentOf: (ex: string) => string): number => {
   if (!revised.length) return 0;

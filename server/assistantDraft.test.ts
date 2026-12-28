@@ -476,6 +476,11 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     const { events } = await run(m, { body: { draft: mixedSix, draftRequest: dbRequest, revise: true, draftsMade: 1 } });
     expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 2 exercises; the draft you changed had 6') });
   });
+  it('reads equipment ids in another case or plural the same way on both sides', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0', 'e1'].map(item) }, { title: 'B', items: ['e2', 'e3'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: { ...dbRequest, equipment: ['Barbells', 'DUMBBELL'] }, revise: true, draftsMade: 1 } });
+    expect(JSON.stringify(events.find(e => e.t === 'draft'))).not.toContain('the draft you changed had');
+  });
   it('keeps the guard on when a revision adds equipment', async () => {
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell', 'dumbbell'], changes: 'swap Exercise 1 for Exercise 6, I have dumbbells now' }), json(lost), json(lost), chat('ok'));
     const { events } = await run(m, { body: { draft: six, draftRequest: { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: ['barbell'], avoid: '' }, revise: true, draftsMade: 1 } });

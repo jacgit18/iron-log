@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cfgFrom } from './assistantFacts.js';
-import { allowedExercises, cleanRequest, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
+import { allowedExercises, changeAsksForLess, cleanRequest, DRAFT_SCHEMA, leftText, namesDayCount, needsRepair, noneLeft, reviseEquipment, rxText, validateDraft } from './programDraft.js';
 
 // The draft's checks (brief ai-assistant-phase-2): an id outside the person's library, a repeat, bad numbers and too few days never reach the card or Save.
 const cfg = cfgFrom({ ex: { squat: { n: 'Back squat', eq: 'barbell' }, bench: { n: 'Bench press', eq: 'barbell' }, curl: { n: 'DB curl', eq: 'dumbbell' }, pushup: { n: 'Push-up', eq: 'bodyweight' }, plank: { n: 'Plank' } } });
@@ -157,4 +157,14 @@ describe('reviseEquipment with equipment the person no longer has', () => {
   it('falls back to bodyweight when nothing is left, never to all equipment', () => expect(reviseEquipment(['barbell'], ['barbell'], 'no barbell', ['barbell'])).toEqual(['bodyweight']));
   it('is not fooled by a model that sends the removed piece', () => expect(reviseEquipment(['dumbbell'], ['barbell'], 'I no longer have a barbell', lib)).toEqual(['dumbbell']));
   it('adding still works', () => expect(reviseEquipment(['barbell'], ['cable'], 'add some cable work', lib)).toEqual(['barbell', 'cable']));
+});
+
+describe('changeAsksForLess', () => {
+  it('reads plain asks for less', () => { for (const t of ['make Day 3 shorter', 'trim it down', 'fewer exercises please']) expect(changeAsksForLess(t)).toBe(true); });
+  it('does not read a negated ask, wherever it sits in the sentence', () => {
+    for (const t of ["swap X for Y, don't make it shorter, and add Z", "don't make it shorter", 'not fewer exercises', 'never trim anything']) expect(changeAsksForLess(t)).toBe(false);
+  });
+  it('keeps a real ask that follows a negated clause', () => {
+    for (const t of ["don't touch Day 1 and make Day 2 shorter", "don't change the rest but trim Day 3", "do not drop anything, then make it quicker"]) expect(changeAsksForLess(t)).toBe(true);
+  });
 });
