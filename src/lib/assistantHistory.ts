@@ -4,7 +4,7 @@
 
 import type { DraftEvent } from './assistantClient.js';
 import type { CardDay } from './draftProgram.js';
-import { DRAFT_PHASES } from '../shared/programDraft.js';
+import { DRAFT_PHASES, noneLeft } from '../shared/programDraft.js';
 
 export const HISTORY_KEY = 'assistant-history';
 export const HISTORY_V = 1;
@@ -70,6 +70,8 @@ const goodItem = (it: unknown): boolean => isObj(it) && typeof it.ex === 'string
   && ((num(it.reps) && it.seconds === undefined) || (num(it.seconds) && it.reps === undefined)) && (it.suggestedLb === undefined || num(it.suggestedLb));
 const goodAdded = (a: unknown): boolean => isObj(a) && Object.values(a).every(x => isObj(x) && (x.source === 'catalog' || x.source === 'new') && typeof x.name === 'string' && typeof x.equipment === 'string' && strs(x.primary) && strs(x.secondary));
 /** A draft the card can draw, checked field by field: anything else drops the card, and the turn's text stays. */
+/** `left` as `totalLeft` reads it: a plain object holding a finite number for every counter. */
+const goodLeft = (l: unknown): boolean => isObj(l) && Object.keys(noneLeft()).every(k => num(l[k]));
 function cleanDraft(v: unknown): StoredDraft | null {
   if (!isObj(v) || !isObj(v.event)) return null;
   const e = v.event, d = e.draft;
@@ -77,7 +79,7 @@ function cleanDraft(v: unknown): StoredDraft | null {
   for (const day of d.days) if (!isObj(day) || typeof day.title !== 'string' || !Array.isArray(day.items) || !day.items.every(goodItem)) return null;
   if (d.added !== undefined && !goodAdded(d.added)) return null;
   const names = cleanNames(v.names);
-  if (!names || !isObj(e.left) || !Object.values(e.left).every(num) || typeof e.note !== 'string') return null;
+  if (!names || !goodLeft(e.left) || typeof e.note !== 'string') return null;
   if (e.request !== undefined && !isObj(e.request)) return null;
   const saved = cleanSaved(v.saved), frozen = cleanFrozen(v.frozen);
   return { event: e as unknown as DraftEvent, names, ...(v.gone === true ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
@@ -191,5 +193,6 @@ export const HISTORY_WORDS = {
   foot: 'Kept on this device only. Other devices have their own. Up to 30 conversations.',
   busy: 'An answer is on its way. Opening an older chat is off until it arrives.',
   blocked: 'Chats can’t be kept in this browser, so this one will not be in History.',
+  deleteFailed: 'This browser would not save that change, so the chat was left as it was.',
   confirmClear: 'Clear all history? This removes every saved conversation from this device.',
 } as const;

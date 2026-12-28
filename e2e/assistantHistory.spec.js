@@ -166,3 +166,17 @@ test('another account on the same browser sees none of it, and chatting works wh
   await history(page).click();
   await expect(page.getByText('Chats can’t be kept in this browser')).toBeVisible();
 });
+
+test('a delete the browser will not save keeps the row and says so', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const seed = { 'sync/owner': { userId: 'u1' }, 'assistant-history': { v: 1, owner: 'u1', items: [{ id: 'a', at: Date.now(), title: 'Old question', turns: [{ role: 'user', content: 'Old question' }, { role: 'assistant', content: 'x' }] }] } };
+  await open(page, { seed });
+  await btn(page).click();
+  await history(page).click();
+  await expect(page.locator('.asst-hist-row')).toHaveCount(1);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
+  await page.getByRole('button', { name: 'Delete Old question' }).click();
+  await expect(page.getByText('This browser would not save that change, so the chat was left as it was.')).toBeVisible();
+  await expect(page.getByText('Chats can’t be kept in this browser')).toHaveCount(0);
+  await expect(page.locator('.asst-hist-row')).toHaveCount(1);
+});
