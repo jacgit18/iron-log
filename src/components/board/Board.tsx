@@ -270,7 +270,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
           <div className="wsec">
             <div className="weekbar wsec-top">
               {weekNav}
-                      <div className="wsec-end">
+              <div className="wsec-end">
                 <ProgramSwitch />
                 <ModeSelect />
                 <BodyWeightRow draft={bodyWeight} />
