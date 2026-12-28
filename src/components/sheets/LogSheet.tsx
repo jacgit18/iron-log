@@ -4,13 +4,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { entryId } from '../../lib/entryMerge.js';
-import { PHASES, PH_KEYS, exInfo, isVideoUrl, VIDEO_ERR } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS, exInfo, isVideoUrl, VIDEO_ERR } from '../../lib/data.js';
 import { ymd, parseDate, fmtShort } from '../../shared/dates.js';
 import {
   phaseOf, isItemDone, isItemSkipped, isSkipped, isTimed, targetOf, rxOf, lastSession, describe, volText, isPaired, planRows, setsOfEntry, summarizeSets, defaultLogDate, defaultStep,
 } from '../../lib/logic.js';
 import Icon from '../Icon.jsx';
 import EditEntry from './EditEntry.jsx';
+import { NewCardioLog } from './CardioLog.jsx';
+import { cardioLine, isCardioEntry } from '../../lib/cardio.js';
 import EquipmentField from '../EquipmentField.jsx';
 import StepField from '../StepField.jsx';
 import Kg, { KgAfter } from '../Kg.jsx';
@@ -98,7 +100,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
         <label className="field">Phase
           <select value={ph} onChange={e => changePhase(e.target.value as PhaseKey | '')}>
             {!ph0 && <option value="">None</option>}
-            {PH_KEYS.map(k => <option key={k} value={k}>{PHASES[k].label}</option>)}
+            {LIFT_PH_KEYS.map(k => <option key={k} value={k}>{PHASES[k].label}</option>)}
           </select>
         </label>
         <label className="field">1RM (lb)
@@ -178,8 +180,8 @@ function RecentTable({ entries, onEdit, editingId }: { entries: LogEntry[]; onEd
                 ? <>{fmtShort(parseDate(e.d))} · Editing</>
                 : <button type="button" className="btn sm ghost" aria-label={`${fmtShort(parseDate(e.d))} · Edit entry`} onClick={() => onEdit(e)}>{fmtShort(parseDate(e.d))} · Edit</button>}</td>
               <td role="cell">{e.ph ? PHASES[e.ph].label : '—'}</td>
-              <td role="cell" className="num">{e.w != null && (e.w as unknown) !== '' ? <>{e.w} lb <KgAfter lb={e.w} /></> : 'Bodyweight'}</td>
-              <td role="cell" className="num">{volText(e)}</td>
+              <td role="cell" className="num">{isCardioEntry(e) ? '—' : e.w != null && (e.w as unknown) !== '' ? <>{e.w} lb <KgAfter lb={e.w} /></> : 'Bodyweight'}</td>
+              <td role="cell" className="num">{isCardioEntry(e) ? cardioLine(e) : volText(e)}</td>
             </tr>
           ))}
         </tbody>
@@ -204,7 +206,7 @@ function LoggedView({ slotId, idx, entry, skipped }: { slotId: string; idx: numb
         <h2 className="cond">{ex.n}</h2>
         <span className="loggedchip"><Icon name="check" />Logged</span>
       </div>
-      <p className="loggedsum">{fmtShort(parseDate(shown.d))} · {shown.ph ? PHASES[shown.ph].label : 'No phase'} · {describe(shown)}{mine && skipped ? ' · Skipped this week' : ''}</p>
+      <p className="loggedsum">{fmtShort(parseDate(shown.d))} · {shown.ph ? PHASES[shown.ph].label : 'No phase'} · {isCardioEntry(shown) ? cardioLine(shown) : describe(shown)}{mine && skipped ? ' · Skipped this week' : ''}</p>
       <EditEntry key={entryId(shown)} exId={it.ex} entry={shown} onDone={st.closeModal} cancelLabel={skipped ? 'Close' : 'Cancel'}
         footer={!mine ? undefined : skipped
           ? <button type="button" className="btn sm ghost mr-auto" onClick={() => { if (isItemSkipped(s, idx, st.week)) st.skipItem(slotId, idx); else st.skipCard(slotId); st.checkItem(slotId, idx, true); st.closeModal(); }}>Undo skip</button>
@@ -223,5 +225,6 @@ export default function LogSheet({ slotId, idx }: { slotId: string; idx: number 
   // A skipped exercise is not done, but a session logged for it this week is still there to correct (planned check-off entries go with the skip).
   const skipped = isSkipped(s, week) || isItemSkipped(s, idx, week);
   const entry = sheetEntryFor(logs[s.items[idx].ex], slotId, wk, isItemDone(s, idx, week), skipped);
-  return entry ? <LoggedView slotId={slotId} idx={idx} entry={entry} skipped={skipped} /> : <NewLogForm slotId={slotId} idx={idx} />;
+  if (entry) return <LoggedView slotId={slotId} idx={idx} entry={entry} skipped={skipped} />;
+  return phaseOf(useAppStore.getState().cfg, week, s, idx) === 'cardio' ? <NewCardioLog slotId={slotId} idx={idx} /> : <NewLogForm slotId={slotId} idx={idx} />;
 }

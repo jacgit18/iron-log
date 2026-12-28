@@ -28,8 +28,8 @@ export type PhaseChoice = PhaseKey | '' | null;
 /** The Experiment sheet and the board's add-to-day sheet (which has no id). */
 export interface ExperimentForm extends ExerciseChoice, ExerciseExtras { id?: string; ph: PhaseChoice; note?: string }
 /** The exercise details sheet. Fields left out stay as they were. `tags: null` means back to the default tags. */
-export interface ExerciseDetailsForm { name?: string; url?: string; eq?: EquipmentId | ''; step?: number | null; ph?: PhaseChoice; rm?: string | number | null; tags?: MuscleTags | null; /** Progression steps (2 to 12) and the current one; `null` clears them, left out keeps them. */ prog?: StretchStep[] | null; progAt?: number | null }
-export interface SlotFormItem extends ExerciseChoice, ExerciseExtras { ph: PhaseChoice; w: number | null; bw?: boolean; rx?: string; note?: string; /** The exercise's progression steps and current one as the form shows them; left out keeps what the exercise has. */ prog?: StretchStep[]; progAt?: number }
+export interface ExerciseDetailsForm { name?: string; url?: string; eq?: EquipmentId | ''; step?: number | null; ph?: PhaseChoice; rm?: string | number | null; tags?: MuscleTags | null; /** Progression steps (2 to 12) and the current one; `null` clears them, left out keeps them. */ prog?: StretchStep[] | null; progAt?: number | null; /** Cardio only: the half of the Board day the exercise sits in; `post` clears it (the default). */ cardioAt?: 'pre' | 'post' }
+export interface SlotFormItem extends ExerciseChoice, ExerciseExtras { ph: PhaseChoice; /** Cardio only: the exercise's Pre-workout or Post-workout choice (saved on the exercise). */ cardioAt?: 'pre' | 'post'; w: number | null; bw?: boolean; rx?: string; note?: string; /** The exercise's progression steps and current one as the form shows them; left out keeps what the exercise has. */ prog?: StretchStep[]; progAt?: number }
 /** The card (slot) editor. `target` aims it at a program and day when it was opened from the board. */
 export interface SlotForm {
   id: string | null; sec: string; tier: string; type: SlotType; note: string; day: number; idx: number | null;
@@ -564,6 +564,8 @@ export interface CoreSlice {
   /** Whether the board shows a finished week from its record of what it ran (ADR 022), not from today's program. */
   shownFromRecord(): boolean;
   activeSlots(): FlatSlot[];
+  /** The cards the Board counts and finishes a day by: `activeSlots` without the cardio cards, which are rows, not workout cards (brief cardio-logging). */
+  boardSlots(): FlatSlot[];
   slotById(id: string): FlatSlot | undefined;
   logTargetExists(slotId: string, idx: number): boolean;
   blocked(): boolean;

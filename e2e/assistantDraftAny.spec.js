@@ -30,7 +30,8 @@ async function open(page, body) {
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
   await page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body }));
-  await page.goto('/#/assistant');
+  await page.goto('/#/board');
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
   await page.getByRole('button', { name: 'Draft a program' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
 }

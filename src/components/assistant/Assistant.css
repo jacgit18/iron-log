@@ -1,55 +1,176 @@
 @layer base, components;
 @layer components {
-.asst {
+.asstchat {
+  --asst-bubble: #1E2326;
+  --asst-bubble-ink: #FFFFFF;
   display: flex;
   flex-direction: column;
   gap: var(--sp-12);
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .asstchat {
+    --asst-bubble: #2E383D;
+    --asst-bubble-ink: #F2F4F5;
+  }
+}
+:root[data-theme="dark"] .asstchat {
+  --asst-bubble: #2E383D;
+  --asst-bubble-ink: #F2F4F5;
+}
+.asst-top {
+  align-items: center;
+  display: flex;
+  gap: var(--sp-8);
+}
+.asst-top h2 {
+  font-size: var(--fs-xl);
+  margin: 0;
+}
+.asst-icon {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: var(--fs-2xl);
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+.asst-new {
+  align-items: center;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  gap: var(--sp-6);
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 var(--sp-12);
+}
+.asst-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding-top: var(--sp-16);
+}
+.asst-empty h3 {
+  font-size: var(--fs-3xl);
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+.asst-empty p {
+  color: var(--muted);
+  margin: 0;
+  max-width: 60ch;
+}
+.asst-avatar {
+  align-items: center;
+  background: var(--asst-bubble);
+  border-radius: var(--r-pill);
+  color: var(--asst-bubble-ink);
+  display: inline-flex;
+  flex: none;
+  font-size: var(--fs-lg);
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+.asst-avatar-lg {
+  font-size: var(--fs-2xl);
+  height: 40px;
+  width: 40px;
+}
 .asst-sugg {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--sp-8);
+  margin-top: var(--sp-8);
+  max-width: 480px;
+}
+.asst-sugg-h {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.asst-sugg-btn {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sheet);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: var(--sp-8);
+  min-height: 52px;
+  padding: 0 var(--sp-16);
+  text-align: left;
+}
+.asst-sugg-btn:disabled {
+  opacity: .6;
 }
 .asst-log {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-10);
-  margin: var(--sp-12) 0;
+  gap: 18px;
 }
 .asst-msg {
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
   max-width: 100%;
   overflow-wrap: anywhere;
-  padding: var(--sp-10);
 }
 .asst-msg.user {
   align-self: flex-end;
-  background: var(--accent-fill);
-  color: var(--accent-ink);
-  max-width: 85%;
+  background: var(--asst-bubble);
+  border-radius: var(--r-sheet) var(--r-sheet) var(--r-sm) var(--r-sheet);
+  color: var(--asst-bubble-ink);
+  line-height: 1.45;
+  max-width: min(82%, 560px);
+  padding: var(--sp-10) var(--sp-16);
+}
+.asst-msg.assistant {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--sp-10);
+}
+.asst-reply {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-10);
+  line-height: 1.55;
+  min-width: 0;
+  padding-top: var(--sp-2);
 }
 .asst-msg p, .asst-msg ul {
   margin: 0;
 }
 .asst-msg ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
   padding-left: 1.2em;
-}
-.asst-who {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-.asst-msg.user .asst-who {
-  color: var(--accent-ink);
 }
 .asst-read {
   align-items: center;
+  color: var(--muted);
   display: flex;
   flex-wrap: wrap;
+  font-size: var(--fs-xs);
   gap: var(--sp-6);
+}
+.asst-read .pill {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  padding: var(--sp-2) var(--sp-10);
 }
 .asst-busy {
   color: var(--muted);
@@ -60,25 +181,105 @@
   flex-direction: column;
   gap: var(--sp-6);
 }
-.asst-form textarea {
+.asst-field {
+  align-items: flex-end;
+  display: flex;
+  gap: var(--sp-8);
+}
+.asst-field textarea {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sheet);
   box-sizing: border-box;
-  font: inherit;
-  resize: vertical;
-  width: 100%;
-}
-.asst-foot {
-  align-items: center;
-  display: flex;
-  gap: var(--sp-12);
-  justify-content: space-between;
-}
-.asst-foot .low {
   color: var(--ink);
-  font-weight: 600;
+  flex: 1;
+  font: inherit;
+  line-height: 22px;
+  min-width: 0;
+  padding: var(--sp-12) var(--sp-16);
+  resize: none;
 }
-.askchip {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0 0 var(--sp-8);
+.asst-send {
+  align-items: center;
+  background: var(--accent-fill);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--accent-ink);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font-size: var(--fs-2xl);
+  height: 48px;
+  justify-content: center;
+  width: 48px;
+}
+.asst-send:disabled {
+  cursor: default;
+  opacity: .5;
+}
+.asst-count {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding-left: var(--sp-16);
+}
+.asst-fine {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  margin: 0;
+}
+.asst-more {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.asst-more summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-top: var(--sp-10);
+}
+.asst-more p {
+  margin: 0;
+  max-width: 60ch;
+}
+/* Dictation (ADR 181): the round mic button beside Send, and the listening look. The ring is static; the pulse runs only when motion is allowed. */
+.asst-mic {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font-size: var(--fs-2xl);
+  height: 48px;
+  justify-content: center;
+  width: 48px;
+}
+.asst-mic[aria-pressed="true"] {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .asst-mic[aria-pressed="true"] {
+    animation: asst-pulse 1.4s ease-in-out infinite;
+  }
+}
+@keyframes asst-pulse {
+  50% {
+    outline-offset: 6px;
+  }
+}
+.asst-listen {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin: 0;
+  padding-left: var(--sp-16);
 }
 }

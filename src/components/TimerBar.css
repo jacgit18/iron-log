@@ -13,6 +13,10 @@
   color: var(--accent-ink);
   box-shadow: 0 4px 14px rgba(0,0,0,.18);
 }
+/* The round assistant button (AssistantButton.tsx) sits at the right edge, so while it is drawn (body.asst) the pill moves left by its width plus a gap (PILL_SHIFT_PX in lib/assistantButton.ts). Also moves the New program pill (ProgramFab.css). */
+body.asst .fab {
+  right: calc(var(--gr) + 52px);
+}
 .timerbar {
   position: fixed;
   left: 0;

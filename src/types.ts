@@ -5,7 +5,7 @@ import type { IssueStatus } from './shared/issues.ts';
 import type { Micro } from './shared/foodMicro.ts';
 import type { Profile } from './shared/profile.ts';
 import type { NutrientKey, NutrientUnit } from './shared/nutrientKeys.ts';
-export type PhaseKey = 'strength' | 'iso' | 'hyp' | 'exp' | 'mob';
+export type PhaseKey = 'strength' | 'iso' | 'hyp' | 'exp' | 'mob' | 'cardio';
 export type SlotType = 'single' | 'superset' | 'either';
 
 /** One set inside a logged session. A field is null when it was left blank or was out of range. */
@@ -13,6 +13,11 @@ export interface LogSet {
   w?: number | null;
   r?: number | null;
   sec?: number | null;
+  /** Cardio only (ADR 182): distance in km, effort 1 to 10, average and highest heart rate in bpm. */
+  dist?: number | null;
+  eff?: number | null;
+  hr?: number | null;
+  hrMax?: number | null;
 }
 
 /** One logged session of an exercise (`id` is optional: older entries have none). */
@@ -112,6 +117,8 @@ export interface ExerciseInfo {
   prog?: StretchStep[];
   /** The current progression step (1-based), stored only past step 1. */
   progAt?: number;
+  /** Cardio only: whether the exercise sits in the Pre-workout or Post-workout section of the Board; absent means Post (ADR 182). */
+  cardioAt?: 'pre' | 'post';
 }
 
 export interface WarmupItem {

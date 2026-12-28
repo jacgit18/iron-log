@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Stretch, StretchPhase } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { DAY_NAMES } from '../../shared/dates.js';
@@ -9,7 +10,7 @@ import './Stretches.css';
 
 // One half of a day: Pre-workout (Dynamic) or Post-workout (Static), a plain heading over its groups. Occasional sits at the foot
 // (a closed fold on a phone, pills from 700 px). An empty section is one line, never hidden. `bar`: a phone's section bar (SectionBar.tsx) is the heading, so the body has none and the group is named by the bar. `closed` and `toggle` are the page's remembered group folds.
-export default function PhaseSection({ d, phase, wide, bar, occOpen, onToggleOcc, closed, toggle }: { d: number; phase: StretchPhase; wide: boolean; bar?: boolean; occOpen: boolean; onToggleOcc: () => void; closed: (g: FoldGroup) => boolean; toggle: (g: FoldGroup) => void }) {
+export default function PhaseSection({ d, phase, wide, bar, lead, occOpen, onToggleOcc, closed, toggle }: { d: number; phase: StretchPhase; wide: boolean; bar?: boolean; lead?: ReactNode; occOpen: boolean; onToggleOcc: () => void; closed: (g: FoldGroup) => boolean; toggle: (g: FoldGroup) => void }) {
   const items = useAppStore(x => x.stretches);
   const head = PHASE_HEAD[phase];
   const groups = groupsOf(items, 'primary', d, phase);
@@ -23,6 +24,7 @@ export default function PhaseSection({ d, phase, wide, bar, occOpen, onToggleOcc
           <h4 id={`sphaseh-${phase}-${d}`} className="phname">{head}</h4>
         </div>
       )}
+      {lead}
       {!bar && !groups.length && <p className="note phempty">{emptyPhaseNote(phase, DAY_NAMES[d])}</p>}
       {groups.map(g => card(g, 'primary'))}
       {secondary.length > 0 && (wide

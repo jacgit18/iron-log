@@ -27,7 +27,8 @@ async function open(page, routes = async () => {}) {
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
   await routes();
-  await page.goto('/#/assistant');
+  await page.goto('/#/board');
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
 }
 
 test('the chip opens the form, which sends one normal message; the card folds, Save adds one program and Discard removes it', async ({ page }) => {
@@ -43,7 +44,7 @@ test('the chip opens the form, which sends one normal message; the card folds, S
   await expect(dlg.getByText('0 characters left')).toBeVisible();
   await dlg.getByRole('button', { name: 'Cancel' }).click();
   await expect(dlg).toHaveCount(0);
-  await expect(chip).toBeFocused(); // focus goes back to the chip
+  await expect(page.getByRole('dialog', { name: 'Assistant' })).toBeVisible(); // Cancel swaps the chat sheet back in
   await chip.click();
   await dlg.getByLabel('Goal').fill('build muscle');
   await dlg.getByLabel('Days a week').selectOption('2');
@@ -92,9 +93,11 @@ test('a card goes back with revise only after Change this draft; the form and a 
 
 test('Save adds exactly one program to the library and the Board is as it was; the card then offers only Open in the editor', async ({ page }) => {
   await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
+  await page.keyboard.press('Escape'); // the chat is a sheet over the Board: close it to read the Board
   const board = async () => { await page.goto('/#/board'); await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true'); return page.locator('.board, main').first().innerText(); };
   const before = await board();
-  await page.goto('/#/assistant');
+  await page.goto('/#/board');
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
   await page.getByRole('button', { name: 'Draft a program' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
   const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
@@ -118,15 +121,29 @@ test('a reload loses the draft; a non-admin sees no chip', async ({ page, browse
   await expect(page.getByRole('region', { name: 'Draft program: Upper lower' })).toBeVisible();
   await expect(page.getByText('Not saved yet.')).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(page.getByRole('region', { name: /Draft program/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Draft a program' })).toBeVisible();
   const other = await (await browser.newContext()).newPage();
   await other.addInitScript(() => { for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1'); localStorage.setItem('ironlog:flag:apiSync', 'true'); localStorage.setItem('ironlog:session/known', 'true'); });
   await other.route('**/api/**', json({ ok: false }, 401));
   await other.route('**/api/me', json({ ...me, account: { ...me.account, isAdmin: false } }));
-  await other.goto('/#/assistant');
+  await other.goto('/#/board');
+  await expect(other.getByRole('button', { name: 'Open the assistant' })).toHaveCount(0); // no button, so no chat and no chip
   await expect(other.getByRole('button', { name: 'Draft a program' })).toHaveCount(0);
   await other.context().close();
+});
+
+test('the days a card had open are kept when the sheet is closed and opened again', async ({ page }) => {
+  await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
+  await page.getByLabel('Your question').fill('draft me a program');
+  await page.getByRole('button', { name: 'Send' }).click();
+  const card = page.getByRole('region', { name: 'Draft program: Upper lower' });
+  await card.getByRole('button', { name: /Day 2: Lower/ }).click();
+  await page.getByRole('button', { name: 'Close the assistant' }).click();
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
+  await expect(card.getByRole('button', { name: /Day 2: Lower/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(card.getByRole('button', { name: /Day 1: Upper/ })).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('at 320 px the form and the card do not run off the page', async ({ page }) => {

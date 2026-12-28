@@ -17,7 +17,7 @@ for (const addr of ['#/board', '#/board/stretches', '#/program/stretches']) {
   });
 }
 
-test('phone: the mode menu is in the filter row with Sort, and Mode 2 still adds the A / B switch', async ({ page }) => {
+test('phone: the mode menu is the last row of the filter row, and Mode 2 still adds the A / B switch', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.locator('.wdc-head .wdc-sort')).toBeVisible();

@@ -1,4 +1,4 @@
-import { PHASES, PH_KEYS } from './data.js';
+import { LIFT_PH_KEYS, PHASES } from './data.js';
 import type { PhaseKey } from '../types.ts';
 
 // The Training group on Settings: each of these is a summary row that opens its own screen (Settings.tsx `TrainingRows`).
@@ -20,8 +20,8 @@ export function phasesSummary(cfg: PhaseCfg, show = 2): string {
     const pct = cfg.pct?.[k] ?? PHASES[k].pct; const rx = cfg.rxOverride?.[k] || PHASES[k].rx;
     return `${PHASES[k].label}${pct ? ` ${pct}%` : ''} · ${rx}`;
   };
-  const more = PH_KEYS.length - show;
-  return `${PH_KEYS.slice(0, show).map(one).join(', ')}${more > 0 ? ` +${more} more` : ''} · rest ${cfg.rest ?? 90} s`;
+  const more = LIFT_PH_KEYS.length - show;
+  return `${LIFT_PH_KEYS.slice(0, show).map(one).join(', ')}${more > 0 ? ` +${more} more` : ''} · rest ${cfg.rest ?? 90} s`;
 }
 
 /** "3 of 12 set" / "None set yet" / "No weighted exercises yet": the 1RM row's second line. */
