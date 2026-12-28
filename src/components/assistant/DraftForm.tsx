@@ -25,7 +25,7 @@ export default function DraftForm() {
     e.preventDefault();
     const text = draftMessage({ goal, days, minutes, equipment: eq, equipmentNames: eq.map(id => eqName(cfg, id)).filter(Boolean), avoid, ...(base ? { base } : {}) });
     back();
-    void useAssistantChat.getState().send(text);
+    void useAssistantChat.getState().send(text, base ? { base } : undefined);
   };
   const tick = (id: string) => setEq(l => (l.includes(id) ? l.filter(x => x !== id) : [...l, id]));
   return (
@@ -60,7 +60,7 @@ export default function DraftForm() {
       <p className="note">{DRAFT_FORM.sent}</p>
       <div className="actions">
         <button type="button" className="btn" onClick={back}>Cancel</button>
-        <button type="submit" className="btn primary">Draft it</button>
+        <button type="submit" className="btn primary" disabled={!!base && !goal.trim()}>Draft it</button>
       </div>
     </Sheet>
   );

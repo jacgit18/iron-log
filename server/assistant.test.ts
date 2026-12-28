@@ -244,10 +244,20 @@ describe('change Program A or B (base)', () => {
     server!.close();
     // A fresh draft (no revise) ignores a base in draftRequest and any program content the browser sends.
     const f = fakeModel(toolUse('draft_program', { goal: 'g', daysPerWeek: 2 }), draftReply, text('ok'));
-    await run(f, { ...withProgram(programA), cfg: cfgFrom({ ex: dbpress }) }, { draftRequest: { goal: 'g', daysPerWeek: 2, base: 'A' }, program: programA, base: 'A' });
+    await run(f, { ...withProgram(programA), cfg: cfgFrom({ ex: dbpress }) }, { draftRequest: { goal: 'g', daysPerWeek: 2, base: 'A' }, program: programA });
     const prompt = f.sent[1]!.messages[0].content as string;
     expect(prompt).not.toContain("person's own Program");
     expect(prompt).not.toContain('Change only what the person asked for');
+  });
+  it('the form\'s Start from choice (body.base) starts the draft from that program even when the model leaves base out; anything but A or B is ignored', async () => {
+    const m = fakeModel(toolUse('draft_program', { goal: 'swap bench for dumbbell press', daysPerWeek: 2 }), draftReply, text('ok'));
+    const events = await run(m, { ...withProgram(programA), cfg: cfgFrom({ ex: dbpress }) }, { base: 'A' });
+    expect(m.sent[1]!.messages[0].content).toContain("person's own Program A");
+    expect((events.find(e => e.t === 'draft') as Extract<Event, { t: 'draft' }>).request?.base).toBe('A');
+    server!.close();
+    const f = fakeModel(toolUse('draft_program', { goal: 'g', daysPerWeek: 2 }), draftReply, text('ok'));
+    await run(f, { ...withProgram(programA), cfg: cfgFrom({ ex: dbpress }) }, { base: 'C' });
+    expect(f.sent[1]!.messages[0].content).not.toContain("person's own Program");
   });
   it('applies main\'s shrink guard to a base: a copy that lost exercises is repaired once, then shown with a note naming the program', async () => {
     const it = (e: string) => ({ ex: e, sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' });
