@@ -423,4 +423,15 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS);
     expect(r).toMatchObject({ ok: true, repaired: true, left: { unknown: 0 } });
   });
+  it('does not read a negated phrase as a request for fewer', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: "swap Exercise 1 for Exercise 6, don't make it shorter" }, allowed, six, () => REPAIR_MIN_MS - 1);
+    expect(r).toMatchObject({ ok: true, shrunk: 3 });
+  });
+  it('lets a revision that narrows the equipment come back smaller, with no repair', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: 'without dumbbells' }, allowed, six, () => 90_000, () => true, { fewerOk: true });
+    expect(a.calls).toHaveLength(1);
+    if (r.ok) expect(r.shrunk).toBeUndefined();
+  });
 });

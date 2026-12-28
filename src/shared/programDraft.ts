@@ -308,7 +308,7 @@ export function leftText(l: DraftLeft): string {
 /** Exercises in a draft, all days together. */
 export const countExercises = (d: ProgramDraft): number => d.days.reduce((n, day) => n + day.items.length, 0);
 /** Whether a change asks for fewer exercises (shorter, fewer, trim, reduce): then a smaller revision is what was asked for. Words that also fit a swap (remove, drop, cut, without, minutes, lighter) are left out on purpose: a miss means the shrink is flagged, which is the safe side. */
-export const changeAllowsFewer = (changes: string): boolean => /\b(?:short(?:er|en)?|fewer|trim|reduce|take (?:\w+ )?out|simpl(?:er|ify)|quicker)\b/i.test(changes);
+export const changeAllowsFewer = (changes: string): boolean => /\b(?:short(?:er|en)?|fewer|trim|reduce|take (?:\w+ )?out|simpl(?:er|ify)|quicker)\b/i.test(changes.replace(/\b(?:don'?t|do not|doesn'?t|not|never|no)\b[^.,;!]{0,30}/gi, ' ')); // a negated phrase ("don't make it shorter") asks for the opposite
 /** How many exercises a revision lost beyond the one a swap can account for; 0 when the day count changed or the change asked for fewer. */
 export function revisionShrink(before: ProgramDraft, after: ProgramDraft, changes: string): number {
   if (before.days.length !== after.days.length || changeAllowsFewer(changes)) return 0;

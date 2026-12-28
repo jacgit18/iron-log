@@ -304,14 +304,14 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     if (revising && !current) return { final: { t: 'answer', text: DRAFT_STALE, tools: used } }; // a change to a draft that cannot be read is never a fresh paid draft
     cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);
     try {
-      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, said: history.at(-1)?.content });
+      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, said: history.at(-1)?.content, fewerOk: revising && [...req.equipment].sort().join() !== [...original.equipment].sort().join() });
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
       const total = countExercises(out.draft);
       const shrinkNote = out.shrunk ? `This revision has ${total} exercises; the draft you changed had ${out.before}.` : '';
       emit({ t: 'draft', draft: out.draft, left: out.left, note: [leftText(out.left), shrinkNote, catalogDown ? CATALOG_DOWN_NOTE : ''].filter(Boolean).join(' '), request: { ...req, changes: undefined } as DraftRequest });
       // The model sees the draft's size and shape, never its exercises (so it is not paid for again each turn): counts per day, what was left out, and for a revision the count before. It can then report these and nothing more.
-      return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: total, exercisesPerDay: out.draft.days.map(d => d.items.length), leftOut: leftText(out.left) || 'nothing', ...(out.before !== undefined ? { exercisesBefore: out.before } : {}), ...(out.shrunk ? { lostBeyondTheChange: out.shrunk } : {}), repaired: out.repaired }) };
+      return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: total, exercisesPerDay: out.draft.days.map(d => d.items.length), leftOut: leftText(out.left) || 'nothing', ...(out.before !== undefined ? { exercisesBefore: out.before } : {}), ...(out.shrunk ? { exercisesLost: out.shrunk } : {}), repaired: out.repaired }) };
     } catch (err) {
       if (err instanceof Error && err.message === 'stopped: max_tokens') return { final: { t: 'answer', text: DRAFT_TOO_LONG, tools: used } };
       throw err;
