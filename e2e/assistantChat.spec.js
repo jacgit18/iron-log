@@ -98,12 +98,15 @@ test('the empty state greets, lists the suggestions and the draft button, and th
   await expect(page.getByLabel('Your question')).toBeInViewport(); // the note does not push the question box off screen
 });
 
-test('at 390 x 700 the note is visible and the question box and Send stay on screen', async ({ page }) => {
+test('at 390 x 700 the note is in the scrolling conversation area and the question box and Send stay fully on screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await open(page, 'light');
-  await expect(page.getByText('It is not medical advice.')).toBeAttached();
-  await expect(page.getByLabel('Your question')).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Send' })).toBeInViewport();
-  await page.getByText('It is not medical advice.').scrollIntoViewIfNeeded();
-  await expect(page.getByText('It is not medical advice.')).toBeInViewport(); // reachable by scrolling the conversation area
+  const note = page.getByText('It is not medical advice.');
+  await expect(note).toBeAttached();
+  expect(await note.evaluate(el => !!el.closest('.asst-scroll') && !el.closest('.asst-foot'))).toBe(true); // in the scrolling area, not the foot
+  for (const loc of [page.getByLabel('Your question'), page.getByRole('button', { name: 'Send' })]) {
+    await expect(loc).toBeInViewport({ ratio: 1 }); // fully inside the viewport
+  }
+  await note.scrollIntoViewIfNeeded();
+  await expect(note).toBeInViewport(); // reachable by scrolling the conversation area
 });

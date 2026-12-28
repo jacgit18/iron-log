@@ -7,12 +7,14 @@ const scenario: Scenario = {
     'Press the suggestion "Which exercises have stalled?" and wait for the answer.',
     'Press "New conversation".',
     'Ask the same suggestion again, wait for the answer, press "Close the assistant", then press the assistant button again.',
+    'Press the "History" button in the sheet header.',
   ],
   expected: [
-    'Step 1: no "New conversation" button is shown, and the page shows "Try one of these".',
+    'Step 1: no "New conversation" button is shown, and the sheet shows "Try one of these".',
     'Step 2: the question and answer show, and the button "New conversation" (with a plus icon) appears at the right of the heading row.',
     'Step 3: the conversation is gone, "Try one of these" is back, and the box "Your question" is ready.',
-    'Step 4: the reopened sheet shows the same question and answer again (closing the sheet keeps the conversation until a reload or New conversation), and the "History" button in the header lists the earlier conversations, which are kept on this device only and never on the server.',
+    'Step 4: the reopened sheet shows the same question and answer again (closing the sheet keeps the conversation until a reload or New conversation) (the second conversation).',
+    'Step 5: History lists the first conversation (the one you cleared with "New conversation"), and what it holds is kept on this device only, never on the server.',
   ],
 };
 
