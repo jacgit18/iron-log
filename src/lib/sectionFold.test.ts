@@ -26,6 +26,18 @@ describe('sectionOpen', () => {
   });
 });
 
+describe('sectionOpen with a cardio row (brief cardio-logging)', () => {
+  it('is open whatever the stored choice says, even with no stretches in it', () => {
+    expect(sectionOpen('shut', 'dynamic', 2, true)).toBe(true);
+    expect(sectionOpen('shut', 'static', 0, true)).toBe(true);
+    expect(sectionOpen(undefined, 'static', 3, true)).toBe(true);
+  });
+  it('is unchanged without cardio', () => {
+    expect(sectionOpen('shut', 'dynamic', 2, false)).toBe(false);
+    expect(sectionOpen('shut', 'dynamic', 2)).toBe(false);
+  });
+});
+
 describe('storage', () => {
   it('round-trips a choice per phase', () => {
     const s = mem();
