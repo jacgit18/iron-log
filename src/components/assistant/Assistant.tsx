@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '../../lib/assistantClient.js';
 import { takeOpened } from '../../lib/assistantOpened.js';
-import { askExtra, backTarget, blocksOf, chatFocus, checkingText, countsAsDraft, MESSAGES, ORIGIN_KEY, readChips, resetText, dropRevising, revisingAfter, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
+import { askExtra, backTarget, blocksOf, chatFocus, checkingText, countShown, countsAsDraft, fieldHeight, MESSAGES, ORIGIN_KEY, readChips, resetText, dropRevising, revisingAfter, SUGGESTIONS, type Inline } from '../../lib/assistantView.js';
 import { namesOf } from '../../lib/draftProgram.js';
 import { DRAFT_LIMITS } from '../../shared/programDraft.js';
 import Icon from '../Icon.jsx';
@@ -53,6 +53,12 @@ export default function Assistant() {
   const full = turns.length + 1 >= maxMessages; // the next question and its answer would pass the limit
   const blocked = pending !== null || !on || capped || full || !online;
   const left = max - draft.length;
+  // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element).
+  useLayoutEffect(() => {
+    const el = field.current; if (!el) return;
+    const cs = getComputedStyle(el); const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    el.style.height = 'auto'; el.style.height = `${fieldHeight(el.scrollHeight, parseFloat(cs.lineHeight) || 22, padY)}px`;
+  }, [draft]);
 
   /** The card goes back with `revise: true` only when the person tapped Change this draft on it and then sends. The request form, the suggestion buttons and a plain typed question never send a card, so they always make a fresh draft or a plain question. */
   const send = async (text: string) => {
@@ -87,37 +93,50 @@ export default function Assistant() {
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
   const restart = () => { abort.current?.abort(); seen.current = []; setRevising(null); setDraftsMade(0); setTurns([]); setPending(null); setProblem(''); setTools([]); setCapSec(null); field.current?.focus(); };
 
+  const who = (t: string) => <span className="vh">{t}</span>;
   return (
     <div className="asst">
-      <div className="hubback"><button type="button" className="btn sm" onClick={back}><Icon name="chevron-left" /> Back</button></div>
-      <section className="panel" aria-labelledby="asst-h">
-        <div className="inline spread">
-          <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>
-          {(turns.length > 0 || pending !== null) && <button type="button" className="btn sm" onClick={restart}>New conversation</button>}
-        </div>
-        <p className="note">It reads your program, training log and exercise library to answer. Your questions and the data each answer needs are sent to Anthropic; your name and email are not. It can also draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>
+      <header className="asst-top">
+        <button type="button" className="asst-icon" aria-label="Back" onClick={back}><Icon name="chevron-left" /></button>
+        <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>
+        {(turns.length > 0 || pending !== null) && <button type="button" className="asst-new" onClick={restart}><Icon name="plus" /> New conversation</button>}
+      </header>
+      <section className="asst-body" aria-labelledby="asst-h">
         {status === null && <p role="status">Loading…</p>}
         {status && !status.ok && <p className="notice" role="alert">{status.reason === 'offline' ? MESSAGES.offline : MESSAGES.unavailable}</p>}
         {status?.ok && !status.on && <p className="notice" role="status">{status.why === 'off' ? MESSAGES.off : MESSAGES.unavailable}</p>}
         {capped && <p className="notice" role="status">Today’s limit is used up. It comes back {resetText(capSec ?? (status?.ok ? status.retryAfterSec : null))}. You can still read this conversation.</p>}
         {on && turns.length === 0 && pending === null && (
           <div className="asst-empty">
-            <p>Try one of these:</p>
-            <div className="asst-sugg">{SUGGESTIONS.map(s => <button type="button" key={s} className="btn sm" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}<button type="button" className="btn sm" disabled={blocked || draftsMade >= DRAFT_LIMITS.perConversation} onClick={openForm}><Icon name="spark" /> Draft a program</button></div>
+            <span className="asst-avatar asst-avatar-lg" aria-hidden="true"><Icon name="spark" /></span>
+            <h3>What do you want to know about your training?</h3>
+            <p>It reads your program, training log and exercise library. It can also draft a new program for you to check.</p>
+            <div className="asst-sugg">
+              <span className="asst-sugg-h">Try one of these</span>
+              {SUGGESTIONS.map(s => <button type="button" key={s} className="asst-sugg-btn" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}
+              <button type="button" className="asst-sugg-btn" disabled={blocked || draftsMade >= DRAFT_LIMITS.perConversation} onClick={openForm}><Icon name="spark" /> Draft a program</button>
+            </div>
           </div>
         )}
         <div className="asst-log" role="log" aria-label="Conversation" aria-live="polite">
           {turns.map((t, i) => (
             <div key={i} className={`asst-msg ${t.role}`}>
-              <span className="asst-who">{t.role === 'user' ? 'You' : 'Assistant'}</span>
-              {t.role === 'user' ? <p>{t.content}</p> : <Reply text={t.content} />}
-              {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onSaved={() => setRevising(r => dropRevising(r, i))} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => dropRevising(r, i)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); focusChat(); }} />}
-              {t.read && t.read.length > 0 && <div className="asst-read"><span className="note">Read:</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
+              {t.role === 'user' ? <><p>{who('You: ')}{t.content}</p></> : (
+                <>
+                  <span className="asst-avatar" aria-hidden="true"><Icon name="spark" /></span>
+                  <div className="asst-reply">
+                    {who('Assistant: ')}
+                    <Reply text={t.content} />
+                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} onSaved={() => setRevising(r => dropRevising(r, i))} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { setRevising(r => dropRevising(r, i)); setTurns(all => all.map((x, j) => (j === i ? { ...x, draft: { ...x.draft!, gone: true } } : x))); focusChat(); }} />}
+                    {t.read && t.read.length > 0 && <div className="asst-read"><span>Read</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
+                  </div>
+                </>
+              )}
             </div>
           ))}
           {pending !== null && (
             <>
-              <div className="asst-msg user"><span className="asst-who">You</span><p>{pending}</p></div>
+              <div className="asst-msg user"><p>{who('You: ')}{pending}</p></div>
               <p className="asst-busy" role="status">{checkingText(tools)}</p>
             </>
           )}
@@ -126,16 +145,21 @@ export default function Assistant() {
         {full && <p className="note">{MESSAGES.long}</p>}
         <form className="asst-form" onSubmit={onSubmit}>
           {revising !== null && turns[revising]?.draft && !turns[revising]!.draft!.gone && <p className="note" role="status">Changing “{turns[revising]!.draft!.event.draft.title}”: say what to change. <button type="button" className="btn sm" onClick={() => setRevising(null)}>Cancel</button></p>}
-          <label htmlFor="asst-q">Your question</label>
-          <textarea id="asst-q" ref={field} rows={3} maxLength={max} value={draft} disabled={!on || capped || full || !online} readOnly={pending !== null} aria-describedby="asst-count"
-            placeholder={online ? 'Ask about your program or your log' : 'The assistant needs a connection'}
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(draft); } }} />
-          <div className="asst-foot">
-            <span id="asst-count" className={`note${left < 50 ? ' low' : ''}`}>{left} characters left</span>
-            <button type="submit" className="btn primary" disabled={blocked || !draft.trim()}>Send</button>
+          <div className="asst-field">
+            <label htmlFor="asst-q" className="vh">Your question</label>
+            <textarea id="asst-q" ref={field} rows={1} maxLength={max} value={draft} disabled={!on || capped || full || !online} readOnly={pending !== null} aria-describedby="asst-count"
+              placeholder={online ? 'Ask about your program or your log' : 'The assistant needs a connection'}
+              onChange={e => setDraft(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(draft); } }} />
+            <button type="submit" className="asst-send" aria-label="Send" disabled={blocked || !draft.trim()}><Icon name="arrow-up" /></button>
           </div>
+          <span id="asst-count" className={countShown(left) ? 'asst-count' : 'vh'}>{left} characters left</span>
         </form>
+        <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not.</p>
+        <details className="asst-more">
+          <summary>What else it can do and send</summary>
+          <p>It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>
+        </details>
       </section>
     </div>
   );

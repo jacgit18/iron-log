@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksOf, checkingText, inlineOf, readChips, resetText, toolWords } from './assistantView.js';
+import { blocksOf, checkingText, countShown, fieldHeight, inlineOf, readChips, resetText, toolWords } from './assistantView.js';
 
 describe('blocksOf', () => {
   it('draws paragraphs, lists and bold, and nothing else', () => {
@@ -43,5 +43,19 @@ describe('Back from the Assistant', () => {
     expect(backTarget('program')).toBe('program');
     expect(backTarget('progress')).toBe('progress');
     for (const odd of [null, '', 'daily', 'assistant', 'progress/trends']) expect(backTarget(odd)).toBe('board');
+  });
+});
+
+describe('the question box', () => {
+  it('shows the characters-left count only under 50', () => {
+    expect(countShown(50)).toBe(false);
+    expect(countShown(49)).toBe(true);
+    expect(countShown(0)).toBe(true);
+  });
+  it('grows with the text up to four rows, never under one', () => {
+    expect(fieldHeight(10, 22, 24)).toBe(46); // empty: one row
+    expect(fieldHeight(68, 22, 24)).toBe(68); // two rows
+    expect(fieldHeight(400, 22, 24)).toBe(112); // capped at four rows plus padding
+    expect(fieldHeight(400, 22.4, 24, 2)).toBe(69);
   });
 });
