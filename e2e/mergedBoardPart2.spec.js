@@ -17,11 +17,11 @@ for (const addr of ['#/board', '#/board/stretches', '#/program/stretches']) {
   });
 }
 
-test('phone: the mode menu is the last row of the filter row, and Mode 2 still adds the A / B switch', async ({ page }) => {
+test('phone: the mode menu is the line above the day tabs, and Mode 2 still adds the A / B switch', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.locator('.wdc-head .wdc-sort')).toBeVisible();
-  await page.locator('.wdc-head #board-mode').selectOption('2');
+  await page.locator('.wdc-caption #board-mode').selectOption('2');
   await expect(page.getByRole('group', { name: 'Program this week' })).toBeVisible();
 });
 
