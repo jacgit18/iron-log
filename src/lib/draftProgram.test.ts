@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addLine, addedNames, cardDays, draftIssue, lastLoggedWeight, programFromDraft, resolveDraft, savedName, sourcesText } from './draftProgram.js';
+import { addLine, addedNames, baseWeights, cardDays, changedName, changeView, draftIssue, lastLoggedWeight, programFromDraft, resolveDraft, savedName, sourcesText } from './draftProgram.js';
 import { DEFAULT_CFG } from './logic.js';
 import { normProgram } from '../shared/validate.js';
 import { validateSaveLibraryItem } from '../shared/commands.js';
 import type { ProgramDraft } from '../shared/programDraft.js';
-import type { Cfg, Logs } from '../types.ts';
+import type { Cfg, Logs, Program } from '../types.ts';
 
 const cfg = { ...structuredClone(DEFAULT_CFG), ex: { squat: { n: 'Back squat', eq: 'barbell' }, plank: { n: 'Plank', eq: 'bodyweight' }, curl: { n: 'DB curl', eq: 'dumbbell' } } } as Cfg;
 const draft: ProgramDraft = { title: 'Upper lower', days: [
@@ -136,3 +136,61 @@ describe('catalog and new exercises (brief ai-assistant-any-exercise, ADR 176)',
   });
 });
 function resolveDraftOk(d: ProgramDraft): ProgramDraft { const r = resolveDraft(d, cfg); if ('issue' in r) throw new Error(r.issue); return r.draft; }
+
+// A draft made from Program A (brief ai-assistant-change-program, ADR 178).
+const slot = (id: string, ex: string, w: number | null, rx: string, extra: object = {}) => ({ id, sec: 'Lower', items: [{ ex, ph: 'strength' as const, w, rx }], ...extra });
+const progA = { days: [{ title: 'Lower', slots: [slot('s1', 'squat', 225, '3 × 8'), { id: 's2', sec: 'Lower', items: [{ ex: 'plank', ph: 'iso' as const, w: null, rx: '2 × 30 s' }] }] }, { title: 'Upper', slots: [slot('s3', 'curl', 30, '3 × 12')] }, { title: 'Rest', slots: [] }] } as unknown as Program;
+
+describe('changedName', () => {
+  it('adds (changed) and stays within 60 characters', () => {
+    expect(changedName('Program A')).toBe('Program A (changed)');
+    expect(changedName('x'.repeat(80))).toHaveLength(60);
+    expect(changedName('   ')).toBe('Program (changed)');
+  });
+});
+
+describe('baseWeights and the weights a saved change keeps', () => {
+  it('reads each day\'s planned weights, null when a card has none, skipping cards switched off', () => {
+    const p = { days: [{ title: 'Lower', slots: [slot('s1', 'squat', 225, '3 × 8'), slot('s9', 'curl', 40, '3 × 8', { off: true })] }, { title: 'Up', slots: [slot('s3', 'curl', 0, '3 × 12')] }] } as unknown as Program;
+    expect(baseWeights(p)).toEqual([{ squat: 225 }, { curl: null }]);
+  });
+  it('keeps the base weight for an exercise that stays, the log for an added one, and never the model\'s number', () => {
+    const changed: ProgramDraft = { title: 'x', days: [
+      { title: 'Lower', items: [{ ex: 'squat', sets: 4, reps: 8, phase: 'strength', suggestedLb: 999 }, { ex: 'plank', sets: 2, seconds: 30, phase: 'iso' }] },
+      { title: 'Upper', items: [{ ex: 'curl', sets: 3, reps: 12, phase: 'hyp' }, { ex: 'extra', sets: 3, reps: 10, phase: 'hyp', suggestedLb: 50 }] },
+    ] };
+    const p = programFromDraft(changed, { ...logs, extra: [{ d: '2026-12-01', w: 65, r: 10, s: 3 }] }, undefined, { weights: baseWeights(progA) });
+    const w = Object.fromEntries(p.days.flatMap(d => d.slots).flatMap(s => s.items).map(i => [i.ex, i.w]));
+    expect(w).toEqual({ squat: 225, plank: null, curl: 30, extra: 65 });
+  });
+  it('an exercise whose base card had no weight falls back to the log, as a draft with no base does', () => {
+    const p = programFromDraft(draft, logs, undefined, { weights: [{ squat: null }] });
+    expect(p.days[0]!.slots[0]!.items[0]!.w).toBe(120);
+  });
+});
+
+describe('changeView', () => {
+  const swap: ProgramDraft = { title: 'x', days: [
+    { title: 'Lower', items: [{ ex: 'squat', sets: 4, reps: 8, phase: 'strength' }, { ex: 'plank', sets: 2, seconds: 30, phase: 'iso' }] },
+    { title: 'Upper', items: [{ ex: 'curl', sets: 3, reps: 12, phase: 'strength' }] },
+  ] };
+  it('is null for a draft that did not start from A or B', () => {
+    expect(changeView(undefined, swap, cfg, { A: progA })).toBeNull();
+    expect(changeView({ goal: 'x', daysPerWeek: 3, minutes: 60, equipment: [], avoid: '' }, swap, cfg, { A: progA })).toBeNull();
+  });
+  it('lists exactly the differences in plain words', () => {
+    const v = changeView({ goal: '', daysPerWeek: 2, minutes: 60, equipment: [], avoid: '', base: 'A' }, swap, cfg, { A: progA });
+    expect(v).toMatchObject({ ok: true, key: 'A', label: 'Program A', base: { name: 'Program A' } });
+    expect(v && v.ok && v.lines).toEqual(['Back squat: 3 × 8 to 4 × 8 (Day 1)']);
+  });
+  it('says there are no changes when the draft is the base', () => {
+    const same: ProgramDraft = { title: 'x', days: [{ title: 'Lower', items: [{ ex: 'squat', sets: 3, reps: 8, phase: 'strength' }, { ex: 'plank', sets: 2, seconds: 30, phase: 'iso' }] }, { title: 'Upper', items: [{ ex: 'curl', sets: 3, reps: 12, phase: 'strength' }] }] };
+    const v = changeView({ goal: '', daysPerWeek: 2, minutes: 60, equipment: [], avoid: '', base: 'A' }, same, cfg, { A: progA });
+    expect(v && v.ok && v.lines).toEqual([]);
+  });
+  it('gives an issue when the base can no longer be held (a superset was added since)', () => {
+    const sup = { days: [{ title: 'Lower', slots: [{ id: 's', type: 'super', items: [{ ex: 'squat', ph: 'strength', w: 1 }, { ex: 'curl', ph: 'strength', w: 1 }] }] }, { title: 'Up', slots: [slot('t', 'curl', 1, '3 × 8')] }] } as unknown as Program;
+    const v = changeView({ goal: '', daysPerWeek: 2, minutes: 60, equipment: [], avoid: '', base: 'B' }, swap, cfg, { B: sup });
+    expect(v).toMatchObject({ ok: false, key: 'B' });
+  });
+});
