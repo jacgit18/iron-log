@@ -5,8 +5,7 @@ import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, makeDraft, type AskDraft } from './assi
 import { findCatalogExercisesByKey, readCatalogExercises, searchExercises, searchWords, type ExerciseSearch } from './catalog.ts';
 import { DRAFT_TOOL, loadAssistantData, MAX_RESULT_CHARS, runTool, SEARCH_TOOL, TOOLS } from './assistantTools.ts';
 import type { DB } from './db/types.ts';
-import { hasValidDays, withAllDays } from '../src/shared/programDays.ts';
-import { normProgram } from '../src/shared/validate.ts';
+import { withShownPrograms } from '../src/shared/shownPrograms.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
 import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, removedByEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
@@ -288,9 +287,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     let baseDraft: ProgramDraft | undefined;
     let baseNotes: string[] = [];
     if (baseKey) {
-      // The program as the person sees it: the browser cleans the stored one and adds the built-in sled card when `sledAdded` is not set (`resolveProgram`), so the base, the diff and Save use the same.
-      const stored = normProgram(d.programs[baseKey], baseKey);
-      const b = baseAsDraft(hasValidDays(stored) ? withAllDays({ ...stored, key: baseKey }) : d.programs[baseKey], d.cfg, `Program ${baseKey}`);
+      const b = baseAsDraft(d.programs[baseKey], d.cfg, `Program ${baseKey}`);
       if ('issue' in b) return { final: { t: 'answer', text: b.issue, tools: used } };
       baseDraft = b.draft; baseNotes = b.notes;
     }
@@ -458,7 +455,8 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     const emit = (e: Event) => { if (!res.writableEnded) res.write(`${JSON.stringify(e)}\n`); };
     await answerQuestion(
       { key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog }, cap,
-      today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
+      // Program A and B as the person sees them (sled card added), for the draft base and both program tools alike.
+      async today => withShownPrograms(await (load ? load(userId, today) : loadAssistantData(db, userId, today))),
       userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
       { draft: (req.body as DraftBody | undefined)?.draft, draftRequest: (req.body as DraftBody | undefined)?.draftRequest, revise: (req.body as DraftBody | undefined)?.revise, draftsMade: (req.body as DraftBody | undefined)?.draftsMade, catalogIds: (req.body as DraftBody | undefined)?.catalogIds, base: (req.body as DraftBody | undefined)?.base },
     );
