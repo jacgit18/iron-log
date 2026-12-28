@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, type FormEvent } from 'react';
 import { assistantContext } from '../../lib/assistantContext.js';
+import { placeholderFor } from '../../lib/dictation.js';
 import { blocksOf, chatFocus, checkingText, countShown, fieldHeight, MESSAGES, resetText, type Inline } from '../../lib/assistantView.js';
+import { useDictation } from '../../hooks/useDictation.js';
 import { DRAFT_LIMITS } from '../../shared/programDraft.js';
 import Icon from '../Icon.jsx';
 import DraftCard from './DraftCard.js';
 import { useOnline } from '../settings/useOnline.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { chatBlocked, useAssistantChat } from '../../store/assistantChat.js';
+import { useAssistantHold } from '../../store/assistantHold.js';
 import './Assistant.css';
 
 // The assistant chat (brief ai-assistant, ADR 162; a sheet or side panel over the current screen since ADR 180): a chat about your own program, log and exercise library. Admin-only (features.ts `assistant`).
@@ -26,7 +29,7 @@ function Reply({ text }: { text: string }) {
 
 export default function Assistant({ onClose }: { onClose: () => void }) {
   const { status, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
-  const { send, restart, setText, setRevising, saveDraft, discardDraft } = useAssistantChat.getState();
+  const { send, restart, setText, setRevising, saveDraft, discardDraft, setDraftOpen } = useAssistantChat.getState();
   const online = useOnline();
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -42,6 +45,19 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const full = turns.length + 1 >= maxMessages; // the next question and its answer would pass the limit
   const blocked = chatBlocked({ status, turns, pending, capSec }, online);
   const left = max - draft.length;
+  // Dictation (brief ai-assistant-voice-dictation, ADR 181): the words go into the question box and are never sent. A hold on the floating button starts it (the button is gone once the chat is up, so the
+  // hold is read from the store) and the release stops it; the mic button starts and stops it by tap.
+  const tab = useAppStore(s => s.tab);
+  const holding = useAssistantHold(s => s.holding);
+  const heldStart = useRef(false);
+  const dictation = useDictation({ getText: () => useAssistantChat.getState().text, setText, max: () => max, enabled: () => on && !blocked, screen: tab });
+  const { start: startDictation, stop: stopDictation } = dictation;
+  useEffect(() => {
+    if (holding && ready && !heldStart.current) { heldStart.current = true; startDictation('hold'); }
+    if (!holding && heldStart.current) { heldStart.current = false; stopDictation('release'); }
+  }, [holding, ready, startDictation, stopDictation]);
+  useEffect(() => { if (blocked && dictation.listening) stopDictation('typed'); }, [blocked, dictation.listening, stopDictation]); // Send (a question on its way) ends listening
+  useEffect(() => () => useAssistantHold.getState().set(false), []);
   // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element). The border counts with the padding (the box is border-box, `scrollHeight` has no border),
   // and it is measured again when the box's width changes (a rotated phone, a resized window), since the lines wrap differently.
   useLayoutEffect(() => {
@@ -98,7 +114,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
                   <div className="asst-reply">
                     {who('Assistant: ')}
                     <Reply text={t.content} />
-                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
+                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} openDays={t.draft.open} onOpenDays={days => setDraftOpen(i, days)} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
                     {t.read && t.read.length > 0 && <div className="asst-read"><span>Read</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
                   </div>
                 </>
@@ -119,20 +135,28 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
       </section>
       <div className="asst-foot">
         {problem && <p className="notice" role="alert">{problem}</p>}
+        {dictation.problem && <p className="notice" role="alert">{dictation.problem}</p>}
         {full && <p className="note">{MESSAGES.long}</p>}
         <form className="asst-form" onSubmit={onSubmit}>
           {revising !== null && turns[revising]?.draft && !turns[revising]!.draft!.gone && <p className="note" role="status">Changing “{turns[revising]!.draft!.event.draft.title}”: say what to change. <button type="button" className="btn sm" onClick={() => setRevising(null)}>Cancel</button></p>}
+          {dictation.listening && <p className="asst-listen" aria-hidden="true">Listening… {dictation.byHold ? 'release to stop' : 'tap the mic to stop'}</p>}
+          <span className="vh" role="status" aria-live="polite">{dictation.announce}</span>
           <div className="asst-field">
             <label htmlFor="asst-q" className="vh">Your question</label>
             <textarea id="asst-q" ref={field} rows={1} maxLength={max} value={draft} disabled={!on || capped || full || !online} readOnly={pending !== null} aria-describedby="asst-count"
-              placeholder={online ? 'Ask about your program or your log' : 'The assistant needs a connection'}
-              onChange={e => setText(e.target.value)}
+              placeholder={placeholderFor({ online, dictation: dictation.supported })}
+              onChange={e => { if (dictation.listening) stopDictation('typed'); setText(e.target.value); }}
               onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(draft); } }} />
+            {dictation.supported && (
+              <button type="button" className="asst-mic" aria-pressed={dictation.listening} aria-label={dictation.listening ? 'Stop dictating' : 'Dictate'}
+                onClick={() => (dictation.listening ? stopDictation('tap') : startDictation('tap'))}><Icon name="mic" /></button>
+            )}
             <button type="submit" className="asst-send" aria-label="Send" disabled={blocked || !draft.trim()}><Icon name="arrow-up" /></button>
           </div>
           <span id="asst-count" className={countShown(left) ? 'asst-count' : 'vh'}>{left} characters left</span>
         </form>
         <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not.</p>
+        {dictation.supported && <p className="asst-fine">The mic uses your browser’s own speech service (for example Google in Chrome and Apple in Safari), which hears your voice; this app never receives or stores the audio.</p>}
       </div>
     </div>
   );

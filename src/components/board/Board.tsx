@@ -225,7 +225,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         <Icon name="filter" /><span aria-hidden="true">Sort</span>{boardFilterCount(filter) > 0 && <span className="filterbadge" aria-hidden="true">{boardFilterCount(filter)}</span>}
       </button>
       <InjurySwitch />
-      <ModeSelect />
+      <ModeSelect caption />
       {boardFilterCount(filter) > 0 && (
         <div className="filtersummary" role="status">
           <span>{boardFilterSummary(muscleName, eqLabel)}</span>

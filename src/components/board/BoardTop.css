@@ -76,11 +76,5 @@
     margin-bottom: var(--sp-8);
     padding-block: var(--sp-4);
   }
-  .wdc-head .seg.modesel {
-    margin-left: auto;
-    /* the right end of the filter row (where the + Add menu was); wraps to its own row at the right when the row is full */
-    padding: 0;
-    background: transparent;
-  }
 }
 }
