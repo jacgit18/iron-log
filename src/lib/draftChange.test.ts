@@ -10,8 +10,9 @@ describe('draftChange', () => {
     const c = draftChange(draft(['a', 'b', 'c'], ['d', 'e']), draft(['a', 'x', 'c'], ['d']));
     expect(c).toEqual({ added: 1, removed: 2, kept: 3, days: [{ before: 3, after: 3 }, { before: 2, after: 1 }] });
   });
-  it('treats the same exercise on another day as removed there and added here', () => {
-    expect(draftChange(draft(['a'], ['b']), draft(['b'], ['a']))).toMatchObject({ added: 2, removed: 2, kept: 0 });
+  it('matches by exercise id across the whole draft: reordering days or moving an exercise changes no count', () => {
+    expect(draftChange(draft(['a'], ['b']), draft(['b'], ['a']))).toMatchObject({ added: 0, removed: 0, kept: 2 });
+    expect(draftChange(draft(['a', 'b'], ['c']), draft(['a'], ['b', 'c']))).toMatchObject({ added: 0, removed: 0, kept: 3, days: [{ before: 2, after: 1 }, { before: 1, after: 2 }] });
   });
   it('counts a missing day as 0', () => {
     expect(draftChange(draft(['a'], ['b']), draft(['a'])).days).toEqual([{ before: 1, after: 1 }, { before: 1, after: 0 }]);

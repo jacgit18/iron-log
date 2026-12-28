@@ -239,9 +239,9 @@ describe('changeRemoves', () => {
 describe('changeAsksForLess', () => {
   it('reads plain asks for less', () => { for (const t of ['make Day 3 shorter', 'trim it down', 'fewer exercises please']) expect(changeAsksForLess(t)).toBe(true); });
   it('does not read a negated ask, wherever it sits in the sentence', () => {
-    for (const t of ["swap X for Y, don't make it shorter, and add Z", "don't make it shorter", 'not fewer exercises', 'never trim anything']) expect(changeAsksForLess(t)).toBe(false);
+    for (const t of ["swap X for Y, don't make it shorter, and add Z", "don't make it shorter", "swap X for Y, don't make the plan any shorter", 'I do not want it to be shorter', "swap X for Y, don\u2019t make it shorter", 'don\u2018t trim it', 'not fewer exercises', 'never trim anything']) expect(changeAsksForLess(t)).toBe(false);
   });
   it('keeps a real ask that follows a negated clause', () => {
-    for (const t of ["don't touch Day 1 and make Day 2 shorter", "don't change the rest but trim Day 3", "do not drop anything, then make it quicker"]) expect(changeAsksForLess(t)).toBe(true);
+    for (const t of ["don't touch Day 1 and make Day 2 shorter", "don't change the rest but trim Day 3", "do not drop anything, then make it quicker", "I don\u2019t want Day 1 changed and make Day 2 shorter", 'I have no time so make it shorter', 'make it shorter not longer']) expect(changeAsksForLess(t)).toBe(true);
   });
 });
