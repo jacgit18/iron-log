@@ -2,11 +2,13 @@ import { create } from 'zustand';
 import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '../lib/assistantClient.js';
 import { askExtra, countsAsDraft, MESSAGES, readChips, revisingAfter, dropRevising } from '../lib/assistantView.js';
 import { namesOf, type CardDay } from '../lib/draftProgram.js';
+import { cleanStore, draftsIn, HISTORY_KEY, restoreTurns, toConversation, toStored, upsert, type Conversation, type HistoryStore } from '../lib/assistantHistory.js';
+import { LS } from '../lib/storage.js';
 import { DRAFT_LIMITS } from '../shared/programDraft.js';
 import { useAppStore } from './useAppStore.js';
 
 // The assistant's conversation, kept in memory for as long as the app is open (brief ai-assistant-floating-button, PR 2, ADR 180): closing the sheet and opening it again resumes it,
-// New conversation or a reload clears it. Nothing is written to the device or the server. The request itself lives here, not in the sheet, so closing the sheet while an answer is
+// New conversation or a reload clears it. Each conversation is also kept on this device after every answer (History, ADR 183); nothing goes to the server. The request itself lives here, not in the sheet, so closing the sheet while an answer is
 // on its way loses nothing; only New conversation cuts a request off.
 export interface SavedDraft { id: string; name: string; added: number }
 export interface Turn extends ChatMessage { read?: string[]; draft?: { event: DraftEvent; names: Record<string, string>; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
@@ -24,6 +26,10 @@ export interface ChatState {
   problem: string;
   capSec: number | null;
   draftsMade: number;
+  /** The id the live conversation is kept under in History (made with its first answer). */
+  convId: string | null;
+  /** True once a save was refused (storage full or blocked): History says so. */
+  keepFailed: boolean;
   /** The turn whose card the next typed message changes; set only by that card's Change button. */
   revising: number | null;
   /** Set when the button opens the sheet, cleared when focus is back on the button: the button is not drawn while any sheet is open, so it takes focus back the moment it is drawn again. */
@@ -35,6 +41,8 @@ export interface ChatState {
   setRevising(turn: number | null): void;
   send(text: string): Promise<void>;
   restart(): void;
+  /** Replaces the live conversation with a past one; false (and nothing changes) while an answer is on its way. */
+  openConversation(c: Conversation): boolean;
   saveDraft(turn: number, saved: SavedDraft, frozen: CardDay[]): void;
   /** Which days of a draft card are open, kept so reopening the sheet shows the card as it was left. */
   setDraftOpen(turn: number, days: number[]): void;
@@ -49,10 +57,33 @@ export function chatBlocked(s: Pick<ChatState, 'status' | 'turns' | 'pending' | 
   return s.pending !== null || !ok?.on || capped || full || !online;
 }
 
+/** The signed-in account the sync adapter last verified on this device (apiDb.ts writes it), so History is kept per account. */
+const ownerId = (): string | null => { const o = LS.get('sync/owner'); return o && typeof o.userId === 'string' ? o.userId : null; };
+/** The saved conversations (fresh from storage; a damaged record is skipped). */
+export const readHistory = (): HistoryStore => cleanStore(LS.get(HISTORY_KEY), ownerId());
+/** Writes the list; false when it could not be kept (or the stored value is from a version this code does not know). */
+export function writeHistory(items: readonly Conversation[]): boolean {
+  if (!readHistory().writable) return false;
+  const ok = LS.set(HISTORY_KEY, toStored(items, ownerId()));
+  useAssistantChat.setState({ keepFailed: !ok });
+  return ok;
+}
+export const clearHistory = (): void => LS.remove(HISTORY_KEY);
+const newId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+/** Keeps the live conversation (after an answer, and when a card is saved or discarded). */
+function keepLive(): void {
+  const { turns, convId } = useAssistantChat.getState();
+  const id = convId ?? newId();
+  const c = toConversation(id, Date.now(), turns);
+  if (!c) return;
+  if (convId === null) useAssistantChat.setState({ convId: id });
+  writeHistory(upsert(readHistory().items, c));
+}
+
 let abort: AbortController | null = null;
 let seen: string[] = []; // catalog exercise ids the search tool found in this conversation; sent back so a later draft may use them (the server re-reads each)
 
-const initial = () => ({ status: null as Status | null, turns: [] as Turn[], text: '', pending: null as string | null, tools: [] as string[], problem: '', capSec: null as number | null, draftsMade: 0, revising: null as number | null });
+const initial = () => ({ status: null as Status | null, turns: [] as Turn[], text: '', pending: null as string | null, tools: [] as string[], problem: '', capSec: null as number | null, draftsMade: 0, revising: null as number | null, convId: null as string | null, keepFailed: false });
 
 export const useAssistantChat = create<ChatState>((set, get) => ({
   from: null,
@@ -85,6 +116,7 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     if (r.ok) {
       const draft = r.draft ? { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg) } : undefined;
       set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}) }] }));
+      keepLive();
       return;
     }
     set({ text: q }); // the question stays in the box to send again (usually not counted: see `counted`)
@@ -92,8 +124,15 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     set({ problem: r.counted ? MESSAGES.unavailableCounted : r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable });
   },
   restart: () => { abort?.abort(); abort = null; seen = []; set({ ...initial(), status: get().status, text: get().text }); },
+  openConversation: c => {
+    if (get().pending !== null) return false;
+    abort?.abort(); abort = null; seen = [];
+    const turns = restoreTurns(c) as Turn[];
+    set({ ...initial(), status: get().status, text: get().text, turns, draftsMade: draftsIn(turns), convId: c.id });
+    return true;
+  },
   /** A saved card cannot be changed, so its Change tap ends; it keeps what it showed and its Saved line, so reopening the sheet does not offer Save a second time. */
-  saveDraft: (turn, saved, frozen) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, saved, frozen } } : t)), revising: dropRevising(s.revising, turn) })),
+  saveDraft: (turn, saved, frozen) => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, saved, frozen } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
   setDraftOpen: (turn, open) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, open } } : t)) })),
-  discardDraft: turn => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })),
+  discardDraft: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
 }));
