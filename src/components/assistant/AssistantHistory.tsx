@@ -19,8 +19,8 @@ export default function AssistantHistory({ onBack, onOpened, onClose }: { onBack
   const [now] = useState(() => Date.now()); // when History was opened: the groups and times are read from it
   const list = useMemo(() => sections(items, now, query), [items, now, query]);
   const open = (c: Conversation) => { if (useAssistantChat.getState().openConversation(c)) onOpened(); };
-  const del = (c: Conversation) => { const next = removeItem(readHistory().items, c.id); writeHistory(next); setItems(next); setUndo(c); };
-  const restore = () => { if (!undo) return; const next = upsert(readHistory().items, undo); writeHistory(next); setItems(next); setUndo(null); };
+  const del = (c: Conversation) => { const next = removeItem(readHistory().items, c.id); if (!writeHistory(next)) return; setItems(next); setUndo(c); }; // a refused write keeps the row (the notice says why)
+  const restore = () => { if (!undo) return; const next = upsert(readHistory().items, undo); if (!writeHistory(next)) return; setItems(next); setUndo(null); };
   const clearAll = () => { clearHistory(); setItems([]); setConfirm(false); setUndo(null); };
   const empty = items.length === 0;
   return (

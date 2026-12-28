@@ -4,6 +4,7 @@
 
 import type { DraftEvent } from './assistantClient.js';
 import type { CardDay } from './draftProgram.js';
+import { DRAFT_PHASES } from '../shared/programDraft.js';
 
 export const HISTORY_KEY = 'assistant-history';
 export const HISTORY_V = 1;
@@ -53,20 +54,31 @@ const cleanNames = (v: unknown): Record<string, string> | null => {
   for (const [k, n] of Object.entries(v)) { if (typeof n !== 'string') return null; out[k] = n; }
   return out;
 };
+const SOURCES = ['library', 'catalog', 'new'];
+const numOrNull = (v: unknown): boolean => v === null || (typeof v === 'number' && Number.isFinite(v));
+const isRow = (r: unknown): boolean => isObj(r) && ['id', 'name', 'rx', 'finalId', 'detail'].every(k => typeof r[k] === 'string') && SOURCES.includes(r.source as string) && numOrNull(r.lastLb) && numOrNull(r.suggestedLb);
+/** The rows a saved card showed; anything that is not the exact shape is dropped (the card then draws from the library as it does for a live one). */
 function cleanFrozen(v: unknown): CardDay[] | undefined {
   if (!Array.isArray(v)) return undefined;
-  const days: CardDay[] = [];
-  for (const d of v) { if (!isObj(d) || typeof d.title !== 'string' || !Array.isArray(d.rows) || d.rows.some(r => !isObj(r) || typeof r.name !== 'string')) return undefined; days.push(d as unknown as CardDay); }
-  return days;
+  for (const d of v) if (!isObj(d) || typeof d.title !== 'string' || !Array.isArray(d.rows) || !d.rows.every(isRow)) return undefined;
+  return v as CardDay[];
 }
-/** A draft the card can draw: a title and days whose items each name an exercise. Anything else drops the card, and the turn's text stays. */
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const strs = (v: unknown): boolean => Array.isArray(v) && v.every(x => typeof x === 'string');
+/** The fields of an item the card reads (`cardDays`, `rxText`): an exercise id, a number of sets, the phase, and reps or seconds (one of them). */
+const goodItem = (it: unknown): boolean => isObj(it) && typeof it.ex === 'string' && num(it.sets) && DRAFT_PHASES.includes(it.phase as never)
+  && ((num(it.reps) && it.seconds === undefined) || (num(it.seconds) && it.reps === undefined)) && (it.suggestedLb === undefined || num(it.suggestedLb));
+const goodAdded = (a: unknown): boolean => isObj(a) && Object.values(a).every(x => isObj(x) && (x.source === 'catalog' || x.source === 'new') && typeof x.name === 'string' && typeof x.equipment === 'string' && strs(x.primary) && strs(x.secondary));
+/** A draft the card can draw, checked field by field: anything else drops the card, and the turn's text stays. */
 function cleanDraft(v: unknown): StoredDraft | null {
   if (!isObj(v) || !isObj(v.event)) return null;
   const e = v.event, d = e.draft;
   if (!isObj(d) || typeof d.title !== 'string' || !Array.isArray(d.days)) return null;
-  for (const day of d.days) if (!isObj(day) || typeof day.title !== 'string' || !Array.isArray(day.items) || day.items.some(it => !isObj(it) || typeof it.ex !== 'string')) return null;
+  for (const day of d.days) if (!isObj(day) || typeof day.title !== 'string' || !Array.isArray(day.items) || !day.items.every(goodItem)) return null;
+  if (d.added !== undefined && !goodAdded(d.added)) return null;
   const names = cleanNames(v.names);
-  if (!names || !isObj(e.left) || typeof e.note !== 'string') return null;
+  if (!names || !isObj(e.left) || !Object.values(e.left).every(num) || typeof e.note !== 'string') return null;
+  if (e.request !== undefined && !isObj(e.request)) return null;
   const saved = cleanSaved(v.saved), frozen = cleanFrozen(v.frozen);
   return { event: e as unknown as DraftEvent, names, ...(v.gone === true ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
 }
@@ -93,7 +105,8 @@ export function cleanStore(raw: unknown, owner: string | null): HistoryStore {
   if (raw === null || raw === undefined) return { items: [], writable: true };
   if (!isObj(raw)) return { items: [], writable: true }; // not our shape: nothing to keep, and the next save may replace it (LS keeps a damaged copy aside)
   if (raw.v !== HISTORY_V) return { items: [], writable: false };
-  if ((typeof raw.owner === 'string' ? raw.owner : null) !== owner) return { items: [], writable: true };
+  // A record saved before the sync adapter had named the account (no owner) is the same person's: it is claimed by the next save. One that names another account reads as empty.
+  if (typeof raw.owner === 'string' && raw.owner !== owner) return { items: [], writable: true };
   const seen = new Set<string>();
   const items: Conversation[] = [];
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
@@ -106,7 +119,9 @@ export function cleanStore(raw: unknown, owner: string | null): HistoryStore {
 /** What goes into storage. */
 export const toStored = (items: readonly Conversation[], owner: string | null): { v: number; owner?: string; items: Conversation[] } => ({ v: HISTORY_V, ...(owner ? { owner } : {}), items: [...items] });
 
-const sizeOf = (items: readonly Conversation[]): number => JSON.stringify(items).length;
+const bytes = new TextEncoder();
+/** Bytes, not characters: a non-ASCII chat takes more room in storage than its length says. */
+const sizeOf = (items: readonly Conversation[]): number => bytes.encode(JSON.stringify(items)).length;
 /** The newest 30 conversations that fit in about 300 KB; the oldest go first, and the newest one is always kept. */
 export function capItems(items: readonly Conversation[]): Conversation[] {
   const out = [...items].sort((a, b) => b.at - a.at).slice(0, HISTORY_MAX_ITEMS);

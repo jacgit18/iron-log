@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { cardDays } from './draftProgram.js';
 import { capItems, cleanStore, draftsIn, groupOf, hasDraft, HISTORY_MAX_ITEMS, matches, removeItem, restoreTurns, sections, snippetOf, timeLabel, titleOf, toConversation, toStored, upsert, type Conversation } from './assistantHistory.js';
 
-const event = { draft: { title: 'Upper', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'main' }] }] }, left: {}, note: '' };
+const event = { draft: { title: 'Upper', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'strength' }] }] }, left: {}, note: '' };
 const turns = [
   { role: 'user' as const, content: 'Which exercises have stalled?' },
   { role: 'assistant' as const, content: '**Bench** has stalled.\n- rows too', read: ['your program'] },
@@ -27,7 +28,7 @@ describe('building a record', () => {
     expect(draftsIn(c.turns)).toBe(1);
   });
   it('round-trips through storage and the cleaner, with a restored card still saved', () => {
-    const c = toConversation('a', 5, [turns[0]!, { role: 'assistant', content: 'Here', draft: { event, names: { bench: 'Bench' }, saved: { id: 'p1', name: 'Upper', added: 2 }, frozen: [{ title: 'Day 1', rows: [{ name: 'Bench' }] }] } as never }])!;
+    const c = toConversation('a', 5, [turns[0]!, { role: 'assistant', content: 'Here', draft: { event, names: { bench: 'Bench' }, saved: { id: 'p1', name: 'Upper', added: 2 }, frozen: [{ title: 'Day 1', rows: [{ id: 'bench', name: 'Bench', rx: '3 × 5', lastLb: null, suggestedLb: 20, source: 'library', finalId: 'bench', detail: '' }] }] } as never }])!;
     const back = cleanStore(JSON.parse(JSON.stringify(toStored([c], 'u1'))), 'u1');
     expect(back.items).toHaveLength(1);
     const r = restoreTurns(back.items[0]!);
@@ -52,6 +53,35 @@ describe('reading storage', () => {
     const s = cleanStore({ v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{}] }] } }, names: {} } }] }] }, null);
     expect(s.items[0]!.turns[1]!.draft).toBeUndefined();
     expect(s.items[0]!.turns[1]!.content).toBe('a');
+  });
+  it('drops a card whose items have the right id but the wrong numbers, so nothing throws when it is drawn', () => {
+    const bad = [{ sets: '3', reps: 5, phase: 'strength' }, { sets: 3, reps: 5, phase: 'main' }, { sets: 3, phase: 'strength' }, { sets: 3, reps: 5, seconds: 30, phase: 'strength' }, { sets: 3, reps: '5', phase: 'strength' }];
+    for (const item of bad) {
+      const raw = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{ ex: 'bench', ...item }] }] }, left: {}, note: '' }, names: {} } }] }] };
+      const t = cleanStore(raw, null).items[0]!.turns[1]!;
+      expect(t.draft).toBeUndefined();
+      expect(t.content).toBe('a');
+    }
+    const left = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [] }, left: { unknown: 'x' }, note: '' }, names: {} } }] }] };
+    expect(cleanStore(left, null).items[0]!.turns[1]!.draft).toBeUndefined();
+  });
+  it('keeps a card whose items pass, and a hold item', () => {
+    const ok = (item: object) => cleanStore({ v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [{ title: 'D', items: [{ ex: 'plank', phase: 'iso', ...item }] }] }, left: { unknown: 0 }, note: '' }, names: {} } }] }] }, null).items[0]!.turns[1]!.draft;
+    expect(ok({ sets: 3, seconds: 30 })).toBeDefined();
+    expect(ok({ sets: 3, reps: 8, suggestedLb: 20 })).toBeDefined();
+    const d = ok({ sets: 3, seconds: 30 })!;
+    expect(() => cardDays(d.event.draft, { ex: {} } as never, {} as never)).not.toThrow(); // what survives the cleaner can be drawn
+  });
+  it('drops frozen rows that are not the exact shape but keeps the saved state', () => {
+    const raw = { v: 1, items: [{ id: 'a', at: 1, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', draft: { event: { draft: { title: 'T', days: [] }, left: {}, note: '' }, names: {}, saved: { id: 'p', name: 'T', added: 0 }, frozen: [{ title: 'D', rows: [{ name: 'x' }] }] } }] }] };
+    const d = cleanStore(raw, null).items[0]!.turns[1]!.draft!;
+    expect(d.saved).toBeDefined();
+    expect(d.frozen).toBeUndefined();
+  });
+  it('a record saved before the account was known is claimed, one naming another account is not', () => {
+    const raw = { v: 1, items: [conv('a', 1)] };
+    expect(cleanStore(raw, 'u1').items).toHaveLength(1);
+    expect(cleanStore({ ...raw, owner: 'u1' }, 'u2').items).toEqual([]);
   });
   it('an unknown version reads empty and is never written over', () => {
     expect(cleanStore({ v: 2, items: [conv('a', 1)] }, null)).toEqual({ items: [], writable: false });
@@ -84,6 +114,10 @@ describe('the cap', () => {
     const out = capItems([big('a', 1), big('b', 2), big('c', 3), big('d', 4)]);
     expect(out.map(i => i.id)).toEqual(['d', 'c', 'b']);
     expect(capItems([big('only', 1)])).toHaveLength(1);
+  });
+  it('counts bytes, so a non-ASCII conversation hits the cap sooner than its length says', () => {
+    const wide = (id: string, t: number): Conversation => ({ id, at: t, title: id, turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'é'.repeat(60_000) }] }); // 60,000 characters, about 120,000 bytes
+    expect(capItems([wide('a', 1), wide('b', 2), wide('c', 3)]).map(i => i.id)).toEqual(['c', 'b']);
   });
   it('upsert replaces the same id and moves it to the top', () => {
     const out = upsert([conv('a', 1), conv('b', 2)], conv('a', 9));

@@ -14,7 +14,7 @@ vi.mock('./useAppStore.js', () => ({ useAppStore: { getState: () => ({ cfg: { ex
 
 const { useAssistantChat, readHistory, writeHistory, clearHistory } = await import('./assistantChat.js');
 const st = () => useAssistantChat.getState();
-const draftReply = { ok: true, text: 'Here.', tools: ['draft_program'], draft: { draft: { title: 'P', days: [{ title: 'D', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'main' }] }] }, left: {}, note: '' } };
+const draftReply = { ok: true, text: 'Here.', tools: ['draft_program'], draft: { draft: { title: 'P', days: [{ title: 'D', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'strength' }] }] }, left: {}, note: '' } };
 
 beforeEach(async () => { clearStorage(); gate = null; reply = { ok: true, text: 'Fine.', tools: ['get_program'] }; st().restart(); useAssistantChat.setState({ text: '' }); await st().loadStatus(); });
 

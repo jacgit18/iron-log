@@ -53,12 +53,13 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const tab = useAppStore(s => s.tab);
   const holding = useAssistantHold(s => s.holding);
   const heldStart = useRef(false);
-  const dictation = useDictation({ getText: () => useAssistantChat.getState().text, setText, max: () => max, enabled: () => on && !blocked, screen: tab });
+  const dictation = useDictation({ getText: () => useAssistantChat.getState().text, setText, max: () => max, enabled: () => on && !blocked && view === 'chat', screen: tab });
   const { start: startDictation, stop: stopDictation } = dictation;
   useEffect(() => {
-    if (holding && ready && !heldStart.current) { heldStart.current = true; startDictation('hold'); }
+    if (holding && ready && view === 'chat' && !heldStart.current) { heldStart.current = true; startDictation('hold'); }
     if (!holding && heldStart.current) { heldStart.current = false; stopDictation('release'); }
-  }, [holding, ready, startDictation, stopDictation]);
+  }, [holding, ready, view, startDictation, stopDictation]);
+  useEffect(() => { if (view === 'history' && dictation.listening) stopDictation('closed'); }, [view, dictation.listening, stopDictation]); // the question box is not on screen in History: listening ends, and nothing it hears lands later
   useEffect(() => { if (blocked && dictation.listening) stopDictation('typed'); }, [blocked, dictation.listening, stopDictation]); // Send (a question on its way) ends listening
   useEffect(() => () => useAssistantHold.getState().set(false), []);
   // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element). The border counts with the padding (the box is border-box, `scrollHeight` has no border),

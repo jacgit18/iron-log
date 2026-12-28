@@ -134,7 +134,7 @@ test('search, delete with Undo, delete for good, and Clear all asks first', asyn
 
 test('a saved draft shows as saved on reopening, History sends no request of its own, and an answer on its way disables opening', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  const draft = { draft: { title: 'Upper four', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'main' }] }] }, left: { unknown: 0, repeats: 0, invalid: 0, extraNew: 0, emptyDays: 0, extraDays: 0, missingDays: 0 }, note: '' };
+  const draft = { draft: { title: 'Upper four', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'strength' }] }] }, left: { unknown: 0, repeats: 0, invalid: 0, extraNew: 0, emptyDays: 0, extraDays: 0, missingDays: 0 }, note: '' };
   const seed = { 'assistant-history': { v: 1, owner: 'u1', items: [{ id: 'a', at: Date.now(), title: 'Draft me a program', turns: [{ role: 'user', content: 'Draft me a program' }, { role: 'assistant', content: 'Here you go.', draft: { event: draft, names: { bench: 'Bench' }, saved: { id: 'p1', name: 'Upper four (draft)', added: 0 }, frozen: [{ title: 'Day 1', rows: [{ id: 'bench', name: 'Bench', rx: '3 x 5', lastLb: null, suggestedLb: null, source: 'library', finalId: 'bench', detail: '' }] }] } }] }] } };
   const calls = await open(page, { seed, reply: route => setTimeout(() => answer('Late answer')(route), 1500) });
   await btn(page).click();
