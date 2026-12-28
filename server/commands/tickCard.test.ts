@@ -244,3 +244,15 @@ describe('tick-card restores an unticked check-off', () => {
     expect(pulled.cursor).toBe(res.body.cursor);
   });
 });
+
+describe('tick-card: a cardio check-off (ADR 180)', () => {
+  const planned = { d: '2026-12-27', ph: 'cardio', s: 1, sec: 1800, sets: [{ sec: 1800, eff: 6 }], slot: 'A-d1s1', wk: '2026-12-20', auto: true };
+  it('stores the planned minutes as one auto set, and an untick removes exactly that row', async () => {
+    const res = await tick('c1', planned, 'bike');
+    expect(res.status).toBe(201);
+    expect(res.body.rows[0]).toMatchObject({ phase: 'cardio', hold_sec: '1800.00', auto: true, sets: [{ sec: 1800, eff: 6 }] });
+    expect((await live()).map(r => r.exercise_id)).toEqual(['bike']);
+    await send('commands/untick-card', { clientId: 'u1', baseVersion: null, input: { slot: 'A-d1s1', wk: '2026-12-20' } });
+    expect(await live()).toEqual([]);
+  });
+});

@@ -342,3 +342,29 @@ describe('log-session restores a deleted entry', () => {
     expect(pulled.cursor).toBe(res.body.cursor);
   });
 });
+
+describe('log-session: a cardio session (ADR 180)', () => {
+  const cardio = { d: '2026-12-27', ph: 'cardio', s: 1, sec: 1800, sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }] };
+  const make = (clientId: string, e: object) => post({ clientId, baseVersion: null, input: { exerciseId: 'bike', entry: e } });
+
+  it('stores the cardio phase, the time in hold_sec and the distance, effort and heart rate inside sets; an edit and the sync pull return them', async () => {
+    const res = await make('k1', cardio);
+    expect(res.status).toBe(201);
+    expect(res.body.rows[0]).toMatchObject({ phase: 'cardio', hold_sec: '1800.00', weight_lb: null, sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }] });
+    const edited = await post({ clientId: 'k1', baseVersion: 1, input: { exerciseId: 'bike', entry: { ...cardio, sec: 2400, sets: [{ sec: 2400, eff: 7, hr: 150 }] } } });
+    expect(edited.body.rows[0]).toMatchObject({ version: 2, hold_sec: '2400.00', sets: [{ sec: 2400, eff: 7, hr: 150 }] });
+    const pulled = (await (await fetch(`${base}/api/sync?since=0`, { headers: { 'x-dev-user': 'owner' } })).json()) as any;
+    expect(pulled.rows[0]).toMatchObject({ client_id: 'k1', phase: 'cardio', sets: [{ sec: 2400, eff: 7, hr: 150 }] });
+  });
+  it('a value out of range is cleaned to null, not stored', async () => {
+    const res = await make('k2', { ...cardio, sets: [{ sec: 60, eff: 11, dist: 1001, hr: 20, hrMax: 300 }] });
+    expect(res.status).toBe(201);
+    expect(res.body.rows[0].sets).toEqual([{ sec: 60, eff: null, dist: null, hr: null, hrMax: null }]);
+  });
+  it('the database itself accepts phase cardio and still refuses a phase that is not on the list', async () => {
+    const userId = (await make('k3', cardio), (await db.selectFrom('users').select('id').executeTakeFirstOrThrow()).id);
+    const row = { user_id: userId, seq: '90', exercise_id: 'bike', d: '2026-12-27' };
+    await expect(db.insertInto('log_entries').values({ ...row, client_id: 'k4', phase: 'swim' }).execute()).rejects.toThrow();
+    await db.insertInto('log_entries').values({ ...row, client_id: 'k5', phase: 'cardio' }).execute();
+  });
+});
