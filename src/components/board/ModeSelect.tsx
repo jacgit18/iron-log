@@ -16,7 +16,7 @@ export default function ModeSelect({ caption = false }: { caption?: boolean }) {
   );
   return (
     <label className="seg modesel" htmlFor="board-mode">
-      <span className="sr">Mode</span>
+      <span className="modelab">Mode</span>
       <select id="board-mode" aria-label="Program mode" value={mode} onChange={e => setMode(Number(e.target.value) as 1 | 2 | 3)}>
         {MODES.map(([m, t]) => <option key={m} value={m}>{t}</option>)}
       </select>
