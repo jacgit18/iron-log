@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { forgetSession } from '../lib/gate.js';
 import { disablePush } from '../lib/pushClient.js';
 import { signOutFlow } from '../lib/signOutFlow.js';
+import { browserSwUpdateDeps, prepareFreshReload } from '../lib/swUpdate.js';
 import { LS } from '../lib/storage.js';
 import { TERMS_TICK_KEY, termsHeading, tickIsFresh, type TermsDecision } from '../lib/termsGate.js';
 import { createAccountClient } from '../sync/account.js';
@@ -16,6 +17,8 @@ import './TermsGate.css';
 // the box is ticked and Continue is pressed, or the person signs out. Changes made on this device are kept by the store and sent after acceptance (the
 // server does not refuse the data routes, ADR 102). A tick made on the sign-in card (sessionStorage, a few minutes old at most) is posted once here, so
 // someone who just ticked it is not asked twice.
+const STALE_RELOAD_KEY = 'terms/stale-reload';
+
 export default function TermsGate({ owed }: { owed: TermsDecision }) {
   const client = useRef(createAccountClient({ headers: devHeaders })).current;
   const [ticked, setTicked] = useState(false);
@@ -30,7 +33,18 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
     const out = await client.acceptTerms();
     if (out === 'ok') { try { sessionStorage.removeItem(TERMS_TICK_KEY); } catch { /* ignore */ } return; } // the app opens: the guard sees nothing owed
     setBusy(false);
-    if (out === 'stale') { setStale(true); setMessage('Your copy of the app is out of date. Reload to get the current Terms.'); return; }
+    if (out === 'stale') {
+      setStale(true);
+      // Fetch the new version by itself, once a minute at most (a second try inside the minute shows the button, never a loop).
+      let last = 0;
+      try { last = Number(sessionStorage.getItem(STALE_RELOAD_KEY)) || 0; } catch { /* ignore */ }
+      if (Date.now() - last > 60_000) {
+        try { sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now())); } catch { /* ignore */ }
+        setMessage('Updating to the latest version…');
+        void reloadFresh();
+      } else setMessage('Your copy of the app is out of date. Reload to get the current Terms.');
+      return;
+    }
     setMessage('Could not save your answer. Check the connection and try again.');
   };
 
@@ -44,9 +58,11 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, []);
 
-  // The precached shell can be the old bundle that just got the 409: ask the service worker to look for the new one first, then reload.
+  // The precached shell can be the old bundle that just got the 409: the new version waits in the service worker until told to take over, so
+  // find it, install it and activate it first, then reload (a plain reload showed the old app again and looped).
   const reloadFresh = async () => {
-    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* reload anyway */ }
+    setBusy(true);
+    try { await prepareFreshReload(await browserSwUpdateDeps()); } catch { /* reload anyway */ }
     window.location.reload();
   };
 
@@ -67,7 +83,7 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
       {message && <p className="notice" role="alert"><b>{message}</b></p>}
       <div className="actions">
         {stale
-          ? <button type="button" className="btn primary" onClick={() => void reloadFresh()}>Reload</button>
+          ? <button type="button" className="btn primary" disabled={busy} onClick={() => void reloadFresh()}>Reload</button>
           : <button type="button" className="btn primary" disabled={busy || !ticked} onClick={() => void accept()}>{busy ? 'Saving…' : 'Continue'}</button>}
         <button type="button" className="btn" disabled={busy} onClick={() => void signOut()}>Sign out</button>
       </div>
