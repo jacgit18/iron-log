@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { PHASES, PH_KEYS, exInfo, isOwnExercise, isCatalogId } from '../../lib/data.js';
 import { MUSCLE_MAP, draftOf, draftOfTags, tagsOfDraft } from '../../lib/muscles.js';
+import { cardioDefaultMixed } from '../../lib/cardioBoard.js';
 import { catalogSnapshot } from '../../lib/catalogExercise.js';
 import { defaultStep } from '../../lib/logic.js';
 import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
@@ -38,6 +39,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const hasOwnTags = !isNew && !!(cfg.muscleMap && cfg.muscleMap[exId]) && !!MUSCLE_MAP[exId];
   // A catalog exercise has no built-in default (MUSCLE_MAP), so Use default muscles stays hidden for it; syncing, its catalog tags can be
   // fetched again instead and put back in the chips, to keep with Save (ADR 026: the snapshot is yours, the catalog is read-only).
+  const cardioMixed = !isNew && cardioDefaultMixed(cfg, st.programs, st.library, exId!); // would make a card of lifts hold a cardio item (the store refuses it too)
   const syncing = useAppStore(s => s.sync !== null);
   const fromCatalog = !isNew && isCatalogId(exId) && syncing;
   const [catNote, setCatNote] = useState('');
@@ -84,8 +86,9 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
         <label className="field">Phase for this exercise on cards with no phase of their own
           <select value={d.ph ?? ''} onChange={e => up({ ph: e.target.value as PhaseChoice })}>
             <option value="">Use each card's own</option>
-            {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
+            {PH_KEYS.filter(p => p !== 'cardio' || !cardioMixed || d.ph === 'cardio').map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
           </select>
+          {cardioMixed && <span className="note">Cardio is not offered: this exercise is on a card with other exercises, and Cardio goes on a card of its own.</span>}
         </label>
       {(d.ph === 'cardio' || !!info.cardioAt) && (
         <label className="field">Cardio shows on the Board

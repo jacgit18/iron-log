@@ -116,3 +116,12 @@ test.describe('phone', () => {
     await expect(page.locator('.cardiorow')).toBeVisible();
   });
 });
+
+test('editing the exercise name after choosing Pre-workout keeps the choice', async ({ page }) => {
+  await page.click('#tab-program');
+  await page.getByRole('button', { name: '+ Add exercise', exact: true }).click();
+  await dlg(page).getByLabel('Program phase').selectOption('cardio');
+  await dlg(page).locator('#slot-cardio-at-0').selectOption('pre');
+  await dlg(page).getByRole('combobox', { name: /Exercise/ }).fill('Zone 2 Test Bike'); // typing a name no exercise has yet must not put the choice back to Post-workout
+  await expect(dlg(page).locator('#slot-cardio-at-0')).toHaveValue('pre');
+});

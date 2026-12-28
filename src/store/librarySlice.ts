@@ -1,4 +1,5 @@
 import { catalogPickError, catalogSnapshot } from '../lib/catalogExercise.js';
+import { cardioDefaultMixed, cardioMixError } from '../lib/cardioBoard.js';
 import { clearDone, dayAt, progName } from '../lib/logic.js';
 import { progFields, stepsError } from '../shared/stretchSteps.js';
 import { eqNameError, newEqId } from '../lib/equipment.js';
@@ -150,6 +151,7 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
       if (!name) return 'Give the exercise a name.';
       const other = findExId(get().cfg, name); if (other && other !== exId) return 'Another exercise already has that name.';
     }
+    if (d.ph === 'cardio' && (get().cfg.exPh || {})[exId] !== 'cardio' && cardioDefaultMixed(get().cfg, get().programs, get().library, exId)) return cardioMixError(['cardio', null]); // ADR 182: the editor never saves a card that mixes Cardio with lifts, and this default would make one
     const prog = d.prog === undefined ? undefined : progFields(d.prog ?? [], d.progAt);
     if (d.prog && d.prog.length) { const bad = stepsError(d.prog); if (bad) return bad; }
     get().mutateCfg(c => {

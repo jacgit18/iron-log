@@ -19,12 +19,12 @@ type SlotState = { id: string | null; sec: string; tier: string; type: SlotType;
 function ItemFields({ it, k, type, cfg, onChange }: { it: ItemState; k: number; type: SlotType; cfg: Cfg; onChange: (k: number, patch: Partial<ItemState>) => void }) {
   const up = (patch: Partial<ItemState>) => onChange(k, patch);
   const noteFor = (name: string) => { const id = findExId(cfg, name); return id ? shownNote(cfg, id) : ''; }; // an exercise's note shows as soon as it is picked
-  const cardio = it.ph === 'cardio'; // a cardio exercise has no weight or reps: a target such as 30 min, and where it shows on the Board
+  const exId = findExId(cfg, it.nm); const cardio = (it.ph || (exId && cfg.exPh ? cfg.exPh[exId] : null)) === 'cardio'; // the phase on the card, else the exercise's default; a cardio exercise has no weight or reps: a target such as 30 min, and where it shows on the Board
   const legend = type === 'superset' ? (k ? 'B' : 'A') : type === 'either' ? (k ? 'Or' : 'Option 1') : 'Exercise';
   return (
     <fieldset className="edit-item">
       <legend>{legend}</legend>
-      <ExerciseField cfg={cfg} id={`slot-ex-${k}`} name={it.nm} url={it.nu || ''} eq={it.ne || ''} onName={nm => up({ nm, ...(it.nt ? {} : { note: noteFor(nm) }), cardioAt: (() => { const id = findExId(cfg, nm); return id && exInfo(cfg, id).cardioAt === 'pre' ? 'pre' : 'post'; })() })} onUrl={nu => up({ nu })} onEq={ne => up({ ne: ne as EquipmentId | '' })} cat={it.cat} onCat={cat => up({ cat })} />
+      <ExerciseField cfg={cfg} id={`slot-ex-${k}`} name={it.nm} url={it.nu || ''} eq={it.ne || ''} onName={nm => up({ nm, ...(it.nt ? {} : { note: noteFor(nm) }), ...(() => { const id = findExId(cfg, nm); return id ? { cardioAt: exInfo(cfg, id).cardioAt === 'pre' ? 'pre' as const : 'post' as const } : {}; })() })} onUrl={nu => up({ nu })} onEq={ne => up({ ne: ne as EquipmentId | '' })} cat={it.cat} onCat={cat => up({ cat })} />
       <div className="fields">
         <label className="field">Program phase
           <select value={it.ph || ''} onChange={e => up({ ph: (e.target.value || null) as PhaseChoice })}>

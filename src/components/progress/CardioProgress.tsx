@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
+import { useFiltered } from './useFiltered.js';
 import { useToday } from '../../store/useToday.js';
 import { exInfo } from '../../lib/data.js';
 import { cardioProgressOf } from '../../lib/cardioProgress.js';
@@ -15,17 +16,21 @@ export default function CardioProgress() {
   const logs = useAppStore(s => s.logs); const cfg = useAppStore(s => s.cfg);
   const today = useToday(s => s.today);
   const view = useMemo(() => cardioProgressOf(logs, today, ex => exInfo(cfg, ex).n), [logs, cfg, today]);
+  const picked = useAppStore(s => s.bodySel) != null; // a muscle picked on the map filters the lists: the Cardio section follows it (the weekly total is every cardio exercise's, so it waits for the filter to clear)
+  const keep = useFiltered(view ? view.exercises.map(e => e.ex) : []);
   if (!view) return null;
+  const exercises = view.exercises.filter(e => keep.includes(e.ex));
+  if (picked && !exercises.length) return null;
   return (
     <section className="panel cardioprog" aria-labelledby="cardioprog-h">
       <h2 id="cardioprog-h">Cardio</h2>
-      {view.weeks.length > 0 && (
+      {!picked && view.weeks.length > 0 && (
         <div className="cp-block">
           <h3>Minutes per week</h3>
           <LineChart entries={asEntries(view.weeks, 1)} height={140} label="Cardio minutes per week" unit="min" empty="Two weeks with cardio show a trend." />
         </div>
       )}
-      {view.exercises.map(e => (
+      {exercises.map(e => (
         <div className="cp-block" key={e.ex}>
           <h3>{e.name}<small> · {e.sessions} {e.sessions === 1 ? 'session' : 'sessions'}</small></h3>
           {e.pace.length > 0 && <>

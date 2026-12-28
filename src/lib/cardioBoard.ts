@@ -1,10 +1,10 @@
 /* Cardio on the Board (brief cardio-logging, PR 2, ADR 182). A cardio exercise is a card whose every exercise is in the `cardio` phase. It is never drawn as a workout card:
    it is one thin tracked row in the day's Pre-workout or Post-workout section (`cfg.ex[id].cardioAt`, default Post) and it is not counted in the day or the week bar.
    Pure helpers only; the logic that reads logs and phases lives here so the components just wire it. */
-import type { Cfg, FlatSlot, LogEntry, Logs } from '../types.ts';
-import { currentLayout, isItemDone, isSkipped, phaseOf, rxOf } from './logic.js';
+import type { Cfg, FlatSlot, LibraryItem, LogEntry, Logs, Program } from '../types.ts';
+import { currentLayout, defaultPhase, isItemDone, isSkipped, phaseOf, rxOf } from './logic.js';
 import { cardioLine, cardioPlanEntry, isCardio } from './cardio.js';
-import { exInfo } from './data.js';
+import { exInfo, slotsFor } from './data.js';
 
 type WeekIn = Parameters<typeof phaseOf>[1];
 type CardLike = { id: string; items: { ex: string }[]; type?: FlatSlot['type'] };
@@ -65,3 +65,10 @@ export const cardioMixError = (phases: readonly (string | null | undefined)[]): 
   const n = phases.filter(p => p === 'cardio').length;
   return n > 0 && n < phases.length ? 'Cardio goes on a card of its own: make every exercise on this card Cardio, or none of them.' : '';
 };
+
+/** Setting this exercise's default phase to Cardio would put a cardio-phase item on a card that also holds lifts (the default fills every card where the exercise has no phase of its own). */
+export function cardioDefaultMixed(cfg: Cfg, programs: Record<string, Program>, library: readonly LibraryItem[], exId: string): boolean {
+  const next = { ...cfg, exPh: { ...(cfg.exPh || {}), [exId]: 'cardio' as const } };
+  const progs = [...Object.values(programs), ...library.map(it => ({ ...it.prog, key: 'N' }))];
+  return progs.some(p => { try { return slotsFor(p as Program).some(sl => sl.items.some(x => x.ex === exId) && !!cardioMixError(sl.items.map((_, i) => defaultPhase(next, sl, i)))); } catch { return false; } }); // a malformed saved program has no card to mix
+}

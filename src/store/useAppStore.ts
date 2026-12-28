@@ -1,7 +1,7 @@
-import { workoutSlots } from '../lib/cardioBoard.js';
 import { create } from 'zustand';
 import type { AppState } from './types.ts';
 import type { GroceryMonth, Logs, Program, Stretch, Week } from '../types.ts';
+import { workoutSlots } from '../lib/cardioBoard.js';
 import { BUILTIN, BLANK, resolveProgram, padLibrary, exInfo, listBuiltinExercises } from '../lib/data.js';
 import { weekStartOf, ymd, addDays } from '../shared/dates.js';
 import {

@@ -62,3 +62,24 @@ describe('a card that mixes Cardio with lifts', () => {
     expect(st().saveSlot(card({ type: 'superset', items }))).toBeNull();
   });
 });
+
+describe('an exercise default of Cardio', () => {
+  it('is refused for an exercise that sits on a card with other lifts, and changes nothing', () => {
+    expect(st().saveSlot(card({ type: 'superset', days: [6], items: [{ ex: 'arnold', ph: '', w: 30 }, { ex: 'curl', ph: '', w: 20 }] }))).toBeNull();
+    const ex = 'arnold';
+    expect(st().saveExerciseDetails(ex, { ph: 'cardio' })).toBe('Cardio goes on a card of its own: make every exercise on this card Cardio, or none of them.');
+    expect((st().cfg.exPh || {})[ex]).toBeUndefined();
+  });
+  it('is allowed for an exercise that only sits alone on its cards', () => {
+    st().saveSlot(card({}));
+    const id = cardioId();
+    expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
+    expect(st().cfg.exPh[id]).toBe('cardio');
+  });
+  it('a card item with no phase of its own but a Cardio default saves its Pre or Post choice', () => {
+    st().saveSlot(card({}));
+    const id = cardioId(); st().saveExerciseDetails(id, { ph: 'cardio' });
+    expect(st().saveSlot(card({ days: [3], items: [{ ex: id, ph: '', w: null, cardioAt: 'pre' }] }))).toBeNull();
+    expect(st().cfg.ex[id].cardioAt).toBe('pre');
+  });
+});
