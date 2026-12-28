@@ -192,6 +192,13 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('does not receive, record or store the audio');
     expect(text).toContain('never its words');
     expect(text).toContain('not medical advice');
+    // brief ai-assistant-general-fitness, ADR 185 (privacy 1.16): the assistant also answers general fitness and food questions from what the AI already knows; no web search.
+    expect(text).toContain('and general questions about training, exercises, food, sleep and healthy habits');
+    expect(text).toContain('A general question that is not about your own data sends only that question');
+    expect(text).toContain('it does not search the internet or look up articles');
+    expect(text).toContain('What you type into a question is sent as you typed it');
+    expect(text).toContain('the app does not send your saved notes, foods, recipes or nutrition data');
+    expect(text).toContain('it reads your workout data when a question needs it (or answers from general knowledge)');
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');
   });

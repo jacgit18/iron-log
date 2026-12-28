@@ -120,7 +120,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           <div className="asst-empty">
             <span className="asst-avatar asst-avatar-lg" aria-hidden="true"><Icon name="spark" /></span>
             <h3>What do you want to know about your training?</h3>
-            <p>It reads your program, training log and exercise library. It can also draft a new program for you to check.</p>
+            <p>It reads your program, training log and exercise library when a question is about you, and answers general fitness and food questions too. It can also draft a new program for you to check.</p>
             <div className="asst-sugg">
               <span className="asst-sugg-h">Try one of these</span>
               {ctx.suggestions.map(s => <button type="button" key={s} className="asst-sugg-btn" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}
@@ -175,7 +175,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           </div>
           <span id="asst-count" className={countShown(left) ? 'asst-count' : 'vh'}>{left} characters left</span>
         </form>
-        <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not.</p>
+        <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not. Anything you type, such as what you ate, is sent too; it cannot see your food log.</p>
         {dictation.supported && <p className="asst-fine">The mic uses your browser’s own speech service (for example Google in Chrome and Apple in Safari), which hears your voice; this app never receives or stores the audio.</p>}
       </div>
     </div>
