@@ -1,5 +1,6 @@
 import { applySplits } from './boardSplit.js';
 import { SKIPPED_NOTE, isSkipMark } from './skipMark.js';
+import { isCardio, isCardioEntry, cardioPlanEntry } from './cardio.js';
 import { onBoard } from './turnOff.js';
 import { PHASES, PH_KEYS, exInfo, DAY_COUNT, slotsFor } from './data.js';
 import { nowStamp, validStep } from '../shared/validate.js';
@@ -70,7 +71,7 @@ export function rxOf(cfg: Cfg, item: Partial<CardItem>, ph: PhaseKey | null | un
 // Check-offs log the target, so counting them would raise the suggested weight on check-offs alone
 // and call a lift stalled that you never logged.
 function sessionsOf(logs: Logs, exId: string, ph: PhaseKey | null | undefined): LogEntry[] {
-  const byDay: Record<string, LogEntry> = {}; (logs[exId] || []).filter(e => !e.auto && (e.ph || null) === (ph || null)).forEach(e => { byDay[e.d] = e; });
+  const byDay: Record<string, LogEntry> = {}; (logs[exId] || []).filter(e => !e.auto && !isCardioEntry(e) && (e.ph || null) === (ph || null)).forEach(e => { byDay[e.d] = e; });
   return Object.keys(byDay).sort().map(d => byDay[d]);
 }
 const workOf = (e: LogEntry) => setsOfEntry(e).reduce((a, x) => a + (Number(x.sec ?? x.r) || 0), 0); // total reps (or hold seconds)
@@ -85,7 +86,7 @@ export const stepOf = (cfg: Pick<Cfg, 'ex'>, exId: string, w: number): number =>
 // progresses on speed rather than load and Mobility has no load, so neither is flagged. Not flagged when the app is
 // already suggesting a heavier weight.
 export function stallOf(cfg: Cfg, logs: Logs, exId: string, ph: PhaseKey | null | undefined) {
-  if (ph === 'exp' || ph === 'mob') return null;
+  if (ph === 'exp' || ph === 'mob' || isCardio(ph)) return null;
   const best: Record<string, LogEntry> = {};
   sessionsOf(logs, exId, ph).forEach(e => {
     const wk = e.wk || ymd(weekStartOf(parseDate(e.d))); const b = best[wk];
@@ -119,6 +120,7 @@ export function backoffOf(cfg: Cfg, logs: Logs, item: Pick<CardItem, 'ex'> & Par
   return { w, lo: Math.min(round(w * 0.9), hi), hi, since: L[0].d };
 }
 export function progressionOf(cfg: Cfg, logs: Logs, item: Pick<CardItem, 'ex'> & Partial<CardItem>, ph: PhaseKey | null | undefined) {
+  if (isCardio(ph)) return null; // cardio has no weight to raise (ADR 180)
   const L = sessionsOf(logs, item.ex, ph);
   if (L.length < 2) return null;
   const [a, b] = L.slice(-2); const w = Number(b.w);
@@ -137,6 +139,7 @@ export function targetOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey | nu
 // The starting weight: the weight last logged for this exercise in this phase (on any card), else the program's weight.
 // A 1RM is kept for reference but does not set targets.
 export function baseTargetOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey | null | undefined): { w: number | null; src: string } {
+  if (isCardio(ph)) return { w: null, src: '' }; // cardio has no weight (ADR 180)
   const last = lastSession(logs, item.ex, ph);
   if (last && last.w != null && (last.w as unknown) !== '' && Number(last.w) > 0) return { w: Number(last.w), src: 'last session' };
   if (item.w != null) return { w: item.w, src: 'program' };
@@ -145,7 +148,7 @@ export function baseTargetOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey 
 }
 // The last session you logged yourself: a check-off writes an entry at the target (`auto`), which is a plan ticked off, not a lift, so it
 // neither sets the next target nor shows as what you did last. Use `lastLog` where any entry will do (a date, a count).
-export const lastSession = (logs: Logs, exId: string, ph?: PhaseKey | null) => { const l = (logs[exId] || []).filter(e => !e.auto && (ph === undefined || (e.ph || null) === (ph || null))); return l.length ? l[l.length - 1] : null; };
+export const lastSession = (logs: Logs, exId: string, ph?: PhaseKey | null) => { const l = (logs[exId] || []).filter(e => !e.auto && !isCardioEntry(e) && (ph === undefined || (e.ph || null) === (ph || null))); return l.length ? l[l.length - 1] : null; };
 export const lastLog = (logs: Logs, exId: string, ph?: PhaseKey | null) => { const l = (logs[exId] || []).filter(e => ph === undefined || (e.ph || null) === (ph || null)); return l.length ? l[l.length - 1] : null; };
 
 // One lift can run in several phases (Chest Press: Strength on one day, Hypertrophy on another), so the
@@ -489,9 +492,14 @@ export function dayDate(cards: Slot[], logs: Logs, wk: string, week: WeekIn): st
 }
 // removeLogged: unticking also removes what you logged yourself for the card this week (the checkboxes do; skipping doesn't).
 export const newEntryId = () => 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-// The planned numbers a check-off logs for item i of card s.
-export function autoEntry(cfg: Cfg, logs: Logs, s: Slot, i: number, week: WeekIn, wk: string, date: string): LogEntry {
+// The planned numbers a check-off logs for item i of card s. A cardio exercise logs its planned minutes as one set (`cardioPlanEntry`); with no minutes in its
+// target there is nothing to log, so the result is null and the caller opens the Log sheet instead (ADR 180).
+export function autoEntry(cfg: Cfg, logs: Logs, s: Slot, i: number, week: WeekIn, wk: string, date: string): LogEntry | null {
   const it = s.items[i]; const ph = phaseOf(cfg, week, s, i);
+  if (isCardio(ph)) {
+    const plan = cardioPlanEntry(rxOf(cfg, it, ph), ph, date);
+    return plan ? { id: newEntryId(), ...plan, slot: s.id, wk, ...stepNameField(cfg, it.ex, date), auto: true, updatedAt: nowStamp() } : null;
+  }
   return { id: newEntryId(), d: date, ph, ...summarizeSets(planRows(cfg, logs, it, ph), isTimed(ph)), slot: s.id, wk, ...stepNameField(cfg, it.ex, date), auto: true, updatedAt: nowStamp() };
 }
 /** `{ stepName }` for an exercise that is on a progression step, else `{}` (ADR 158). Given the entry's date `d`, a past date gets `{}`: today's step is not what it was done on. */
@@ -511,7 +519,8 @@ export function autoLogs(cfg: Cfg, logs: Logs, slots: Slot[], before: WeekIn, af
       if (was !== now) {
         if (now) {
           if (L.some(here)) return; // already logged for this card this week
-          out[it.ex] = [...L, autoEntry(cfg, logs, s, i, after, wk, date)].sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO date strings
+          const entry = autoEntry(cfg, logs, s, i, after, wk, date); if (!entry) return; // cardio with no minutes in its target: the Log sheet logs it
+          out[it.ex] = [...L, entry].sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO date strings
           return;
         }
         unticked = true;
