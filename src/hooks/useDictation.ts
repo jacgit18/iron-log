@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BUZZ_MS, DICTATION_MESSAGES, heardText, listenTimers, liveText, mergeDictation, problemOf, typedSince, type DictationProblem, type Phrase, type StopReason } from '../lib/dictation.js';
+import { BUZZ_MS, DICTATION_MESSAGES, guardWanted, heardText, listenTimers, liveText, mergeDictation, problemOf, typedSince, type DictationProblem, type Phrase, type StopReason } from '../lib/dictation.js';
 
 // Dictation into the assistant's question box (brief ai-assistant-voice-dictation, ADR 181). This is the only file that touches the browser's speech recognition, so a server engine could replace it
 // without touching the button or the box. The audio goes to the browser's speech service (Google for Chrome, Apple for Safari); this app never receives or stores it. Nothing is ever sent: the words
@@ -85,14 +85,13 @@ export function useDictation(opts: DictationOptions): Dictation {
     timers.current = listenTimers(
       () => stop('timeout'),
       () => { if (!s.heard) setProblem('nothing'); stop('silence'); },
-      () => { setProblem('microphone'); stop('error'); }, // the microphone never opened
+      () => { setProblem('noStart'); stop('error'); }, // the microphone never opened (and no permission prompt was open)
     );
     const firstStart = startsThisSession++ === 0;
     // The clocks start when the microphone is actually open, not at `start()`: the first time, the browser's permission prompt can stay up longer than 8 s, and that wait is not silence.
     let clocks = false;
     const begin = () => { if (clocks || s.stopped || live.current !== s) return; clocks = true; timers.current?.start(); };
-    rec.onstart = () => { /* the service is starting; the microphone may still be waiting on its permission prompt */ };
-    rec.onaudiostart = begin;
+    rec.onaudiostart = begin; // the microphone is open (after any permission prompt)
     rec.onspeechstart = () => { begin(); timers.current?.heard(); };
     rec.onresult = e => {
       if (s.dead || (live.current !== s && !s.stopped)) return;
@@ -116,13 +115,15 @@ export function useDictation(opts: DictationOptions): Dictation {
       finish(s, false);
     };
     rec.onend = () => { if (live.current === s) finish(s, true); };
-    timers.current.wait();
     try { rec.start(); } catch {
-      timers.current.stop();
       brokenForSession = true; setBroken(true); setProblem('unsupported');
       return;
     }
     live.current = s;
+    // The start guard (15 s) runs only when no permission prompt can be open: with the state `prompt` the person may take as long as they like, and the recogniser's own error or audio start ends the wait.
+    const armGuard = () => { if (!clocks && !s.stopped && live.current === s) timers.current?.wait(); };
+    const perm = navigator.permissions?.query ? navigator.permissions.query({ name: 'microphone' as PermissionName }) : null;
+    if (perm) perm.then(r => { if (guardWanted(r.state)) armGuard(); }, armGuard); else armGuard();
     setListening(true); setByHold(by === 'hold');
     try { navigator.vibrate?.(BUZZ_MS); } catch { /* not allowed here */ }
   }, [Engine, stop, finish]);

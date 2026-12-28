@@ -13,10 +13,11 @@ export const BUZZ_MS = 15;
 /** Why listening ended. Only some of them say something to the person. */
 export type StopReason = 'release' | 'tap' | 'timeout' | 'closed' | 'screen' | 'typed' | 'hidden' | 'silence' | 'error' | 'ended';
 
-export type DictationProblem = 'permission' | 'nothing' | 'offline' | 'microphone' | 'unsupported' | 'disabled' | 'failed' | 'full';
+export type DictationProblem = 'permission' | 'noStart' | 'nothing' | 'offline' | 'microphone' | 'unsupported' | 'disabled' | 'failed' | 'full';
 
 export const DICTATION_MESSAGES: Record<DictationProblem, string> = {
   permission: 'The microphone is blocked. Allow it for this site in your browser’s settings, then try again.',
+  noStart: 'Dictation didn’t start. Try again.',
   nothing: 'I didn’t hear anything. Try again, or type your question.',
   offline: 'Dictation needs a connection. You can still type.',
   microphone: 'Couldn’t use the microphone. Another app may be using it.',
@@ -37,6 +38,12 @@ export function problemOf(code: string): DictationProblem | null {
     case 'aborted': return null;
     default: return 'failed'; // language-not-supported, bad-grammar, anything a browser adds later
   }
+}
+
+/** Whether the start guard should run, given the browser's microphone permission state (null when it cannot be read). While the state is `prompt` the browser's own prompt may be open and taking as long as the person likes,
+ *  so no clock runs; the recogniser's own error or its audio start ends the wait. */
+export function guardWanted(permission: string | null): boolean {
+  return permission !== 'prompt';
 }
 
 /** One recognised phrase: the browser's text and whether it is settled. */

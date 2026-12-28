@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DICTATION_MESSAGES, heardText, listenTimers, liveText, MAX_LISTEN_MS, mergeDictation, placeholderFor, problemOf, SILENCE_MS, START_GUARD_MS, typedSince } from './dictation.js';
+import { DICTATION_MESSAGES, heardText, listenTimers, liveText, guardWanted, MAX_LISTEN_MS, mergeDictation, placeholderFor, problemOf, SILENCE_MS, START_GUARD_MS, typedSince } from './dictation.js';
 
 describe('mergeDictation', () => {
   it('an empty box gets the words as they are', () => {
@@ -110,6 +110,19 @@ describe('listenTimers', () => {
     vi.advanceTimersByTime(START_GUARD_MS - 1); expect(none).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1); expect(none).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(MAX_LISTEN_MS); expect(quiet).not.toHaveBeenCalled(); expect(max).not.toHaveBeenCalled();
+  });
+  it('the start guard runs unless the permission prompt may be open', () => {
+    expect(guardWanted('prompt')).toBe(false);
+    for (const state of ['granted', 'denied', null]) expect(guardWanted(state)).toBe(true);
+  });
+  it('with the prompt open (no wait() armed) nothing fires and nothing is said, even after 20 s', () => {
+    const max = vi.fn(), quiet = vi.fn(), none = vi.fn();
+    listenTimers(max, quiet, none); // the hook arms no guard while the permission state is `prompt`
+    vi.advanceTimersByTime(20_000);
+    expect(max).not.toHaveBeenCalled(); expect(quiet).not.toHaveBeenCalled(); expect(none).not.toHaveBeenCalled();
+  });
+  it('the guard message never blames another app', () => {
+    expect(DICTATION_MESSAGES.noStart).toBe('Dictation didn’t start. Try again.');
   });
   it('stop clears both clocks', () => {
     const max = vi.fn(), quiet = vi.fn();

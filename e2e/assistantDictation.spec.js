@@ -302,6 +302,17 @@ test.describe('failures and stop rules', () => {
     await expect(dlg(page)).toBeVisible();
   });
 
+  test('a keyboard press on the button after a hold still opens the chat', async ({ page }) => {
+    await open(page);
+    await holdDown(page);
+    await page.mouse.up();
+    await page.getByRole('button', { name: 'Close the assistant' }).click();
+    await expect(dlg(page)).toHaveCount(0);
+    await btn(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(dlg(page)).toBeVisible();
+  });
+
   test('a quick tap on the mic right after a hold is let through, not eaten', async ({ page }) => {
     await open(page);
     await holdDown(page);

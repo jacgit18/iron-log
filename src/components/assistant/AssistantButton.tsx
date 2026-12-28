@@ -19,7 +19,7 @@ const openChat = (tab: string) => {
 
 /** Press and hold (brief ai-assistant-voice-dictation, ADR 181): the pure state machine in lib/holdGesture.ts decides; this wires pointer events to it. The chat opens at the hold and the button is then
  *  not drawn, so the release is read by window listeners set up here (they outlive the button), and the click or text-select or context menu a long press may bring is swallowed. */
-function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallowClick: () => void) {
+function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallowClick: () => void, clearIgnore: () => void) {
   const target = e.currentTarget;
   let state: HoldState = stepHold(IDLE, { type: 'down', x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId }).state;
   try { target.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
@@ -52,6 +52,7 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
       window.addEventListener('click', eat, true);
       window.setTimeout(() => window.removeEventListener('click', eat, true), 400);
     }
+    window.setTimeout(clearIgnore, 100); // the click that follows a release comes at once; one that never comes must not leave a later keyboard press ignored
     // the menu that a long press raises can arrive just after the release
     window.setTimeout(() => { window.removeEventListener('contextmenu', quiet); window.removeEventListener('selectstart', quiet); }, 400);
   };
@@ -79,11 +80,12 @@ export default function AssistantButton() {
     document.getElementById('asstbtn')?.focus({ preventScroll: true });
   }, [shown]);
   const ignoreClick = useRef(false); // set by a hold or a slide: the click that follows it is not a tap
+  useEffect(() => { if (shown) ignoreClick.current = false; }, [shown]); // drawn again after a hold: a fresh start
   const swallowClick = () => { ignoreClick.current = true; }; // cleared by the click it swallows or by the next press, never by a clock: a slow slide still ends in an ignored click
   if (!shown) return null;
   return (
     <button type="button" id="asstbtn" className="asstbtn" aria-label="Open the assistant"
-      onPointerDown={e => { if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) { ignoreClick.current = false; trackHold(e, tab, swallowClick); } }}
+      onPointerDown={e => { if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) { ignoreClick.current = false; trackHold(e, tab, swallowClick, () => { ignoreClick.current = false; }); } }}
       onClick={() => {
         if (ignoreClick.current) { ignoreClick.current = false; return; }
         openChat(tab);
