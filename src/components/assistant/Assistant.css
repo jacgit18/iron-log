@@ -248,17 +248,10 @@
   line-height: 1.4;
   margin: 0;
 }
-.asst-more {
+.asst-note {
   color: var(--muted);
   font-size: var(--fs-xs);
   line-height: 1.4;
-}
-.asst-more summary {
-  cursor: pointer;
-  min-height: 44px;
-  padding-top: var(--sp-10);
-}
-.asst-more p {
   margin: 0;
   max-width: 60ch;
 }

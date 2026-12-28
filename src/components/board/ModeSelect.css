@@ -1,0 +1,8 @@
+@layer base, components;
+@layer components {
+/* A mouse or touch pick leaves the menu focused, so it kept the accent focus ring until the next click elsewhere. The ring stays for the keyboard: ModeSelect.tsx sets data-pointer on a pointer press and clears it when the menu loses focus, so tabbing in later shows it. */
+.modesel select[data-pointer]:focus-visible,
+.modecap select[data-pointer]:focus-visible {
+  outline: none;
+}
+}

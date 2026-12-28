@@ -17,6 +17,29 @@
 .draftcard-left {
   color: var(--ink);
 }
+.draftcard-changes {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding: var(--sp-8) var(--sp-12);
+}
+.draftcard-chh {
+  font-size: var(--fs-md);
+  margin: 0;
+}
+.draftcard-changes ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding-left: var(--sp-16);
+}
+.draftcard-changes p {
+  margin: 0;
+}
 .draftcard-day {
   border-top: 1px solid var(--line);
 }

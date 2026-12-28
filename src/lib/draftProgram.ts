@@ -1,10 +1,10 @@
 // Turns a checked draft into a saved program (brief ai-assistant-phase-2, ADR 163). Pure: the store action `createProgramFromDraft` adds the result to the library;
 // nothing here touches the Board, programs A and B or the log. The weight is the person's own last logged one, never the model's guess (`suggestedLb` is not read here).
 import { catalogPickError, catalogSnapshot } from './catalogExercise.js';
-import { EQUIPMENT, exInfo, findExId, isCatalogId, newExId, withAllDays } from './data.js';
+import { EQUIPMENT, exInfo, findExId, isCatalogId, newExId, PHASES, withAllDays } from './data.js';
 import { MUSCLES } from './muscles.js';
-import { setsOfEntry } from './logic.js';
-import { DRAFT_LIMITS, NEW_PREFIX, rxText, type AddedExercise, type ProgramDraft } from '../shared/programDraft.js';
+import { progName, setsOfEntry } from './logic.js';
+import { baseAsDraft, diffDraft, DRAFT_LIMITS, NEW_PREFIX, rxText, type AddedExercise, type DraftChange, type DraftRequest, type ProgramDraft } from '../shared/programDraft.js';
 import type { CatalogItem, Cfg, EquipmentKey, ExerciseInfo, Logs, MuscleTags, Program, ProgramItem, ProgramSlot } from '../types.ts';
 
 /** The weight of the heaviest set of the exercise's latest session logged by hand (a check-off logs the target, so it never counts); null when never logged or a bodyweight lift with no weight. */
@@ -96,15 +96,35 @@ export function draftIssue(draft: ProgramDraft, cfg: Cfg, names: Readonly<Record
   return 'issue' in r ? r.issue : null;
 }
 
-/** The program: one single card for each exercise, the section named for the day's title (as the starters do), `Day n` as the day title, padded to seven days by `withAllDays`. */
-export function programFromDraft(draft: ProgramDraft, logs: Logs, from?: string): Program {
+/** What Save keeps of the program a draft started from (brief ai-assistant-change-program, ADR 178): its name, and the planned weight of each exercise in each draft day (null when the card had none). */
+export interface ChangeBase { name: string; weights: Record<string, number | null>[] }
+
+/** The saved copy's name: `<program name> (changed)`, all within 60 characters. */
+export const changedName = (programName: string): string => `${programName.trim().slice(0, DRAFT_LIMITS.title - ' (changed)'.length).trim() || 'Program'} (changed)`;
+
+/** The planned weights of a program in the day order `baseAsDraft` gives (days with no card on are skipped, cards switched off are left out, as there). */
+export function baseWeights(program: Program | undefined | null): Record<string, number | null>[] {
+  const out: Record<string, number | null>[] = [];
+  for (const day of Array.isArray(program?.days) ? program!.days : []) {
+    const m: Record<string, number | null> = {};
+    for (const slot of Array.isArray(day?.slots) ? day.slots : []) {
+      if (slot.off) continue;
+      for (const it of Array.isArray(slot.items) ? slot.items : []) if (typeof it.ex === 'string') m[it.ex] = typeof it.w === 'number' && Number.isFinite(it.w) && it.w > 0 ? it.w : null;
+    }
+    if (Object.keys(m).length) out.push(m);
+  }
+  return out;
+}
+
+/** The program: one single card for each exercise (an exercise that stays from the base keeps the base's planned weight; any other gets the last one you logged, never the model's guess), the section named for the day's title (as the starters do), `Day n` as the day title, padded to seven days by `withAllDays`. */
+export function programFromDraft(draft: ProgramDraft, logs: Logs, from?: string, base?: Pick<ChangeBase, 'weights'>): Program {
   const days = draft.days.map((d, di) => ({
     title: `Day ${di + 1}`,
     slots: d.items.map((it, si): ProgramSlot => ({
       id: `N-d${di + 1}s${si + 1}`,
       sec: d.title,
       ...(from ? { from } : {}),
-      items: [{ ex: it.ex, ph: it.phase, w: lastLoggedWeight(logs, it.ex), rx: rxText(it) } satisfies ProgramItem],
+      items: [{ ex: it.ex, ph: it.phase, w: base && Object.hasOwn(base.weights[di] ?? {}, it.ex) ? base.weights[di]![it.ex]! : lastLoggedWeight(logs, it.ex), rx: rxText(it) } satisfies ProgramItem],
     })),
   }));
   return { ...withAllDays({ days, sledAdded: true, sledTop: true } as never), key: 'N' };
@@ -150,3 +170,31 @@ export function sourcesText(days: readonly CardDay[]): string {
 }
 export const addLine = (names: readonly string[]): string => (names.length ? `Save adds ${names.length} exercise${names.length === 1 ? '' : 's'} to your library: ${names.join(', ')}.` : '');
 export const undoLine = (n: number): string => (n ? 'To undo: delete the program, then delete the added exercises in Program > Exercises.' : '');
+
+// ---- The Changes list of a draft made from Program A or B (ADR 178) ---------------------------------------------------------------------------------------------
+
+export type ChangeView =
+  | { ok: true; key: 'A' | 'B'; label: string; /** Short plain sentences, one per difference, in day order. */ lines: string[]; base: ChangeBase; notes: string[] }
+  | { ok: false; key: 'A' | 'B'; label: string; issue: string };
+
+const phaseName = (p: string): string => (Object.hasOwn(PHASES, p) ? PHASES[p as keyof typeof PHASES].label : p);
+
+/** One plain line for a difference; `name` turns an exercise id into the words the card uses. */
+export function changeLine(c: DraftChange, name: (ex: string) => string): string {
+  const n = name(c.ex), day = `Day ${c.day}`;
+  if (c.kind === 'changed') return c.what === 'rx' ? `${n}: ${c.from} to ${c.to} (${day})` : `${n}: phase ${phaseName(c.from)} to ${phaseName(c.to)} (${day})`;
+  if (c.kind === 'moved') return `Moved ${n}, ${day}: place ${c.from} to place ${c.to}`;
+  return `${c.kind === 'added' ? 'Added' : 'Removed'} ${n}, ${c.rx} (${day})`;
+}
+
+/** The Changes list for a card whose request started from Program A or B: null when it did not. The base is read from the program as it is now (the card shows what Save will copy it against); a program that has since become one a draft
+ *  cannot hold gives an `issue`, and Save is off with it. Pure. */
+export function changeView(request: DraftRequest | undefined, draft: ProgramDraft, cfg: Cfg, programs: Readonly<Record<string, Program>>): ChangeView | null {
+  const key = request?.base;
+  if (key !== 'A' && key !== 'B') return null;
+  const label = progName(cfg, key);
+  const b = baseAsDraft(programs[key], cfg, label);
+  if ('issue' in b) return { ok: false, key, label, issue: `${b.issue} It changed after this draft was made: ask me for a fresh draft.` };
+  const name = (ex: string) => draft.added?.[ex]?.name ?? exInfo(cfg, ex).n;
+  return { ok: true, key, label, lines: diffDraft(b.draft, draft).map(c => changeLine(c, name)), base: { name: label, weights: baseWeights(programs[key]) }, notes: b.notes };
+}

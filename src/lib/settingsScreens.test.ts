@@ -5,7 +5,8 @@ describe('Settings screen summaries', () => {
   it('names the program mode', () => {
     expect(modeSummary(1, 'Push/Pull')).toBe('Mode 1 · Push/Pull only');
     expect(modeSummary(2, 'Push/Pull')).toBe('Mode 2 · Alternate monthly');
-    expect(modeSummary(3, 'Push/Pull')).toBe('Mode 3 · Swap every 6 months');
+    expect(modeSummary(3, 'Push/Pull')).toBe('Mode 3 · Semi-annual (swap every 6 months)');
+    expect(modeSummary(4, 'Push/Pull')).toBe('Mode 4 · Quarterly (swap every 3 months)');
   });
 
   it('lists the first two phases, how many more, and the rest time', () => {

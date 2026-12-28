@@ -8,7 +8,8 @@ export type Screen = (typeof SCREENS)[number];
 /** "Mode 1 · Push/Pull only": the row's second line. `aName` is program A's name. */
 export function modeSummary(mode: number, aName: string): string {
   if (mode === 2) return 'Mode 2 · Alternate monthly';
-  if (mode === 3) return 'Mode 3 · Swap every 6 months';
+  if (mode === 3) return 'Mode 3 · Semi-annual (swap every 6 months)';
+  if (mode === 4) return 'Mode 4 · Quarterly (swap every 3 months)';
   return `Mode 1 · ${aName} only`;
 }
 

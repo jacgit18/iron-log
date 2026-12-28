@@ -14,6 +14,6 @@ const SCREENS: Readonly<Record<string, { name: string; suggestions: readonly str
 /** The line under the chat's title, naming the screen it was opened from; an unknown or missing screen gets the general line and the general suggestions. */
 export function assistantContext(tab: string | null | undefined): AssistantContext {
   const s = tab ? SCREENS[tab] : undefined;
-  if (!s) return { screen: 'general', line: 'Ask about your program, log or exercises.', suggestions: SUGGESTIONS };
+  if (!s) return { screen: 'general', line: 'Ask about your training, food or exercises.', suggestions: SUGGESTIONS };
   return { screen: tab!, line: `Asking from ${s.name}`, suggestions: s.suggestions };
 }

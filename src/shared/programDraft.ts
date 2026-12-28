@@ -2,8 +2,9 @@
 // (which makes and checks a draft) and the browser (which checks it again before Save) cannot disagree. Pure; lives in src/shared because server/ may
 // import only from there (ADR 015). A draft is data from a model: nothing here trusts it, every id is checked against the person's own library (ADR 133).
 import { EQUIPMENT, exInfo } from '../lib/data.js';
+import { rxOf } from '../lib/logic.js';
 import { MUSCLES, tagsOf } from '../lib/muscles.js';
-import type { CatalogData, Cfg, MuscleTags, PhaseKey } from '../types.ts';
+import type { CatalogData, Cfg, MuscleTags, PhaseKey, Program } from '../types.ts';
 
 export const DRAFT_PHASES: readonly PhaseKey[] = ['strength', 'iso', 'hyp', 'exp', 'mob'];
 export const DRAFT_LIMITS = {
@@ -62,6 +63,8 @@ export interface DraftRequest {
   avoid: string;
   /** Only for a revision of the draft already shown. */
   changes?: string;
+  /** Start from the person's own Program A or B (brief ai-assistant-change-program, ADR 178). Only the key: the server reads the program itself, the browser never sends program content. */
+  base?: 'A' | 'B';
 }
 
 /** What was left out of a draft, and why, as counts. */
@@ -199,6 +202,7 @@ export function cleanRequest(raw: unknown): DraftRequest {
   const clamp = (v: unknown, [lo, hi]: readonly number[], fallback: number) => { const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : fallback; return Math.min(hi!, Math.max(lo!, n)); };
   const equipment = Array.isArray(a.equipment) ? [...new Set(a.equipment.filter((e): e is string => typeof e === 'string').map(e => e.trim().slice(0, 40)).filter(Boolean))].slice(0, DRAFT_LIMITS.equipment) : [];
   const changes = clean(a.changes, DRAFT_LIMITS.changes);
+  const base = a.base === 'A' || a.base === 'B' ? a.base : undefined;
   return {
     goal: clean(a.goal, DRAFT_LIMITS.goal),
     daysPerWeek: clamp(a.daysPerWeek, [DRAFT_LIMITS.minDays, DRAFT_LIMITS.maxDays], 3),
@@ -206,6 +210,7 @@ export function cleanRequest(raw: unknown): DraftRequest {
     equipment,
     avoid: clean(a.avoid, DRAFT_LIMITS.avoid),
     ...(changes ? { changes } : {}),
+    ...(base ? { base } : {}),
   };
 }
 
@@ -293,7 +298,7 @@ export const needsRepair = (c: DraftCheck): boolean => c.problems.length > 0;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** What the card says was left out, in plain words; empty when nothing was. */
-export function leftText(l: DraftLeft): string {
+export function leftText(l: DraftLeft, fromBase = false): string {
   const parts: string[] = [];
   if (l.unknown) parts.push(`${plural(l.unknown, 'exercise that is', 'exercises that are')} not in your library or the catalog`);
   if (l.extraNew) parts.push(`${plural(l.extraNew, 'new exercise', 'new exercises')} past the limit of ${DRAFT_LIMITS.maxNew}`);
@@ -301,8 +306,48 @@ export function leftText(l: DraftLeft): string {
   if (l.invalid) parts.push(`${plural(l.invalid, 'exercise', 'exercises')} with numbers I could not use`);
   if (l.emptyDays) parts.push(`${plural(l.emptyDays, 'day', 'days')} with nothing usable`);
   if (l.extraDays) parts.push(`${plural(l.extraDays, 'extra day', 'extra days')}`);
-  if (l.missingDays && !l.emptyDays) parts.push(`${plural(l.missingDays, 'day', 'days')} you asked for that I could not make`);
+  if (l.missingDays && !l.emptyDays) parts.push(fromBase ? `${plural(l.missingDays, 'day', 'days')} of your program that I could not keep` : `${plural(l.missingDays, 'day', 'days')} you asked for that I could not make`);
   return parts.length ? `I left out ${parts.join(', ')}.` : '';
+}
+
+/** Exercises in a draft, all days together. */
+export const countExercises = (d: ProgramDraft): number => d.days.reduce((n, day) => n + day.items.length, 0);
+const LESS = '(?:shorter|shorten|fewer|trim|simpl(?:er|ify)|quicker)';
+const NEGATION = /\b(?:don'?t|do not|doesn'?t|does not|not|never|no)\b/i;
+const CLAUSE_BREAK = /[,;.!?\n]|\b(?:and|but|then|also|so|because|since|though|although)\b/i;
+/** Whether a change asks for fewer exercises (shorter, fewer, trim); a bare "short" or "take it out" also fits a swap, so they are left out: then a smaller revision is what was asked for. Words that also fit a swap or a change that keeps every exercise (reduce the weight or the rest, remove, drop, cut, without, minutes, lighter) are left out on purpose: a miss means the shrink is flagged, which is the safe side. */
+export const changeAsksForLess = (changes: string): boolean =>
+  // Decided clause by clause: a negation cancels the word asking for less only in its own clause and only before it ("don't make the plan any shorter", "I do not want it to be shorter"), so a real ask in another clause ("don't touch Day 1 and make Day 2 shorter") still counts. A curly apostrophe from a phone keyboard is read as a plain one.
+  changes.replace(/[\u2018\u2019\u02bc]/g, "'").split(new RegExp(CLAUSE_BREAK.source, 'gi')).some(clause => {
+    const key = new RegExp(`\\b${LESS}\\b`, 'i').exec(clause);
+    return !!key && !NEGATION.test(clause.slice(0, key.index));
+  });
+const REMOVE_VERBS = "(?:drop(?:s|ped|ping)?|remov(?:e|es|ed|ing)|delet(?:e|es|ed|ing)|(?:take|takes|took|taking|taken)\\s+out|(?:get|gets|got|getting)\\s+rid\\s+of)";
+const REMOVE_NEGATED = new RegExp(`\\b(?:don'?t|do not|doesn'?t|did not|didn'?t|not|never|no)\\s+(?:(?:to|just|ever|really|even|simply)\\s+)*(?:${REMOVE_VERBS}|cut(?:s|ting)?|skip(?:s|ped|ping)?)\\b`, 'gi');
+// Not a removal: the verb as something not done ("instead of dropping the squat", "without dropping") or applied to a quantity ("drop the weight").
+const NOT_DONE = new RegExp(`\\b(?:instead of|rather than|without|avoid|avoiding|stop|stopping)\\s+${REMOVE_VERBS}\\b`, 'gi');
+const REMOVE_STRONG = new RegExp(`\\b${REMOVE_VERBS}\\b(?!\\s+(?:the\\s+|my\\s+|some\\s+)?(?:weight|load|intensity|volume|rest|time|pace|reps?|sets?)\\b)`, 'i');
+// cut and skip also mean "shorten" and "move on" ("cut the rest short", "skip ahead", "cut 10 minutes"): they count only with an object that reads as an exercise, never a time, rest or direction.
+const NOT_AN_OBJECT = '(?:rest|time|volume|weight|min(?:ute)?s?|sec(?:ond)?s?|hours?|this|its|as|us|less|across|ahead|back|short)\\b';
+const REMOVE_WEAK = new RegExp(`\\b(?:cut(?:s|ting)?|skip(?:s|ped|ping)?)\\s+(?:(?:the|a|an|my|all|any|some|those|these|\\d+|one|two|three)\\s+(?!${NOT_AN_OBJECT})\\w+|(?!${NOT_AN_OBJECT})\\w+s\\b)`, 'i');
+const SHORTEN = /\b(?:cut|cutting|cuts)\s+(?:the\s+)?(?:rest|it|things|session|sessions|workout|workouts|time)\b[^.,;]*\bshort\b/gi;
+/** Whether a change to the person's own program removes exercises (drop, remove, delete, take out, get rid of in any form; cut or skip with an exercise-like object): for a base, removing is the request, so a smaller copy is what was asked for (unlike a revision, where a miss is the safe side). "without" is not removal ("a workout without equipment"); a negated phrase ("don't drop the squat") is not either. */
+export const changeRemoves = (changes: string): boolean => {
+  const t = changes.replace(REMOVE_NEGATED, ' ').replace(SHORTEN, ' ').replace(NOT_DONE, ' ');
+  return REMOVE_STRONG.test(t) || REMOVE_WEAK.test(t);
+};
+/** How many exercises of a draft fit the original equipment list but not the revised one: the most a revision may shrink by without it being a loss the change did not ask for. An empty list means all equipment (nothing removed). `equipmentOf` gives an exercise's equipment key. */
+export const removedByEquipment = (d: ProgramDraft, original: readonly string[], revised: readonly string[], equipmentOf: (ex: string) => string): number => {
+  if (!revised.length) return 0;
+  const was = equipmentFilter(original);
+  const fits = equipmentFilter(revised);
+  return d.days.reduce((n, day) => n + day.items.filter(it => { const eq = equipmentOf(it.ex); return was(eq) && !fits(eq); }).length, 0);
+};
+/** How many exercises a revision lost beyond the one a swap can account for and beyond `allowance` (the exercises that used equipment the revision removed); 0 when the day count changed or the change asked for fewer. */
+export function revisionShrink(before: ProgramDraft, after: ProgramDraft, changes: string, allowance = 0): number {
+  if (before.days.length !== after.days.length || changeAsksForLess(changes)) return 0;
+  const lost = countExercises(before) - countExercises(after) - allowance;
+  return lost > 1 ? lost : 0;
 }
 
 const NUM = 'one|two|three|four|five|six|\\d+';
@@ -363,4 +408,100 @@ export function reviseEquipment(original: readonly string[], sent: unknown, chan
   if (!original.length) return removed.size ? keepOnly([...new Set(library)]) : [];
   const have = new Set(original.map(normEq));
   return keepOnly([...original, ...some.map(x => x.id).filter(e => !have.has(normEq(e)))]).slice(0, DRAFT_LIMITS.equipment);
+}
+
+// ---- Change a program you already have (brief ai-assistant-change-program, ADR 178) -------------------------------------------------------------------------------
+
+const REASONS = { empty: 'has no exercises to change; ask me to draft a new program', superset: 'has a superset or an either/or card, which a draft cannot hold yet; change it in the Program editor', repeat: 'uses one exercise twice in a day, which a draft cannot hold; change it in the Program editor', rx: 'has a prescription I cannot read as sets and reps or seconds; change it in the Program editor', size: 'has more days or exercises than a draft can hold; change it in the Program editor', gap: 'has a rest day between training days, and a draft would move the later days up; change it in the Program editor', cardio: 'has a cardio card, which a draft cannot hold yet; change it in the Program editor', oneDay: 'has only one training day, and a draft needs at least 2; change it in the Program editor' } as const;
+/** What a base program becomes as a draft, or the plain reason it cannot. `notes` lists what the draft changes about the program on its own (a range becomes its lower number, section names become the day names, cards switched off are left out), so the card can say so. */
+export type BaseDraft = { draft: ProgramDraft; notes: string[] } | { issue: string };
+
+const RX_RE = /^\s*(\d+)\s*[×x*]\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*(s|sec|secs)?\s*$/i;
+
+/** Program A or B as a draft: one exercise per card, sets and reps or seconds read from the card's prescription (or its phase's), the card's section as the day title when there is one. A program with a superset or either/or card,
+ *  a prescription that is not sets × reps or seconds, a repeat within a day, more than 6 days or 10 exercises a day is refused with a sentence; nothing is flattened silently. Cards switched off are left out and said so. Never throws. */
+export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label = 'This program'): BaseDraft {
+  const no = (why: string): BaseDraft => ({ issue: `${label} ${why}.` });
+  const days: DraftDay[] = [];
+  const notes: string[] = [];
+  let off = false;
+  let sections = false;
+  let range = false;
+  let loose = false; // a card with no phase, a card note or a bodyweight flag: not carried into a draft
+  let gap = false; // an empty day seen: a trained day after it would move up
+  for (const [di, day] of (Array.isArray(program?.days) ? program!.days : []).entries()) {
+    const items: DraftItem[] = [];
+    const seen = new Set<string>();
+    for (const slot of Array.isArray(day?.slots) ? day.slots : []) {
+      if (slot.off) { off = true; continue; }
+      const list = Array.isArray(slot.items) ? slot.items : [];
+      if (!list.length) continue;
+      if ((slot.type && slot.type !== 'single') || list.length !== 1) return no(REASONS.superset);
+      const it = list[0]!;
+      if (typeof it.ex !== 'string' || !it.ex || seen.has(it.ex)) return no(REASONS.repeat);
+      seen.add(it.ex);
+      const phase: PhaseKey = it.ph ?? cfg.exPh?.[it.ex] ?? 'strength';
+      if (!DRAFT_PHASES.includes(phase)) return no(REASONS.cardio);
+      if (!it.ph || it.note || it.bw || slot.note) loose = true;
+      const m = RX_RE.exec(rxOf(cfg, { ...it, ph: it.ph ?? phase }, it.ph ?? phase));
+      if (!m) return no(REASONS.rx);
+      const sets = Number(m[1]), n = Number(m[2]);
+      const hold = !!m[4];
+      if (m[3]) range = true;
+      if (!inRange(sets, DRAFT_LIMITS.sets) || !inRange(n, hold ? DRAFT_LIMITS.seconds : DRAFT_LIMITS.reps)) return no(REASONS.rx);
+      if (slot.sec && day.title && slot.sec !== day.title) sections = true;
+      items.push({ ex: it.ex, sets, phase, ...(hold ? { seconds: n } : { reps: n }) });
+    }
+    if (items.length > DRAFT_LIMITS.maxItems) return no(REASONS.size);
+    if (!items.length) { gap = true; continue; }
+    if (gap) return no(REASONS.gap);
+    days.push({ title: clean(day.title, DRAFT_LIMITS.title) || `Day ${di + 1}`, items });
+  }
+  if (!days.length) return no(REASONS.empty);
+  if (days.length > DRAFT_LIMITS.maxDays) return no(REASONS.size);
+  if (days.length < DRAFT_LIMITS.minDays) return no(REASONS.oneDay);
+  if (off) notes.push('Cards switched off in the program are left out of the copy.');
+  if (sections) notes.push('Section names become the day names.');
+  if (loose) notes.push('Cards with no phase are read as their exercise\'s usual phase (or strength); card notes and bodyweight-only marks are not copied.');
+  if (range) notes.push('A range such as 15–30 becomes its lower number.');
+  return { draft: { title: 'Changed program', days }, notes };
+}
+
+export type DraftChange =
+  | { kind: 'added' | 'removed'; day: number; ex: string; rx: string }
+  | { kind: 'changed'; day: number; ex: string; what: 'rx' | 'phase'; from: string; to: string }
+  | { kind: 'moved'; day: number; ex: string; from: number; to: number };
+
+/** What a draft changed against its base, day by day (days match by position): exercises added and removed, sets or reps or seconds or phase changed, and moved within a day. An exercise that leaves one day and enters another is a removal and an addition.
+ *  Pure; judges nothing about intent. Items of a day the base lacks are added, of a day the draft lacks are removed. */
+export function diffDraft(base: ProgramDraft, draft: ProgramDraft): DraftChange[] {
+  const out: DraftChange[] = [];
+  const n = Math.max(base.days.length, draft.days.length);
+  for (let i = 0; i < n; i++) {
+    const b = base.days[i]?.items ?? [], d = draft.days[i]?.items ?? [];
+    const bIdx = new Map(b.map((it, k) => [it.ex, k]));
+    const dIdx = new Map(d.map((it, k) => [it.ex, k]));
+    for (const it of b) if (!dIdx.has(it.ex)) out.push({ kind: 'removed', day: i + 1, ex: it.ex, rx: rxText(it) });
+    for (const it of d) if (!bIdx.has(it.ex)) out.push({ kind: 'added', day: i + 1, ex: it.ex, rx: rxText(it) });
+    for (const it of d) {
+      const was = b[bIdx.get(it.ex) ?? -1];
+      if (!was) continue;
+      if (rxText(was) !== rxText(it)) out.push({ kind: 'changed', day: i + 1, ex: it.ex, what: 'rx', from: rxText(was), to: rxText(it) });
+      if (was.phase !== it.phase) out.push({ kind: 'changed', day: i + 1, ex: it.ex, what: 'phase', from: was.phase, to: it.phase });
+    }
+    // Moved: the exercises in both days, in the draft's order; those outside a longest run that keeps the base's order are the moved ones.
+    const common = d.filter(it => bIdx.has(it.ex));
+    const pos = common.map(it => bIdx.get(it.ex)!);
+    const best: number[][] = pos.map(() => []);
+    pos.forEach((p, k) => { for (let j = 0; j < k; j++) if (pos[j]! < p && best[j]!.length > best[k]!.length) best[k] = best[j]!; best[k] = [...best[k]!, k]; });
+    const keep = new Set(best.reduce<number[]>((a, x) => (x.length > a.length ? x : a), []));
+    common.forEach((it, k) => { if (!keep.has(k)) out.push({ kind: 'moved', day: i + 1, ex: it.ex, from: bIdx.get(it.ex)! + 1, to: dIdx.get(it.ex)! + 1 }); });
+  }
+  return out;
+}
+
+/** The exercises of a base draft in the prompt's shape, so keeping them never fails on the equipment filter, the prompt's cap or a built-in id that is not in the library list. */
+export function baseAllowed(base: ProgramDraft, cfg: Cfg): AllowedExercise[] {
+  const ids = [...new Set(base.days.flatMap(d => d.items.map(it => it.ex)))];
+  return ids.map(id => { const info = exInfo(cfg, id); return { id, name: info.n, equipment: info.eq ?? 'other', muscles: muscleLabels(tagsOf(cfg, id)) }; });
 }

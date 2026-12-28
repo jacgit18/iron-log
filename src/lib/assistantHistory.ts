@@ -3,6 +3,7 @@
 // Nothing here touches storage or the store; store/assistantChat.ts reads and writes the key.
 
 import type { DraftEvent } from './assistantClient.js';
+import { cleanChange, type DraftChange } from './draftChange.js';
 import type { CardDay } from './draftProgram.js';
 import { DRAFT_PHASES, noneLeft } from '../shared/programDraft.js';
 
@@ -16,7 +17,7 @@ export const SNIPPET_MAX = 90;
 export const UNDO_MS = 5000;
 
 export interface StoredSaved { id: string; name: string; added: number }
-export interface StoredDraft { event: DraftEvent; names: Record<string, string>; gone?: boolean; saved?: StoredSaved; frozen?: CardDay[] }
+export interface StoredDraft { event: DraftEvent; names: Record<string, string>; change?: DraftChange; gone?: boolean; saved?: StoredSaved; frozen?: CardDay[] }
 export interface StoredTurn { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft }
 export interface Conversation { id: string; at: number; title: string; turns: StoredTurn[] }
 export interface HistoryStore { items: Conversation[]; /** False when the stored value is from a version this code does not know: it is never written over. */ writable: boolean }
@@ -35,8 +36,8 @@ function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: strin
   const out: StoredTurn = { role: t.role, content: t.content };
   if (t.read && t.read.length) out.read = [...t.read];
   if (t.draft) {
-    const { event, names, gone, saved, frozen } = t.draft;
-    out.draft = { event, names, ...(gone ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
+    const { event, names, change, gone, saved, frozen } = t.draft;
+    out.draft = { event, names, ...(change ? { change } : {}), ...(gone ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
   }
   return out;
 }
@@ -81,8 +82,8 @@ function cleanDraft(v: unknown): StoredDraft | null {
   const names = cleanNames(v.names);
   if (!names || !goodLeft(e.left) || typeof e.note !== 'string') return null;
   if (e.request !== undefined && !isObj(e.request)) return null;
-  const saved = cleanSaved(v.saved), frozen = cleanFrozen(v.frozen);
-  return { event: e as unknown as DraftEvent, names, ...(v.gone === true ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
+  const saved = cleanSaved(v.saved), frozen = cleanFrozen(v.frozen), change = cleanChange(v.change);
+  return { event: e as unknown as DraftEvent, names, ...(change ? { change } : {}), ...(v.gone === true ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
 }
 function cleanTurn(v: unknown): StoredTurn | null {
   if (!isObj(v) || (v.role !== 'user' && v.role !== 'assistant')) return null;

@@ -29,8 +29,8 @@ describe('validate', () => {
   it('1RM: any positive number', () => {
     expect([validRm(0), validRm(225)]).toEqual([false, true]);
   });
-  it('mode is 1, 2 or 3 as a number', () => {
-    expect([validMode(1), validMode(3), validMode(0), validMode(4), validMode('2')]).toEqual([true, true, false, false, false]);
+  it('mode is 1, 2, 3 or 4 as a number', () => {
+    expect([validMode(1), validMode(3), validMode(0), validMode(4), validMode(5), validMode('2')]).toEqual([true, true, false, true, false, false]);
   });
   it('water: a drink is up to 200 oz, a goal 8 to 500', () => {
     expect([validOz(0), validOz(200), validOz(201), validGoal(7), validGoal(8), validGoal(500), validGoal(501)]).toEqual([false, true, false, false, true, true, false]);
