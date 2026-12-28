@@ -325,7 +325,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, fromBase: !!baseDraft });
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
-      emit({ t: 'draft', draft: out.draft, left: out.left, note: [leftText(out.left), ...baseNotes, catalogDown ? CATALOG_DOWN_NOTE : ''].filter(Boolean).join(' '), request: { ...req, changes: undefined } as DraftRequest });
+      emit({ t: 'draft', draft: out.draft, left: out.left, note: [leftText(out.left, !!baseDraft), ...baseNotes, catalogDown ? CATALOG_DOWN_NOTE : ''].filter(Boolean).join(' '), request: { ...req, changes: undefined } as DraftRequest });
       // The model sees only that a draft was shown and how big it is, never the program (so it is not paid for again each turn).
       return { text: JSON.stringify({ shown: true, days: out.draft.days.length, exercises: out.draft.days.reduce((n, day) => n + day.items.length, 0) }) };
     } catch (err) {

@@ -298,7 +298,7 @@ export const needsRepair = (c: DraftCheck): boolean => c.problems.length > 0;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** What the card says was left out, in plain words; empty when nothing was. */
-export function leftText(l: DraftLeft): string {
+export function leftText(l: DraftLeft, fromBase = false): string {
   const parts: string[] = [];
   if (l.unknown) parts.push(`${plural(l.unknown, 'exercise that is', 'exercises that are')} not in your library or the catalog`);
   if (l.extraNew) parts.push(`${plural(l.extraNew, 'new exercise', 'new exercises')} past the limit of ${DRAFT_LIMITS.maxNew}`);
@@ -306,7 +306,7 @@ export function leftText(l: DraftLeft): string {
   if (l.invalid) parts.push(`${plural(l.invalid, 'exercise', 'exercises')} with numbers I could not use`);
   if (l.emptyDays) parts.push(`${plural(l.emptyDays, 'day', 'days')} with nothing usable`);
   if (l.extraDays) parts.push(`${plural(l.extraDays, 'extra day', 'extra days')}`);
-  if (l.missingDays && !l.emptyDays) parts.push(`${plural(l.missingDays, 'day', 'days')} you asked for that I could not make`);
+  if (l.missingDays && !l.emptyDays) parts.push(fromBase ? `${plural(l.missingDays, 'day', 'days')} of your program that I could not keep` : `${plural(l.missingDays, 'day', 'days')} you asked for that I could not make`);
   return parts.length ? `I left out ${parts.join(', ')}.` : '';
 }
 
@@ -387,6 +387,7 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
   let off = false;
   let sections = false;
   let range = false;
+  let loose = false; // a card with no phase, a card note or a bodyweight flag: not carried into a draft
   let gap = false; // an empty day seen: a trained day after it would move up
   for (const [di, day] of (Array.isArray(program?.days) ? program!.days : []).entries()) {
     const items: DraftItem[] = [];
@@ -400,6 +401,7 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
       if (typeof it.ex !== 'string' || !it.ex || seen.has(it.ex)) return no(REASONS.repeat);
       seen.add(it.ex);
       const phase: PhaseKey = it.ph ?? cfg.exPh?.[it.ex] ?? 'strength';
+      if (!it.ph || it.note || it.bw || slot.note) loose = true;
       const m = RX_RE.exec(rxOf(cfg, { ...it, ph: it.ph ?? phase }, it.ph ?? phase));
       if (!m) return no(REASONS.rx);
       const sets = Number(m[1]), n = Number(m[2]);
@@ -419,6 +421,7 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
   if (days.length < DRAFT_LIMITS.minDays) return no(REASONS.oneDay);
   if (off) notes.push('Cards switched off in the program are left out of the copy.');
   if (sections) notes.push('Section names become the day names.');
+  if (loose) notes.push('Cards with no phase are read as their exercise\'s usual phase (or strength); card notes and bodyweight-only marks are not copied.');
   if (range) notes.push('A range such as 15–30 becomes its lower number.');
   return { draft: { title: 'Changed program', days }, notes };
 }

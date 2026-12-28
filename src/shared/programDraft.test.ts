@@ -169,9 +169,9 @@ describe('baseAsDraft', () => {
     expect(r).toMatchObject({ draft: { days: [{ title: 'Upper', items: [{ ex: 'squat', sets: 3, reps: 8, phase: 'strength' }, { ex: 'plank', sets: 3, seconds: 30, phase: 'iso' }] }, { title: 'Lower', items: [{ ex: 'bench', sets: 4, reps: 6 }] }] }, notes: [] });
   });
   it('uses the phase prescription when a card has none, and says what it changed on its own', () => {
-    const r = baseAsDraft(prog({ title: 'Upper', slots: [{ id: 'a', sec: 'Push', items: [{ ex: 'squat', ph: 'hyp', w: null }] }, slot('x', 'bench', '3 × 5', 'strength', { off: true }), slot('r', 'curl', '4 × 15–30 s', 'iso')] }, { title: 'Upper', slots: [slot('q', 'bench', '3 × 8')] }), cfg);
+    const r = baseAsDraft(prog({ title: 'Upper', slots: [{ id: 'a', sec: 'Push', items: [{ ex: 'squat', ph: 'hyp', w: null, note: 'slow' }] }, slot('x', 'bench', '3 × 5', 'strength', { off: true }), slot('r', 'curl', '4 × 15–30 s', 'iso')] }, { title: 'Upper', slots: [slot('q', 'bench', '3 × 8')] }), cfg);
     expect(r).toMatchObject({ draft: { days: [{ items: [{ ex: 'squat', sets: 4, reps: 15 }, { ex: 'curl', sets: 4, seconds: 15 }] }, { items: [{ ex: 'bench' }] }] } });
-    expect((r as { notes: string[] }).notes).toEqual(['Cards switched off in the program are left out of the copy.', 'Section names become the day names.', 'A range such as 15–30 becomes its lower number.']);
+    expect((r as { notes: string[] }).notes).toEqual(['Cards switched off in the program are left out of the copy.', 'Section names become the day names.', expect.stringContaining('Cards with no phase are read as'), 'A range such as 15–30 becomes its lower number.']);
   });
   it('refuses a superset or either/or card, a repeat, an unreadable prescription, no exercises and too many days or items, with a sentence and no draft', () => {
     const one = (slots: object[]) => baseAsDraft(prog({ title: 'D', slots }), cfg, 'Program A');
@@ -217,5 +217,13 @@ describe('diffDraft', () => {
   });
   it('names only the exercise that moved, not the ones it passed', () => {
     expect(diffDraft(base, d([item('curl'), item('squat'), item('bench')], [item('plank', { reps: undefined, seconds: 30 })]))).toEqual([{ kind: 'moved', day: 1, ex: 'curl', from: 3, to: 1 }]);
+  });
+});
+
+describe('leftText for a base', () => {
+  it('says days of the program were not kept, not days asked for', () => {
+    const l = { ...noneLeft(), missingDays: 1 };
+    expect(leftText(l, true)).toBe('I left out 1 day of your program that I could not keep.');
+    expect(leftText(l)).toBe('I left out 1 day you asked for that I could not make.');
   });
 });
