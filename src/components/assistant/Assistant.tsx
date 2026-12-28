@@ -110,7 +110,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           <div className="asst-empty">
             <span className="asst-avatar asst-avatar-lg" aria-hidden="true"><Icon name="spark" /></span>
             <h3>What do you want to know about your training?</h3>
-            <p>It reads your program, training log and exercise library. It can also draft a new program for you to check.</p>
+            <p>It reads your program, training log and exercise library when a question is about you, and answers general fitness and food questions too. It can also draft a new program for you to check.</p>
             <div className="asst-sugg">
               <span className="asst-sugg-h">Try one of these</span>
               {ctx.suggestions.map(s => <button type="button" key={s} className="asst-sugg-btn" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}

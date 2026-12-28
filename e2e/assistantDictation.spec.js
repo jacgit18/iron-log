@@ -271,7 +271,7 @@ test.describe('failures and stop rules', () => {
     await btn(page).click();
     await expect(dlg(page)).toBeVisible();
     await expect(mic(page)).toHaveCount(0);
-    await expect(box(page)).toHaveAttribute('placeholder', 'Ask about your program or your log');
+    await expect(box(page)).toHaveAttribute('placeholder', 'Ask about your training, food or exercises');
     await expect(page.getByText(/speech service/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Close the assistant' }).click();
     await holdDown(page); // a hold still opens the chat, and does nothing else
