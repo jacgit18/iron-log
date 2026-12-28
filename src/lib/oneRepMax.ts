@@ -1,4 +1,5 @@
 import { PHASES, allExIds, exInfo, slotsFor } from './data.js';
+import { isCardio, isCardioEntry } from './cardio.js';
 import { sortByName } from './sort.js';
 import type { Cfg, LogEntry, PhaseKey } from '../types.ts';
 
@@ -15,6 +16,7 @@ const epley = (w: number, r: number) => w * (1 + r / 30);
 export function liftsOf(entries: readonly LogEntry[] | null | undefined): Lift[] {
   const out: Lift[] = [];
   for (const e of entries || []) {
+    if (isCardioEntry(e)) continue; // no weight or reps (ADR 180)
     const ph = e.ph ?? null;
     const sets = e.sets?.length ? e.sets : [{ w: e.w, r: e.r }];
     for (const x of sets) { const w = Number(x.w), r = Number(x.r); if (w > 0 && r >= 1) out.push({ w, r, ph }); }
@@ -56,7 +58,7 @@ export function phaseRows(entries: readonly LogEntry[] | null | undefined, max: 
 /** The exercises that have a program weight, A to Z by name: the ones a 1RM is worth showing for. Program ids too: synced, a card can use an exercise that is not in the library (ADR 024). */
 export function weightedExIds(cfg: Cfg, programs: Record<string, Parameters<typeof slotsFor>[0]>): string[] {
   const all = [...slotsFor(programs.A!), ...slotsFor(programs.B!)];
-  const ids = [...new Set([...allExIds(cfg), ...all.flatMap(s => s.items.map(i => i.ex))])].filter(id => all.some(s => s.items.some(i => i.ex === id && i.w != null)));
+  const ids = [...new Set([...allExIds(cfg), ...all.flatMap(s => s.items.map(i => i.ex))])].filter(id => all.some(s => s.items.some(i => i.ex === id && i.w != null && !isCardio(i.ph))));
   return sortByName(ids, id => exInfo(cfg, id).n, id => id);
 }
 

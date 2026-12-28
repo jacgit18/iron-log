@@ -3,6 +3,7 @@
 // Sets and muscles use the muscle map's rules: the card's default phase, its "4 × 6" prescription (3 when it has none), half for an either/or card, primary muscles only.
 import type { Cfg, EquipmentId, MuscleKey, PhaseKey, ProgramDay } from '../types.ts';
 import { exInfo } from './data.js';
+import { isCardio } from './cardio.js';
 import { eqName } from './equipment.js';
 import { exerciseCount } from './exerciseCount.js';
 import { defaultPhase, rxOf } from './logic.js';
@@ -33,6 +34,7 @@ export function daySummary(cfg: Cfg, day: ProgramDay): DaySummary {
   for (const sl of live) {
     sl.items.forEach((it, idx) => {
       const ph = defaultPhase(cfg, sl, idx);
+      if (isCardio(ph)) { const eq = exInfo(cfg, it.ex).eq; if (eq && eqName(cfg, eq)) equip.set(eq, (equip.get(eq) ?? 0) + 1); return; } // no sets, phase or muscle for cardio (ADR 180); its equipment still counts
       const m = rxOf(cfg, it, ph).match(/(\d+)\s*×/); const n = (m ? Number(m[1]) : 3) * (sl.type === 'either' ? 0.5 : 1);
       sets += n;
       if (ph) phases.set(ph, (phases.get(ph) ?? 0) + 1);
