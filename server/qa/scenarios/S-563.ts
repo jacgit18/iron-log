@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-563', feature: 'Nutrition board', title: 'One tap on a water chip adds the drink on today, and Undo takes it back', persona: 'vitamin-tracker', brief: 'quick-water-supplement-log',
   steps: [
-    'Open the Nutrition board and find today\'s column. In its Hydration card note the status text (for example "64 oz to go").',
+    'Open Daily, Nutrition and find today\'s column. In its Hydration card note the status text (for example "64 oz to go").',
     'Look at the row of chips under it: the first reads "+16 oz your usual", then "+8 oz" and "+24 oz", then "Other".',
     'Tap "+16 oz your usual".',
     'Tap "+8 oz".',

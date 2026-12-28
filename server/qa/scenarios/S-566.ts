@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-566', feature: 'Nutrition board', title: 'A day ahead has no water chips, but Take all still works there', persona: 'vitamin-tracker', brief: 'quick-water-supplement-log',
   edge: true,
   steps: [
-    'Open the Nutrition board and look at tomorrow\'s column (pick it if the board shows one day at a time).',
+    'Open Daily, Nutrition and look at tomorrow\'s column (pick it if the board shows one day at a time).',
     'Look at its Hydration card.',
     'Look for a "Now" tag in its Supplements card.',
     'Under a time of day that has supplements, tap "Take all (n)".',
