@@ -352,6 +352,21 @@ test.describe('failures and stop rules', () => {
     expect((await calls(page)).includes('abort')).toBe(true);
   });
 
+  test('opening History while listening ends it with an abort, and nothing it hears later reaches the question box', async ({ page }) => {
+    await open(page);
+    await btn(page).click();
+    await mic(page).click();
+    await page.evaluate(() => window.__speech.emit([['how is', false]]));
+    await expect(box(page)).toHaveValue('how is');
+    await page.getByRole('button', { name: 'History' }).click();
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    await expect.poll(async () => (await calls(page)).includes('abort')).toBe(true);
+    await page.evaluate(() => window.__speech.emit([['how is my bench', true]])); // a late result must be ignored
+    await page.getByRole('button', { name: 'Back to the chat' }).click();
+    await expect(box(page)).toHaveValue('how is');
+    await expect(mic(page)).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('the privacy line names the browser speech service and says the audio is never stored', async ({ page }) => {
     await open(page);
     await btn(page).click();
