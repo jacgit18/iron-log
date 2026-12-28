@@ -305,6 +305,24 @@ export function leftText(l: DraftLeft): string {
   return parts.length ? `I left out ${parts.join(', ')}.` : '';
 }
 
+/** Exercises in a draft, all days together. */
+export const countExercises = (d: ProgramDraft): number => d.days.reduce((n, day) => n + day.items.length, 0);
+/** Whether a change asks for fewer exercises (shorter, fewer, trim, reduce); a bare "short" or "take it out" also fits a swap, so they are left out: then a smaller revision is what was asked for. Words that also fit a swap (remove, drop, cut, without, minutes, lighter) are left out on purpose: a miss means the shrink is flagged, which is the safe side. */
+export const changeAsksForLess = (changes: string): boolean => /\b(?:shorter|shorten|fewer|trim|reduce|simpl(?:er|ify)|quicker)\b/i.test(changes.replace(/\b(?:don'?t|do not|doesn'?t|not|never|no)\b[^.,;!]{0,30}/gi, ' ')); // a negated phrase ("don't make it shorter") asks for the opposite
+/** How many exercises of a draft fit the original equipment list but not the revised one: the most a revision may shrink by without it being a loss the change did not ask for. An empty list means all equipment (nothing removed). `equipmentOf` gives an exercise's equipment key. */
+export const removedByEquipment = (d: ProgramDraft, original: readonly string[], revised: readonly string[], equipmentOf: (ex: string) => string): number => {
+  if (!revised.length) return 0;
+  const was = equipmentFilter(original);
+  const fits = equipmentFilter(revised);
+  return d.days.reduce((n, day) => n + day.items.filter(it => { const eq = equipmentOf(it.ex); return was(eq) && !fits(eq); }).length, 0);
+};
+/** How many exercises a revision lost beyond the one a swap can account for and beyond `allowance` (the exercises that used equipment the revision removed); 0 when the day count changed or the change asked for fewer. */
+export function revisionShrink(before: ProgramDraft, after: ProgramDraft, changes: string, allowance = 0): number {
+  if (before.days.length !== after.days.length || changeAsksForLess(changes)) return 0;
+  const lost = countExercises(before) - countExercises(after) - allowance;
+  return lost > 1 ? lost : 0;
+}
+
 const NUM = 'one|two|three|four|five|six|\\d+';
 const ORD = 'second|third|fourth|fifth|sixth|extra|another';
 /** Whether a revision's change text asks for a different number of training days: "make it a 5-day plan", "five day split", "4 days a week", "make it 5 days", "change to 5 days", "add a fifth day", "remove the fifth day".
