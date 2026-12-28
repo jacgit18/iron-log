@@ -15,6 +15,9 @@ export const LIMITS = {
   setLb: { max: 5000 },         // one set's weight, exclusive
   reps: { max: 1000 },
   hold: { max: 86400 },         // seconds
+  dist: { max: 1000 },          // cardio distance, km
+  effort: { min: 1, max: 10 },  // cardio effort
+  heartRate: { min: 30, max: 250 }, // cardio, bpm
   sets: { max: 200 },
   text: { note: 500, id: 100, slot: 80, step: 60 },
   program: { slots: 40, items: 12, title: 60, sub: 100, label: 40, rx: 60, note: 200, name: 100 },
@@ -55,6 +58,9 @@ export const validDate = (s: unknown): s is string => {
 export const validSetWeight = (n: unknown) => fin(n) && n >= 0 && n < LIMITS.setLb.max;
 export const validReps = (n: unknown) => fin(n) && n >= 0 && n <= LIMITS.reps.max;
 export const validHold = (n: unknown) => fin(n) && n >= 0 && n <= LIMITS.hold.max;
+export const validDist = (n: unknown) => fin(n) && n >= 0 && n <= LIMITS.dist.max;
+export const validEffort = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= LIMITS.effort.min && n <= LIMITS.effort.max;
+export const validHeartRate = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= LIMITS.heartRate.min && n <= LIMITS.heartRate.max;
 export const validSetCount = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= LIMITS.sets.max;
 
 // '' / null → null; a number or numeric string that passes `ok` → the number; anything else → undefined (invalid).
@@ -68,7 +74,7 @@ const cleanNum = (v: unknown, ok: (n: number) => boolean): number | null | undef
 const text = (v: unknown, max: number) => (typeof v === 'string' && v.length ? v.slice(0, max) : undefined);
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 
-const SET_FIELDS: [keyof LogSet, (n: unknown) => boolean][] = [['w', validSetWeight], ['r', validReps], ['sec', validHold]];
+const SET_FIELDS: [keyof LogSet, (n: unknown) => boolean][] = [['w', validSetWeight], ['r', validReps], ['sec', validHold], ['dist', validDist], ['eff', validEffort], ['hr', validHeartRate], ['hrMax', validHeartRate]];
 function normSet(x: unknown): LogSet | null {
   if (!isObj(x)) return null;
   const out: LogSet = {};
