@@ -442,7 +442,7 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
       seen.add(it.ex);
       const phase: PhaseKey = it.ph ?? cfg.exPh?.[it.ex] ?? 'strength';
       if (!DRAFT_PHASES.includes(phase)) return no(REASONS.cardio);
-      const sledCard = slot.sec === 'Optional' && slot.note === 'Optional'; // the built-in sled card says nothing about the person's own cards
+      const sledCard = (it.ex === 'sled' || it.ex === 'sledlat') && slot.sec === 'Optional' && slot.note === 'Optional'; // the built-in sled card says nothing about the person's own cards
       if (!it.ph || it.note || it.bw || (slot.note && !sledCard)) loose = true;
       const m = RX_RE.exec(rxOf(cfg, { ...it, ph: it.ph ?? phase }, it.ph ?? phase));
       if (!m) return no(REASONS.rx);

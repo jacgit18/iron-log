@@ -48,4 +48,9 @@ describe('the sled card in a base draft', () => {
     const b2 = baseAsDraft(withShownPrograms(data({ key: 'A', days })).programs.A, cfgFrom({ ex }));
     expect('notes' in b2 && b2.notes).toEqual(['Section names become the day names.']); // `Upper` on the Lower day's card is the person's own
   });
+  it('only the built-in sled card is skipped: a card of the person\'s own with section and note "Optional" still counts', () => {
+    const own = { key: 'A', sledAdded: true, sledTop: true, days: days.map((d, i) => ({ ...d, slots: [...(i ? [] : [{ id: 'o1', sec: 'Optional', note: 'Optional', items: [{ ex: 'row', ph: 'strength' as const, w: null, rx: '3 × 8' }] }]), ...d.slots.map(s => ({ ...s, sec: d.title }))] })) };
+    const b = baseAsDraft(withShownPrograms(data(own)).programs.A, cfgFrom({ ex }));
+    expect('notes' in b && b.notes.join(' ')).toContain('Section names become the day names.');
+  });
 });
