@@ -1,13 +1,16 @@
 import { test, expect } from './fixtures.js';
 
-// The program mode menu sits in the phone's filter row (with Sort), the top of the joined week card (brief merged-board part 2, Q9); there is no Workout / Stretches row.
-test('on a phone the mode menu is in the filter row of the week card, under Sort and Injury prevention', async ({ page }) => {
+// The program mode menu is one thin line of the phone's joined week card, between the week row and the day tabs (owner picked option E from a preview, 2026-12-27); there is no Workout / Stretches row.
+test('on a phone the mode menu is the line between the week row and the day tabs', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
-  const sort = await page.locator('.wdc-head .wdc-sort').boundingBox();
-  const mode = await page.locator('.wdc-head #board-mode').boundingBox();
-  expect(mode.y).toBeGreaterThanOrEqual(sort.y + sort.height - 1);
+  const week = await page.locator('.wdc .wdc-week').boundingBox();
+  const mode = await page.locator('.wdc-caption #board-mode').boundingBox();
+  const tabs = await page.locator('.wdc .wdc-tabs').boundingBox();
+  expect(mode.y).toBeGreaterThanOrEqual(week.y + week.height - 1);
+  expect(mode.y + mode.height).toBeLessThanOrEqual(tabs.y + 1);
   expect(mode.x + mode.width).toBeLessThanOrEqual(375);
+  await expect(page.locator('.wdc-head #board-mode')).toHaveCount(0);
   await expect(page.locator('.boardtabtop')).toHaveCount(0);
 });
 
@@ -126,7 +129,7 @@ test('phone: the body weight sits in the joined week card, not next to the mode 
   await page.reload();
   await expect(page.locator('.wsec .bwrow')).toHaveCount(0);
   await expect(page.locator('.wsec')).toHaveCount(0); // the desktop card is not drawn
-  await expect(page.locator('.wdc-head #board-mode')).toHaveCount(1); // the mode menu is in the filter row
+  await expect(page.locator('.wdc-caption #board-mode')).toHaveCount(1); // the mode menu is the line above the day tabs
   await expect(page.locator('.wdc .bwrow')).toHaveCount(1);
 });
 

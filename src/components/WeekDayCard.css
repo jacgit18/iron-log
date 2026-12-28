@@ -48,6 +48,31 @@ html:has(.wdc-hasHead) {
   position: static;
   margin-inline-start: var(--sp-2);
 }
+.wdc-caption {
+  border-top: 1px solid var(--line);
+}
+.modecap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  min-height: 44px;
+  padding-inline: var(--sp-6);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.modecap select {
+  /* reads as text: the closed menu is the current mode, the arrow says it opens */
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  padding-inline: var(--sp-4);
+  cursor: pointer;
+}
 .wdc-under {
   border-top: 1px solid var(--line);
 }

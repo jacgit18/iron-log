@@ -21,7 +21,7 @@ test('phone: the mode menu is in the filter row with Sort, and Mode 2 still adds
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.locator('.wdc-head .wdc-sort')).toBeVisible();
-  await page.locator('.wdc-head #board-mode').selectOption('2');
+  await page.locator('.wdc-caption #board-mode').selectOption('2');
   await expect(page.getByRole('group', { name: 'Program this week' })).toBeVisible();
 });
 
