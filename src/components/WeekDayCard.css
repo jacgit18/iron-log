@@ -48,9 +48,15 @@ html:has(.wdc-hasHead) {
   position: static;
   margin-inline-start: var(--sp-2);
 }
+.wdc-caption {
+  border-top: 1px solid var(--line);
+}
+.wdc-free {
+  /* large text or a short screen: the card scrolls with the page (WeekDayCard.tsx, lib/pinCard.ts) */
+  position: static;
+  box-shadow: none;
+}
 .modecap {
-  /* the last row of the filter row (it scrolls away with it, so the pinned part stays short) */
-  flex: 1 1 100%;
   display: flex;
   align-items: center;
   justify-content: center;
