@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, spendCap, type Event } from './assistant.ts';
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
 import { DRAFT_TOOL, TOOL_NAMES, TOOLS } from './assistantTools.ts';
-import { allowedExercises, narrowsEquipment } from '../src/shared/programDraft.ts';
+import { allowedExercises, removedByEquipment } from '../src/shared/programDraft.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
 
 // The draft step (brief ai-assistant-phase-2, ADR 163). No real model call: `fetch` answers as the Messages API does.
@@ -428,11 +428,14 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     const r = await makeDraft(a.ask, { ...req, changes: "swap Exercise 1 for Exercise 6, don't make it shorter" }, allowed, six, () => REPAIR_MIN_MS - 1);
     expect(r).toMatchObject({ ok: true, shrunk: 3 });
   });
-  it('lets a revision that narrows the equipment come back smaller, with no repair', async () => {
+  it('lets a revision come back smaller by the exercises that used removed equipment, no more', async () => {
     const a = asker(JSON.stringify(lost));
-    const r = await makeDraft(a.ask, { ...req, changes: 'without dumbbells' }, allowed, six, () => 90_000, () => true, { fewerOk: true });
+    const r = await makeDraft(a.ask, { ...req, changes: 'without dumbbells' }, allowed, six, () => 90_000, () => true, { fewerBy: 3 });
     expect(a.calls).toHaveLength(1);
     if (r.ok) expect(r.shrunk).toBeUndefined();
+    const b = asker(JSON.stringify(lost));
+    const r2 = await makeDraft(b.ask, { ...req, changes: 'without dumbbells' }, allowed, six, () => REPAIR_MIN_MS - 1, () => true, { fewerBy: 1 });
+    expect(r2).toMatchObject({ ok: true, shrunk: 2 });
   });
   it('rejects a cleaner repair that is smaller still when the first answer already shrank', async () => {
     const first = { title: 'x', days: [{ title: 'A', items: [...['e0', 'e1'].map(item), item('ghost')] }, { title: 'B', items: ['e3', 'e4'].map(item) }] };
@@ -450,12 +453,28 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     expect(JSON.stringify(draft)).not.toContain('has 3 exercises');
     expect(m.calls()).toBe(3); // chat, draft, closing sentence: no repair
   });
-  it('counts only removed equipment as narrowing, never added', () => {
-    expect(narrowsEquipment(['barbell'], ['barbell', 'cable'])).toBe(false);
-    expect(narrowsEquipment(['barbell', 'dumbbell'], ['barbell'])).toBe(true);
-    expect(narrowsEquipment([], [])).toBe(false);
-    expect(narrowsEquipment([], ['barbell', 'cable'])).toBe(true);
-    expect(narrowsEquipment(['barbell'], ['dumbbell'])).toBe(true);
+  it('counts only the exercises that fit the original equipment but not the revised', () => {
+    const eq = (ex: string) => (Number(ex.slice(1)) < 8 ? 'barbell' : 'dumbbell');
+    const mixed = { title: 'x', days: [{ title: 'A', items: ['e0', 'e8'].map(item) }, { title: 'B', items: ['e9', 'e1'].map(item) }] };
+    expect(removedByEquipment(mixed, ['barbell', 'dumbbell'], ['barbell'], eq)).toBe(2);
+    expect(removedByEquipment(mixed, ['barbell'], ['barbell', 'dumbbell'], eq)).toBe(0); // adding equipment removes nothing
+    expect(removedByEquipment(mixed, [], [], eq)).toBe(0);
+    expect(removedByEquipment(mixed, [], ['barbell'], eq)).toBe(2);
+    expect(removedByEquipment(mixed, ['barbell'], ['barbell'], eq)).toBe(0); // the same list: nothing removed
+  });
+  const mixedSix = { title: 'x', days: [{ title: 'A', items: ['e0', 'e1', 'e8'].map(item) }, { title: 'B', items: ['e2', 'e9', 'e3'].map(item) }] };
+  const askedWithout = (reply: object) => fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell'], changes: 'without dumbbells' }), json(reply), json(reply), chat('ok'));
+  const dbRequest = { goal: 'muscle', daysPerWeek: 2, minutes: 50, equipment: ['barbell', 'dumbbell'], avoid: '' };
+  it('lets a revision that removes dumbbells drop the dumbbell exercises, with no repair and no note', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0', 'e1'].map(item) }, { title: 'B', items: ['e2', 'e3'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: dbRequest, revise: true, draftsMade: 1 } });
+    expect(JSON.stringify(events.find(e => e.t === 'draft'))).not.toContain('the draft you changed had');
+    expect(m.calls()).toBe(3); // chat, draft, closing sentence
+  });
+  it('still flags a dumbbell-removing revision that lost more than the dumbbell exercises', async () => {
+    const m = askedWithout({ title: 'x', days: [{ title: 'A', items: ['e0'].map(item) }, { title: 'B', items: ['e2'].map(item) }] });
+    const { events } = await run(m, { body: { draft: mixedSix, draftRequest: dbRequest, revise: true, draftsMade: 1 } });
+    expect(events.find(e => e.t === 'draft')).toMatchObject({ note: expect.stringContaining('has 2 exercises; the draft you changed had 6') });
   });
   it('keeps the guard on when a revision adds equipment', async () => {
     const m = fakeModel(draftTool({ goal: 'g', daysPerWeek: 2, equipment: ['barbell', 'dumbbell'], changes: 'swap Exercise 1 for Exercise 6, I have dumbbells now' }), json(lost), json(lost), chat('ok'));
