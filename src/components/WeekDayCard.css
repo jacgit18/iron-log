@@ -48,10 +48,9 @@ html:has(.wdc-hasHead) {
   position: static;
   margin-inline-start: var(--sp-2);
 }
-.wdc-caption {
-  border-top: 1px solid var(--line);
-}
 .modecap {
+  /* the last row of the filter row (it scrolls away with it, so the pinned part stays short) */
+  flex: 1 1 100%;
   display: flex;
   align-items: center;
   justify-content: center;
