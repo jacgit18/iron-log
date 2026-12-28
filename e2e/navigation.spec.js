@@ -254,3 +254,9 @@ test('the retired Program, Stretches address opens the Board and the bar shows i
   await expect(page.locator('.boardroot')).toBeVisible();
   await expect.poll(() => hash(page)).toBe('#/board/workout');
 });
+
+test('the retired #/assistant page address opens the Board (the chat is a sheet now, ADR 180)', async ({ page }) => {
+  await page.goto('/#/assistant');
+  await expect(page.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => hash(page)).toBe('#/board/workout');
+});

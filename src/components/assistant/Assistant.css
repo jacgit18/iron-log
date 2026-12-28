@@ -1,6 +1,6 @@
 @layer base, components;
 @layer components {
-.asst {
+.asstchat {
   --asst-bubble: #1E2326;
   --asst-bubble-ink: #FFFFFF;
   display: flex;
@@ -8,12 +8,12 @@
   gap: var(--sp-12);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .asst {
+  :root:not([data-theme="light"]) .asstchat {
     --asst-bubble: #2E383D;
     --asst-bubble-ink: #F2F4F5;
   }
 }
-:root[data-theme="dark"] .asst {
+:root[data-theme="dark"] .asstchat {
   --asst-bubble: #2E383D;
   --asst-bubble-ink: #F2F4F5;
 }

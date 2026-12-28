@@ -65,7 +65,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
 
   const who = (t: string) => <span className="vh">{t}</span>;
   return (
-    <div className="asst">
+    <div className="asstchat">
       <header className="asst-top">
         <h2 id="asst-h" ref={head} tabIndex={-1}>Assistant</h2>
         {(turns.length > 0 || pending !== null) && <button type="button" className="asst-new" onClick={reset}><Icon name="plus" /> New conversation</button>}

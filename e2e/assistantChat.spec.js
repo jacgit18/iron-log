@@ -18,7 +18,8 @@ async function open(page, scheme) {
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json(status));
   await page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: answer }));
-  await page.goto('/#/assistant');
+  await page.goto('/#/board');
+  await page.getByRole('button', { name: 'Open the assistant' }).click();
 }
 
 /** The WCAG contrast ratio of two `rgb()` / `rgba()` colours. */

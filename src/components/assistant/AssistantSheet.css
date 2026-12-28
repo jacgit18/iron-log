@@ -14,7 +14,7 @@
   overflow: hidden;
   padding: 0;
 }
-.asstsheet .asst {
+.asstsheet .asstchat {
   display: flex;
   flex: 1;
   flex-direction: column;
