@@ -27,7 +27,9 @@ describe('security headers', () => {
       expect(h.get('referrer-policy'), path).toBe('strict-origin-when-cross-origin');
       expect(h.get('cross-origin-opener-policy'), path).toBe('same-origin');
       expect(h.get('permissions-policy'), path).toContain('camera=(self)');
-      expect(h.get('permissions-policy'), path).toContain('microphone=()');
+      expect(h.get('permissions-policy'), path).toContain('microphone=(self)');
+      expect(h.get('permissions-policy'), path).toContain('geolocation=()'); // nothing else loosened
+      expect(h.get('permissions-policy'), path).toContain('payment=()');
       expect(h.get('cross-origin-resource-policy'), path).toBe('same-origin');
       expect(h.get('cross-origin-embedder-policy'), path).toBeNull();
       expect(h.get('x-powered-by'), path).toBeNull();

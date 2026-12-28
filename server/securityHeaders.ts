@@ -42,8 +42,8 @@ export function securityHeaders(staticDir?: string): RequestHandler {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // The barcode scanner opens the camera on this origin (BarcodeSheet.tsx); nothing else may use it, and no embedded page gets it.
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+    // The barcode scanner opens the camera on this origin (BarcodeSheet.tsx) and the assistant's dictation listens through the microphone on it (useDictation.ts, ADR 181); nothing else may use either, and no embedded page gets them.
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     // Other sites cannot load this origin's files as images, scripts or fonts. (No Cross-Origin-Embedder-Policy: the app never needs cross-origin isolation, and it would make every outside load opt in.)
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
