@@ -44,7 +44,7 @@ export default function DraftCard({ event, names, saved = null, frozen, openDays
         <div className="draftcard-changes">
           <h4 className="draftcard-chh">{change.lines.length === 0 ? 'No changes' : `${change.lines.length} change${change.lines.length === 1 ? '' : 's'} to ${change.label}`}</h4>
           {change.lines.length === 0 ? <p className="note">This draft is the same as {change.label}.</p> : <ul>{change.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-          <p className="note">{change.label} stays as it is: Save adds a new program.</p>
+          <p className="note">{change.label} stays as it is: Save adds a new program. Compared with {change.label} as it is now.</p>
         </div>
       )}
       {event.note && <p className="note draftcard-left">{event.note}</p>}
