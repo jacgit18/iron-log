@@ -2,7 +2,7 @@ import type { CatalogItem, EquipmentId } from '../../types.ts';
 import type { PhaseChoice } from '../../store/types.ts';
 import { useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
-import { PHASES, PH_KEYS, exInfo, findExId } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS, exInfo, findExId } from '../../lib/data.js';
 import { shownNote } from '../../lib/exerciseNote.js';
 import { pickedChoice } from '../../lib/catalogExercise.js';
 import Sheet from '../Sheet.jsx';
@@ -27,7 +27,7 @@ export default function ExperimentSheet({ id }: { id?: string | null }) {
       <label className="field">Phase
         <select value={d.ph || ''} onChange={e => up({ ph: (e.target.value || null) as PhaseChoice })}>
           <option value="">None</option>
-          {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
+          {LIFT_PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
         </select>
       </label>
       <label className="field">Note (shown on every {d.name.trim() || 'this exercise'})<input maxLength={200} value={d.note} placeholder="e.g. Saw it on YouTube, try light" onChange={e => up({ note: e.target.value, nt: true })} /></label>

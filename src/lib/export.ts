@@ -1,7 +1,9 @@
 /* ---------- CSV / Excel export, full data file ----------
    Every builder takes a state snapshot S = {cfg, logs, programs, library, body}. */
-import { PHASES, PH_KEYS, BUILTIN, exInfo, withAllDays, DAY_COUNT } from './data.js';
+import { PHASES, LIFT_PH_KEYS, BUILTIN, exInfo, withAllDays, DAY_COUNT } from './data.js';
+import { cardioSeconds, cardioSetOf, isCardioEntry } from './cardio.js';
 import { shownNote } from './exerciseNote.js';
+import { isSkipMark } from './skipMark.js';
 import { ymd } from '../shared/dates.js';
 import type { DayDraft, Cfg, DataFile, LogEntry, Logs, PhaseKey, Program, Snapshot, Week } from '../types.ts';
 import { weekSlotsAll, weekProgram, defaultPhase, normExperiments, setsOfEntry, setVal, rxOf, isItemDone, isItemSkipped, isSkipped, normWeek, colOf, progName, AUTO_NOTE } from './logic.js';
@@ -38,9 +40,11 @@ export function buildCsv(S: Snapshot) {
   const { cfg, logs } = S;
   const head = ['date', 'exercise', 'phase', 'weight_lb', 'sets', 'reps', 'hold_s', 'set_detail', 'primary_muscles', 'secondary_muscles', 'note', 'program_slot', 'week_of', 'progression_step'];
   const rows: any[][] = [];
-  Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => rows.push([e.d, exInfo(cfg, id).n, phaseLabel(e.ph), e.w ?? '', e.s ?? '', e.r ?? '', e.sec ?? '', setDetail(e), muscleNames(cfg, id, 'p'), muscleNames(cfg, id, 's'), noteOf(e), e.slot || '', e.wk || '', e.stepName || ''])));
+  Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => { if (!isCardioEntry(e)) rows.push([e.d, exInfo(cfg, id).n, phaseLabel(e.ph), e.w ?? '', e.s ?? '', e.r ?? '', e.sec ?? '', setDetail(e), muscleNames(cfg, id, 'p'), muscleNames(cfg, id, 's'), noteOf(e), e.slot || '', e.wk || '', e.stepName || '']); }));
   rows.sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0]))); // sort-ok: export rows keep their sheet order
-  return [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  const lifts = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  const cardio = cardioRows(S); // cardio is its own block after the lifts, with its own header (ADR 182); left out when there is none, so the file reads as before
+  return cardio.length > 1 ? `${lifts}\r\n\r\n${cardio.map(r => r.map(csvCell).join(',')).join('\r\n')}` : lifts;
 }
 
 function sheet(X: XLSX, rows: Row[], widths: number[]) {
@@ -49,9 +53,22 @@ function sheet(X: XLSX, rows: Row[], widths: number[]) {
   if (rows.length > 1) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) };
   return ws;
 }
+// Cardio sessions, one row each: the time in minutes, then effort, distance, average and highest heart rate. Row 0 is the header. The Sessions sheet and the lift CSV never hold these (ADR 182).
+export const CARDIO_HEAD = ['Date', 'Week of', 'Exercise', 'Minutes', 'Effort', 'Distance (km)', 'Avg heart rate', 'Max heart rate', 'Note', 'Program slot', 'Exercise id'];
+export function cardioRows(S: Snapshot, filter?: (e: LogEntry) => boolean): any[][] {
+  const { cfg, logs } = S; const rows: any[][] = [];
+  Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => {
+    if (!isCardioEntry(e) || isSkipMark(e) || (filter && !filter(e))) return; // a skip mark is not a session: it has no minutes and would come back as a skipped row
+    const s = cardioSetOf(e); const sec = cardioSeconds(e);
+    rows.push([e.d, e.wk || weekOfDate(e.d), exInfo(cfg, id).n, sec ? Math.round(sec / 6) / 10 : '', s.eff ?? '', s.dist ?? '', s.hr ?? '', s.hrMax ?? '', noteOf(e), e.slot || '', id]);
+  }));
+  rows.sort((a, b) => (a[0] === b[0] ? a[2].localeCompare(b[2]) : a[0].localeCompare(b[0]))); // sort-ok: export rows keep their sheet order
+  return [CARDIO_HEAD, ...rows];
+}
+const CARDIO_COLS = [11, 11, 34, 9, 7, 13, 14, 14, 30, 14, 16];
 function sessionRows(S: Snapshot, filter?: (e: LogEntry) => boolean): any[][] {
   const { cfg, logs } = S; const rows: any[][] = [];
-  Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => { if (!filter || filter(e)) rows.push([e.d, e.wk || weekOfDate(e.d), exInfo(cfg, id).n, phaseLabel(e.ph), e.w ?? '', e.s ?? '', e.sec ? '' : (e.r ?? ''), e.sec ?? '', setDetail(e), entryVolume(e), muscleNames(cfg, id, 'p'), muscleNames(cfg, id, 's'), noteOf(e), e.slot || '', id, e.stepName || '']); }));
+  Object.keys(logs).forEach(id => (logs[id] || []).forEach(e => { if ((!filter || filter(e)) && !isCardioEntry(e)) rows.push([e.d, e.wk || weekOfDate(e.d), exInfo(cfg, id).n, phaseLabel(e.ph), e.w ?? '', e.s ?? '', e.sec ? '' : (e.r ?? ''), e.sec ?? '', setDetail(e), entryVolume(e), muscleNames(cfg, id, 'p'), muscleNames(cfg, id, 's'), noteOf(e), e.slot || '', id, e.stepName || '']); }));
   rows.sort((a, b) => (a[0] === b[0] ? a[2].localeCompare(b[2]) : a[0].localeCompare(b[0]))); // sort-ok: export rows keep their sheet order
   return [['Date', 'Week of', 'Exercise', 'Phase', 'Weight (lb)', 'Sets', 'Reps', 'Hold (s)', 'Set by set', 'Volume (lb)', 'Primary muscles', 'Secondary muscles', 'Note', 'Program slot', 'Exercise id', 'Progression step'], ...rows];
 }
@@ -60,19 +77,21 @@ const SESSION_COLS = [11, 11, 34, 13, 11, 6, 6, 9, 26, 12, 28, 28, 30, 14, 16, 2
 export function buildOverallWorkbook(X: XLSX, S: Snapshot, weeks: Record<string, Week>) {
   const { cfg, logs, programs, body } = S; const wb = X.utils.book_new();
   const sum: Row[] = [['Exercise', 'Latest phase', 'Sessions', 'First logged', 'Last logged', 'First weight (lb)', 'Latest weight (lb)', 'Best weight (lb)', 'Change (lb)', '1RM (lb)']];
-  Object.keys(logs).filter(id => logs[id].length).sort(nameCmp(id => exInfo(cfg, id).n, id => id)).forEach(id => {
-    const L = logs[id], last = L[L.length - 1];
+  Object.keys(logs).filter(id => logs[id].some(e => !isCardioEntry(e))).sort(nameCmp(id => exInfo(cfg, id).n, id => id)).forEach(id => {
+    const L = logs[id].filter(e => !isCardioEntry(e)), last = L[L.length - 1];
     const ws = L.filter(e => (e.ph || null) === (last.ph || null) && Number(e.w) > 0).map(e => Number(e.w));
     const first = ws.length ? ws[0] : '', latest = ws.length ? ws[ws.length - 1] : '';
     sum.push([exInfo(cfg, id).n, phaseLabel(last.ph), L.length, L[0].d, last.d, first, latest, ws.length ? Math.max(...ws) : '', ws.length ? (latest as number) - (first as number) : '', cfg.rm[id] ?? '']);
   });
   X.utils.book_append_sheet(wb, sheet(X, sum, [34, 13, 9, 12, 12, 15, 16, 15, 11, 9]), 'Summary');
   X.utils.book_append_sheet(wb, sheet(X, sessionRows(S), SESSION_COLS), 'Sessions');
+  const cardio = cardioRows(S); if (cardio.length > 1) X.utils.book_append_sheet(wb, sheet(X, cardio, CARDIO_COLS), 'Cardio'); // its own sheet, only when there is cardio (ADR 182)
   // Logged sets per muscle per week (secondary work counts half)
   const mv: Record<string, { k: string; m: string; p: number; s: number }> = {};
   Object.keys(logs).forEach(id => {
     const t = tagsOf(cfg, id); if (!t || t.mob) return;
     (logs[id] || []).forEach(e => {
+      if (isCardioEntry(e)) return;
       const k = entryWeek(e); const sets = Number(e.s) || 0; if (!sets) return;
       (['p', 's'] as const).forEach(role => (t[role] || []).forEach(m => { const key = k + '|' + m; const r = mv[key] = mv[key] || { k, m, p: 0, s: 0 }; r[role] += sets; }));
     });
@@ -82,7 +101,7 @@ export function buildOverallWorkbook(X: XLSX, S: Snapshot, weeks: Record<string,
   X.utils.book_append_sheet(wb, sheet(X, mus, [12, 24, 13, 15, 14]), 'Muscles');
   const wk: Row[] = [['Week of', 'Program', 'Days complete', 'Exercises done', 'Exercises planned', 'Skipped', '% done', 'Sessions logged']];
   Object.keys(weeks).filter(k => WEEK_RE.test(k)).sort().forEach(k => {
-    const r = weekSummary(cfg, programs, k, weeks[k]); const n = Object.values(logs).reduce((a, L) => a + L.filter(e => entryWeek(e) === k).length, 0);
+    const r = weekSummary(cfg, programs, k, weeks[k]); const n = Object.values(logs).reduce((a, L) => a + L.filter(e => entryWeek(e) === k && !isCardioEntry(e)).length, 0);
     if (r.ex || n || r.skipped) wk.push([k, r.pk, r.full, r.ex, r.total, r.skipped, r.total ? Math.round(r.ex / r.total * 100) : 0, n]);
   });
   X.utils.book_append_sheet(wb, sheet(X, wk, [12, 9, 14, 15, 17, 9, 8, 15]), 'Weeks');
@@ -90,7 +109,7 @@ export function buildOverallWorkbook(X: XLSX, S: Snapshot, weeks: Record<string,
   bwl.forEach((e, i) => bws.push([e.wk, e.d, e.w, i ? Math.round((e.w - bwl[i - 1].w) * 10) / 10 : '']));
   X.utils.book_append_sheet(wb, sheet(X, bws, [12, 12, 17, 12]), 'Body weight');
   const st: Row[] = [['Setting', 'Value'], ['Mode', cfg.mode], ['Rest between sets (s)', cfg.rest ?? 90], ['Program A name', progName(cfg, 'A')], ['Program B name', progName(cfg, 'B')]];
-  PH_KEYS.forEach(p => st.push([`${PHASES[p].label} % of 1RM`, cfg.pct[p] ?? PHASES[p].pct]));
+  LIFT_PH_KEYS.forEach(p => st.push([`${PHASES[p].label} % of 1RM`, cfg.pct[p] ?? PHASES[p].pct]));
   Object.keys(cfg.rm).sort().forEach(id => st.push([`1RM: ${exInfo(cfg, id).n}`, cfg.rm[id]]));
   st.push(['Exported', new Date().toISOString()]);
   X.utils.book_append_sheet(wb, sheet(X, st, [34, 24]), 'Settings');
@@ -164,6 +183,7 @@ export function buildWeekWorkbook(X: XLSX, S: Snapshot, key: string, w: Week) {
   }));
   X.utils.book_append_sheet(wb, sheet(X, plan, [11, 11, 11, 10, 9, 34, 13, 16, 18, 6]), 'Plan');
   X.utils.book_append_sheet(wb, sheet(X, n, SESSION_COLS), 'Logged');
+  const cardio = cardioRows(S, e => entryWeek(e) === key); if (cardio.length > 1) X.utils.book_append_sheet(wb, sheet(X, cardio, CARDIO_COLS), 'Cardio');
   return wb;
 }
 

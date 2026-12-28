@@ -11,8 +11,9 @@ export type SectionChoice = 'open' | 'shut';
 /** What a section does with no choice made: Pre-workout is open when it has stretches, Post-workout stays closed. An empty section has no body to open. */
 export const sectionDefault = (phase: StretchPhase, count: number): boolean => phase === 'dynamic' && count > 0;
 
-/** Is the section open? The owner's choice wins; with none the default applies. An empty section is never open (the bar is one thin row). */
-export const sectionOpen = (choice: SectionChoice | undefined, phase: StretchPhase, count: number): boolean => count > 0 && (choice ? choice === 'open' : sectionDefault(phase, count));
+/** Is the section open? The owner's choice wins; with none the default applies. An empty section is never open (the bar is one thin row).
+ *  A section holding a cardio row (brief cardio-logging) is open whatever the stored choice says: the row is a tracked item, never to be hidden behind a bar. */
+export const sectionOpen = (choice: SectionChoice | undefined, phase: StretchPhase, count: number, cardio = false): boolean => cardio || (count > 0 && (choice ? choice === 'open' : sectionDefault(phase, count)));
 
 /** The remembered choices, by phase. A phase with no (or an unreadable) value has none. */
 export function readSectionChoices(storage?: Pick<Storage, 'getItem'>): Partial<Record<StretchPhase, SectionChoice>> {

@@ -119,7 +119,13 @@ export const MESSAGES = {
   tooLong: (max: number) => `A question can be up to ${max} characters.`,
 } as const;
 
-/** Where the chip was pressed (a screen name only, kept for this tab so Back works after a reload). */
-export const ORIGIN_KEY = 'ironlog:assistant-from';
-/** Back from the page when there is no step below it: Program or Progress if that is where it was opened, else the Board. */
-export const backTarget = (from: string | null): 'program' | 'progress' | 'board' => (from === 'program' || from === 'progress' ? from : 'board');
+/** The question box grows with what is typed, up to this many rows, then scrolls. */
+export const FIELD_MAX_ROWS = 4;
+/** The characters-left count shows only when this few are left (it was always on screen before the restyle). */
+export const COUNT_SHOWN_UNDER = 50;
+export const countShown = (left: number): boolean => left < COUNT_SHOWN_UNDER;
+/** The box's height in px: its text height (`scrollHeight`, which includes the vertical padding) capped at `maxRows` lines of `lineHeight` plus that padding, and never under one row. */
+export function fieldHeight(scrollHeight: number, lineHeight: number, padY: number, maxRows = FIELD_MAX_ROWS): number {
+  const cap = lineHeight * maxRows + padY;
+  return Math.round(Math.min(Math.max(scrollHeight, lineHeight + padY), cap));
+}

@@ -1,0 +1,134 @@
+@layer base, components;
+@layer components {
+/* The History view inside the assistant sheet (AssistantHistory.tsx). It sits in the same flex column as the chat: the list scrolls, the header and the search box stay, and the foot line stays at the bottom. */
+.asstsheet .asst-hist {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+.asst-hist .asst-top {
+  padding-left: var(--sp-8);
+}
+.asst-hist-search {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  display: flex;
+  flex: none;
+  gap: var(--sp-8);
+  margin: var(--sp-8) var(--sp-16);
+  min-height: 44px;
+  padding: 0 var(--sp-12);
+}
+.asst-hist-search input {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  flex: 1;
+  font: inherit;
+  min-height: 44px;
+  min-width: 0;
+  outline: none;
+}
+.asst-hist-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--sp-16) var(--sp-12);
+}
+.asst-hist-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.asst-hist-grp {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin: var(--sp-12) 0 var(--sp-4);
+}
+.asst-hist-row {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: var(--sp-4);
+}
+.asst-hist-open {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  flex: 1;
+  font: inherit;
+  gap: var(--sp-2);
+  grid-template-columns: 1fr auto;
+  min-height: 44px;
+  min-width: 0;
+  padding: var(--sp-8) 0;
+  text-align: left;
+}
+.asst-hist-open:disabled {
+  cursor: default;
+  opacity: .55;
+}
+.asst-hist-open b {
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+.asst-hist-open small {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.asst-hist-open i {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-style: normal;
+  grid-column: 2;
+  grid-row: 1;
+}
+.asst-hist-tag {
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  margin-left: var(--sp-8);
+  padding: 0 var(--sp-6);
+}
+.asst-hist-banner,
+.asst-hist-confirm {
+  background: var(--sunk);
+  border-radius: var(--r-md);
+  flex: none;
+  font-size: var(--fs-sm);
+  margin: var(--sp-8) var(--sp-16) 0;
+  padding: var(--sp-8) var(--sp-12);
+}
+.asst-hist-empty {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-8);
+  justify-content: center;
+  padding: var(--sp-16);
+  text-align: center;
+}
+.asst-hist-empty span {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.asst-hist-foot {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  flex: none;
+  font-size: var(--fs-sm);
+  margin: 0;
+  padding: var(--sp-10) var(--sp-16) calc(var(--sp-12) + env(safe-area-inset-bottom, 0px));
+}
+}

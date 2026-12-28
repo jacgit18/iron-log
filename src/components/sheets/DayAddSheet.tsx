@@ -2,7 +2,8 @@ import type { CatalogItem, EquipmentId } from '../../types.ts';
 import type { PhaseChoice } from '../../store/types.ts';
 import { useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
-import { PHASES, PH_KEYS } from '../../lib/data.js';
+import { PHASES } from '../../lib/data.js';
+import { dayAddPhaseKeys } from '../../lib/cardioBoard.js';
 import { shownNote } from '../../lib/exerciseNote.js';
 import { findExIdIn } from '../../lib/exerciseLibrary.js';
 import { useExIdsInUse } from '../../hooks/useExIdsInUse.js';
@@ -23,11 +24,11 @@ export default function DayAddSheet({ col }: { col: number }) {
     <Sheet as="form" noValidate onSubmit={submit}>
       <h2 className="cond">Add to Day {col}, this week</h2>
       <p className="note">For this week only. Your program doesn't change.</p>
-      <ExerciseField cfg={cfg} id="day-ex" name={d.name} url={d.nu} eq={d.ne} onName={(name) => { const k = findExIdIn(cfg, name, inUse); const def = k && cfg.exPh && cfg.exPh[k]; up({ name, ...(def ? { ph: def } : {}), ...(d.nt ? {} : { note: k ? shownNote(cfg, k) : '' }) }); }} onUrl={(nu) => up({ nu })} onEq={(ne) => up({ ne: ne as EquipmentId | '' })} cat={d.cat} onCat={cat => up({ cat })} />
+      <ExerciseField cfg={cfg} id="day-ex" name={d.name} url={d.nu} eq={d.ne} onName={(name) => { const k = findExIdIn(cfg, name, inUse); const def = k && cfg.exPh && cfg.exPh[k]; up({ name, ...(def ? { ph: def } : d.ph === 'cardio' ? { ph: 'strength' as const } : {}), ...(d.nt ? {} : { note: k ? shownNote(cfg, k) : '' }) }); }} onUrl={(nu) => up({ nu })} onEq={(ne) => up({ ne: ne as EquipmentId | '' })} cat={d.cat} onCat={cat => up({ cat })} />
         <label className="field">Phase
           <select value={d.ph || ''} onChange={e => up({ ph: (e.target.value || null) as PhaseChoice })}>
             <option value="">None</option>
-            {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
+            {dayAddPhaseKeys(d.ph).map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
           </select>
         </label>
       <label className="field">Note (shown on every {d.name.trim() || 'this exercise'})<input maxLength={200} value={d.note} placeholder="Form cue, setup" onChange={e => up({ note: e.target.value, nt: true })} /></label>

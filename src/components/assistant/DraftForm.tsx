@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { DRAFT_FORM, draftMessage, equipmentChoices } from '../../lib/assistantView.js';
 import { eqName } from '../../lib/equipment.js';
+import { useAssistantChat } from '../../store/assistantChat.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Sheet from '../Sheet.jsx';
 import './DraftForm.css';
 
 // The "Draft a program" request form (brief ai-assistant-phase-2): a sheet that writes one ordinary chat message, so typing a request and using the form are one code path.
-// It opens as the `draftform` modal (Back closes it like other sheets); `send` is the page's own send.
-export default function DraftForm({ send }: { send: (text: string) => void }) {
+// It opens as the `draftform` modal in place of the assistant sheet (one modal at a time) and puts the assistant sheet back when it is sent or cancelled; the question goes through the chat store, so
+// it does not depend on the sheet that opened the form. Back, Escape and the scrim close it for good (the conversation stays in memory).
+export default function DraftForm() {
   const cfg = useAppStore(s => s.cfg);
-  const closeModal = useAppStore(s => s.closeModal);
+  const back = () => useAppStore.getState().openModal({ type: 'assistant' }); // a swap, never close then open (that would add and take back a history step)
   const choices = equipmentChoices(cfg, id => eqName(cfg, id));
   const [goal, setGoal] = useState('');
   const [days, setDays] = useState(4);
@@ -19,8 +21,8 @@ export default function DraftForm({ send }: { send: (text: string) => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const text = draftMessage({ goal, days, minutes, equipment: eq, equipmentNames: eq.map(id => eqName(cfg, id)).filter(Boolean), avoid });
-    closeModal();
-    send(text);
+    back();
+    void useAssistantChat.getState().send(text);
   };
   const tick = (id: string) => setEq(l => (l.includes(id) ? l.filter(x => x !== id) : [...l, id]));
   return (
@@ -48,7 +50,7 @@ export default function DraftForm({ send }: { send: (text: string) => void }) {
       <span id="df-count" className="note">{DRAFT_FORM.avoidMax - avoid.length} characters left</span>
       <p className="note">{DRAFT_FORM.sent}</p>
       <div className="actions">
-        <button type="button" className="btn" onClick={closeModal}>Cancel</button>
+        <button type="button" className="btn" onClick={back}>Cancel</button>
         <button type="submit" className="btn primary">Draft it</button>
       </div>
     </Sheet>

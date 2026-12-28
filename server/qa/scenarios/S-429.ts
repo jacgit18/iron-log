@@ -3,10 +3,10 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-429', feature: 'AI assistant', title: 'New conversation clears the chat, and leaving the page keeps nothing', persona: 'assistant-tester', brief: 'ai-assistant',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the Assistant page (Program tab, "Ask the assistant"). Note there is no "New conversation" button yet.',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the Assistant page (press the round assistant button at the bottom-right). Note there is no "New conversation" button yet.',
     'Press the suggestion "Which exercises have stalled?" and wait for the answer.',
     'Press "New conversation".',
-    'Ask the same suggestion again, wait for the answer, press "Back", then press "Ask the assistant" again.',
+    'Ask the same suggestion again, wait for the answer, press "Back", then press the assistant button again.',
   ],
   expected: [
     'Step 1: no "New conversation" button is shown, and the page shows "Try one of these:".',

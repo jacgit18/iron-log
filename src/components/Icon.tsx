@@ -15,8 +15,10 @@ const STROKE = {
   close: 'M6 6l12 12M18 6L6 18',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   filter: 'M4 6h16M7 12h10M10 18h4',
+  history: 'M3 12a9 9 0 103-6.7M3 4v5h5M12 8v4l3 2',
   info: 'M12 11v6M12 7.5v.01M12 3a9 9 0 100 18 9 9 0 000-18z',
   minus: 'M5 12h14',
+  mic: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6',
   moon: 'M12 3a6 6 0 009 9 9 9 0 11-9-9z',
   plus: 'M12 5v14M5 12h14',
   scan: 'M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10',
@@ -25,6 +27,7 @@ const STROKE = {
   star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
   swap: 'M5 8h13M14 4l4 4-4 4M19 16H6M10 12l-4 4 4 4',
+  trash: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
   warning: 'M12 4l9 16H3zM12 10v4M12 17v.01',
 } as const satisfies Record<string, string>;

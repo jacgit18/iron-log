@@ -1,10 +1,11 @@
 import { catalogPickError, catalogSnapshot } from '../lib/catalogExercise.js';
+import { cardioDefaultMixed, cardioMixError, programCards } from '../lib/cardioBoard.js';
 import { clearDone, dayAt, progName } from '../lib/logic.js';
 import { progFields, stepsError } from '../shared/stretchSteps.js';
 import { eqNameError, newEqId } from '../lib/equipment.js';
 import { exerciseStepMove } from '../lib/exerciseStep.js';
 import { exIdsInUse, usageOf } from '../lib/exerciseLibrary.js';
-import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, slotsFor, VIDEO_ERR } from '../lib/data.js';
+import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, VIDEO_ERR } from '../lib/data.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { MUSCLE_MAP } from '../lib/muscles.js';
 import { validRm, validStep } from '../shared/validate.js';
@@ -30,8 +31,8 @@ export function setExerciseDefault(c: Cfg, exId: string, ph: PhaseKey | null | '
   c.exPh = c.exPh || {};
   if (ph) c.exPh[exId] = ph; else delete c.exPh[exId];
   if (!ph) return;
-  const progs = [...Object.values(programs), ...library.map(it => ({ ...it.prog, key: 'N' }))];
-  progs.forEach(p => { try { slotsFor(p as Program).forEach(sl => sl.items.forEach((x, i) => { if (x.ex === exId && !x.ph) delete c.phDef[`${sl.id}:${i}`]; })); } catch { /* a malformed saved program */ } });
+  // A card whose id another card shares (saved versions without stored ids) keeps its slot defaults: they may belong to the other card.
+  programCards(programs, library).forEach(({ sl, shared }) => { if (!shared) sl.items.forEach((x, i) => { if (x.ex === exId && !x.ph) delete c.phDef[`${sl.id}:${i}`]; }); });
 }
 
 const sameTags = (a: Record<string, any>, b: Record<string, any>) => JSON.stringify([[...(a.p || [])].sort(), [...(a.s || [])].sort(), !!a.mob]) === JSON.stringify([[...(b.p || [])].sort(), [...(b.s || [])].sort(), !!b.mob]);
@@ -150,11 +151,12 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
       if (!name) return 'Give the exercise a name.';
       const other = findExId(get().cfg, name); if (other && other !== exId) return 'Another exercise already has that name.';
     }
+    if (d.ph === 'cardio' && (get().cfg.exPh || {})[exId] !== 'cardio' && cardioDefaultMixed(get().cfg, get().programs, get().library, exId)) return cardioMixError(['cardio', null]); // ADR 182: the editor never saves a card that mixes Cardio with lifts, and this default would make one
     const prog = d.prog === undefined ? undefined : progFields(d.prog ?? [], d.progAt);
     if (d.prog && d.prog.length) { const bad = stepsError(d.prog); if (bad) return bad; }
     get().mutateCfg(c => {
       // Fields left out stay as they were.
-      setOverride(c, exId, { ...(url !== undefined ? { url } : {}), ...(d.eq !== undefined ? { eq: d.eq || '' } : {}), ...(d.step !== undefined ? { step: validStep(d.step) ? d.step : null } : {}), ...(prog ? { prog: prog.prog ?? null, progAt: prog.progAt ?? null } : {}) });
+      setOverride(c, exId, { ...(url !== undefined ? { url } : {}), ...(d.eq !== undefined ? { eq: d.eq || '' } : {}), ...(d.step !== undefined ? { step: validStep(d.step) ? d.step : null } : {}), ...(prog ? { prog: prog.prog ?? null, progAt: prog.progAt ?? null } : {}), ...(d.cardioAt !== undefined ? { cardioAt: d.cardioAt === 'pre' ? 'pre' : null } : {}) });
       if (custom && name) c.ex[exId] = { ...c.ex[exId], n: name };
       const ph = d.ph;
       if (ph !== undefined && ph !== ((c.exPh || {})[exId] || '')) setExerciseDefault(c, exId, ph, get().programs, get().library);
