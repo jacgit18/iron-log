@@ -21,10 +21,13 @@ async function openAsBob(page, { stamp }) {
   await page.goto('/');
 }
 
+// The wipe reloads the page by itself, so a read can land while it navigates ("Execution context was destroyed"): that read counts as "not yet" and the poll tries again.
+const read = (page, area, key) => page.evaluate(([a, k]) => window[a].getItem(k), [area, key]).catch(() => 'navigating');
+
 test('after a switch the other account is wiped by itself, with no card', async ({ page }) => {
   await openAsBob(page, { stamp: true });
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('ironlog:sync/pending'))).toBeNull(); // Ann's unsent change is gone
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('qa-switched'))).toBeNull(); // the stamp was used once
+  await expect.poll(() => read(page, 'localStorage', 'ironlog:sync/pending')).toBeNull(); // Ann's unsent change is gone
+  await expect.poll(() => read(page, 'sessionStorage', 'qa-switched')).toBeNull(); // the stamp was used once
   await expect(page.getByRole('alert').filter({ hasText: 'holds data from another account' })).toHaveCount(0);
 });
 
