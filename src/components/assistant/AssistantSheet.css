@@ -73,7 +73,7 @@
     width: 380px;
   }
 }
-/* A short window (a phone in landscape, or the keyboard up on a short screen) keeps the room for the conversation: the context line goes. */
+/* A short layout viewport (under 500px high: a phone in landscape, Android with the keyboard up, a short desktop window) keeps the room for the conversation: the context line goes. iOS portrait does not shrink the layout for the keyboard, so it keeps the line. */
 @media (max-height:500px) {
   .asstsheet .asst-context {
     display: none;

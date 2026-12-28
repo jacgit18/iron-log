@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import type { ProductName } from '../../shared/barcode.js';
 import type { CatalogItem } from '../../types.js';
 import type { NutrientUnit } from '../../shared/nutrientKeys.js';
@@ -53,12 +53,14 @@ const AssistantSheet = lazy(() => import('../assistant/AssistantSheet.js')); // 
 
 // Shown while the assistant's chunk loads: dims the screen, closes on a tap, and keeps the page behind out of reach like a Sheet does.
 function LoadingScrim() {
+  const shownAt = useRef(Date.now());
   useLayoutEffect(() => {
     const bg = [...document.querySelectorAll('.wrap, .timer-region, .skip')];
     bg.forEach(el => { (el as HTMLElement).inert = true; });
     return () => { bg.forEach(el => { (el as HTMLElement).inert = false; }); };
   }, []);
-  return <div className="scrim" aria-hidden="true" onClick={() => useAppStore.getState().closeModal()} />;
+  // A tap in the first moments is the second half of a double tap on the button that opened this, not a request to close.
+  return <div className="scrim" aria-hidden="true" onClick={() => { if (Date.now() - shownAt.current > 400) useAppStore.getState().closeModal(); }} />;
 }
 
 // The open sheet, if any (state.modal). Its own chunk: App loads it after the first screen.
