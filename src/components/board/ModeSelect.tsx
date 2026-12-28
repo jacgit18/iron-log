@@ -1,6 +1,6 @@
 import { useAppStore } from '../../store/useAppStore.js';
 
-const MODES = [[1, 'Mode 1 · A only'], [2, 'Mode 2 · monthly'], [3, 'Mode 3 · 6 months']];
+const MODES = [[1, 'Fixed'], [2, 'Monthly'], [3, '6 months']];
 
 // The Program mode menu. A phone draws it as one line between the week row and the day tabs of the Board's week card (`caption`, Board.tsx, WeekDayCard.css); a wide screen draws it inside the week card (Board.tsx, WeekSection.css).
 export default function ModeSelect({ caption = false }: { caption?: boolean }) {
