@@ -20,7 +20,7 @@ import { pageOf } from '../../lib/route.js';
 import { goUp, useRoutePath } from '../useRoute.js';
 import { getSyncApi, useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
-import { PHASES, PH_KEYS } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS } from '../../lib/data.js';
 import { MON, fmtShort } from '../../shared/dates.js';
 import { programFor, progName, injuryPreventionOn } from '../../lib/logic.js';
 import CommitInput from '../CommitInput.jsx';
@@ -231,7 +231,7 @@ function PhasePanel() {
       <p>Default sets × reps for each phase, and the % of 1RM to compare with.</p>
       {/* One row per phase, each field labelled in place: a table's three columns wrapped the % under its box on a phone. */}
       <div className="phrows">
-        {PH_KEYS.map(k => {
+        {LIFT_PH_KEYS.map(k => {
           const pct = cfg.pct[k] ?? PHASES[k].pct; const rx = cfg.rxOverride[k] || PHASES[k].rx;
           return (
             <div className="phrow" key={k}>

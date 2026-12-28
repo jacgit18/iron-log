@@ -1,7 +1,9 @@
 import type { Cfg, LogEntry, LogSet, Logs, PersonalBest, Program, Week, WeightChange } from '../types.ts';
 import { BUILTIN, exInfo } from './data.js';
 import { weekStartOf, ymd, parseDate, addDays } from '../shared/dates.js';
+import { workoutSlots } from './cardioBoard.js';
 import { weekProgKey, weekProgram, weekSlots, tally, currentLayout, DAYS, isUniform, normWeek } from './logic.js';
+import { isCardioEntry } from './cardio.js';
 import { M_KEYS, tagsOf } from './muscles.js';
 import { isSkipMark } from './skipMark.js';
 import { nameCmp } from './sort.js';
@@ -20,7 +22,7 @@ export const WEEK_GOAL_DAYS = 6;
 export function weekSummary(cfg: Cfg, programs: Record<string, Program>, key: string, w: Week) {
   const start = parseDate(key);
   const pk = weekProgKey(cfg, w, key);
-  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = weekSlots(prog, w, key); // Board-facing: an off card is not a day's to-do, so it never blocks a complete day
+  const prog = weekProgram(cfg, programs, w, key) || BUILTIN.A; const slots = workoutSlots(cfg, w, weekSlots(prog, w, key)); // cardio rows are not counted (brief cardio-logging); Board-facing: an off card is not a day's to-do, so it never blocks a complete day
   const cols = currentLayout({ ...w, moved: w.moved || {} }, slots);
   const tallies = DAYS.map(d => tally(cols[d], w));
   const days = tallies.map(t => (t.full ? 2 : t.done > 0 ? 1 : 0));
@@ -53,7 +55,7 @@ export function trendWeeks(logs: Logs, max: number, min: number) {
 }
 export function setsByWeek(logs: Logs, keys: string[]) {
   const out: Record<string, { sets: number; sessions: number }> = {}; keys.forEach(k => { out[k] = { sets: 0, sessions: 0 }; });
-  Object.values(logs).forEach(L => L.forEach(e => { const r = out[entryWeek(e)]; if (r && !isSkipMark(e)) { r.sets += setsOf(e); r.sessions++; } }));
+  Object.values(logs).forEach(L => L.forEach(e => { const r = out[entryWeek(e)]; if (r && !isSkipMark(e) && !isCardioEntry(e)) { r.sets += setsOf(e); r.sessions++; } }));
   return out;
 }
 export function muscleWeeks(cfg: Cfg, logs: Logs, keys: string[]) {
@@ -61,6 +63,7 @@ export function muscleWeeks(cfg: Cfg, logs: Logs, keys: string[]) {
   Object.entries(logs).forEach(([id, L]) => {
     const tg = tagsOf(cfg, id); if (!tg || tg.mob) return;
     L.forEach(e => {
+      if (isCardioEntry(e)) return;
       const k = entryWeek(e); if (!(k in out[M_KEYS[0]])) return; const s = setsOf(e);
       (tg.p || []).forEach((m: string) => { if (out[m]) out[m][k] += s; }); (tg.s || []).forEach((m: string) => { if (out[m]) out[m][k] += s / 2; });
     });
@@ -71,7 +74,7 @@ export function muscleWeeks(cfg: Cfg, logs: Logs, keys: string[]) {
 export function weightChanges(cfg: Cfg, logs: Logs, sinceKey: string) {
   const rows: WeightChange[] = [];
   Object.entries(logs).forEach(([id, L]) => {
-    const by: Record<string, LogEntry[]> = {}; L.forEach(e => { const w = Number(e.w); if (!(w > 0) || entryWeek(e) < sinceKey) return; (by[e.ph || ''] = by[e.ph || ''] || []).push(e); });
+    const by: Record<string, LogEntry[]> = {}; L.forEach(e => { const w = Number(e.w); if (!(w > 0) || isCardioEntry(e) || entryWeek(e) < sinceKey) return; (by[e.ph || ''] = by[e.ph || ''] || []).push(e); });
     Object.entries(by).forEach(([ph, E]) => {
       if (E.length < 2) return; E = [...E].sort((a, b) => a.d.localeCompare(b.d)); // sort-ok: ISO date strings
       const a = E[0], b = E[E.length - 1]; const w0 = Number(a.w), w1 = Number(b.w);
@@ -91,7 +94,7 @@ function setsWR(e: LogEntry): { w: number; r: number }[] {
   return (e.sets as LogSet[]).map(x => ({ w: pos(x.w), r: x.sec ? 0 : pos(x.r) }));
 }
 /** Pounds moved in one session: weight × reps over its sets. Bodyweight and timed sets count 0. Check-offs count (the sets were done). */
-export const entryVolume = (e: LogEntry) => setsWR(e).reduce((a, x) => a + x.w * x.r, 0);
+export const entryVolume = (e: LogEntry) => isCardioEntry(e) ? 0 : setsWR(e).reduce((a, x) => a + x.w * x.r, 0);
 
 /** Volume per week for `keys`: all exercises (`total`) and per muscle, primary in full and secondary at half, as the sets charts do. */
 export function volumeByWeek(cfg: Cfg, logs: Logs, keys: string[]) {
@@ -100,6 +103,7 @@ export function volumeByWeek(cfg: Cfg, logs: Logs, keys: string[]) {
   Object.entries(logs).forEach(([id, L]) => {
     const tg = tagsOf(cfg, id);
     L.forEach(e => {
+      if (isCardioEntry(e)) return;
       const k = entryWeek(e); if (!(k in total)) return; const v = entryVolume(e); if (!v) return;
       total[k] += v;
       if (!tg || tg.mob) return;
@@ -123,7 +127,7 @@ export function personalBests(logs: Logs, sinceDate: string): PersonalBest[] {
   const beats = (t: { w: number; r: number }, b: { w: number; r: number }) => t.w > b.w || (t.w === b.w && t.r > b.r);
   Object.entries(logs).forEach(([id, L]) => {
     const byDay: Record<string, { w: number; r: number }> = {};
-    L.forEach(e => { if (e.auto) return; const t = topSet(e); if (t && (!byDay[e.d] || beats(t, byDay[e.d]))) byDay[e.d] = t; });
+    L.forEach(e => { if (e.auto || isCardioEntry(e)) return; const t = topSet(e); if (t && (!byDay[e.d] || beats(t, byDay[e.d]))) byDay[e.d] = t; });
     let best: { w: number; r: number; d: string } | null = null;
     Object.keys(byDay).sort().forEach(d => {
       const t = byDay[d];

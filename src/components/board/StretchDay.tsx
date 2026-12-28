@@ -3,7 +3,7 @@ import type { StretchPhase } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { DAY_NAMES, ymd } from '../../shared/dates.js';
 import { PHASE_HEAD, groupsOf } from '../../lib/stretches.js';
-import { mergedDay } from '../../lib/mergedDay.js';
+import { mergedDay, weekdayOfCol } from '../../lib/mergedDay.js';
 import { foldAllAction, groupKey } from '../../lib/groupFold.js';
 import { sectionOpen } from '../../lib/sectionFold.js';
 import ArmedButton from '../ArmedButton.jsx';
@@ -12,7 +12,9 @@ import RemovedNotice from '../RemovedNotice.jsx';
 import { Row } from '../stretches/StretchRow.jsx';
 import PhaseSection from '../stretches/PhaseSection.jsx';
 import SectionBar from '../stretches/SectionBar.jsx';
+import CardioRow from './CardioRow.jsx';
 import type { StretchSections } from './useStretchSections.js';
+import { useCardioRows } from './useCardioRows.js';
 import './StretchDay.css';
 
 // A phone draws the Post-workout section one idle slice after the first paint: it sits below every workout card, so drawing it later moves nothing that is on screen
@@ -38,24 +40,29 @@ export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: 
   const wk = ymd(useAppStore(x => x.weekStart));
   const [arming, setArming] = useState<string | null>(null); // the added stretch whose Remove was pressed once
   const later = useAfterIdle(part === 'post' && !wide && !!long); // false until the phone's idle slice
-  const day = drawn && (part === 'pre' || wide || later) ? mergedDay(items, week, col) : null;
-  if (!day || (part === 'post' && !day.sections)) return null; // nothing to show below the cards: no empty wrapper (it would add a stray gap)
-  const { weekday: d, groups } = day;
+  const ready = drawn && (part === 'pre' || wide || later);
+  const day = ready ? mergedDay(items, week, col) : null;
+  const cardio = useCardioRows(col, part); // the day's cardio exercises that sit in this half (brief cardio-logging): thin tracked rows above the groups
+  const rows = ready ? cardio : [];
+  const d = weekdayOfCol(col);
+  if (d === null || (!day && !rows.length) || (part === 'post' && !day?.sections && !rows.length)) return null; // nothing to show below the cards: no empty wrapper (it would add a stray gap)
   const phase: StretchPhase = part === 'pre' ? 'dynamic' : 'static';
   const head = PHASE_HEAD[phase];
   const s = useAppStore.getState();
-  const shown = groups[phase];
+  const shown = day?.groups[phase] ?? [];
+  const sections = !!day?.sections || rows.length > 0; // a day with cardio and no stretches still draws its section: the row lives in it
+  const lead = rows.length ? <>{rows.map(r => <CardioRow key={`${r.slotId}:${r.idx}`} row={r} />)}</> : undefined;
   const foldAll = foldAllAction(shown.map(g => groupKey(g.phase, g.tier, g.name)), k => shown.some(g => groupKey(g.phase, g.tier, g.name) === k && sx.fold.closed(g)));
   const bar = !wide; // a phone draws each section as a bar (brief stretch-phone-sections); a wide screen keeps the full section
   const count = [...groupsOf(items, 'primary', d, phase), ...groupsOf(items, 'secondary', undefined, phase)].reduce((n, g) => n + g.items.length, 0);
-  const open = sectionOpen(sx.secChoice[phase], phase, count);
+  const open = sectionOpen(sx.secChoice[phase], phase, count, rows.length > 0); // a section holding a cardio row is open whatever was chosen before
   const add = () => { if (!s.blocked()) s.openModal({ type: 'stretch', phase }); };
   return (
     <div className="strroot stretchday" data-part={part}>
       {part === 'pre' && (
         <>
           <RemovedNotice scope={`sday:${wk}:${d}`} />
-          {day.extras.length > 0 && (
+          {day && day.extras.length > 0 && (
             <article className="card">
               <span className="tag">Added for this day</span>
               {day.extras.map(x => <Row key={x.id} d={d} s={s} id={x.id} n={x.n} url={x.url} note={x.note} removing={arming === x.id}
@@ -64,19 +71,19 @@ export default function StretchDay({ col, part, sx, wide, drawn, long }: { col: 
           )}
         </>
       )}
-      {day.sections && (bar ? (
+      {sections && (bar ? (
         <>
-          <SectionBar d={d} phase={phase} head={head} dayName={DAY_NAMES[d]} count={count} open={open} onToggle={() => sx.setSection(phase, !open)} onAdd={add} />
+          <SectionBar d={d} phase={phase} head={head} dayName={DAY_NAMES[d]} count={count} cardio={rows.length} open={open} onToggle={() => sx.setSection(phase, !open)} onAdd={add} />
           {open && (
             <>
-              <PhaseSection d={d} phase={phase} wide={wide} bar occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
+              <PhaseSection d={d} phase={phase} wide={wide} bar lead={lead} occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
               {foldAll && <div className="sday-end"><button type="button" className="btn sm ghost sday-fold" id={`sday-fold-${phase}-${d}`} aria-label={`${foldAll.label}, ${head} groups`} onClick={() => sx.fold.set(shown, foldAll.close)}>{foldAll.label}</button></div>}
             </>
           )}
         </>
       ) : (
         <>
-          <PhaseSection d={d} phase={phase} wide={wide} occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
+          <PhaseSection d={d} phase={phase} wide={wide} lead={lead} occOpen={!!sx.occOpen[`${phase}:${d}`]} onToggleOcc={() => sx.toggleOcc(phase, d)} closed={sx.fold.closed} toggle={sx.toggleGroup} />
           <div className="sday-end">
             <button type="button" className="btn sm ghost sday-add" id={`sday-add-${phase}-${d}`} aria-label={`Add stretch, ${head}, ${DAY_NAMES[d]}`} onClick={add}><Icon name="plus" />Add stretch</button>
             {foldAll && <button type="button" className="btn sm ghost sday-fold" id={`sday-fold-${phase}-${d}`} aria-label={`${foldAll.label}, ${head} groups`} onClick={() => sx.fold.set(shown, foldAll.close)}>{foldAll.label}</button>}

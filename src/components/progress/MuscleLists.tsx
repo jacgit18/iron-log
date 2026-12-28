@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { exInfo } from '../../lib/data.js';
+import { withoutCardio } from '../../lib/cardio.js';
 import { describe, lastLog } from '../../lib/logic.js';
 import { newestFirst } from '../../lib/exerciseOrder.js';
 import { goalExercises } from '../../lib/goalRows.js';
@@ -66,7 +67,7 @@ export function GoalRows({ onAll }: { onAll: () => void }) {
 
 // One line per logged exercise: last session and a goal chip. Tap to open its chart.
 export function ExerciseRows({ onAll }: { onAll: () => void }) {
-  const cfg = useAppStore(s => s.cfg); const logs = useAppStore(s => s.logs);
+  const cfg = useAppStore(s => s.cfg); const allLogs = useAppStore(s => s.logs); const logs = useMemo(() => withoutCardio(allLogs), [allLogs]); // cardio has its own section (CardioProgress)
   const openModal = useAppStore(s => s.openModal);
   const ids = newestFirst(useFiltered(Object.keys(logs)), logs, id => exInfo(cfg, id).n);
   return (

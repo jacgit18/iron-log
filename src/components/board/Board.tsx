@@ -8,6 +8,7 @@ import { eqOptions } from '../../lib/equipment.js';
 import { MUSCLES, M_KEYS, matchesFilter, muscleRank } from '../../lib/muscles.js';
 import { weekStartOf, ymd, addDays, fmtShort, fmtDayDate } from '../../shared/dates.js';
 import { colOf, restDatesOf, restsOf, weekSlots, weekSlotsAll, workoutsOf, tally, currentLayout, isOpen, isSkipped, progName, DAYS, dayAt, dayTitle, dayDate, todayCol, leftovers, moveTargets, onlyElsewhere } from '../../lib/logic.js';
+import { workoutSlots } from '../../lib/cardioBoard.js';
 import { countTab, type DayTab } from '../../lib/weekDayTabs.js';
 import { boardFilterCount, boardFilterSummary } from '../../lib/boardFilter.js';
 import { LS } from '../../lib/storage.js';
@@ -100,7 +101,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   const progKey = st.activeProgKey();
   const prog = st.activeProgram(); // a week that is over shows what it ran (ADR 022)
   const fromRecord = st.shownFromRecord();
-  const slots = weekSlots(prog, week, st.weekKey());
+  const slots = workoutSlots(cfg, week, weekSlots(prog, week, st.weekKey())); // a cardio exercise is a row in its day's stretch section, never a workout card (brief cardio-logging)
   const cols = currentLayout(week, slots);
   const rest = restsOf(week);
   const restDates = restDatesOf(week);

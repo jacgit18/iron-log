@@ -18,6 +18,14 @@ describe('fromServerRow', () => {
     });
   });
 
+  it('log entry: a cardio row keeps its phase, its time and the distance, effort and heart rate in sets (ADR 182)', () => {
+    const r = fromServerRow('log_entries', row({
+      client_id: 'K1', exercise_id: 'bike', d: '2026-12-27', phase: 'cardio', weight_lb: null, sets_count: 1, reps: null, hold_sec: '1800.00',
+      sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }], note: null, slot: null, wk: null, auto: false,
+    }));
+    expect(r.table === 'log_entries' && r.entry).toEqual({ d: '2026-12-27', ph: 'cardio', s: 1, sec: 1800, sets: [{ sec: 1800, eff: 6, dist: 8.2, hr: 142, hrMax: 171 }], id: 'K1' });
+  });
+
   it('log entry: the step name column becomes stepName, and a null one leaves the entry as before', () => {
     const fields = { client_id: 'L2', exercise_id: 'pullup', d: '2026-10-05', phase: 'hyp', weight_lb: null, sets_count: 3, reps: '6.00', hold_sec: null, sets: null, note: null, slot: 'A-d1s1', wk: '2026-10-04', auto: false };
     const withStep = fromServerRow('log_entries', row({ ...fields, step_name: 'Negative pull-up' }));

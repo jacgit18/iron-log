@@ -2,6 +2,7 @@
 // settings: every number is calculated here with the app's own functions (stallOf, personalBests, tagsOf), never by the model (ADR 133).
 // Lives in src/shared because server/ may import only from there (ADR 015); like shared/commands.ts it reuses the pure functions of src/lib.
 // Notes a person typed on a log entry are left out on purpose: Phase 1 sends what a question needs, and a note is free text.
+import { isCardioEntry } from '../lib/cardio.js';
 import { exInfo } from '../lib/data.js';
 import { DEFAULT_CFG, progName, rxOf, stallOf } from '../lib/logic.js';
 import { M_KEYS, MUSCLES, tagsOf } from '../lib/muscles.js';
@@ -60,7 +61,7 @@ export function exerciseList(d: AssistantData) {
   const rows = [...knownIds(d)].map(id => {
     const info = exInfo(d.cfg, id);
     const t = tagsOf(d.cfg, id);
-    const own = (d.logs[id] ?? []).filter(e => !e.auto);
+    const own = (d.logs[id] ?? []).filter(e => !e.auto && !isCardioEntry(e));
     const last = own.reduce((a, e) => (e.d > a ? e.d : a), '');
     return {
       id,
@@ -86,7 +87,7 @@ function setsOfSession(e: LogEntry) {
 
 export function exerciseHistory(d: AssistantData, id: string, limit: number) {
   const n = Math.min(Math.max(Math.trunc(limit) || 10, 1), 30);
-  const sessions = (d.logs[id] ?? []).filter(e => !isSkipMark(e)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, n); // sort-ok: ISO dates
+  const sessions = (d.logs[id] ?? []).filter(e => !isSkipMark(e) && !isCardioEntry(e)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, n); // sort-ok: ISO dates
   return {
     exercise: { id, name: nameOf(d, id) },
     sessions: sessions.map(e => ({
@@ -104,7 +105,7 @@ export function exerciseHistory(d: AssistantData, id: string, limit: number) {
 export function stalledExercises(d: AssistantData) {
   const out: { id: string; name: string; phase: PhaseKey | null; weightLb: number; since: string; weeks: number }[] = [];
   for (const [id, entries] of Object.entries(d.logs)) {
-    const phases = new Set<PhaseKey | null>(entries.filter(e => !e.auto).map(e => e.ph ?? null));
+    const phases = new Set<PhaseKey | null>(entries.filter(e => !e.auto && !isCardioEntry(e)).map(e => e.ph ?? null));
     for (const ph of phases) {
       const s = stallOf(d.cfg, d.logs, id, ph);
       if (s) out.push({ id, name: nameOf(d, id), phase: ph, weightLb: s.w, since: s.since, weeks: s.n });
@@ -123,7 +124,7 @@ export function weeklySetsByMuscle(d: AssistantData, weeks: number) {
   for (const [id, entries] of Object.entries(d.logs)) {
     const t = tagsOf(d.cfg, id);
     for (const e of entries) {
-      if (e.d < from || e.d > d.today || isSkipMark(e)) continue;
+      if (e.d < from || e.d > d.today || isSkipMark(e) || isCardioEntry(e)) continue;
       const sets = setsInEntry(e);
       if (!sets) continue;
       if (!t) { untagged.add(nameOf(d, id)); continue; }
@@ -151,7 +152,7 @@ export function trainingFrequency(d: AssistantData, weeks: number) {
   const byWeek = new Map<string, { days: Set<string>; entries: number }>();
   for (const entries of Object.values(d.logs)) {
     for (const e of entries) {
-      if (e.auto || e.d < from || e.d > d.today || isSkipMark(e)) continue;
+      if (e.auto || e.d < from || e.d > d.today || isSkipMark(e) || isCardioEntry(e)) continue;
       const k = entryWeek(e);
       const row = byWeek.get(k) ?? { days: new Set<string>(), entries: 0 };
       row.days.add(e.d); row.entries++; byWeek.set(k, row);

@@ -2,7 +2,7 @@ import type { CatalogItem, EquipmentId } from '../../types.ts';
 import type { PhaseChoice } from '../../store/types.ts';
 import { useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
-import { PHASES, PH_KEYS } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS } from '../../lib/data.js';
 import { shownNote } from '../../lib/exerciseNote.js';
 import { findExIdIn } from '../../lib/exerciseLibrary.js';
 import { useExIdsInUse } from '../../hooks/useExIdsInUse.js';
@@ -27,7 +27,7 @@ export default function DayAddSheet({ col }: { col: number }) {
         <label className="field">Phase
           <select value={d.ph || ''} onChange={e => up({ ph: (e.target.value || null) as PhaseChoice })}>
             <option value="">None</option>
-            {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
+            {LIFT_PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
           </select>
         </label>
       <label className="field">Note (shown on every {d.name.trim() || 'this exercise'})<input maxLength={200} value={d.note} placeholder="Form cue, setup" onChange={e => up({ note: e.target.value, nt: true })} /></label>

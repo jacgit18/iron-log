@@ -8,8 +8,11 @@ export const PHASES: Record<PhaseKey, { label: string; rx: string; pct: number }
   hyp: { label: 'Hypertrophy', rx: '4 × 15', pct: 65 },
   exp: { label: 'Explosive', rx: '3 × 10', pct: 45 },
   mob: { label: 'Mobility', rx: '2 × 30 s', pct: 0 }, // no 1RM share
+  cardio: { label: 'Cardio', rx: '', pct: 0 }, // no 1RM share; one timed set a session. No default target: a tick logs only the minutes the card's own target names (ADR 182)
 };
 export const PH_KEYS = Object.keys(PHASES) as PhaseKey[];
+/** The phases a lift can be in: everything but Cardio, which has no weight, reps or 1RM share. Use it where a list of lift phases is wanted (goals, 1RM settings). */
+export const LIFT_PH_KEYS = PH_KEYS.filter(k => k !== 'cardio');
 export const DAY_COUNT = 7;
 // Programs saved before Day 7 existed have 6 days; they get an empty seventh.
 export const hasValidDays = (p: unknown): p is { days: unknown[] } => !!p && Array.isArray((p as { days?: unknown }).days) && (p as { days: unknown[] }).days.length >= 6 && (p as { days: unknown[] }).days.length <= DAY_COUNT;
