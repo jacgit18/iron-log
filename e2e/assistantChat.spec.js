@@ -63,6 +63,7 @@ test('the question box starts at one row, grows to four and then scrolls; Ctrl+E
   const many = await h();
   await box.fill('a\nb\nc\nd');
   expect(many).toBe(await h()); // seven lines are held to the height of four
+  expect(await box.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true); // four lines fit with no scrolling, border included
   await box.press('Control+Enter');
   await expect(page.locator('.asst-msg.user')).toHaveCount(1);
 });

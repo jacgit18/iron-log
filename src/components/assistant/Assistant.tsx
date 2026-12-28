@@ -53,11 +53,19 @@ export default function Assistant() {
   const full = turns.length + 1 >= maxMessages; // the next question and its answer would pass the limit
   const blocked = pending !== null || !on || capped || full || !online;
   const left = max - draft.length;
-  // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element).
+  // The box grows with what is typed, up to four rows (a run-time height, so it is set on the element). The border counts with the padding (the box is border-box, `scrollHeight` has no border),
+  // and it is measured again when the box's width changes (a rotated phone, a resized window), since the lines wrap differently.
   useLayoutEffect(() => {
     const el = field.current; if (!el) return;
-    const cs = getComputedStyle(el); const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-    el.style.height = 'auto'; el.style.height = `${fieldHeight(el.scrollHeight, parseFloat(cs.lineHeight) || 22, padY)}px`;
+    const fit = () => {
+      const cs = getComputedStyle(el); const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+      el.style.height = 'auto'; el.style.height = `${fieldHeight(el.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), parseFloat(cs.lineHeight) || 22, padY)}px`;
+    };
+    fit();
+    let width = el.clientWidth;
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; fit(); } });
+    ro?.observe(el);
+    return () => ro?.disconnect();
   }, [draft]);
 
   /** The card goes back with `revise: true` only when the person tapped Change this draft on it and then sends. The request form, the suggestion buttons and a plain typed question never send a card, so they always make a fresh draft or a plain question. */

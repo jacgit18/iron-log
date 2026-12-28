@@ -130,9 +130,6 @@
   flex-direction: column;
   gap: 18px;
 }
-.asst-log:empty {
-  display: none;
-}
 .asst-msg {
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -206,7 +203,7 @@
   font: inherit;
   line-height: 22px;
   min-width: 0;
-  padding: 13px var(--sp-16);
+  padding: var(--sp-12) var(--sp-16);
   resize: none;
 }
 .asst-send {
