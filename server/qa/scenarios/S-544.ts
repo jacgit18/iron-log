@@ -1,18 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-544', feature: 'AI assistant', title: 'A conversation with a saved draft card reopens from History with a "Draft" tag and the card shown as saved, with no second Save', persona: 'assistant-tester', brief: 'ai-assistant-chat-restyle-history', edge: true,
+  id: 'S-544', feature: 'Cardio logging', title: 'The Cardio Log sheet takes time, effort, distance and heart rate, and the row reads them back after a reload', persona: 'paid-monthly', brief: 'cardio-logging',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers. Open the assistant, press "Draft a program", fill the form and ask for a draft. When the draft card shows, save it with the card\'s save button. Note the program name on the card.',
-    'Press "New conversation", press "History" and look at the list.',
-    'Press the row with the "Draft" tag.',
-    'Look at the draft card in the chat.',
+    'Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "30 min, effort 6" in "Target" and press "Save". Open the Board, Day 5.',
+    'Tap the name "Zone 2 bike" on the row (not the tick box). Read the sheet.',
+    'Change "Time (minutes)" to 45, type 8.2 in "Distance (km)" and 142 in "Average heart rate (bpm)". Press "Save session".',
+    'Reload the page and look at the row, then tap its name again.',
   ],
   expected: [
-    'Step 1: the card shows as saved. (draft: labels not checked; the Draft a program form fields and the card\'s save wording must be taken from the build)',
-    'Step 2: the row has the "Draft" tag next to its title.',
-    'Step 3: the chat shows the conversation again, with the draft card in it.',
-    'Step 4: the card shows as saved, with the same program name and the rows it showed when saved; there is no button to save it a second time. The new program is not duplicated in the Program tab.',
+    'Step 2: the sheet is headed "Zone 2 bike", shows the target, has no weight or reps rows, and has "Time (minutes)" already at 30, "Effort (1 to 10)" at 6, "Distance (km)", "Average heart rate (bpm)" and "Max heart rate (bpm)"; the time also has "5 minutes less" and "5 minutes more" buttons.',
+    'Step 3: the sheet closes and the row, now ticked, reads "45 min · effort 6 · 8.2 km · 142 bpm".',
+    'Step 4: the row still reads "45 min · effort 6 · 8.2 km · 142 bpm"; tapping the name opens the logged session with "Distance (km)" at 8.2 and a "Save changes" button.',
   ],
 };
 

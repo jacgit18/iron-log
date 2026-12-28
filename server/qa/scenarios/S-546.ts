@@ -1,17 +1,18 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-546', feature: 'AI assistant', title: 'Clear all history asks first, then empties the list and shows the empty state', persona: 'assistant-tester', brief: 'ai-assistant-chat-restyle-history', edge: true,
+  id: 'S-546', feature: 'Cardio logging', title: 'A target with no minutes: ticking the row opens the Log sheet and logs nothing by itself', persona: 'paid-monthly', brief: 'cardio-logging', edge: true,
   steps: [
-    'Needs at least one saved conversation (see S-542). Open the assistant and press "History".',
-    'Press "Clear all history", then cancel the question that follows.',
-    'Press "Clear all history" again and confirm.',
-    'Look at the History view, then press "Back to the chat" and ask any question. Wait for the answer and press "History".',
+    'Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "easy pace" in "Target" and press "Save". Open the Board, Day 5.',
+    'Tick the box "Log Zone 2 bike with the planned values".',
+    'Press "Cancel".',
+    'Tick the box again, type 20 in "Time (minutes)" and press "Save session".',
   ],
   expected: [
-    'Step 2: a confirm question shows before anything is removed; after you cancel, the list is unchanged. (draft: labels not checked, including the confirm wording)',
-    'Step 3: the list empties.',
-    'Step 4: the empty state "Your conversations will show here" with a "New conversation" button; no error. After the new question, History shows one row under "Today" again.',
+    'Step 1: the row reads "easy pace".',
+    'Step 2: the Log sheet opens with "Time (minutes)" empty; the box behind it is still unticked (nothing was logged as a guess).',
+    'Step 3: the sheet closes, the box is unticked and the row still reads "easy pace".',
+    'Step 4: the sheet closes, the box is ticked and the row reads "20 min".',
   ],
 };
 

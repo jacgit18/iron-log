@@ -34,7 +34,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
       // A superset's per-exercise ticks fold into the card's own tick when its last half is ticked: that is not an uncheck.
       const stillDone = (k: string) => !!after[k] || (k.includes('#') && !!after[k.split('#')[0]]);
       const unticked = Object.entries(done).some(([k, was]) => was && !stillDone(k));
-      if (get().weekKey() === ymd(weekStartOf(new Date()))) trackNudge(before, get().week, slots); // only this week's days are worth a nudge
+      if (get().weekKey() === ymd(weekStartOf(new Date()))) trackNudge(before, get().week, get().boardSlots()); // cardio rows are not a day's to-do; only this week's days are worth a nudge
       if (removeLogged && unticked) {
         const text = `Unchecked${label ? ' ' + label : ''}${gone ? ` · removed ${gone} logged ${gone === 1 ? 'entry' : 'entries'}` : ''}.`;
         set({ uncheckNote: { week: get().weekKey(), text, entries, done } });
@@ -60,7 +60,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
   checkCard(slotId, on) { const s = get().slotById(slotId); if (s) get().mutateChecks(w => setCardDone(w, s, on), { removeLogged: true, label: s.items.map(it => exInfo(get().cfg, it.ex).n).join(' → ') }); },
   checkItem(slotId, idx, on) { const s = get().slotById(slotId); if (s) get().mutateChecks(w => setItemDone(w, s, idx, on), { removeLogged: true, label: exInfo(get().cfg, s.items[idx].ex).n }); },
   checkDay(day, on) {
-    const slots = get().activeSlots();
+    const slots = get().boardSlots();
     get().mutateChecks(w => currentLayout(w, slots)[day].forEach(s => { if (!isSkipped(s, w)) setCardDone(w, s, on); }), { removeLogged: true, label: `Day ${day}` });
   },
   skipCard(slotId) {

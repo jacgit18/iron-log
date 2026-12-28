@@ -15,6 +15,7 @@ import { leftRotationIds } from '../lib/programArchive.js';
 import { carryPhDef, isLibKey, moveSlotId, moveTargets, programByKey } from '../lib/programMove.js';
 import { copyDaySlots } from '../lib/programDay.js';
 import { toggleOff } from '../lib/turnOff.js';
+import { cardioMixError } from '../lib/cardioBoard.js';
 
 export const SECTIONS = ['Optional', 'Regular', 'Supersets', 'Plyometric', 'Home']; // Optional and Home cards don't count toward finishing a day (countsForFinish)
 const newId = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -344,6 +345,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
   // Save the add/edit exercise sheet. Returns an error message, or null when saved.
   saveSlot(d) {
     if (get().blocked()) return null;
+    const mix = cardioMixError(d.items.map((it: any) => it.ph || (it.ex && get().cfg.exPh ? get().cfg.exPh![it.ex] : null))); if (mix) return mix;
     for (const it of d.items) {
       if (!it.ex || (it.ex === '__new' && !it.nn)) return 'Choose an exercise, or type a name for the new one.';
       if (!isVideoUrl(it.nu)) return VIDEO_ERR;
@@ -378,6 +380,9 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     // An item's progression steps are its exercise's (brief exercise-progression-steps): written only when they differ from what the exercise has.
     const progWrites = d.items.map((it: any, n: number) => { const ex = items[n]!.ex; const next = progFields(it.prog ?? [], it.progAt); const had = progFields(exInfo(get().cfg, ex).prog, exInfo(get().cfg, ex).progAt); return it.prog === undefined || JSON.stringify(next) === JSON.stringify(had) ? null : ([ex, next] as const); }).filter((w): w is readonly [string, ReturnType<typeof progFields>] => !!w);
     if (progWrites.length) get().mutateCfg(c => { progWrites.forEach(([ex, p]) => setOverride(c, ex, { prog: p.prog ?? null, progAt: p.progAt ?? null })); });
+    // A cardio item's Pre or Post choice is its exercise's (cfg.ex[id].cardioAt, ADR 182): written only when it differs from what the exercise has.
+    const atWrites = d.items.map((it: any, n: number) => { const ex = items[n]!.ex; const want = it.cardioAt === 'pre' ? 'pre' : 'post'; return (it.ph || (get().cfg.exPh || {})[ex]) === 'cardio' && it.cardioAt !== undefined && want !== (exInfo(get().cfg, ex).cardioAt ?? 'post') ? ([ex, want] as const) : null; }).filter((w): w is readonly [string, 'pre' | 'post'] => !!w);
+    if (atWrites.length) get().mutateCfg(c => { atWrites.forEach(([ex, at]) => setOverride(c, ex, { cardioAt: at === 'pre' ? 'pre' : null })); });
     const k = d.target ? d.target.key : get().edKey(); const edDay = d.target ? d.target.day : get().edDay;
     const newSlotId = (n: number) => `${k.startsWith('L:') ? 'N' : k}-x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}${days.length > 1 ? n : ''}`;
     const ids = days.map((_, n) => (n ? newSlotId(n) : d.id || newSlotId(0))); // each day's card, known now so a promotion's Undo can find them
@@ -390,7 +395,7 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
     const startOf = (day: number) => {
       const now = weekStartOf(new Date()); const wk = ymd(now);
       if (get().weekKey() !== wk || k !== get().activeProgKey()) return wk; // the board shows another week, or another program
-      const done = isFinished(currentLayout(get().week, get().activeSlots())[colOf(get().week, day)] || [], get().week);
+      const done = isFinished(currentLayout(get().week, get().boardSlots())[colOf(get().week, day)] || [], get().week);
       return done ? ymd(addDays(now, 7)) : wk;
     };
     if (orig) { if (orig.from) slot.from = orig.from; if (orig.off) slot.off = true; }

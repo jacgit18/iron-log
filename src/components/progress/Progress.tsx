@@ -1,6 +1,7 @@
 import type { PhaseKey } from '../../types.ts';
 import { useEffect, useMemo } from 'react';
 import { withoutSkipMarks } from '../../lib/skipMark.js';
+import { withoutCardio } from '../../lib/cardio.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import EmptyState from '../EmptyState.jsx';
 import Icon from '../Icon.jsx';
@@ -25,6 +26,7 @@ import { pageOf } from '../../lib/route.js';
 import { goUp, navigate, useRoutePath } from '../useRoute.js';
 import { useFiltered } from './useFiltered.js';
 import { hasProgressData } from '../../lib/progressPage.js';
+import CardioProgress from './CardioProgress.jsx';
 import OnePage from './OnePage.jsx';
 import { useOnePage } from './useOnePage.js';
 import './Hub.css';
@@ -72,7 +74,7 @@ function History({ weeks: maxWeeks = 12, more }: { weeks?: number; more?: () => 
 
 export function LiftList({ byMuscle = false }: { byMuscle?: boolean }) {
   const cfg = useAppStore(s => s.cfg); const allLogs = useAppStore(s => s.logs);
-  const logs = useMemo(() => withoutSkipMarks(allLogs), [allLogs]); // a skipped exercise is not a session: its Skipped entry stays out of Last, Sessions and the list
+  const logs = useMemo(() => withoutCardio(withoutSkipMarks(allLogs)), [allLogs]); // a skipped exercise is not a session: its Skipped entry stays out of Last, Sessions and the list
   const openModal = useAppStore(s => s.openModal);
   const body = useAppStore(s => s.body);
   const today = useToday(s => s.today);
@@ -145,7 +147,7 @@ function ProgressMain() {
       history: <History />,
       muscles: <><Muscles /><MuscleChip /></>,
       goals: <GoalsArea byMuscle />,
-      lifts: <><h2 className="pone-h">Exercises</h2><LiftList byMuscle /></>,
+      lifts: <><h2 className="pone-h">Exercises</h2><LiftList byMuscle /><CardioProgress /></>,
       freq: <FreqGoals />,
       trends: <><h2 className="pone-h">Training trends</h2><Trends part="trends" /></>,
       body: <Trends part="body" />,
@@ -157,7 +159,7 @@ function ProgressMain() {
       {page === 'goals' && <GoalsArea />}
       {page === 'hist' && <History />}
       {page === 'freq' && <FreqGoals />}
-      {page === 'lifts' && <LiftList />}
+      {page === 'lifts' && <><LiftList /><CardioProgress /></>}
       {page === 'trends' && <Trends part="trends" />}
     </>
   );
@@ -174,6 +176,7 @@ function ProgressMain() {
       <MuscleChip />
       <GoalRows onAll={() => setPage('goals')} />
       <ExerciseRows onAll={() => setPage('lifts')} />
+      <CardioProgress />
       <Trends part="body" />
       <div className="hubtiles">
         {tile('freq', 'Frequency goals', 'Times per week for each exercise')}

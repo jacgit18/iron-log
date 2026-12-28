@@ -1,18 +1,18 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-542', feature: 'AI assistant', title: 'A finished chat shows up in History, grouped under Today, and is still there after the sheet is closed and the page is reloaded', persona: 'assistant-tester', brief: 'ai-assistant-chat-restyle-history',
+  id: 'S-542', feature: 'Cardio logging', title: 'A cardio exercise added in the Program shows as one thin row in Post-workout, not as a workout card', persona: 'paid-monthly', brief: 'cardio-logging',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Progress tab, press the round assistant button ("Open the assistant") and press the suggestion "Which exercises have stalled?". Wait for the answer.',
-    'Press the "History" button in the sheet header.',
-    'Look at the list.',
-    'Press "Back to the chat", close the sheet, reload the page, open the assistant again and press "History".',
+    'Open the Board, Day 5, and note the exercise cards and the day\'s count.',
+    'Open the Program tab and press "+ Add exercise". Tick only Day 5.',
+    'Type "Zone 2 bike" in the Exercise box. Open "Program phase" and choose "Cardio". Look at the fields beside it.',
+    'In "Target" type "30 min, effort 6". In "Shows on the Board" leave "Post-workout". Press "Save".',
+    'Open the Board and look at Day 5.',
   ],
   expected: [
-    'Step 1: the question and the answer show in the chat. (draft: labels not checked)',
-    'Step 2: the sheet stays open and its body swaps to the History list; the chat is not lost.',
-    'Step 3: one row under the group "Today": the title "Which exercises have stalled?", a short snippet of the answer and a time; no "Draft" tag; a line that history is kept on this device only.',
-    'Step 4: the sheet opens on the chat (empty, with the suggestions), never on History; after "History" the same row is still under "Today".',
+    'Step 3: "Weight (lb)" and the Bodyweight box disappear, "Sets × reps" becomes "Target", and a "Shows on the Board" list appears with "Pre-workout" and "Post-workout".',
+    'Step 4: the sheet closes with no error.',
+    'Step 5: there is no "Zone 2 bike" workout card among the cards; under the cards, in the Post-workout section, there is one thin row with a tick box, the name "Zone 2 bike" and the line "30 min · effort 6"; the Pre-workout section has no cardio row; the day\'s count is the same as in step 1.',
   ],
 };
 

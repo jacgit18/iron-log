@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { PHASES, PH_KEYS, exInfo, isOwnExercise, isCatalogId } from '../../lib/data.js';
 import { MUSCLE_MAP, draftOf, draftOfTags, tagsOfDraft } from '../../lib/muscles.js';
+import { cardioDefaultMixed } from '../../lib/cardioBoard.js';
 import { catalogSnapshot } from '../../lib/catalogExercise.js';
 import { defaultStep } from '../../lib/logic.js';
 import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
@@ -24,9 +25,10 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const st = useAppStore.getState();
   const isNew = exId == null; const custom = isNew || isOwnExercise(exId);
   const info = isNew ? { n: '' } : exInfo(cfg, exId);
-  const [d, setD] = useState<{ name: string; url: string; eq: EquipmentId | ''; ph: PhaseChoice; rm: string }>(() => ({
+  const [d, setD] = useState<{ name: string; url: string; eq: EquipmentId | ''; ph: PhaseChoice; rm: string; cardioAt: 'pre' | 'post' }>(() => ({
     name: info.n, url: info.url || '', eq: info.eq || '',
     ph: (!isNew && cfg.exPh && cfg.exPh[exId]) || '', rm: !isNew && cfg.rm[exId] != null ? String(cfg.rm[exId]) : '',
+    cardioAt: info.cardioAt === 'pre' ? 'pre' : 'post',
   }));
   const [tags, setTags] = useState(() => (isNew ? { mob: false, st: {} } : draftOfTags(cfg, exId)));
   const [tagsTouched, setTagsTouched] = useState(false);
@@ -37,6 +39,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const hasOwnTags = !isNew && !!(cfg.muscleMap && cfg.muscleMap[exId]) && !!MUSCLE_MAP[exId];
   // A catalog exercise has no built-in default (MUSCLE_MAP), so Use default muscles stays hidden for it; syncing, its catalog tags can be
   // fetched again instead and put back in the chips, to keep with Save (ADR 026: the snapshot is yours, the catalog is read-only).
+  const cardioMixed = !isNew && cardioDefaultMixed(cfg, st.programs, st.library, exId!); // would make a card of lifts hold a cardio item (the store refuses it too)
   const syncing = useAppStore(s => s.sync !== null);
   const fromCatalog = !isNew && isCatalogId(exId) && syncing;
   const [catNote, setCatNote] = useState('');
@@ -46,7 +49,8 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
     e.preventDefault();
     const stepIn = parseStep(stepTxt); if (!stepIn.ok) { setErr(STEP_ERR); return; }
     if (prog.error) { setErr(prog.error); return; }
-    const out = { ...d, prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
+    const showAt = d.ph === 'cardio' || !!info.cardioAt;
+    const out = { ...d, ...(showAt ? {} : { cardioAt: undefined }), prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
     const msg = isNew ? st.createLibraryExercise(out) : st.saveExerciseDetails(exId!, out);
     if (msg) setErr(msg);
   };
@@ -82,9 +86,19 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
         <label className="field">Phase for this exercise on cards with no phase of their own
           <select value={d.ph ?? ''} onChange={e => up({ ph: e.target.value as PhaseChoice })}>
             <option value="">Use each card's own</option>
-            {PH_KEYS.map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
+            {PH_KEYS.filter(p => p !== 'cardio' || !cardioMixed || d.ph === 'cardio').map(p => <option key={p} value={p}>{PHASES[p].label}</option>)}
           </select>
+          {cardioMixed && <span className="note">Cardio is not offered: this exercise is on a card with other exercises, and Cardio goes on a card of its own.</span>}
         </label>
+      {(d.ph === 'cardio' || !!info.cardioAt) && (
+        <label className="field">Cardio shows on the Board
+          <select id="ex-cardio-at" value={d.cardioAt} onChange={e => up({ cardioAt: e.target.value as 'pre' | 'post' })}>
+            <option value="pre">Pre-workout</option>
+            <option value="post">Post-workout</option>
+          </select>
+          <span className="note">As a row at the top of that half of each day it is on. Set the time on its card in the Program tab, for example 30 min, effort 5 to 6.</span>
+        </label>
+      )}
       <fieldset className="edit-item">
         <legend>Muscles</legend>
         <p className="note">Tap a muscle to cycle: not used → secondary → primary.</p>

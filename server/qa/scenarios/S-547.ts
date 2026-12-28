@@ -1,19 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-547', feature: 'AI assistant', title: 'While an answer is on its way, History can be read but a past conversation cannot be opened', persona: 'assistant-tester', brief: 'ai-assistant-chat-restyle-history', edge: true,
+  id: 'S-547', feature: 'Cardio logging', title: 'A card that mixes Cardio with a lift is refused; a card of only Cardio saves as two rows', persona: 'paid-monthly', brief: 'cardio-logging', edge: true,
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY) and one saved conversation (see S-542). Open the assistant, type a question in the box "Your question" and press "Send".',
-    'At once, before the answer shows, press "History". If the answer was too quick, ask a longer question ("Compare my chest, back and leg volume over the last three months") and try again.',
-    'Press the saved conversation\'s row.',
-    'Press "Back to the chat" and wait for the answer.',
-    'Press "History" and press the saved conversation\'s row again.',
+    'Open the Program tab and press "+ Add exercise". Tick only Day 5. Open "Type" and choose "Superset (A → B)".',
+    'For A: type "Zone 2 bike" in the Exercise box and choose "Cardio" in "Program phase". For B: type "Mixed test lift" and choose "Hypertrophy" in "Program phase". Press "Save".',
+    'Change B\'s "Program phase" to "Cardio" and press "Save".',
+    'Open the Board, Day 5.',
   ],
   expected: [
-    'Step 2: History opens and lists the saved conversation; reading the list works. (draft: labels not checked)',
-    'Step 3: the row cannot be opened; one line says why (an answer is on its way). Nothing is replaced in the chat.',
-    'Step 4: your question and its answer arrive in the chat, not lost.',
-    'Step 5: the row opens now and the chat shows the past conversation; the one just answered is a second row in History.',
+    'Step 2: the sheet stays open and a notice reads "Cardio goes on a card of its own: make every exercise on this card Cardio, or none of them."; nothing is added to the Program.',
+    'Step 3: the sheet closes with no error.',
+    'Step 4: no workout card for either exercise; the Post-workout section has two thin rows, "Zone 2 bike" and "Mixed test lift".',
   ],
 };
 
