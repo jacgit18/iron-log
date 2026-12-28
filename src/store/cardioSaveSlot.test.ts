@@ -111,4 +111,24 @@ describe('saved versions sharing a slot id (review follow-up)', () => {
     expect(st().saveExerciseDetails(id, { ph: 'cardio' })).toBeNull();
     expect(st().cfg.phDef[`${live.id}:0`]).toBeUndefined();
   });
+  it('a live card and a saved card sharing a stored id with different items both keep their slot defaults', () => {
+    st().saveSlot(card({ type: 'superset', days: [6], items: [{ ex: 'arnold', ph: '', w: 30 }, { ex: 'curl', ph: '', w: 20 }] }));
+    const live = st().activeSlots().find((x: any) => x.items.length === 2 && x.items[0].ex === 'arnold' && x.items[1].ex === 'curl');
+    st().mutateCfg((c: any) => { c.phDef[`${live.id}:1`] = 'strength'; });
+    const other = { key: 'N', days: [{ slots: [{ id: live.id, type: 'superset', sec: 'Regular', items: [{ ex: 'bench' }, { ex: 'arnold' }] }] }] };
+    useAppStore.setState({ library: [{ id: 'v', name: 'v', at: '2026-12-01', prog: other }] });
+    expect(st().saveExerciseDetails('arnold', { ph: 'cardio' })).toMatch(/^Cardio goes on a card of its own/); // curl keeps its strength slot default: mixed
+  });
+  it('setExerciseDefault leaves the slot default of a shared card alone', async () => {
+    const { setExerciseDefault } = await import('./librarySlice.js');
+    const mk = (items: object[]) => ({ key: 'N', days: [{ slots: [{ id: 'A-d1s1', type: 'superset', sec: 'Regular', items }] }] });
+    const library: any[] = [{ id: 'v', name: 'v', at: 'x', prog: mk([{ ex: 'bench' }, { ex: 'arnold' }]) }];
+    const c: any = structuredClone(st().cfg); c.phDef['A-d1s1:1'] = 'strength';
+    const live = { A: { key: 'A', days: [{ slots: [{ id: 'A-d1s1', type: 'superset', sec: 'Regular', items: [{ ex: 'arnold' }, { ex: 'curl' }] }] }] } } as any;
+    c.phDef['A-d1s1:0'] = 'strength';
+    setExerciseDefault(c, 'arnold', 'cardio', live, library);
+    expect(c.phDef['A-d1s1:0']).toBe('strength'); // shared: kept
+    setExerciseDefault(c, 'arnold', 'cardio', { A: live.A }, []);
+    expect(c.phDef['A-d1s1:0']).toBeUndefined(); // alone: deleted
+  });
 });

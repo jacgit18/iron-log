@@ -66,13 +66,15 @@ export const cardioMixError = (phases: readonly (string | null | undefined)[]): 
   return n > 0 && n < phases.length ? 'Cardio goes on a card of its own: make every exercise on this card Cardio, or none of them.' : '';
 };
 
-/** Every card of every program and saved version, with `shared`: a saved-version card whose id another saved version's card also has. A saved version has no key of its own, so its cards without a stored id all read `N-d1s1`, `N-d1s2`... and two versions collide, and their slot defaults (`cfg.phDef`) cannot be told apart. A live program card is never shared (its id is its own; a version cloned from it carries the same id and the same slot defaults on purpose). */
+/** Every card of every program and saved version, with `shared`: its id does not name one card, so its slot defaults (`cfg.phDef`, keyed by card id) are neither trusted by the Cardio guard nor deleted by `setExerciseDefault`.
+ * One rule: a card is shared when its id is a generated `N-d1s1` id (a saved version has no key, so every version's unnamed cards read `N-d1s1`, `N-d1s2`...), or when another card, live or saved, has the same stored id with different items.
+ * Same id and same items (a live card and its own saved copy, a card saved twice) is one card and is not shared. */
 export function programCards(programs: Record<string, Program>, library: readonly LibraryItem[]): { sl: FlatSlot; shared: boolean }[] {
-  const walk = (progs: Program[]): FlatSlot[] => progs.flatMap(p => { try { return slotsFor(p); } catch { return []; } }); // a malformed saved program has no card
-  const live = walk(Object.values(programs));
-  const saved = walk(library.map(it => ({ ...it.prog, key: 'N' }) as Program));
-  const seen = new Map<string, number>(); saved.forEach(sl => seen.set(sl.id, (seen.get(sl.id) || 0) + 1));
-  return [...live.map(sl => ({ sl, shared: false })), ...saved.map(sl => ({ sl, shared: (seen.get(sl.id) || 0) > 1 }))];
+  const out: FlatSlot[] = [];
+  [...Object.values(programs), ...library.map(it => ({ ...it.prog, key: 'N' }))].forEach(p => { try { out.push(...slotsFor(p as Program)); } catch { /* a malformed saved program has no card */ } });
+  const look = (sl: FlatSlot) => sl.items.map(x => `${x.ex}|${x.ph || ''}`).join(','); // the least that identifies a card: its exercises and own phases, in order
+  const kinds = new Map<string, Set<string>>(); out.forEach(sl => { const k = kinds.get(sl.id) || new Set<string>(); k.add(look(sl)); kinds.set(sl.id, k); });
+  return out.map(sl => ({ sl, shared: /^N-d\d+s\d+$/.test(sl.id) || (kinds.get(sl.id)?.size || 0) > 1 }));
 }
 
 /** The phases the Day add sheet offers: the lift phases, plus Cardio only when the chosen exercise's default is Cardio (a week-only card holds one exercise, so a cardio card there is always valid). */
@@ -83,9 +85,9 @@ export function cardioDefaultMixed(cfg: Cfg, programs: Record<string, Program>, 
   return programCards(programs, library).some(({ sl, shared }) => {
     if (!sl.items.some(x => x.ex === exId)) return false;
     // Saving the default drops the slot defaults of this exercise's items that have no phase of their own (setExerciseDefault), so judge the card without them.
-    // A shared id's slot defaults may belong to another saved version's card: judge it conservatively, on the items' own phases and the exercise defaults only.
-    const phDef = shared ? {} : { ...(cfg.phDef || {}) }; if (!shared) sl.items.forEach((x, i) => { if (x.ex === exId && !x.ph) delete phDef[`${sl.id}:${i}`]; });
-    const next = { ...cfg, phDef, exPh: { ...(cfg.exPh || {}), [exId]: 'cardio' as const } };
-    return !!cardioMixError(sl.items.map((_, i) => defaultPhase(next, sl, i)));
+    // A shared card keeps every slot default (setExerciseDefault leaves them alone) and they may belong to another card: refuse if the card is mixed with them or without them.
+    const dropped = { ...(cfg.phDef || {}) }; sl.items.forEach((x, i) => { if (x.ex === exId && !x.ph) delete dropped[`${sl.id}:${i}`]; });
+    const variants = shared ? [{ ...(cfg.phDef || {}) }, {}] : [dropped];
+    return variants.some(phDef => { const next = { ...cfg, phDef, exPh: { ...(cfg.exPh || {}), [exId]: 'cardio' as const } }; return !!cardioMixError(sl.items.map((_, i) => defaultPhase(next, sl, i))); });
   });
 }

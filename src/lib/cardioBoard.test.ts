@@ -140,6 +140,33 @@ describe('a stored id copied into a saved version', () => {
   });
 });
 
+describe('the one sharing rule', () => {
+  const ids = (programs: Record<string, Program>, library: LibraryItem[]) => programCards(programs, library).map(c => c.shared);
+  it('a live card and a saved card with the same stored id but different items are both shared', () => {
+    const live = prog([sl([{ ex: 'arnold' }, { ex: 'curl' }], 'A-d1s1')], 'A');
+    expect(ids({ A: live }, [lib('v1', [sl([{ ex: 'bench' }, { ex: 'arnold' }], 'A-d1s1')])])).toEqual([true, true]);
+  });
+  it('the same stored id with the same items (a live card and its saved copy, or a card saved twice) is one card, not shared', () => {
+    const live = prog([sl([{ ex: 'arnold' }], 'A-xabc')], 'A');
+    expect(ids({ A: live }, [lib('v1', [sl([{ ex: 'arnold' }], 'A-xabc')])])).toEqual([false, false]);
+    expect(ids({}, [lib('v1', [sl([{ ex: 'arnold' }], 'N-xabc')]), lib('v2', [sl([{ ex: 'arnold' }], 'N-xabc')])])).toEqual([false, false]);
+  });
+  it('generated ids across two versions are shared', () => {
+    expect(ids({}, [lib('v1', [sl([{ ex: 'arnold' }])]), lib('v2', [sl([{ ex: 'curl' }])])])).toEqual([true, true]);
+  });
+  it('a kept slot default counts: curl has a strength slot default on a shared card, so Cardio for arnold is refused', () => {
+    const c = cfg({ phDef: { 'N-d1s1:1': 'strength' } });
+    expect(guard(c, {}, [lib('v1', [sl([{ ex: 'arnold' }, { ex: 'curl' }])]), lib('v2', [sl([{ ex: 'bike' }])])])).toBe(true);
+  });
+});
+
+describe('finding 2: a kept slot default on a shared card', () => {
+  it('curl’s exercise default is Cardio but a strength slot default is kept: Cardio for arnold would leave arnold Cardio and curl strength, so it is refused', () => {
+    const c = cfg({ phDef: { 'N-d1s1:1': 'strength' }, exPh: { curl: 'cardio' } });
+    expect(guard(c, {}, [lib('v1', [sl([{ ex: 'arnold' }, { ex: 'curl' }])]), lib('v2', [sl([{ ex: 'bike' }])])])).toBe(true);
+  });
+});
+
 describe('the Day add sheet phases', () => {
   it('offers Cardio only while the chosen exercise defaults to Cardio, so the picker shows what is submitted', () => {
     expect(dayAddPhaseKeys('strength')).not.toContain('cardio');
