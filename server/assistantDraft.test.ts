@@ -142,7 +142,7 @@ describe('the draft tool in the chat', () => {
     const back = JSON.stringify(m.sent[2]!.messages);
     expect(back).toContain('shown');
     expect(back).not.toContain('Exercise 0'); // the program never re-enters the conversation
-    expect(JSON.parse(m.sent[2]!.messages.at(-1).content[0].content)).toEqual({ shown: true, days: 2, exercises: 4, exercisesPerDay: [2, 2], leftOut: {}, repaired: false });
+    expect(JSON.parse(m.sent[2]!.messages.at(-1).content[0].content)).toEqual({ shown: true, days: 2, exercises: 4, exercisesPerDay: [2, 2], leftOut: 'nothing', repaired: false });
   });
   it('uses ASSISTANT_DRAFT_EFFORT for the draft call only', async () => {
     const m = fakeModel(draftTool(), json(goodDraft), chat('ok'));
@@ -402,5 +402,25 @@ describe('a revision that loses exercises (the 39-exercise report)', () => {
     expect(result).toContain('exercisesBefore');
     expect(result).toContain('exercisesPerDay');
     expect(result).not.toContain('Exercise 3');
+  });
+  it('still guards a swap worded with remove, drop, without or minutes', async () => {
+    for (const changes of ['remove Exercise 1 and add Exercise 6', 'swap it without changing the rest', 'drop Exercise 1 for Exercise 6, still 45 minutes']) {
+      const a = asker(JSON.stringify(lost));
+      const r = await makeDraft(a.ask, { ...req, changes }, allowed, six, () => REPAIR_MIN_MS - 1);
+      expect(r).toMatchObject({ ok: true, shrunk: 3 });
+    }
+  });
+  it('reads the person\'s own words when the model leaves the change empty', async () => {
+    const a = asker(JSON.stringify(lost));
+    const r = await makeDraft(a.ask, { ...req, changes: 'Revise the draft as the person asked.' }, allowed, six, () => 90_000, () => true, { said: 'trim it down' });
+    expect(a.calls).toHaveLength(1);
+    if (r.ok) expect(r.shrunk).toBeUndefined();
+  });
+  it('keeps a cleaner repair that has fewer exercises when the first answer was not a shrink', async () => {
+    const bad = { title: 'x', days: [{ title: 'A', items: [...['e0', 'e1', 'e2', 'e3'].map(item), item('ghost'), item('ghost2')] }, { title: 'B', items: ['e4', 'e5'].map(item) }] };
+    const clean = { title: 'x', days: [{ title: 'A', items: ['e0', 'e1', 'e2'].map(item) }, { title: 'B', items: ['e4', 'e5'].map(item) }] };
+    const a = asker(JSON.stringify(bad), JSON.stringify(clean));
+    const r = await makeDraft(a.ask, req, allowed, six, () => REPAIR_MIN_MS);
+    expect(r).toMatchObject({ ok: true, repaired: true, left: { unknown: 0 } });
   });
 });

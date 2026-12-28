@@ -57,17 +57,18 @@ export function draftUser(req: DraftRequest, allowed: readonly AllowedExercise[]
 const parse = (text: string): unknown => { try { return JSON.parse(text); } catch { return null; } };
 
 /** What `makeDraft` knows beyond the list it shows: `ids` the draft may use (default: the shown ones), the catalog and name context for `validateDraft`, and `resolve`, called with each parsed reply before it is checked so the caller can read the catalog for the new names the model proposed (it fills `ids` and `ctx`). */
-export interface DraftExtra { ids?: Set<string>; ctx?: DraftContext; resolve?: (raw: unknown) => Promise<void> }
+export interface DraftExtra { /** The person's own last message: the guard reads it as well as the model's `changes`, which can be empty or reworded. */ said?: string; ids?: Set<string>; ctx?: DraftContext; resolve?: (raw: unknown) => Promise<void> }
 
 /** Makes a draft: one call, then (when a day or exercise was dropped or the day count is wrong, and `msLeft()` is at least REPAIR_MIN_MS and `roomForRepair()` says the caps have room) one repair call. After that what is valid is returned with what was left out;
  *  when fewer than half the asked days survive the answer is `untrusted`. A call that throws on the first try throws (the caller counts it); one that throws on the repair is ignored and the first result stands. */
 export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number, roomForRepair: () => boolean = () => true, extra: DraftExtra = {}): Promise<DraftOutcome> {
   const ids = extra.ids ?? new Set(allowed.map(a => a.id));
+  const asked = `${req.changes ?? ''} ${extra.said ?? ''}`;
   const checked = async (text: string): Promise<DraftCheck> => {
     const raw = parse(text); await extra.resolve?.(raw);
     const c = validateDraft(raw, ids, req.daysPerWeek, extra.ctx);
     // A revision that quietly lost exercises is a problem to repair, not a draft to show as it is: the change was one thing, the rest stays.
-    const lost = current && c.draft ? revisionShrink(current, c.draft, req.changes ?? '') : 0;
+    const lost = current && c.draft ? revisionShrink(current, c.draft, asked) : 0;
     if (lost) c.problems.push(`The current draft had ${countExercises(current!)} exercises and your answer has ${countExercises(c.draft!)}. Only the requested change may differ: return every exercise of the current draft with just that change made.`);
     return c;
   };
@@ -79,10 +80,10 @@ export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: reado
       const again = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current, check.problems, first.text.slice(0, 12_000), check.left));
       const second = await checked(again.text);
       repaired = true;
-      if ((second.draft?.days.length ?? 0) > (check.draft?.days.length ?? 0) || (second.draft && second.draft.days.length === (check.draft?.days.length ?? 0) && totalLeft(second.left) <= totalLeft(check.left) && (!current || countExercises(second.draft) >= countExercises(check.draft!)))) check = second;
+      if ((second.draft?.days.length ?? 0) > (check.draft?.days.length ?? 0) || (second.draft && second.draft.days.length === (check.draft?.days.length ?? 0) && totalLeft(second.left) <= totalLeft(check.left) && (!current || !revisionShrink(current, check.draft!, asked) || countExercises(second.draft) >= countExercises(check.draft!)))) check = second;
     } catch { /* the first result stands; the failed call's cost was counted by the caller */ }
   }
   if (!check.trusted || !check.draft) return { ok: false, reason: 'untrusted' };
-  const shrunk = current ? revisionShrink(current, check.draft, req.changes ?? '') : 0;
+  const shrunk = current ? revisionShrink(current, check.draft, asked) : 0;
   return { ok: true, draft: check.draft, left: check.left, repaired, ...(current ? { before: countExercises(current) } : {}), ...(shrunk ? { shrunk } : {}) };
 }
