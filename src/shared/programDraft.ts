@@ -323,7 +323,7 @@ export const changeAsksForLess = (changes: string): boolean =>
     return !!key && !NEGATION.test(clause.slice(0, key.index));
   });
 // Words that name an amount or a part of a session, not an exercise: a verb on them is not a removal ("drop the weight", "cut sets to 2", "skip warmups"). A miss is the safe side.
-const QUANTITY = 'weight|load|intensity|volume|rest|time|pace|reps?|sets?|calories|carbs|warm-?ups?|costs?|days?';
+const QUANTITY = '(?:weights?|loads?|intensit(?:y|ies)|volumes?|rest|times?|paces?|reps?|sets?|calories|carbs|warm-?ups?|costs?|days?)';
 const REMOVE_VERBS = "(?:drop(?:s|ped|ping)?|remov(?:e|es|ed|ing)|delet(?:e|es|ed|ing)|(?:take|takes|took|taking|taken)\\s+out|(?:get|gets|got|getting)\\s+rid\\s+of)";
 const REMOVE_NEGATED = new RegExp(`\\b(?:don'?t|do not|doesn'?t|did not|didn'?t|not|never|no)\\s+(?:(?:to|just|ever|really|even|simply)\\s+)*(?:${REMOVE_VERBS}|cut(?:s|ting)?|skip(?:s|ped|ping)?)\\b`, 'gi');
 // Not a removal: the verb as something not done ("instead of dropping the squat", "without dropping") or applied to a quantity ("drop the weight").
