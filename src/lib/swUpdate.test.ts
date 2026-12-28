@@ -70,6 +70,19 @@ describe('prepareFreshReload keeps the offline copy unless the answer is clear',
   });
 });
 
+describe('a failed install', () => {
+  it('does not wipe: the worker goes redundant and leaves installing, yet the offline copy stays', async () => {
+    const wipe = vi.fn(async () => {});
+    const w = worker('installing');
+    const reg: RegistrationLike = { update: async () => {}, waiting: null, installing: w };
+    const p = prepareFreshReload({ registration: reg, nextControllerChange: async () => {}, wipe });
+    await new Promise(r => setTimeout(r, 0));
+    reg.installing = null; w.fire('redundant');
+    expect(await p).toBe('none');
+    expect(wipe).not.toHaveBeenCalled();
+  });
+});
+
 describe('mayAutoReload', () => {
   const ok = { lastMs: 0, nowMs: 120_000, timing: false, unsavedCount: 0 };
   it('is true when idle and the last try was over a minute ago', () => expect(mayAutoReload(ok)).toBe(true));

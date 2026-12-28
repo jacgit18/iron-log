@@ -35,7 +35,8 @@ export async function prepareFreshReload(d: SwUpdateDeps): Promise<'activated' |
     // Wipe only on a clear answer: the check finished, nothing is installing and nothing waits. A timeout, a slow install or a failed install
     // proves nothing about the worker, so the offline copy is left alone and the caller just reloads.
     const checked = await Promise.race([reg.update().then(() => 'done' as const), wait(ms)]);
-    if (reg.installing) await installed(reg.installing, ms);
+    const installing = reg.installing;
+    if (installing) await installed(installing, ms);
     const w = reg.waiting;
     if (w) {
       const took = d.nextControllerChange();
@@ -43,7 +44,7 @@ export async function prepareFreshReload(d: SwUpdateDeps): Promise<'activated' |
       await Promise.race([took, wait(ms)]);
       return 'activated';
     }
-    if (checked !== 'done' || reg.installing) return 'none';
+    if (checked !== 'done' || reg.installing || installing) return 'none'; // an install that was under way and did not reach waiting (slow, or failed and gone redundant) says nothing about the working copy
     // Nothing newer to install: the worker is current yet the page is old (an http-cached shell). Start clean from the network.
     await d.wipe();
     return 'wiped';
