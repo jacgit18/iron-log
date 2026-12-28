@@ -6,6 +6,7 @@ import useTooltips from './hooks/useTooltips.js';
 import useFocusKeeper from './hooks/useFocusKeeper.js';
 import useTabbarHeight from './hooks/useTabbarHeight.js';
 import BoardTab from './components/board/BoardTab.js';
+import AssistantButton from './components/assistant/AssistantButton.js';
 import TimerBar from './components/TimerBar.js';
 import Toaster from './components/Toaster.js';
 import InstallHint from './components/board/InstallHint.js';
@@ -102,7 +103,7 @@ export default function App() {
   // The Plans tab is for a signed-in free account on a wide screen (src/lib/plansTab.ts); everyone else's bar is as before.
   const [inApp] = useState(inAndroidApp); // asked once: the Play build shows no prices, whatever the screen width (ADR 065 point 8)
   const plansShown = showPlansTab(useWide(), who, inApp);
-  const tabs = TABS.filter(([k]) => (k !== 'settings' || badgeName === null && !badgePending) && (k !== 'plans' || plansShown) && k !== 'assistant'); // the Assistant is a page reached from an Ask chip (admin-only), not a tab
+  const tabs = TABS.filter(([k]) => (k !== 'settings' || badgeName === null && !badgePending) && (k !== 'plans' || plansShown) && k !== 'assistant'); // the Assistant is a page reached from the round assistant button (admin-only), not a tab
   const tabDrawn = tabs.some(([k]) => k === tab); // false on Settings reached through the badge
   const label = TABS.find(([k]) => k === tab)![1];
   useEffect(() => { document.title = `${label} · ${APP_TITLE}`; }, [label]);
@@ -201,6 +202,7 @@ export default function App() {
       <Toaster info={!ready && !saveFlag && !signedOut ? 'Loading…' : saveFlag} />
       <Modal />
       <aside className="timer-region" aria-label="Timer"><TimerBar /></aside>
+      <AssistantButton />
     </WhoContext.Provider>
   );
 }
