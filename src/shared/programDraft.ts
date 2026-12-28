@@ -372,7 +372,7 @@ export function reviseEquipment(original: readonly string[], sent: unknown, chan
 
 // ---- Change a program you already have (brief ai-assistant-change-program, ADR 178) -------------------------------------------------------------------------------
 
-const REASONS = { empty: 'has no exercises to change; ask me to draft a new program', superset: 'has a superset or an either/or card, which a draft cannot hold yet; change it in the Program editor', repeat: 'uses one exercise twice in a day, which a draft cannot hold; change it in the Program editor', rx: 'has a prescription I cannot read as sets and reps or seconds; change it in the Program editor', size: 'has more days or exercises than a draft can hold; change it in the Program editor', gap: 'has a rest day between training days, and a draft would move the later days up; change it in the Program editor', oneDay: 'has only one training day, and a draft needs at least 2; change it in the Program editor' } as const;
+const REASONS = { empty: 'has no exercises to change; ask me to draft a new program', superset: 'has a superset or an either/or card, which a draft cannot hold yet; change it in the Program editor', repeat: 'uses one exercise twice in a day, which a draft cannot hold; change it in the Program editor', rx: 'has a prescription I cannot read as sets and reps or seconds; change it in the Program editor', size: 'has more days or exercises than a draft can hold; change it in the Program editor', gap: 'has a rest day between training days, and a draft would move the later days up; change it in the Program editor', cardio: 'has a cardio card, which a draft cannot hold yet; change it in the Program editor', oneDay: 'has only one training day, and a draft needs at least 2; change it in the Program editor' } as const;
 /** What a base program becomes as a draft, or the plain reason it cannot. `notes` lists what the draft changes about the program on its own (a range becomes its lower number, section names become the day names, cards switched off are left out), so the card can say so. */
 export type BaseDraft = { draft: ProgramDraft; notes: string[] } | { issue: string };
 
@@ -401,6 +401,7 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
       if (typeof it.ex !== 'string' || !it.ex || seen.has(it.ex)) return no(REASONS.repeat);
       seen.add(it.ex);
       const phase: PhaseKey = it.ph ?? cfg.exPh?.[it.ex] ?? 'strength';
+      if (!DRAFT_PHASES.includes(phase)) return no(REASONS.cardio);
       if (!it.ph || it.note || it.bw || slot.note) loose = true;
       const m = RX_RE.exec(rxOf(cfg, { ...it, ph: it.ph ?? phase }, it.ph ?? phase));
       if (!m) return no(REASONS.rx);

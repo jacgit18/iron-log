@@ -249,6 +249,12 @@ describe('change Program A or B (base)', () => {
     expect(prompt).not.toContain("person's own Program");
     expect(prompt).not.toContain('Change only what the person asked for');
   });
+  it('answers a base with no goal and no change as a tool error, with no draft call', async () => {
+    const m = fakeModel(toolUse('draft_program', { goal: '   ', daysPerWeek: 2, base: 'A' }), text('Tell me what to change.'));
+    await run(m, withProgram(programA));
+    expect(m.calls()).toBe(2); // the chat call and its follow-up with the error; no draft call
+    expect(JSON.parse(m.sent[1]!.messages[2].content[0].content)).toMatchObject({ error: expect.stringContaining('what should change') });
+  });
   it('counts toward the three drafts a conversation', async () => {
     const m = fakeModel(toolUse('draft_program', { goal: 'drop curls', daysPerWeek: 2, base: 'A' }));
     const events = await run(m, withProgram(programA), { draftsMade: 3 });

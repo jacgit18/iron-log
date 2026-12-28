@@ -184,6 +184,7 @@ describe('baseAsDraft', () => {
     expect(baseAsDraft(prog({ title: 'A', slots: [slot('a', 'squat', '3 × 8')] }, { title: 'rest', slots: [] }, { title: 'C', slots: [slot('c', 'bench', '3 × 8')] }), cfg, 'Program A')).toEqual({ issue: expect.stringContaining('rest day between training days') });
     expect(baseAsDraft(prog({ title: 'A', slots: [slot('a', 'squat', '3 × 8')] }, { title: 'B', slots: [slot('b', 'bench', '3 × 8')] }, { title: 'rest', slots: [] }), cfg)).toHaveProperty('draft'); // trailing empty days are the program's padding
     expect(one([slot('a', 'squat', '3 × 8')])).toEqual({ issue: expect.stringContaining('only one training day') });
+    expect(two([slot('a', 'squat', '', 'cardio')])).toEqual({ issue: expect.stringContaining('cardio card') });
     expect(one([])).toEqual({ issue: 'Program A has no exercises to change; ask me to draft a new program.' });
     expect(baseAsDraft(undefined, cfg)).toHaveProperty('issue');
     expect(baseAsDraft(prog(...Array.from({ length: 7 }, (_, i) => ({ title: `D${i}`, slots: [slot(`s${i}`, 'squat', '3 × 8')] }))), cfg)).toHaveProperty('issue');
