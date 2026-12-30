@@ -82,4 +82,11 @@
     border-bottom: 0;
   }
 }
+/* Library | Tips switch above the Exercises panel (ExerciseLibrary.tsx, ADR 176). */
+.exside {
+  margin-bottom: var(--sp-8);
+}
+.exside button {
+  min-height: 44px;
+}
 }

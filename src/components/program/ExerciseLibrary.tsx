@@ -14,10 +14,27 @@ import SortControl from '../SortControl.jsx';
 import CatalogMatches from './CatalogMatches.jsx';
 import FilterSelect from '../FilterSelect.jsx';
 import YourEquipment from './YourEquipment.jsx';
+import TipsLibrary from './TipsLibrary.jsx';
+import { navigate } from '../useRoute.js';
 import './Library.css';
 
+// Exercises has two sides, Library and Tips (ADR 176). The address picks the side (#/program/exercises, #/program/tips); the switch swaps it with replace, nothing is stored.
+export default function ExerciseLibrary({ side = 'library' }: { side?: 'library' | 'tips' }) {
+  const tipCount = useAppStore(s => (s.cfg.tipList || []).length);
+  const go = (v: 'library' | 'tips') => navigate(v === 'tips' ? 'program/tips' : 'program/exercises', 'replace');
+  return (
+    <>
+      <div className="seg exside" role="group" aria-label="Exercises side">
+        <button type="button" className={side === 'library' ? 'on' : ''} aria-pressed={side === 'library'} onClick={() => go('library')}>Library</button>
+        <button type="button" className={side === 'tips' ? 'on' : ''} aria-pressed={side === 'tips'} onClick={() => go('tips')}>{`Tips · ${tipCount}`}</button>
+      </div>
+      {side === 'tips' ? <TipsLibrary /> : <ExerciseList />}
+    </>
+  );
+}
+
 // Every exercise (from the library, and your own marked Custom) with what is set on it, searchable, edited in one sheet.
-export default function ExerciseLibrary() {
+function ExerciseList() {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs); const library = useAppStore(s => s.library);
   const experiments = useAppStore(s => s.experiments); const logs = useAppStore(s => s.logs);
   const { openModal } = useAppStore.getState();

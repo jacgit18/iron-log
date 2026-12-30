@@ -15,7 +15,6 @@ import CommitInput from '../CommitInput.jsx';
 import DaySummary from './DaySummary.jsx';
 import Icon from '../Icon.jsx';
 import ExerciseLibrary from './ExerciseLibrary.jsx';
-import TipsLibrary from './TipsLibrary.jsx';
 import ProgramCompare from './ProgramCompare.jsx';
 import SavedPrograms from './SavedPrograms.jsx';
 import ProgramFab from './ProgramFab.jsx';
@@ -287,9 +286,9 @@ function ProgramEditor() {
   );
 }
 
-// A desktop has room for five views (Programs, Exercises, Saved, Compare, Tips); a phone keeps three (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
-const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side'], ['tips', 'Tips', 'Notes to yourself']] as const;
-const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['tips', 'Tips', 'Notes to yourself']] as const;
+// A desktop has room for four views (Programs, Exercises, Saved, Compare); a phone keeps two; Tips is a side of Exercises (ADR 176) (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
+const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
+const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use']] as const;
 
 // The program a view that is not the editor still shows in its header: the one being edited, with the A | B switch and Create a program.
 function ProgramViewHeader() {
@@ -315,7 +314,8 @@ export default function Editor() {
   const wide = useWide();
   const SECTIONS = wide ? SECTIONS_WIDE : SECTIONS_PHONE;
   const asked = page === 'a' || page === 'b' ? 'program' : page ?? 'program';
-  const view = SECTIONS.some(([v]) => v === asked) ? asked : 'program'; // a phone has no Saved or Compare view: those addresses show Programs
+  const tips = asked === 'tips'; // #/program/tips opens Exercises on its Tips side
+  const view = tips ? 'exercises' : SECTIONS.some(([v]) => v === asked) ? asked : 'program'; // a phone has no Saved or Compare view: those addresses show Programs
   const setView = (v: string) => navigate(v === 'program' ? 'program' : `program/${v}`, 'replace');
   return (
     <>
@@ -324,7 +324,7 @@ export default function Editor() {
           <button type="button" key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} aria-describedby={`sectab-${v}`} onClick={() => setView(v)}><b>{label}</b><span id={`sectab-${v}`} aria-hidden="true">{text}</span></button>
         ))}
       </div>
-      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : view === 'tips' ? <TipsLibrary /> : <ExerciseLibrary />}
+      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : <ExerciseLibrary side={tips ? 'tips' : 'library'} />}
     </>
   );
 }
