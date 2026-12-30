@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recipe } from '../types.ts';
-import { plateToRecipe, defaultName, hasLine, lineFromFood, linesFromParts, macroText, partOf, plateChoices, plateEntry, platePatch, plateName, plateTotal, stepLine, type PlateLine } from './plateTotals.js';
+import { sameParts, plateToRecipe, defaultName, hasLine, lineFromFood, linesFromParts, macroText, partOf, plateChoices, plateEntry, platePatch, plateName, plateTotal, stepLine, type PlateLine } from './plateTotals.js';
 import { mealRollup } from './mealRollup.js';
 import { normDietEntry } from '../shared/diet.js';
 
@@ -151,5 +151,24 @@ describe('plateToRecipe (Save as meal)', () => {
     const d = plateToRecipe('Sandwich', lines([bread, 2], [mayo]), all)!;
     expect(d.ing.every(i => i.rid === undefined)).toBe(true);
     expect(d).toMatchObject({ kcal: 250, p: 6 });
+  });
+});
+
+describe('review fixes', () => {
+  it('a reopened line keeps its food\'s unit, plural and limit, and sameParts sees an untouched list', () => {
+    const egg = food('egg', 'Egg', 70, 6, { unit: 'goose', plural: 'geese', usual: 1 });
+    const r = plateEntry('2026-12-30', '', lines([egg, 2]));
+    if (!('entry' in r)) throw new Error('no entry');
+    const back = linesFromParts(r.entry.parts!, [egg]);
+    expect(back[0]).toMatchObject({ unit: 'goose', plural: 'geese' });
+    expect(back[0]!.max).toBeGreaterThanOrEqual(2);
+    expect(sameParts(back, r.entry.parts)).toBe(true);
+    expect(sameParts([{ ...back[0]!, q: 3 }], r.entry.parts)).toBe(false);
+  });
+  it('Save as a meal falls back to typed totals when the foods nest too deep to link', () => {
+    const l1 = food('l1', 'L1', 10, 1), l2: Recipe = { ...food('l2', 'L2', 10, 1), ing: [{ n: 'L1', rid: 'l1', q: 1 }] };
+    const l3: Recipe = { ...food('l3', 'L3', 10, 1), ing: [{ n: 'L2', rid: 'l2', q: 1 }] }, l4: Recipe = { ...food('l4', 'L4', 10, 1), ing: [{ n: 'L3', rid: 'l3', q: 1 }] };
+    const d = plateToRecipe('Deep', lines([l4]), [l1, l2, l3, l4])!;
+    expect(d.ing.every(i => i.rid === undefined)).toBe(true);
   });
 });

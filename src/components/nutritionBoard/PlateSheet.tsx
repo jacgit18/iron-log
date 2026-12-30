@@ -3,7 +3,8 @@ import { ateDayError, fmtNum, roomOn } from '../../lib/dietLog.js';
 import type { Say } from '../../lib/eatenStep.js';
 import { amountText } from '../../lib/foodUnit.js';
 import { leaveSheet } from '../../lib/backNav.js';
-import { MAX_PLATE_NAME, MAX_PLATE_PARTS, defaultName, hasLine, isMeal, lineFromFood, linesFromParts, loggedPlate, macroText, partOf, plateChoices, plateEntry, platePatch, plateProblem, plateToRecipe, plateTotal, stepLine, type PlateChoice, type PlateLine } from '../../lib/plateTotals.js';
+import { MAX_PLATE_NAME, MAX_PLATE_PARTS, defaultName, hasLine, isMeal, lineFromFood, linesFromParts, loggedPlate, macroText, partOf, plateChoices, plateEntry, platePatch, plateProblem, plateToRecipe, plateTotal, sameParts, stepLine, type PlateChoice, type PlateLine } from '../../lib/plateTotals.js';
+import { shortDay } from '../../lib/nutritionBoard.js';
 import { stampMeal } from '../../lib/stampMeal.js';
 import { SLOT_LABEL } from '../../lib/weekBoard.js';
 import { PLAN_SLOTS } from '../../shared/diet.js';
@@ -64,7 +65,8 @@ export default function PlateSheet() {
     if (!entry) return;
     const made = platePatch(named ? name : '', lines);
     if ('error' in made) { setMsg(made.error); return; }
-    const err = st().updateDietEntry(entry.id, made.patch);
+    // Only the name changed: keep the stored totals, parts and vitamins and minerals exactly (a part keeps no amounts of its own, so a rebuild could lose them).
+    const err = st().updateDietEntry(entry.id, sameParts(lines, entry.parts) ? { n: made.patch.n } : made.patch);
     if (err) { setMsg(err); return; }
     closeModal();
     onMsg?.(`Saved ${made.patch.n}.`);
@@ -79,7 +81,7 @@ export default function PlateSheet() {
   };
   const toFoods = () => leaveSheet(window.history, window, () => navigate('daily/recipes', 'push'), closeModal);
 
-  const where = entry ? `Edit · ${entry.d}` : `${slot ? `${SLOT_LABEL[slot]} · ` : ''}${day === today ? 'today' : day}`;
+  const where = entry ? `Edit · ${shortDay(entry.d)}` : `${slot ? `${SLOT_LABEL[slot]} · ` : ''}${day === today ? 'today' : day}`;
   const group = (label: string, list: PlateChoice[]) => {
     const shown = list.filter(match);
     return shown.length === 0 ? null : (

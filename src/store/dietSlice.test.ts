@@ -1082,7 +1082,7 @@ describe('a combined entry keeps its parts (brief meal-composer)', () => {
     expect(r.error).toBeNull();
     expect(st().diet.find(e => e.id === r.id)!.parts).toEqual(parts);
   });
-  it('Move to another day carries the parts and Undo puts the original back', () => {
+  it('Move to another day carries the parts', () => {
     const today = ymd(new Date());
     const id = st().addDietEntry({ ...combo, d: shiftDay(today, -1) }).id!;
     const r = st().copyDietEntry(id, today, true);

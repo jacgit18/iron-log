@@ -5,7 +5,7 @@ import { NUTRIENT_KEYS } from '../shared/nutrientKeys.js';
 import type { DietEntry, DietPart, Recipe, RecipeIngredient, SavedItem } from '../types.ts';
 import { ateMax, hasMacros } from './dietLog.js';
 import { usualStart } from './foodUnit.js';
-import { foodCandidates } from './mealRollup.js';
+import { foodCandidates, linkError } from './mealRollup.js';
 import { PORTION_STEP } from './portionBasis.js';
 import { savedMealToRecipe } from './savedMealToRecipe.js';
 import { tabOf } from './recipeList.js';
@@ -60,13 +60,18 @@ export function linesFromParts(parts: readonly DietPart[], recipes: readonly Rec
   return parts.map(pt => {
     const food = pt.from ? recipes.find(r => r.id === pt.from) : undefined;
     const per: PerServing = { kcal: pt.kcal / pt.q, p: pt.p / pt.q, ...(pt.c !== undefined ? { c: pt.c / pt.q } : {}), ...(pt.f !== undefined ? { f: pt.f / pt.q } : {}) };
+    if (!food) return { n: pt.n, ...(pt.from ? { from: pt.from } : {}), q: pt.q, per, max: 100, ...(pt.u ? { unit: pt.u } : {}), gone: true as const };
+    // A food that is still saved brings back its own unit, plural and limit (never below the amount already logged).
     return {
-      n: pt.n, ...(pt.from ? { from: pt.from } : {}), q: pt.q, per, max: 100,
-      ...(pt.u ? { unit: pt.u } : {}),
-      ...(food ? { ...(food.micro ? { micro: food.micro } : {}), ...(food.micro && food.est ? { est: true as const } : {}) } : { gone: true as const }),
+      n: pt.n, from: pt.from!, q: pt.q, per, max: Math.max(pt.q, Math.min(100, ateMax(food))),
+      ...(food.unit ? { unit: food.unit, ...(food.plural ? { plural: food.plural } : {}) } : pt.u ? { unit: pt.u } : {}),
+      ...(food.micro ? { micro: food.micro } : {}), ...(food.micro && food.est ? { est: true as const } : {}),
     };
   });
 }
+
+/** Whether the lines are exactly the parts an entry already keeps, so a save that only renames must leave its totals and vitamins and minerals alone. */
+export const sameParts = (lines: readonly PlateLine[], parts: readonly DietPart[] | undefined): boolean => !!parts && lines.length === parts.length && lines.every((l, i) => JSON.stringify(partOf(l)) === JSON.stringify(parts[i]));
 
 /** One part as stored: its numbers already multiplied by the amount; null when they do not fit (calories 0 to 9,999, protein in range). */
 export function partOf(l: PlateLine): DietPart | null {
@@ -150,7 +155,7 @@ export function plateToRecipe(typed: string, lines: readonly PlateLine[], recipe
   const items: SavedItem[] = parts.map(x => ({ n: x!.n, kcal: x!.kcal, p: x!.p, ...(x!.c !== undefined ? { c: x!.c } : {}), ...(x!.f !== undefined ? { f: x!.f } : {}), ...(x!.from ? { from: x!.from } : {}) }));
   const draft = savedMealToRecipe({ id: '', n, items }, recipes, false); // the name rule and the totals fallback
   const foods = lines.map(l => (l.from ? recipes.find(r => r.id === l.from) : undefined));
-  if (foods.every(r => r && r.cat !== 'sauces' && r.cat !== 'seasonings' && hasMacros(r) && !!r.kcal)) {
+  if (foods.every(r => r && r.cat !== 'sauces' && r.cat !== 'seasonings' && hasMacros(r) && !!r.kcal && linkError(recipes, undefined, r.id) === null)) { // the depth rule Make a meal keeps
     const ing: RecipeIngredient[] = lines.map((l, i) => ({ n: foods[i]!.n, rid: foods[i]!.id, q: l.q }));
     return { n: draft.n, cat: 'other', servings: 1, ing, steps: [] };
   }
