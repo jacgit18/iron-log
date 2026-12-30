@@ -5,6 +5,7 @@ import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, makeDraft, type AskDraft } from './assi
 import { findCatalogExercisesByKey, readCatalogExercises, searchExercises, searchWords, type ExerciseSearch } from './catalog.ts';
 import { DRAFT_TOOL, loadAssistantData, MAX_RESULT_CHARS, runTool, SEARCH_TOOL, TOOLS } from './assistantTools.ts';
 import type { DB } from './db/types.ts';
+import { withShownPrograms } from '../src/shared/shownPrograms.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
 import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, removedByEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
@@ -454,7 +455,8 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     const emit = (e: Event) => { if (!res.writableEnded) res.write(`${JSON.stringify(e)}\n`); };
     await answerQuestion(
       { key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog }, cap,
-      today => (load ? load(userId, today) : loadAssistantData(db, userId, today)),
+      // Program A and B as the person sees them (sled card added), for the draft base and both program tools alike.
+      async today => withShownPrograms(await (load ? load(userId, today) : loadAssistantData(db, userId, today))),
       userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
       { draft: (req.body as DraftBody | undefined)?.draft, draftRequest: (req.body as DraftBody | undefined)?.draftRequest, revise: (req.body as DraftBody | undefined)?.revise, draftsMade: (req.body as DraftBody | undefined)?.draftsMade, catalogIds: (req.body as DraftBody | undefined)?.catalogIds, base: (req.body as DraftBody | undefined)?.base },
     );
