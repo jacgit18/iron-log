@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-597', feature: 'Tips library', title: 'Open Tips from Exercises with the Library | Tips switch; the address follows, a reload keeps the side, Programs leaves it', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
+  id: 'S-614', feature: 'Tips library', title: 'Open Tips from Exercises with the Library | Tips switch; the address follows, a reload keeps the side, Programs leaves it', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
   steps: [
     'On a computer open Program and read the buttons that switch the view.',
     'Press "Exercises". Read the two buttons at the top of the exercise list.',

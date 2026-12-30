@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-599', feature: 'Tips library', title: 'Adding a tip from the Tips side of Exercises still works, and the Tips count follows it', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
+  id: 'S-616', feature: 'Tips library', title: 'Adding a tip from the Tips side of Exercises still works, and the Tips count follows it', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
   steps: [
     'Open Program, press "Exercises", then press the button that starts "Tips".',
     'Press New tip, type the Title "Rest 2 minutes" and in Tip "Rest two minutes between heavy sets.", then press Save.',

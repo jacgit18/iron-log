@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-598', feature: 'Tips library', title: 'On a phone the Program tab has two views, and the old #/program/tips link opens Exercises on its Tips side', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup', edge: true, device: true,
+  id: 'S-615', feature: 'Tips library', title: 'On a phone the Program tab has two views, and the old #/program/tips link opens Exercises on its Tips side', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup', edge: true, device: true,
   steps: [
     'On a phone (or a window under 700 px wide) open Program and read the buttons that switch the view.',
     'Type #/program/tips at the end of the app\'s web address and press Enter.',
