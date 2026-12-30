@@ -1,9 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
-// Brief tips-library: Program → Tips. The rules (order, search, tag, clean-up, cap, Undo) are unit tests (src/lib/tips.test.ts,
+// Brief tips-library: Program → Exercises → Tips (a side of Exercises since ADR 192). The rules (order, search, tag, clean-up, cap, Undo) are unit tests (src/lib/tips.test.ts,
 // src/store/tipListSlice.test.ts, src/shared/config.test.ts); this checks the wiring: the Exercises side switch and address, New and Edit, reload,
-// two-tap Delete with Undo, Pinned, search with the count, the Tag filter, links, the phone switch, and that Programs is unchanged.
+// two-tap Delete with Undo, Pinned, search with the count, the Tag filter, links, the phone's two Program views, and that Programs is unchanged. A Library search survives a visit to Tips.
 const panel = page => page.locator('.tips');
 const open = async page => { await page.goto('/#/program/tips'); await panel(page).waitFor(); };
 const add = async (page, t, body, extra = {}) => {
@@ -112,6 +112,15 @@ test('a Tag choice is dropped when the filter goes away, so no tip stays hidden'
   await page.getByRole('button', { name: 'Tap again to delete' }).click();
   await expect(panel(page).getByLabel('Tag')).toHaveCount(0);
   await expect(titles(page)).toHaveCount(6);
+});
+
+test('the Library search is kept while Tips is open', async ({ page }) => {
+  await page.goto('/#/program/exercises');
+  await page.getByRole('searchbox', { name: 'Search' }).fill('squat');
+  await tipsSide(page).click();
+  await panel(page).waitFor();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('squat');
 });
 
 test('on a phone the Program tab has two views, Tips is a side of Exercises and nothing overflows', async ({ page }) => {

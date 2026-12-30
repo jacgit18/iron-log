@@ -22,6 +22,7 @@ import ProgramGuide from './ProgramGuide.jsx';
 import ProgramHeader from './ProgramHeader.jsx';
 import { shiftOf, useDragReorder } from './useDragReorder.js';
 import { pageOf, programKey, programPath } from '../../lib/route.js';
+import { programView } from '../../lib/programView.js';
 import { navigate, useRoutePath } from '../useRoute.js';
 import { useWide } from './useWide.js';
 import './Editor.css';
@@ -286,7 +287,7 @@ function ProgramEditor() {
   );
 }
 
-// A desktop has room for four views (Programs, Exercises, Saved, Compare); a phone keeps two; Tips is a side of Exercises (ADR 176) (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
+// A desktop has room for four views (Programs, Exercises, Saved, Compare); a phone keeps two; Tips is a side of Exercises (ADR 192) (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
 const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
 const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use']] as const;
 
@@ -313,9 +314,7 @@ export default function Editor() {
   const page = pageOf(useRoutePath(), 'program');
   const wide = useWide();
   const SECTIONS = wide ? SECTIONS_WIDE : SECTIONS_PHONE;
-  const asked = page === 'a' || page === 'b' ? 'program' : page ?? 'program';
-  const tips = asked === 'tips'; // #/program/tips opens Exercises on its Tips side
-  const view = tips ? 'exercises' : SECTIONS.some(([v]) => v === asked) ? asked : 'program'; // a phone has no Saved or Compare view: those addresses show Programs
+  const { view, tips } = programView(page, SECTIONS.map(([v]) => v)); // #/program/tips is Exercises on its Tips side; a phone has no Saved or Compare view, so those addresses show Programs
   const setView = (v: string) => navigate(v === 'program' ? 'program' : `program/${v}`, 'replace');
   return (
     <>

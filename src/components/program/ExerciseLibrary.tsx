@@ -6,6 +6,7 @@ import { MUSCLES, M_KEYS } from '../../lib/muscles.js';
 import { libraryRows, filterRows, muscleList, hasTwoSources, keepCatalogItems, rowSummary } from '../../lib/exerciseLibrary.js';
 import { DEFAULT_EXERCISE_SORT, EXERCISE_SORTS, sortExerciseRows } from '../../lib/exerciseSort.js';
 import { isFiltering, resultText } from '../../lib/libraryFilter.js';
+import { navigate } from '../useRoute.js';
 import { useSortChoice } from '../useSortChoice.js';
 import { useExIdsInUse } from '../../hooks/useExIdsInUse.js';
 import { isCatalogId, exInfo } from '../../lib/data.js';
@@ -15,10 +16,9 @@ import CatalogMatches from './CatalogMatches.jsx';
 import FilterSelect from '../FilterSelect.jsx';
 import YourEquipment from './YourEquipment.jsx';
 import TipsLibrary from './TipsLibrary.jsx';
-import { navigate } from '../useRoute.js';
 import './Library.css';
 
-// Exercises has two sides, Library and Tips (ADR 176). The address picks the side (#/program/exercises, #/program/tips); the switch swaps it with replace, nothing is stored.
+// Exercises has two sides, Library and Tips (ADR 192). The address picks the side (#/program/exercises, #/program/tips); the switch swaps it with replace, nothing is stored.
 export default function ExerciseLibrary({ side = 'library' }: { side?: 'library' | 'tips' }) {
   const tipCount = useAppStore(s => (s.cfg.tipList || []).length);
   const go = (v: 'library' | 'tips') => navigate(v === 'tips' ? 'program/tips' : 'program/exercises', 'replace');
@@ -28,7 +28,8 @@ export default function ExerciseLibrary({ side = 'library' }: { side?: 'library'
         <button type="button" className={side === 'library' ? 'on' : ''} aria-pressed={side === 'library'} onClick={() => go('library')}>Library</button>
         <button type="button" className={side === 'tips' ? 'on' : ''} aria-pressed={side === 'tips'} onClick={() => go('tips')}>{`Tips · ${tipCount}`}</button>
       </div>
-      {side === 'tips' ? <TipsLibrary /> : <ExerciseList />}
+      <div hidden={side === 'tips'}><ExerciseList /></div>{/* kept mounted so the Library's search and filters survive a visit to Tips */}
+      {side === 'tips' && <TipsLibrary />}
     </>
   );
 }
