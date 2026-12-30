@@ -83,3 +83,15 @@ test('a chip tap leaves the page where it is: the Undo notice does not take focu
   await expect(page.getByText('Added 16 oz of water.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).not.toBeFocused();
 });
+
+test('the Undo notice sits in the same day column as the tap, for a chip and for Take all', async ({ page }) => {
+  await boot(page);
+  const col = todayCol(page);
+  await chip(col, /^\+8 oz/).click();
+  await expect(col.getByText('Added 8 oz of water.')).toBeVisible();
+  await takeAll(col, 'Night').click();
+  await expect(col.getByText('Took 1 supplement (Night).')).toBeVisible();
+  await expect(col.getByText('Added 8 oz of water.')).toHaveCount(0); // one Undo at a time: the second action replaces the first, whichever section it came from
+  await col.getByRole('button', { name: 'Undo', exact: true }).click();
+  expect(await takenIds(page)).toEqual([]);
+});
