@@ -1089,4 +1089,19 @@ describe('a combined entry keeps its parts (brief meal-composer)', () => {
     expect(st().diet.map(e => e.id)).toEqual([r.id]);
     expect(st().diet[0]!.parts).toEqual(parts);
   });
+  it('Undo of a Move puts the original back with its parts and leaves no copy', () => {
+    const today = ymd(new Date());
+    const from = shiftDay(today, -1);
+    const id = st().addDietEntry({ ...combo, d: from }).id!;
+    st().copyDietEntry(id, today, true);
+    st().undoRemoved();
+    expect(st().diet).toHaveLength(1);
+    expect(st().diet[0]).toMatchObject({ id, d: from, kcal: 220, parts });
+  });
+  it('Undo of a delete brings the entry back with its parts', () => {
+    const id = st().addDietEntry(combo).id!;
+    st().removeDietEntry(id);
+    st().undoRemoved();
+    expect(st().diet[0]).toMatchObject({ id, parts });
+  });
 });
