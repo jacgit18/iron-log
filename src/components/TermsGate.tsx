@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { forgetSession } from '../lib/gate.js';
 import { disablePush } from '../lib/pushClient.js';
 import { signOutFlow } from '../lib/signOutFlow.js';
+import { browserSwUpdateDeps, mayAutoReload, prepareFreshReload } from '../lib/swUpdate.js';
 import { LS } from '../lib/storage.js';
 import { TERMS_TICK_KEY, termsHeading, tickIsFresh, type TermsDecision } from '../lib/termsGate.js';
 import { createAccountClient } from '../sync/account.js';
 import { signIn as devHeaders } from '../sync/devUser.js';
 import { useAppStore } from '../store/useAppStore.js';
+import { useTimerStore } from '../store/useTimerStore.js';
 import TermsCheckbox from './TermsCheckbox.js';
 import './Landing.css'; // the page frame and button sizes are the landing page's
 import './TermsGate.css';
+
+const STALE_RELOAD_KEY = 'terms/stale-reload';
 
 // The accept screen (brief terms-acceptance): drawn instead of the app while a signed-in account has not accepted the current Terms of Use and Privacy
 // Policy: an existing account on its next open, a new one whose box was not remembered, and everyone after a version bump. The app stays closed until
@@ -24,13 +28,33 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
   const [stale, setStale] = useState(false);
   const autoTried = useRef(false);
 
+  // The precached shell can be the old bundle that just got the 409: the new version waits in the service worker until told to take over, so
+  // find it, install it and activate it first, then reload (a plain reload showed the old app again and looped).
+  const reloadFresh = async () => {
+    setBusy(true);
+    try { await prepareFreshReload(await browserSwUpdateDeps()); } catch { /* reload anyway */ }
+    window.location.reload();
+    setTimeout(() => setBusy(false), 3000); // a blocked reload must not leave both buttons dead
+  };
+
   const accept = async () => {
     setBusy(true);
     setMessage('');
     const out = await client.acceptTerms();
     if (out === 'ok') { try { sessionStorage.removeItem(TERMS_TICK_KEY); } catch { /* ignore */ } return; } // the app opens: the guard sees nothing owed
     setBusy(false);
-    if (out === 'stale') { setStale(true); setMessage('Your copy of the app is out of date. Reload to get the current Terms.'); return; }
+    if (out === 'stale') {
+      setStale(true);
+      // Fetch the new version by itself, once a minute at most and only when nothing would be lost (no running timer, no refused write held in memory); otherwise the button does it when pressed.
+      let last = 0;
+      try { last = Number(sessionStorage.getItem(STALE_RELOAD_KEY)) || 0; } catch { /* ignore */ }
+      if (mayAutoReload({ lastMs: last, nowMs: Date.now(), timing: !!useTimerStore.getState().mode, unsavedCount: useAppStore.getState().unsaved.length })) {
+        try { sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now())); } catch { /* ignore */ }
+        setMessage('Updating to the latest version…');
+        void reloadFresh();
+      } else setMessage('Your copy of the app is out of date. Reload to get the current Terms.');
+      return;
+    }
     setMessage('Could not save your answer. Check the connection and try again.');
   };
 
@@ -43,12 +67,6 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
     else { try { sessionStorage.removeItem(TERMS_TICK_KEY); } catch { /* ignore */ } }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, []);
-
-  // The precached shell can be the old bundle that just got the 409: ask the service worker to look for the new one first, then reload.
-  const reloadFresh = async () => {
-    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* reload anyway */ }
-    window.location.reload();
-  };
 
   const signOut = async () => {
     setBusy(true);
@@ -67,7 +85,7 @@ export default function TermsGate({ owed }: { owed: TermsDecision }) {
       {message && <p className="notice" role="alert"><b>{message}</b></p>}
       <div className="actions">
         {stale
-          ? <button type="button" className="btn primary" onClick={() => void reloadFresh()}>Reload</button>
+          ? <button type="button" className="btn primary" disabled={busy} onClick={() => void reloadFresh()}>Reload</button>
           : <button type="button" className="btn primary" disabled={busy || !ticked} onClick={() => void accept()}>{busy ? 'Saving…' : 'Continue'}</button>}
         <button type="button" className="btn" disabled={busy} onClick={() => void signOut()}>Sign out</button>
       </div>
