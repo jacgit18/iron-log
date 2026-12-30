@@ -7,7 +7,7 @@ import RemovedNotice from '../RemovedNotice.jsx';
 import './QuickLog.css';
 
 // A day's Hydration (brief nutrition-board): the goal left to drink or "Goal met", the reason tags (hot day, training) and + Drink, which opens the drink sheet. A day ahead says "Goal n oz" until something is logged.
-// Quick chips (brief quick-water-supplement-log): the usual size (remembered on this device), 8 and 24 oz, and Other (the drink sheet) log a drink in one tap on today and past days, none on a day ahead. A tap offers Undo (noteRemoved scope "quick-water:<day>", drawn inside this card so it sits beside the tap). The chips keep their order for this visit: a tap does not reorder them under the finger.
+// Quick chips (brief quick-water-supplement-log): the usual size (remembered on this device), 8 and 24 oz, and Other (the drink sheet) log a drink in one tap on today and past days, none on a day ahead. A tap offers Undo (noteRemoved scope "quick-water:<day>", drawn inside this card so it sits beside the tap). The Take all notice (scope "quick-supp:<day>") is drawn here too, under the chips: only one Undo exists at a time, and a notice in the Supplements card would push the chips down. The chips keep their order for this visit: a tap does not reorder them under the finger.
 export default function HydrationSection({ day, today }: { day: string; today: string }) {
   const supp = useAppStore(s => s.supp);
   const body = useAppStore(s => s.body);
@@ -26,6 +26,7 @@ export default function HydrationSection({ day, today }: { day: string; today: s
         </div>
       )}
       <RemovedNotice scope={'quick-water:' + day} expires />
+      <RemovedNotice scope={'quick-supp:' + day} expires />
       <button type="button" className="wb-add nb-drink" aria-label={`+ Drink on ${shortDay(day)}`} onClick={() => useAppStore.getState().openModal({ type: 'nbdrink', day })}>+ Drink</button>
     </div>
   );
