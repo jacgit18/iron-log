@@ -1029,3 +1029,64 @@ describe('Plan, forward Plan and Unplan (brief nutrition-planned-available-tray)
     expect(plan()[d4]![8]).toEqual({ k: 'r', id: 'b', s: 'snack' });
   });
 });
+
+describe('a combined entry keeps its parts (brief meal-composer)', () => {
+  const parts = [{ n: 'Bread', q: 2, kcal: 160, p: 6, c: 30, f: 2 }, { n: 'Turkey', q: 1, kcal: 60, p: 12, c: 0, f: 1 }];
+  const combo = { d: day, n: 'Bread with Turkey', kcal: 220, p: 18, c: 30, f: 3, parts };
+
+  it('log: one entry with its parts, and Undo (remove) takes only that entry', () => {
+    const other = st().addDietEntry(rice).id!;
+    const r = st().addDietEntry(combo);
+    expect(r.error).toBeNull();
+    expect(st().diet.find(e => e.id === r.id)!.parts).toEqual(parts);
+    st().removeDietEntry(r.id!, false);
+    expect(st().diet.map(e => e.id)).toEqual([other]);
+  });
+  it('the 20 a day limit holds with its message, and another day is free', () => {
+    for (let i = 0; i < MAX_DIET_PER_DAY; i++) expect(st().addDietEntry(i % 2 ? combo : rice).error).toBeNull();
+    expect(st().addDietEntry(combo).error).toBe('You can log 20 things a day.');
+    expect(st().addDietEntry({ ...combo, d: '2026-10-28' }).error).toBeNull();
+  });
+  it('the 400 day limit holds', () => {
+    expect(st().addDietEntry({ ...combo, d: '2020-01-01' }).error).toMatch(/400 days/);
+  });
+  it('a bad parts list is dropped and the entry keeps its totals', () => {
+    const r = st().addDietEntry({ ...combo, parts: [{ n: '', q: 1, kcal: 1, p: 1 }] });
+    expect(r.error).toBeNull();
+    expect(st().diet[0]).toMatchObject({ kcal: 220 });
+    expect(st().diet[0]!.parts).toBeUndefined();
+  });
+  it('an edit that brings new parts rewrites totals and parts together', () => {
+    const id = st().addDietEntry(combo).id!;
+    const next = [parts[0]!];
+    expect(st().updateDietEntry(id, { n: 'Toast', kcal: 160, p: 6, c: 30, f: 2, parts: next })).toBeNull();
+    expect(st().diet[0]).toMatchObject({ n: 'Toast', kcal: 160, parts: next });
+  });
+  it('a rename alone keeps the parts; a totals change without parts drops them (never out of step)', () => {
+    const id = st().addDietEntry(combo).id!;
+    st().updateDietEntry(id, { n: 'Lunch' });
+    expect(st().diet[0]!.parts).toEqual(parts);
+    st().updateDietEntry(id, { kcal: 300 });
+    expect(st().diet[0]).toMatchObject({ kcal: 300 });
+    expect(st().diet[0]!.parts).toBeUndefined();
+  });
+  it('Less and More refuse a combined entry and change nothing', () => {
+    const id = st().addDietEntry(combo).id!;
+    expect(st().setDietPortion(id, 1.5)).toMatch(/Edit/);
+    expect(st().diet[0]).toMatchObject({ kcal: 220, parts });
+  });
+  it('Copy to another day carries the parts', () => {
+    const today = ymd(new Date());
+    const id = st().addDietEntry({ ...combo, d: shiftDay(today, -1) }).id!;
+    const r = st().copyDietEntry(id, today);
+    expect(r.error).toBeNull();
+    expect(st().diet.find(e => e.id === r.id)!.parts).toEqual(parts);
+  });
+  it('Move to another day carries the parts and Undo puts the original back', () => {
+    const today = ymd(new Date());
+    const id = st().addDietEntry({ ...combo, d: shiftDay(today, -1) }).id!;
+    const r = st().copyDietEntry(id, today, true);
+    expect(st().diet.map(e => e.id)).toEqual([r.id]);
+    expect(st().diet[0]!.parts).toEqual(parts);
+  });
+});

@@ -174,6 +174,8 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     // An explicit `micro` (the typed rows of brief type-food-amounts; null clears) is the person's say. Without one, changed calories mean a changed portion: the amounts would no longer match (the One-off form's rule).
     // The `est` mark says the amounts were estimated from recipe lines; a hand edit of them (or their going away with a changed portion) makes them the person's own (PR 1009 review).
     // The row sheet sends its `micro` on every save, so the mark goes only when the amounts differ from what was stored (review finding 8).
+    // A combined entry's totals are the sum of its parts: a change to the totals that does not bring new parts would leave them out of step, so the parts go and the entry keeps its totals (a name change alone keeps them).
+    if (cur.parts && patch.parts === undefined && ['kcal', 'p', 'c', 'f', 'x'].some(k => k in patch && (patch as Record<string, unknown>)[k] !== (cur as unknown as Record<string, unknown>)[k])) delete merged.parts;
     if (patch.micro !== undefined) { if (!sameMicro(patch.micro, cur.micro)) delete merged.est; if (patch.micro === null) delete merged.micro; }
     else if (patch.kcal !== undefined && patch.kcal !== cur.kcal) { delete merged.micro; delete merged.est; }
     const e = normDietEntry(merged);
@@ -186,6 +188,7 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
   setDietPortion(id, x, max) {
     const cur = get().diet.find(e => e.id === id);
     if (!cur) return 'That entry is gone.';
+    if (cur.parts) return 'Change a combined entry with Edit.'; // its totals are the sum of its parts, so a portion step would leave them out of step
     const t = entryTotalsAt(cur, x, max);
     if (!t) return 'That portion is out of range.';
     if (t.x === portionBasis(cur).x) return null; // already at that count: nothing to write or save
