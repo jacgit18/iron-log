@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-563', feature: 'Receipt scan', title: 'A new account with an empty list can scan a receipt and add its lines', persona: 'new-user', brief: 'feature-map', device: true,
+  id: 'S-568', feature: 'Receipt scan', title: 'A new account with an empty list can scan a receipt and add its lines', persona: 'new-user', brief: 'feature-map', device: true,
   steps: [
     'Sign in as New user (no grocery items) on a phone, open Groceries, then Shopping.',
     'Press Scan receipt, then Camera or Photos, and use a receipt from any store.',
