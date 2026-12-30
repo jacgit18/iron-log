@@ -8,14 +8,15 @@ import { autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLo
 import type { FlatSlot, Logs, SplitCard } from '../types.ts';
 import type { BoardSlice, Flag, StoreGet, StoreSet } from './types.ts';
 
-// Ticking, skipping and moving cards on the board.
 // The week's entries follow a card's new ids (lib/boardSplit.ts repointEntries), so unticking a moved exercise still finds what its tick logged.
 function repoint(set: StoreSet, get: StoreGet, rules: SlotRule[]) {
+  if (get().uncheckNote) set({ uncheckNote: null }); // its saved entries carry the old card ids
   const changed = repointEntries(get().logs, weekOfEntry, get().weekKey(), rules, nowStamp);
   const ids = Object.keys(changed); if (!ids.length) return;
   set(state => ({ logs: { ...state.logs, ...changed } })); ids.forEach(id => get().saveLog(id));
 }
 
+// Ticking, skipping and moving cards on the board.
 export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice => ({
   // A change to check-offs from the board: exercises that became done log their planned numbers,
   // and ones that were unchecked (or skipped) lose that entry.
@@ -142,7 +143,7 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
     const ok = get().transact(() => get().mutateWeek(w => {
       w.split = [...(w.split || []), entry]; applyWeekPatch(w, st.patch);
       if (w.moved[s.id]) w.moved[restId] = w.moved[s.id]; // the rest of the card stays where it was
-    }) && (repoint(set, get, moveRules(s.id, movedId, restId, s.items[idx].ex)), true), false);
+    }) && (repoint(set, get, s.items.filter(it => it.ex === s.items[idx].ex).length > 1 ? [{ from: s.id, to: restId }] : moveRules(s.id, movedId, restId, s.items[idx].ex)) /* the same exercise twice on a card cannot be told apart: its entries stay with the rest */, true), false);
     if (!ok) return false;
     set({ moveNote: null });
     get().noteRemoved('board:' + wk, `${name} to Day ${day} for this week`, () => {
