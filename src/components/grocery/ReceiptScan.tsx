@@ -12,6 +12,7 @@ import Notice, { UNDO_MS } from '../Notice.js';
 import { navigate } from '../useRoute.js';
 import ReceiptResume from './ReceiptResume.js';
 import ReceiptToLog from './ReceiptToLog.js';
+import TidyNamesRow, { openTidyNames, useTidyCount } from './TidyNamesRow.js';
 import './ReceiptScan.css';
 
 // Scan receipt (brief receipt-scan): everyone signed in, on an empty list too. Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
@@ -19,7 +20,7 @@ import './ReceiptScan.css';
 // back a one-step Undo, which this row shows because the sheet is closed by then.
 // Keep a copy of the photo (brief receipt-save-photo): the shrunk photo stays in memory while the sheet is open; only when the person ticks the box and presses
 // Apply does the sheet hand it to `onKeep`, which uploads it here in a separate call. A failed save leaves the prices applied and a notice with Try again.
-export interface Applied { text: string; undo: () => void }
+export interface Applied { text: string; undo: () => void; /** The receipt created items: the notice offers Tidy names. */ tidy?: boolean }
 
 export function useReceiptScan(mk: string) {
   const camera = useRef<HTMLInputElement>(null);
@@ -145,10 +146,12 @@ export function useReceiptScan(mk: string) {
     const { receipt, remembered } = applySavedNames(r.result.receipt, catalogue.items); // the person's saved receipt names win over the model's guess (brief receipt-rename-memory)
     useAppStore.getState().openModal({ type: 'receipt', receipt, remembered, mk, image: r.image, onApplied: (a: Applied) => setApplied({ ...a, mk, t: Date.now() }), onKeep: (meta: KeepMeta) => void keep(r.image, meta) });
   };
+  const tidyCount = useTidyCount();
   const notes = (
     <>
       {drafts.length > 0 && !sheetOpen && <ReceiptResume drafts={drafts} now={left.at} onResume={resume} onDiscard={id => { dropDraft(id); setLeft(readNow()); }} />}
       <ReceiptToLog rows={toLogRows(saved?.receipts ?? [])} opening={opening} onOpen={row => void openRow(row)} onDeleted={id => setSaved(l => withoutReceipt(l, id))} />
+      <TidyNamesRow />
       {msg && <p className="note" role="status">{msg}</p>}
       {openFail && <Notice kind="warning" actions={[{ label: 'Try again', onClick: () => void openRow(openFail.row) }, { label: 'Dismiss', ghost: true, onClick: () => setOpenFail(null) }]}>{openFail.text}</Notice>}
       {kept && (kept.busy ? <p className="note" role="status">Saving the photo...</p> : (
@@ -159,7 +162,7 @@ export function useReceiptScan(mk: string) {
       ))}
       {applied && applied.mk === mk && (
         <Notice kind="undo" expire={{ ms: UNDO_MS, onExpire: () => setApplied(null), key: applied.t }}
-          actions={[{ label: 'Undo', onClick: () => { applied.undo(); setApplied(null); } }, { label: 'Dismiss', ghost: true, onClick: () => setApplied(null) }]}>{applied.text}</Notice>
+          actions={[{ label: 'Undo', onClick: () => { applied.undo(); setApplied(null); } }, tidyCount > 0 && applied.tidy && { label: 'Tidy names', onClick: openTidyNames }, { label: 'Dismiss', ghost: true, onClick: () => setApplied(null) }]}>{applied.text}</Notice>
       )}
     </>
   );
@@ -170,7 +173,7 @@ export function useReceiptScan(mk: string) {
       {canScan && <input ref={snapInput} type="file" accept="image/*" capture="environment" hidden aria-label="Snap and save camera" onChange={e => { void snap(e.target.files?.[0]); e.target.value = ''; }} />}
     </>
   );
-  const hasNotes = !!openFail || drafts.length > 0 || toLogRows(saved?.receipts ?? []).length > 0 || !!msg || !!kept || (!!applied && applied.mk === mk);
+  const hasNotes = tidyCount > 0 || !!openFail || drafts.length > 0 || toLogRows(saved?.receipts ?? []).length > 0 || !!msg || !!kept || (!!applied && applied.mk === mk);
   return { canScan, busy, inputs, notes, hasNotes, openCamera: () => camera.current?.click(), openLibrary: () => library.current?.click(), openSnap: () => snapInput.current?.click() };
 }
 export type ReceiptScanState = ReturnType<typeof useReceiptScan>;

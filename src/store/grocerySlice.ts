@@ -303,6 +303,41 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       }) === null);
     },
 
+    // Tidy names (brief receipt-tidy-names): renames each item through updateGroceryItem (its rules, its refusals) and the Food made for it while that Food is untouched,
+    // then offers one Undo for all of it. A refused row stops only itself; Undo puts back what still holds the new name.
+    tidyGroceryNames(renames) {
+      const done: string[] = []; const refused: { id: string; reason: string }[] = [];
+      const was: { id: string; from: string; to: string; aliases: string[]; food?: string }[] = [];
+      for (const { id, n } of renames) {
+        const it = get().grocery.items.find(i => i.id === id);
+        if (!it) { refused.push({ id, reason: 'That item is gone.' }); continue; }
+        const food = get().recipes.find(r => r.cat === 'ready' && r.home === id && r.fromGroc && r.n.toLowerCase() === it.n.toLowerCase())?.id;
+        const from = it.n, aliases = [...(it.aliases ?? [])];
+        const err = get().updateGroceryItem(id, { n });
+        if (err) { refused.push({ id, reason: err }); continue; }
+        const to = get().grocery.items.find(i => i.id === id)?.n ?? n;
+        const renamed = food && get().renameMadeFood(food, from, to) ? food : undefined;
+        was.push({ id, from, to, aliases, ...(renamed ? { food: renamed } : {}) });
+        done.push(id);
+      }
+      const foods = was.filter(w => w.food).length;
+      if (was.length) {
+        get().noteRemoved('grocerytidy', `${was.length} ${was.length === 1 ? 'item' : 'items'}`, () => {
+          let back = 0;
+          for (const w of was) {
+            const cur = get().grocery.items.find(i => i.id === w.id);
+            if (!cur || cur.n !== w.to) continue; // gone, or renamed again meanwhile: leave it
+            if (get().updateGroceryItem(w.id, { n: w.from }) !== null) continue;
+            get().updateGroceryItem(w.id, { aliases: w.aliases }); // after the name, so the rename's own receipt-name note is taken off again
+            if (w.food) get().renameMadeFood(w.food, w.to, w.from);
+            back++;
+          }
+          return back > 0;
+        }, { verb: 'Renamed', undone: 'Names put back' });
+      }
+      return { done, refused, foods };
+    },
+
     addGroceryStore(name) {
       const store = name.trim().replace(/\s+/g, ' ').slice(0, 40);
       if (!store) return 'Give the store a name.';
