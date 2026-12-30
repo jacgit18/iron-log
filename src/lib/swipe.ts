@@ -54,6 +54,11 @@ export function swipeAction(dx: number, state: CardState, canDone: boolean, canS
 export const HINT: Record<SwipeAction, 'Done' | 'Skip' | 'Undo'> = { done: 'Done', skip: 'Skip', open: 'Undo' };
 
 /** True when the touch began somewhere a swipe must not start (a control). `el` is the event target. */
-export function startsOnControl(el: Pick<Element, 'closest'> | null): boolean {
-  return !el || !!el.closest(SWIPE_IGNORE);
+export function startsOnControl(el: Pick<Element, 'closest'> | null, allow?: string): boolean {
+  if (!el) return true;
+  const c = el.closest(SWIPE_IGNORE);
+  return !!c && !(allow && c.matches(allow)); // `allow`: a control whose own tap is kept but that may also start a swipe (a row-sized name button)
 }
+
+/** What a swipe does on a cardio row (brief cardio-skip): left skips an open row, on a done row a swipe unticks it (a stray swipe never skips a finished row), on a skipped row either way takes the skip back. */
+export const cardioSwipeEffect = (a: SwipeAction, skipped: boolean): 'skip' | 'untick' => (a === 'skip' || skipped ? 'skip' : 'untick');
