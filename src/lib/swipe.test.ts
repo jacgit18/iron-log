@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HINT, axisOf, commitDistance, followOffset, startsOnControl, swipeAction, swipeCommits, MAX_FOLLOW } from './swipe.js';
+import { cardioSwipeEffect, HINT, axisOf, commitDistance, followOffset, startsOnControl, swipeAction, swipeCommits, MAX_FOLLOW } from './swipe.js';
 
 describe('axisOf', () => {
   it('decides nothing for a tap wobble', () => expect(axisOf(4, 5)).toBe('none'));
@@ -65,4 +65,19 @@ describe('startsOnControl', () => {
   });
   it('allows the card body', () => expect(startsOnControl(el('p'))).toBe(false));
   it('ignores a missing target', () => expect(startsOnControl(null)).toBe(true));
+});
+
+describe('cardio row swipe (brief cardio-skip)', () => {
+  const btn = { closest: (s: string) => (s.includes('button') ? { matches: (a: string) => a === '.main' } : null) } as unknown as Pick<Element, 'closest'>;
+  it('a swipe may start on the row-sized name button only when it is allowed', () => {
+    expect(startsOnControl(btn)).toBe(true);
+    expect(startsOnControl(btn, '.main')).toBe(false);
+    expect(startsOnControl(btn, '.other')).toBe(true);
+  });
+  it('left skips an open row, a done row unticks, a skipped row is taken back either way', () => {
+    expect(cardioSwipeEffect('skip', false)).toBe('skip');
+    expect(cardioSwipeEffect('open', false)).toBe('untick');
+    expect(cardioSwipeEffect('open', true)).toBe('skip');
+    expect(cardioSwipeEffect('skip', true)).toBe('skip');
+  });
 });
