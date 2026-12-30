@@ -8,21 +8,20 @@ import { MAX_RECEIPT_SIDE, RECEIPT_TEXT, scanReceipt, shrinkToJpegBase64 } from 
 import { takeReadyResume } from '../../lib/sharingIntent.js';
 import type { ItemRef, Receipt } from '../../shared/receipt.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import type { Grocery } from '../../types.ts';
 import Notice, { UNDO_MS } from '../Notice.js';
 import { navigate } from '../useRoute.js';
 import ReceiptResume from './ReceiptResume.js';
 import ReceiptToLog from './ReceiptToLog.js';
 import './ReceiptScan.css';
 
-// Scan receipt (brief receipt-scan): admin only. Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
+// Scan receipt (brief receipt-scan): everyone signed in, on an empty list too (branch f-scan-receipt-empty-list). Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
 // /api/scan/receipt, and the review sheet (ReceiptSheet.tsx, opened through the store's `modal`). Nothing is written until Apply in the sheet; the sheet hands
 // back a one-step Undo, which this row shows because the sheet is closed by then.
 // Keep a copy of the photo (brief receipt-save-photo): the shrunk photo stays in memory while the sheet is open; only when the person ticks the box and presses
 // Apply does the sheet hand it to `onKeep`, which uploads it here in a separate call. A failed save leaves the prices applied and a notice with Try again.
 export interface Applied { text: string; undo: () => void }
 
-export function useReceiptScan(g: Grocery, mk: string) {
+export function useReceiptScan(mk: string) {
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const snapInput = useRef<HTMLInputElement>(null);
@@ -36,8 +35,8 @@ export function useReceiptScan(g: Grocery, mk: string) {
   const [opening, setOpening] = useState<string | null>(null);
   const [openFail, setOpenFail] = useState<{ row: SavedReceipt; text: string } | null>(null); // Open could not check the receipt's status: a notice with Try again
   const refresh = async () => { const r = await listReceipts(); if (mounted.current && r.ok) setSaved(r); }; // a list that cannot load just leaves the card out
-  const months = useAppStore(s => s.groceryMonths);
-  const canScan = withoutUsed(g, months).items.length > 0;
+  const ready = useAppStore(st => st.isReady()); // an empty list scans too (a new account, or every one-time item used): the sheet adds items from unmatched lines; only a load still in progress would match nothing
+  const canScan = ready;
 
   // A receipt left without Apply or Discard stays as a draft on this device for 7 days, up to 5 (briefs receipt-back-guard and receipt-drafts-list): the Drafts rows reopen the sheet with this screen's own callbacks.
   const readNow = () => ({ drafts: readDrafts(Date.now()), at: Date.now() });

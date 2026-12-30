@@ -30,6 +30,21 @@ test('a person who is not an admin sees the Scan receipt button (open to everyon
   await expect(page.locator('#groc-scan')).toHaveCount(1);
 });
 
+test('a new account with an empty list still sees Scan receipt, sends no items, and adds items from the receipt lines', async ({ page }) => {
+  await page.click('#tab-daily'); await page.click('#daily-grocery'); await page.click('#groc-view-shopping');
+  let sent = null;
+  await page.route('**/api/scan/receipt', async route => {
+    sent = route.request().postDataJSON().items;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { kind: 'ok', receipt: { store: "BJ'S", date: '2026-09-24', taxCents: 0, totalCents: 800, lines: [{ text: 'ZEVIA SODA 12PK', qty: 1, grossCents: 800, discountCents: 0, matchId: null }] } } }) });
+  });
+  await expect(page.locator('#groc-scan')).toHaveCount(1);
+  await page.getByLabel('Receipt photo').setInputFiles(photo);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: 'Receipt' })).toBeVisible();
+  expect(sent).toEqual([]);
+  await expect(sheet.getByRole('button', { name: 'Add to list: ZEVIA SODA 12PK' })).toBeVisible();
+});
+
 test.describe('as an admin', () => {
   test.beforeEach(async ({ page }) => { await asAdmin(page); await page.reload(); await setup(page); });
 

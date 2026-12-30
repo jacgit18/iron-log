@@ -94,5 +94,5 @@ export function cleanItemRefs(v: unknown): ItemRef[] | null {
     seen.add(id);
     out.push({ id, n, ...(typeof o.unit === 'string' && UNITS.includes(o.unit) ? { unit: o.unit as ReceiptUnit } : {}), ...(o.got === true ? { got: true as const } : {}) });
   }
-  return out.length ? out : null;
+  return out.length || v.length === 0 ? out : null; // [] is a real answer (a new account has no list yet); a non-empty array with nothing usable is not
 }
