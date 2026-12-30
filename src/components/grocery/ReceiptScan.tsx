@@ -14,7 +14,7 @@ import ReceiptResume from './ReceiptResume.js';
 import ReceiptToLog from './ReceiptToLog.js';
 import './ReceiptScan.css';
 
-// Scan receipt (brief receipt-scan): everyone signed in, on an empty list too (branch f-scan-receipt-empty-list). Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
+// Scan receipt (brief receipt-scan): everyone signed in, on an empty list too. Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
 // /api/scan/receipt, and the review sheet (ReceiptSheet.tsx, opened through the store's `modal`). Nothing is written until Apply in the sheet; the sheet hands
 // back a one-step Undo, which this row shows because the sheet is closed by then.
 // Keep a copy of the photo (brief receipt-save-photo): the shrunk photo stays in memory while the sheet is open; only when the person ticks the box and presses

@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.js';
 import { photo } from './receiptHelpers.js';
 
 // Scan receipt (brief receipt-scan). The validator, the plan, the total check and the route are node tests (receipt.test.ts, groceryReceipt.test.ts, server/scan.test.ts,
-// server/scanBody.test.ts); this covers the wiring a unit test cannot: the button only for an admin, the sheet drawn from an answer, a changed match and an unticked
+// server/scanBody.test.ts); this covers the wiring a unit test cannot: the Scan receipt button (everyone, empty list too), the sheet drawn from an answer, a changed match and an unticked
 // line changing what Apply does, Apply ticking items with prices and Undo putting them back, and a failure leaving the list alone. The route is stubbed: no photo leaves the test.
 const asAdmin = page => page.addInitScript(() => localStorage.setItem('ironlog:session/admin', 'true'));
 const add = async (page, n) => { await page.fill('#groc-name', n); await page.click('#groc-add'); await expect(page.locator('#groc-name')).toHaveValue(''); };
@@ -42,7 +42,14 @@ test('a new account with an empty list still sees Scan receipt, sends no items, 
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Receipt' })).toBeVisible();
   expect(sent).toEqual([]);
-  await expect(sheet.getByRole('button', { name: 'Add to list: ZEVIA SODA 12PK' })).toBeVisible();
+  await sheet.getByLabel('Add this store to your stores').uncheck();
+  await sheet.getByRole('button', { name: 'Add to list: ZEVIA SODA 12PK' }).click();
+  await sheet.locator('#rc-new-add').click();
+  await sheet.getByRole('button', { name: 'Apply 1 item' }).click(); // Apply on a list that had no items: the staged item is created and ticked
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Added Zevia soda 12pk to Anywhere.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Zevia soda 12pk')).toHaveCount(0);
 });
 
 test.describe('as an admin', () => {
