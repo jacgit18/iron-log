@@ -1,13 +1,21 @@
 import { trackNudge } from '../lib/dayNudge.js';
 import { exInfo } from '../lib/data.js';
-import { applySplits, joinMoveState } from '../lib/boardSplit.js';
+import { applySplits, joinMoveState, joinRules, moveRules, repointEntries, type SlotRule } from '../lib/boardSplit.js';
 import { applyWeekPatch, splitWeekState } from '../lib/programMove.js';
 import { weekStartOf, ymd } from '../shared/dates.js';
-import { autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLogDate, injuryPreventionOn, isPaired, isSkipped, itemKey2, moveClashes, setCardDone, setItemDone, setItemSkipped } from '../lib/logic.js';
+import { nowStamp } from '../shared/validate.js';
+import { autoLogs, phaseOf, clearForSkip, colOf, currentLayout, dayAt, defaultLogDate, injuryPreventionOn, isPaired, isSkipped, itemKey2, moveClashes, setCardDone, setItemDone, setItemSkipped, weekOfEntry } from '../lib/logic.js';
 import type { FlatSlot, Logs, SplitCard } from '../types.ts';
 import type { BoardSlice, Flag, StoreGet, StoreSet } from './types.ts';
 
 // Ticking, skipping and moving cards on the board.
+// The week's entries follow a card's new ids (lib/boardSplit.ts repointEntries), so unticking a moved exercise still finds what its tick logged.
+function repoint(set: StoreSet, get: StoreGet, rules: SlotRule[]) {
+  const changed = repointEntries(get().logs, weekOfEntry, get().weekKey(), rules, nowStamp);
+  const ids = Object.keys(changed); if (!ids.length) return;
+  set(state => ({ logs: { ...state.logs, ...changed } })); ids.forEach(id => get().saveLog(id));
+}
+
 export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice => ({
   // A change to check-offs from the board: exercises that became done log their planned numbers,
   // and ones that were unchecked (or skipped) lose that entry.
@@ -131,10 +139,10 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
     const st = splitWeekState(week0, s.id, s.items.length, idx, movedId, { restId, phase: j => phaseOf(cfg, week0, s, j) });
     const entry = { id: movedId, from: s.id, rest: restId, k: idx, day: pd, item: structuredClone(s.items[idx]) as SplitCard['item'] };
     if (!applySplits([s], [entry]).some(x => x.id === movedId)) { flag(`${name} cannot be moved on its own`); return false; } // the item must be one the week can show
-    const ok = get().mutateWeek(w => {
+    const ok = get().transact(() => get().mutateWeek(w => {
       w.split = [...(w.split || []), entry]; applyWeekPatch(w, st.patch);
       if (w.moved[s.id]) w.moved[restId] = w.moved[s.id]; // the rest of the card stays where it was
-    });
+    }) && (repoint(set, get, moveRules(s.id, movedId, restId, s.items[idx].ex)), true), false);
     if (!ok) return false;
     set({ moveNote: null });
     get().noteRemoved('board:' + wk, `${name} to Day ${day} for this week`, () => {
@@ -156,9 +164,9 @@ export const boardSlice = (set: StoreSet, get: StoreGet, flag: Flag): BoardSlice
     // how many exercises the card each move came from had: the card left behind now, or the one a later move took it from
     const count = (e: SplitCard): number => { const cur = get().slotById(e.rest); const next = list.find(y => y.from === e.rest); return (cur ? cur.items.length : next ? count(next) : e.k + 1) + 1; };
     const counts = new Map(order.map(e => [e.id, count(e)] as const));
-    return get().mutateWeek(w => {
+    return get().transact(() => get().mutateWeek(w => {
       order.forEach(e => { applyWeekPatch(w, joinMoveState(w, e, counts.get(e.id)!)); delete w.moved[e.rest]; delete w.moved[e.id]; });
       w.split = (w.split || []).filter(y => !gone.has(y.id)); if (!w.split.length) delete w.split;
-    });
+    }) && (order.forEach(e => repoint(set, get, joinRules(e))), true), false);
   },
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applySplits, joinMoveState } from './boardSplit.js';
+import { applySplits, joinMoveState, repointEntries } from './boardSplit.js';
 import { applyWeekPatch, splitWeekState } from './programMove.js';
 import { normWeek, normSplit } from '../shared/week.js';
 import { mergeWeek3 } from '../sync/merge.js';
@@ -145,5 +145,16 @@ describe('week.split in storage', () => {
     expect(mergeWeek3(base, { split: [a] }, { split: [a, b] }).week.split).toEqual([a, b]);
     expect(mergeWeek3(base, {}, { split: [a] }).week.split).toBeUndefined(); // undone here, untouched there
     expect(mergeWeek3(null, { split: [a] }, { split: [b] }).week).toBeTruthy();
+  });
+});
+
+describe('repointEntries', () => {
+  const wkOf = (e: { wk?: string }) => e.wk ?? '';
+  const e1 = { id: 'a', d: '2026-01-05', slot: 'S1', wk: '2026-01-05' } as never; const e2 = { id: 'b', d: '2026-01-05', slot: 'S2', wk: '2026-01-05' } as never; const e3 = { id: 'c', d: '2025-12-29', slot: 'S1', wk: '2025-12-29' } as never;
+  it('moves the first matching rule, only in the week, and reports only the exercises that changed', () => {
+    const logs = { x: [e1, e3], y: [e1], z: [e2] };
+    const out = repointEntries(logs, wkOf, '2026-01-05', [{ from: 'S1', to: 'M', ex: 'x' }, { from: 'S1', to: 'R' }], () => 'stamp');
+    expect(Object.keys(out).sort()).toEqual(['x', 'y']);
+    expect(out.x!.map(e => e.slot)).toEqual(['M', 'S1']); expect(out.y![0]!.slot).toBe('R'); expect(out.x![0]!.updatedAt).toBe('stamp');
   });
 });

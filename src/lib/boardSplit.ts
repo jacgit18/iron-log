@@ -1,4 +1,4 @@
-import type { FlatSlot, ProgramSlot, SplitCard } from '../types.ts';
+import type { FlatSlot, LogEntry, Logs, ProgramSlot, SplitCard } from '../types.ts';
 import { splitSuperset } from './programMove.js';
 import type { WeekPatch, WeekState } from './programMove.ts';
 
@@ -48,3 +48,26 @@ export function joinMoveState(week: WeekState, e: SplitCard, count: number): Wee
   for (let n = 0; n < rest; n++) patch.ph[`${e.rest}:${n}`] = null;
   return patch;
 }
+
+// The entries a tick wrote carry the id of the card they were ticked on (`slot`), and unticking finds them by it (autoLogs). A move or a put back gives
+// the exercises new card ids, so the week's entries follow: for each entry of `week` the first rule whose `from` is its slot (and whose `ex`, when set,
+// is its exercise) gives it the rule's `to`. Entries of other cards and of other weeks stay as they are. Returns only the exercises that changed, like autoLogs.
+export type SlotRule = { from: string; to: string; ex?: string };
+export function repointEntries(logs: Logs, week: (e: LogEntry) => string, wk: string, rules: readonly SlotRule[], stamp: () => string): Logs {
+  const out: Logs = {};
+  Object.entries(logs).forEach(([ex, list]) => {
+    let hit = false;
+    const next = list.map(e => {
+      if (!e.slot || week(e) !== wk) return e;
+      const r = rules.find(x => x.from === e.slot && (x.ex === undefined || x.ex === ex));
+      if (!r || r.to === e.slot) return e;
+      hit = true; return { ...e, slot: r.to, updatedAt: stamp() };
+    });
+    if (hit) out[ex] = next;
+  });
+  return out;
+}
+
+// The rules for a move (the exercise `ex` of card `from` goes to `movedId`, the others to `restId`) and for putting it back.
+export const moveRules = (from: string, movedId: string, restId: string, ex: string): SlotRule[] => [{ from, to: movedId, ex }, { from, to: restId }];
+export const joinRules = (e: SplitCard): SlotRule[] => [{ from: e.id, to: e.from }, { from: e.rest, to: e.from }];
