@@ -39,7 +39,7 @@ export default function LogControl({ recipe, day: from, onChange, onLogged, onUn
   const [servings, setServings] = useState(() => startAmount(recipe));
   const [meal, setMeal] = useState<PlanSlot>(() => { const n = new Date(); return startMeal(lastMeal(), n.getHours() * 60 + n.getMinutes()); });
   const [err, setErr] = useState('');
-  const [done, setDone] = useState<{ text: string; undo: () => void; key: number } | null>(null);
+  const [done, setDone] = useState<{ text: string; undo: () => void; key: number; id?: string } | null>(null);
   const ahead = isAhead(day, today);
   const word = actionWord(day, today);
   const top = ahead ? Math.min(10, ateMax(recipe)) : ateMax(recipe); // the planner holds up to 10 portions
@@ -51,7 +51,7 @@ export default function LogControl({ recipe, day: from, onChange, onLogged, onUn
     if (done) return; // a second tap never logs twice; Undo then Log again is a new log
     const made = bare ? logPastFood(ports(), recipe, shown, day, today) : logOrPlan(ports(), recipe, shown, day, today, ahead ? meal : null);
     if (!made.ok) { setErr(made.error); return; }
-    setErr(''); setDone({ text: made.text, undo: made.undo, key: Date.now() }); set(true);
+    setErr(''); setDone({ text: made.text, undo: made.undo, key: Date.now(), ...(made.id ? { id: made.id } : {}) }); set(true);
     if (!ahead && !bare) onLogged?.(shown);
   };
   const lock = !!done;
@@ -83,7 +83,7 @@ export default function LogControl({ recipe, day: from, onChange, onLogged, onUn
       ) : (
         <div className="lc-go"><button type="button" className="btn primary" onClick={go}>{word}</button></div>
       )}
-      {done && !ahead && !bare && <PairSuggestion key={done.key} recipe={recipe} day={day} today={today} />}
+      {done && !ahead && !bare && <PairSuggestion key={done.key} recipe={recipe} entryId={done.id} servings={shown} />}
     </div>
   );
 }

@@ -98,7 +98,7 @@ export default function Modal() {
     case 'bulkshare': return <BulkShareSheet />;
     case 'nbadd': return <AddFoodSheet key={String(modal.day ?? '')} />;
     case 'nbdrink': return <DrinkSheet key={String(modal.day ?? '')} />;
-    case 'nbplate': return <Suspense fallback={<LoadingScrim />}><PlateSheet key={`${String(modal.day ?? '')}:${String(modal.id ?? '')}`} /></Suspense>;
+    case 'nbplate': return <Suspense fallback={<LoadingScrim />}><PlateSheet key={`${String(modal.day ?? '')}:${String(modal.id ?? '')}:${String(modal.replaceId ?? '')}`} /></Suspense>;
     case 'nbplanmove': return <PlanMoveSheet />;
     case 'nbeaten': return <EatenRowSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'nbmanage': return <ManageSheet />;
