@@ -2,6 +2,7 @@ import { skipSnack } from '../lib/dailySnacks.js';
 import { dropRepeatSkips, pruneHandy, repeatPlanItem, removeRepeat, retargetRepeats, removeRepeatsFor, saveRepeat, skipRepeat, skipsAfterLeaving as repeatSkipsAfterLeaving, skipsAfterRemovingHandy, unskipRepeat } from '../lib/repeats.js';
 import { withHintSwitch } from '../lib/plate.js';
 import { oldestDay, pruned, roomOn } from '../lib/dietLog.js';
+import { withMealParts } from '../lib/mealParts.js';
 import { addItem, canBePlanned, inWindow, markPlanned, planFullReason, removeItem, resolve, setEaten, setPortion, type Plan } from '../lib/dietPlan.js';
 import { applyForward, forwardText, planForward } from '../lib/planForward.js';
 import { entryTotalsAt, portionBasis } from '../lib/portionBasis.js';
@@ -98,7 +99,7 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     const list = get().diet;
     if (!roomOn(list, d.d)) return { id: null, error: `You can log ${MAX_DIET_PER_DAY} things a day.` };
     const now = new Date(), today = ymd(now);
-    const e = normDietEntry({ ...d, id: newId(list), ...(d.d === today ? { t: now.getHours() } : {}) });
+    const e = normDietEntry({ ...withMealParts(d, get().recipes), id: newId(list), ...(d.d === today ? { t: now.getHours() } : {}) });
     if (!e) return { id: null, error: bad() };
     if (e.d < oldestDay(today)) return { id: null, error: `Entries are kept for ${RETAIN_DAYS} days, so that day is too far back.` };
     set({ diet: pruned([...list, e], today) });
@@ -171,6 +172,7 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     const merged: Record<string, unknown> = { ...cur, ...patch };
     if (merged.c === null) delete merged.c; // null clears an optional number
     if (merged.f === null) delete merged.f;
+    if (merged.x === null) delete merged.x; // null clears the portions: a rewritten combined entry's amounts are typed per food
     // An explicit `micro` (the typed rows of brief type-food-amounts; null clears) is the person's say. Without one, changed calories mean a changed portion: the amounts would no longer match (the One-off form's rule).
     // The `est` mark says the amounts were estimated from recipe lines; a hand edit of them (or their going away with a changed portion) makes them the person's own (PR 1009 review).
     // The row sheet sends its `micro` on every save, so the mark goes only when the amounts differ from what was stored (review finding 8).

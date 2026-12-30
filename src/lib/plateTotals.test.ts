@@ -106,6 +106,7 @@ describe('plateEntry and platePatch', () => {
     const r = platePatch('', lines([bread], [food('x', 'X', 100, 5)]));
     if (!('patch' in r)) throw new Error('no patch');
     expect(r.patch.c).toBeNull();
+    expect(r.patch.x).toBeNull(); // the amounts are typed per food now, so the old portion count is cleared
     expect(r.patch.parts).toHaveLength(2);
   });
 });

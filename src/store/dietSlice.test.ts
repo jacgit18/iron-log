@@ -1105,3 +1105,30 @@ describe('a combined entry keeps its parts (brief meal-composer)', () => {
     expect(st().diet[0]).toMatchObject({ id, parts });
   });
 });
+
+describe('a logged saved meal keeps its parts (brief saved-meal-parts)', () => {
+  const oats = { id: 'oats', n: 'Oat cereal', cat: 'ready', type: 'ingredient', ing: [], steps: [], kcal: 150, p: 5 };
+  const bowl = { id: 'bowl', n: 'Cereal bowl', cat: 'breakfast', ing: [{ n: 'Oat cereal', rid: 'oats', q: 2 }], steps: [], kcal: 300, p: 10 };
+  const setRecipes = () => useAppStore.setState({ recipes: [oats, bowl] as never });
+  it('adds parts scaled by the portions, totals untouched', () => {
+    setRecipes();
+    const r = st().addDietEntry({ d: day, n: 'Cereal bowl', kcal: 600, p: 20, from: 'bowl', x: 2 });
+    const e = st().diet.find(x => x.id === r.id)!;
+    expect(e).toMatchObject({ kcal: 600, p: 20, x: 2, from: 'bowl' });
+    expect(e.parts).toEqual([{ n: 'Oat cereal', from: 'oats', q: 4, kcal: 600, p: 20 }]);
+  });
+  it('adds none when the totals were typed or the entry has no meal behind it', () => {
+    setRecipes();
+    const a = st().addDietEntry({ d: day, n: 'Cereal bowl', kcal: 500, p: 20, from: 'bowl', x: 2 });
+    const b = st().addDietEntry(rice);
+    expect(st().diet.find(x => x.id === a.id)!.parts).toBeUndefined();
+    expect(st().diet.find(x => x.id === b.id)).toEqual({ id: b.id, ...rice });
+  });
+  it('clears the portions when its parts are rewritten with x null', () => {
+    setRecipes();
+    const r = st().addDietEntry({ d: day, n: 'Cereal bowl', kcal: 300, p: 10, from: 'bowl' });
+    expect(st().updateDietEntry(r.id!, { kcal: 200, p: 5, x: null, parts: [{ n: 'Oat cereal', from: 'oats', q: 1, kcal: 150, p: 5 }, { n: 'Egg', q: 1, kcal: 50, p: 0 }] })).toBeNull();
+    const e = st().diet.find(x => x.id === r.id)!;
+    expect(e.x).toBeUndefined(); expect(e.parts).toHaveLength(2); expect(e.from).toBe('bowl');
+  });
+});
