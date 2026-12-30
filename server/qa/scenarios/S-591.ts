@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-585', feature: 'Program mode change notice', title: 'Switching one week with the A and B buttons says so with Undo, and Undo puts the week back on its program', persona: 'superset-builder', brief: 'mode-change-notice',
+  id: 'S-591', feature: 'Program mode change notice', title: 'Switching one week with the A and B buttons says so with Undo, and Undo puts the week back on its program', persona: 'superset-builder', brief: 'mode-change-notice',
   steps: [
     'Sign in as Superset builder, open the Board on this week and set the Program mode menu to Monthly.',
     'Press the B button of the Program A / B slider at the right end of the week bar, then tick the first exercise card of a day.',

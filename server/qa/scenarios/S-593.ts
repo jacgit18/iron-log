@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-587', feature: 'Program mode change notice', title: 'Undo does nothing once the mode was changed again, and the other week is not touched', persona: 'superset-builder', brief: 'mode-change-notice', edge: true,
+  id: 'S-593', feature: 'Program mode change notice', title: 'Undo does nothing once the mode was changed again, and the other week is not touched', persona: 'superset-builder', brief: 'mode-change-notice', edge: true,
   steps: [
     'Sign in as Superset builder, set the Program mode menu on the Board to Monthly, use the B button of the Program A / B slider to show Program B and tick the first exercise card of a day.',
     'Set Program mode to Fixed, so the notice appears.',

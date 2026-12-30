@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-586', feature: 'Program mode change notice', title: 'The Program mode radios in Settings give the same Undo notice, and leaving Settings drops it', persona: 'superset-builder', brief: 'mode-change-notice',
+  id: 'S-592', feature: 'Program mode change notice', title: 'The Program mode radios in Settings give the same Undo notice, and leaving Settings drops it', persona: 'superset-builder', brief: 'mode-change-notice',
   steps: [
     'Sign in as Superset builder, set the Program mode menu on the Board to Monthly, use the B button of the Program A / B slider to show Program B and tick the first exercise card of a day.',
     'Open Settings and, under Program mode, choose "Mode 1 ·" (the radio that runs Program A only).',
