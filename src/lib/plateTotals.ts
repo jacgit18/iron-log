@@ -41,11 +41,12 @@ export function plateChoices(recipes: readonly Recipe[]): { foods: PlateChoice[]
 /** Whether a recipe's own tab is Meals (used for the picker's tag). */
 export const isMeal = (r: Recipe): boolean => tabOf(r) === 'meals';
 
-/** A line for a saved food at its usual amount, or null when it has no calories and protein, or its usual amount does not fit one part. */
-export function lineFromFood(r: Recipe): PlateLine | null {
+/** A line for a saved food at its usual amount (or at `amount`, for a food just logged), or null when it has no calories and protein, or the amount does not fit one part. */
+export function lineFromFood(r: Recipe, amount?: number): PlateLine | null {
   if (!hasMacros(r)) return null;
   const max = Math.min(100, ateMax(r));
-  const q = Math.min(usualStart(r), max);
+  if (amount !== undefined && (amount < 0.5 || amount > max)) return null;
+  const q = amount ?? Math.min(usualStart(r), max);
   const line: PlateLine = {
     n: r.n, from: r.id, q, max,
     per: { kcal: r.kcal!, p: r.p!, ...(r.c !== undefined ? { c: r.c } : {}), ...(r.f !== undefined ? { f: r.f } : {}) },
