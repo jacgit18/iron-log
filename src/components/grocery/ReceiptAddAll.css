@@ -7,6 +7,14 @@
   justify-items: start;
   margin: var(--sp-8) 0;
 }
+.rcaddallbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+.rcaddallbtns .btn {
+  min-width: 44px;
+}
 .rcaddallnote {
   display: flex;
   flex-wrap: wrap;

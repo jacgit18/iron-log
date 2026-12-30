@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NEW_STORE, addedText, applyPlan, checkText, createStaged, isStaged, matchStore, movedText, moveNote, movesText, paidAfterRewards, parseRewards, planReceipt, proposeItem, receiptTotal, remapPlan, restoreSnapshot, stageDraft, stagedAt, takeSnapshot, withRewards, withoutReceiptMoney, type Choice, type ItemDraft, type Staged } from '../../lib/groceryReceipt.js';
+import { hasTickable, setAllIncluded } from '../../lib/receiptBulkTick.js';
 import { addAllText, showAddAll, stageAllUnmatched, undoAddAll } from '../../lib/receiptAddAll.js';
 import { aliasAddsFor, applyNames, movedFrom, resolveName, savedNamesText, type RowEdit } from '../../lib/groceryAliases.js';
 import { madeFoodsText } from '../../lib/foodFromItem.js';
@@ -180,6 +181,8 @@ export default function ReceiptSheet() {
     fresh.forEach(touch);
     setAllRes({ ids: r.added.map(x => x.id), keys: fresh, text: addAllText(r) });
   };
+  const tickAll = (include: boolean) => setChoices(cs => setAllIncluded(cs, include) as Choice[]); // brief receipt-bulk-ticks-close-guard: same array when nothing changes, so no edit
+  const askOrClose = () => { if (shouldAskOnBack(edited, asking)) setAsking(true); else closeModal(); }; // Close asks like Back, a tap outside and Escape
   const undoAll = () => {
     if (!allRes) return;
     const u = undoAddAll(allRes.ids, stagedRaw, choices);
@@ -244,7 +247,7 @@ export default function ReceiptSheet() {
     <Sheet className="rcsheet">
       <div className="rctop">
         <h2 className="cond">Receipt</h2>
-        <button type="button" className="btn ghost rcclose" id="rc-cancel" aria-label="Close without applying" onClick={closeModal}>Close</button>
+        <button type="button" className="btn ghost rcclose" id="rc-cancel" aria-label="Close without applying" onClick={askOrClose}>Close</button>
       </div>
       <p className="rcmeta">
         {receipt.store && <span>Store <b>{receipt.store}</b></span>}
@@ -291,7 +294,7 @@ export default function ReceiptSheet() {
       </div>
       {sharing && shareRows.length > 0 && <ReceiptSplitBox people={people} parties={wholeParties(g, shareChoices, shareRows.map(r => partiesByKey.get(r.key)!))} own={wholeIsSet(shareChoices)} owed={owed} onChange={sh => setShareChoices(c => setWhole(c, sh))} />}
       {!sharing && !hasSharing(g) && shareRows.length > 0 && <ReceiptSplitOffer hidden={splitHidden} onMake={makeGroup} onHide={() => setSplitHidden(true)} onShow={() => setSplitHidden(false)} />}
-      <ReceiptAddAll show={showAddAll(rows, choices)} status={allRes ? { text: allRes.text, undoable: allRes.ids.length > 0 } : null} onAdd={addAll} onUndo={undoAll} />
+      <ReceiptAddAll show={showAddAll(rows, choices)} status={allRes ? { text: allRes.text, undoable: allRes.ids.length > 0 } : null} onAdd={addAll} onUndo={undoAll} ticks={{ show: hasTickable(choices), onTick: tickAll }} />
       <ul className="rclines" aria-label="Receipt lines">
         {rows.map((l, i) => {
           const c = choices[l.lines[0]!]!;
