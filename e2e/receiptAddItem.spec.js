@@ -110,3 +110,22 @@ test('Add all unmatched lines stages every priced line, its Undo frees them, and
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Zevia soda 12pk')).toHaveCount(0);
 });
+
+test('after Add all and its Undo the sheet is untouched: Escape closes it with no leave prompt', async ({ page }) => {
+  await page.click('#tab-daily'); await page.click('#daily-grocery'); await page.click('#groc-view-shopping');
+  await page.route('**/api/scan/receipt', async route => {
+    const receipt = { store: "BJ'S", date: '2026-09-24', totalCents: 1399, taxCents: 0, lines: [
+      { text: 'ZEVIA SODA 12PK', qty: 1, grossCents: 899, discountCents: 0, matchId: null },
+      { text: 'EGGS LRG', qty: 1, grossCents: 500, discountCents: 0, matchId: null },
+    ] };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { kind: 'ok', receipt } }) });
+  });
+  await page.getByLabel('Receipt photo').setInputFiles(photo);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: 'Receipt' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add all unmatched lines' }).click();
+  await sheet.locator('#rc-add-all-undo').click();
+  await page.keyboard.press('Escape');
+  await expect(sheet.getByText('Leave this receipt?')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

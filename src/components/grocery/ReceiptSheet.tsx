@@ -76,7 +76,7 @@ export default function ReceiptSheet() {
   const [stagedRaw, setStaged] = useState<Staged[]>(() => restore?.staged ?? []);
   const [form, setForm] = useState<{ line: number; draft: ItemDraft; error: string } | null>(null); // one form open at a time
   const seq = useRef(restore?.seq ?? 0);
-  const [allRes, setAllRes] = useState<{ ids: string[]; text: string } | null>(null); // brief receipt-add-all-unmatched: what the last Add all press staged (sheet only, not kept in a draft)
+  const [allRes, setAllRes] = useState<{ ids: string[]; keys: string[]; text: string } | null>(null); // brief receipt-add-all-unmatched: what the last Add all press staged (sheet only, not kept in a draft)
   const [addOn, setAddOn] = useState(restore?.addOn ?? true); // brief receipt-add-store: ticked by default, and only offered when the receipt names a store the list does not have
   const [storeError, setStoreError] = useState(''); // the store could not be added: Apply stops here and nothing else is written
   const [typedName, setTypedName] = useState<string | null>(restore?.typedName ?? null); // null: the tidied name read from the photo, untouched
@@ -176,13 +176,14 @@ export default function ReceiptSheet() {
     const r = stageAllUnmatched({ rows: only, lines: receipt.lines, choices, receiptStore: receipt.store, stores: g.stores, pickedStore: taxStore ?? '', newStore, listItems: g.items, staged, nextId: () => `new:${++seq.current}` });
     setStaged(xs => [...xs, ...r.added]);
     setChoices(cs => cs.map((c, j) => { const p = r.picks.find(x => x.lines.includes(j)); return p ? { itemId: p.id, include: true } : c; }));
-    r.picks.forEach(p => touch(p.key));
-    setAllRes({ ids: r.added.map(x => x.id), text: addAllText(r) });
+    const fresh = r.picks.map(p => p.key).filter(k => !touched.has(k)); // rows this press touched first: Undo untouches them, so the sheet does not read as edited
+    fresh.forEach(touch);
+    setAllRes({ ids: r.added.map(x => x.id), keys: fresh, text: addAllText(r) });
   };
   const undoAll = () => {
     if (!allRes) return;
     const u = undoAddAll(allRes.ids, stagedRaw, choices);
-    setStaged(u.staged); setChoices(u.choices); setAllRes(null);
+    setStaged(u.staged); setChoices(u.choices); setTouched(x => { const n = new Set(x); allRes.keys.forEach(k => n.delete(k)); return n; }); setAllRes(null);
   };
   // A name typed in a row's field (brief receipt-rename-memory): another item with that name takes the row, else the row's item is renamed, else a row with no item gets a new one.
   const commitName = (i: number, typed: string) => {
