@@ -235,8 +235,8 @@ export const MAX_PARTS = MAX_MEAL_ITEMS;
 const MAX_PART_UNIT = 20;
 const PART_UNIT_RE = /^\p{L}[\p{L} '-]*$/u;
 
-/** The amount of a part as stored: 0.5 to 100, two decimals, or null. */
-export const cleanPartAmount = (v: unknown): number | null => (fin(v) && v >= 0.5 && v <= 100 ? Math.round(v * 100) / 100 : null);
+/** The amount of a part as stored: 0.1 to 100, two decimals, or null (a saved meal for several servings logs a fraction of each line, brief saved-meal-parts). */
+export const cleanPartAmount = (v: unknown): number | null => (fin(v) && v >= 0.1 && v <= 100 ? Math.round(v * 100) / 100 : null);
 
 /** A part's calories as stored: a whole number from 0 to 9,999, or null. Zero is allowed here (a diet drink, a seasoning), unlike an entry's own total. */
 export const cleanPartKcal = (v: unknown): number | null => (fin(v) && Math.round(v) >= 0 && Math.round(v) <= MAX_KCAL ? Math.round(v) : null);
