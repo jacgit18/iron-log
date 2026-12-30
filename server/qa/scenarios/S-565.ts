@@ -5,7 +5,7 @@ const scenario: Scenario = {
   steps: [
     'Open Daily, Nutrition and find today\'s Supplements card. Under the Night label read the button: Night has one item that is not ticked (Magnesium glycinate).',
     'Tap "Take all (1)".',
-    'Press "Undo" in the notice.',
+    'Press "Undo" in the notice (it stays about 10 seconds).',
     'Tap "Take all (1)" again, then tap "Undo all" on the same Night button.',
   ],
   expected: [
