@@ -51,6 +51,14 @@ test('a ticked row skipped then undone has its tick back', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: 'Zone 2 Test Bike logged. Tap to undo' })).toBeChecked();
 });
 
+test('the row\'s own Undo, while the notice is still up, also puts a ticked row\'s tick back', async ({ page }) => {
+  await addCardio(page);
+  await page.getByRole('checkbox', { name: 'Log Zone 2 Test Bike with the planned values' }).check();
+  await skipBtn(page).click();
+  await undoRow(page).click();
+  await expect(page.getByRole('checkbox', { name: 'Zone 2 Test Bike logged. Tap to undo' })).toBeChecked();
+});
+
 test('the Skip and Undo buttons are 44 px tall and reachable by keyboard', async ({ page }) => {
   await addCardio(page);
   const b = await skipBtn(page).boundingBox();

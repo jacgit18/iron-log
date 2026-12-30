@@ -21,7 +21,10 @@ export default function CardioRow({ row }: { row: CardioRowData }) {
   };
   const open = () => useAppStore.getState().openModal({ type: 'log', slotId, idx });
   const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus()); // the pressed button goes away: keep the keyboard place
-  const skip = () => { useAppStore.getState().skipCard(slotId); focusSoon(skipped ? `cardio-skip-${slotId}-${idx}` : `cardio-unskip-${slotId}-${idx}`); }; // skips an open row, takes a skipped one back
+  const skip = () => {
+    const st = useAppStore.getState(); const n = st.skipNote;
+    if (skipped && n && n.slotId === slotId && n.week === st.weekKey()) st.undoSkip(); // the notice still holds the ticks the skip cleared: put them back with the skip
+    else st.skipCard(slotId); focusSoon(skipped ? `cardio-skip-${slotId}-${idx}` : `cardio-unskip-${slotId}-${idx}`); }; // skips an open row, takes a skipped one back
   // Left skips an open row; on a done row a swipe unticks it (a stray swipe never skips a finished row, as on a card); on a skipped row either way takes the skip back.
   const sw = useSwipeCard({
     state: skipped ? 'skipped' : done ? 'done' : 'open', canDone: false, allow: '.cardiorow-main', // the name button fills the row: a swipe may start on it, a tap still opens the Log sheet

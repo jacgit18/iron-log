@@ -1,4 +1,4 @@
-// Brief cardio-skip (ADR 183): a cardio card is skipped for this week through the cards' own skipCard, with the usual Undo notice and the Skipped mark; Undo puts back its tick and logged minutes; the next week is untouched.
+// Brief cardio-skip (ADR 186): a cardio card is skipped for this week through the cards' own skipCard, with the usual Undo notice and the Skipped mark; Undo puts back its tick and logged minutes; the next week is untouched.
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
 
@@ -46,10 +46,19 @@ describe('skipping a cardio card', () => {
     expect(marks()).toHaveLength(0);
     expect(st().logs[exOf()].map((e: any) => ({ ph: e.ph, sec: e.sec, auto: e.auto }))).toEqual(before.map((e: any) => ({ ph: e.ph, sec: e.sec, auto: e.auto })));
   });
-  it('Undo from the row (skipCard again) takes the skip back after the notice is gone', () => {
+  it('Undo from the row while the notice is still up restores the tick and its entry (the row calls undoSkip)', () => {
+    st().checkItem(SLOT, 0, true);
+    const before = st().logs[exOf()].map((e: any) => ({ ph: e.ph, sec: e.sec, auto: e.auto }));
+    st().skipCard(SLOT); expect(marks()).toHaveLength(1);
+    st().undoSkip();
+    expect(rows().map((r: any) => [r.skipped, r.done])).toEqual([[false, true]]);
+    expect(st().logs[exOf()].map((e: any) => ({ ph: e.ph, sec: e.sec, auto: e.auto }))).toEqual(before);
+  });
+  it('Undo from the row (skipCard again) takes the skip back after the notice is gone, the row but not the tick', () => {
+    st().checkItem(SLOT, 0, true);
     st().skipCard(SLOT); st().dismissSkip();
     st().skipCard(SLOT);
-    expect(rows().map((r: any) => r.skipped)).toEqual([false]); expect(marks()).toHaveLength(0);
+    expect(rows().map((r: any) => [r.skipped, r.done])).toEqual([[false, false]]); expect(marks()).toHaveLength(0); // the tick was cleared by the skip and is not kept once the notice is gone
   });
   it('a ticked row whose session was edited in the Log sheet keeps its details through Skip and Undo', () => {
     st().checkItem(SLOT, 0, true);
