@@ -62,6 +62,9 @@ export default function PlateSheet() {
     const made = plateEntry(day, named ? name : '', lines);
     if ('error' in made) { setMsg(made.error); return; }
     if (replaceId) {
+      // The single entry was changed since the chip was tapped (Less or More, Edit, another tab): do not throw that change away without saying so.
+      const first = Array.isArray(modal?.seed) ? partOf((modal.seed as PlateLine[])[0]!) : null;
+      if (original && first && Math.abs(original.kcal - first.kcal) > 1) { setMsg(`${original.n} changed since you logged it. Close this and tap the suggestion again.`); return; }
       const r = st().replaceDietEntry(replaceId, original ? withMealOf(made.entry, original) : slot ? { ...made.entry, s: slot } : made.entry);
       if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
       setDone({ text: `${loggedPlate(made.entry.n, lines.length)}${r.replaced ? '' : ` ${modal?.replaceName ?? 'The first entry'} was already gone.`}`, undo: r.replaced ? r.undo : null });
@@ -124,7 +127,7 @@ export default function PlateSheet() {
         <p className="note" role="status">{done.text}</p>
         <div className="actions">
           {done.undo && <button type="button" className="btn" onClick={back}>Undo</button>}
-          <button type="button" className="btn primary" autoFocus onClick={closeModal}>Done</button>
+          <button type="button" key={done.undo ? 'undoable' : 'settled'} className="btn primary" autoFocus onClick={closeModal}>Done</button>
         </div>
       </Sheet>
     );
