@@ -54,7 +54,7 @@
     "@better-auth/core": "1.7.31",
     "@better-auth/kysely-adapter": "1.7.31",
     "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
     "@neon/env": "^2.1.30",
     "better-auth": "1.7.31",
     "compression": "^1.8.2",
