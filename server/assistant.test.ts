@@ -240,7 +240,8 @@ describe('a non-base revision that says drop is still guarded', () => {
 describe('change Program A or B (base)', () => {
   const ex = Object.fromEntries(['squat', 'bench', 'curl', 'dbpress'].map(id => [id, { n: id, eq: 'barbell' }]));
   const single = (id: string, e: string, rx: string) => ({ id, sec: 'Upper', items: [{ ex: e, ph: 'strength', w: 135, rx }] });
-  const programA = { key: 'A', days: [{ title: 'Upper', slots: [single('s1', 'squat', '3 × 8'), single('s2', 'bench', '3 × 8'), single('s3', 'curl', '3 × 10')] }, { title: 'Lower', slots: [single('s4', 'squat', '4 × 6')] }] };
+  // A saved program carries sledAdded (the Board adds the sled card once and saves the flag); `unflagged` is one that never was.
+  const programA = { key: 'A', sledAdded: true, sledTop: true, days: [{ title: 'Upper', slots: [single('s1', 'squat', '3 × 8'), single('s2', 'bench', '3 × 8'), single('s3', 'curl', '3 × 10')] }, { title: 'Lower', slots: [single('s4', 'squat', '4 × 6')] }, ...[3, 4, 5, 6].map(n => ({ title: `Day ${n}`, slots: [] }))] }; // 6 days: a stored program always has at least that many
   const withProgram = (a: object): AssistantData => ({ ...data, cfg: cfgFrom({ ex }), programs: { A: a as never } });
   const swapped = { title: 'x', days: [{ title: 'Upper', items: [{ ex: 'squat', sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' }, { ex: 'dbpress', sets: 3, reps: 8, seconds: null, suggestedLb: null, phase: 'strength' }, { ex: 'curl', sets: 3, reps: 10, seconds: null, suggestedLb: null, phase: 'strength' }] }, { title: 'Lower', items: [{ ex: 'squat', sets: 4, reps: 6, seconds: null, suggestedLb: null, phase: 'strength' }] }] };
   const draftReply = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(swapped) }], usage: { input_tokens: 10_000, output_tokens: 3000 } };
@@ -263,6 +264,34 @@ describe('change Program A or B (base)', () => {
     expect(draft.request).toMatchObject({ base: 'A', daysPerWeek: 2 });
     expect(draft.draft.days.map(d => d.items.map(i => i.ex))).toEqual([['squat', 'dbpress', 'curl'], ['squat']]);
     expect(m.calls()).toBe(3);
+  });
+  it('reads the base as the person sees it: a program with no sledAdded flag gets the built-in sled card, one with the flag does not', async () => {
+    const seenBase = async (a: object) => {
+      const m = fakeModel(toolUse('draft_program', { goal: 'swap bench for dumbbell press', daysPerWeek: 4, base: 'A' }), draftReply, draftReply, text('ok'));
+      await run(m, { ...withProgram(a), cfg: cfgFrom({ ex: dbpress }) });
+      const line = (m.sent[1]!.messages[0].content as string).split('\n').find(l => l.includes("This is the person's own Program A"))!;
+      return [...line.matchAll(/"ex":"(\w+)"/g)].map(x => x[1]); // the exercises of the base, in order
+    };
+    const { sledAdded: _a, sledTop: _t, ...unflagged } = programA;
+    expect(await seenBase(unflagged)).toEqual(['sledlat', 'squat', 'bench', 'curl', 'sledlat', 'squat']); // Program A on the Board and in the editor has it
+    expect(await seenBase(programA)).toEqual(['squat', 'bench', 'curl', 'squat']); // deleted on purpose: stays gone
+  });
+  it('get_program and compare_programs read the same program as the draft base: the sled card is in them when sledAdded is not set', async () => {
+    const { sledAdded: _a, sledTop: _t, ...unflagged } = programA;
+    const toolText = async (name: string, input: object) => {
+      const m = fakeModel(toolUse(name, input), text('ok'));
+      await run(m, { ...withProgram(unflagged), programs: { A: unflagged as never, B: programA as never } }, {}, {});
+      return JSON.stringify(m.sent[1]!.messages.at(-1)!.content);
+    };
+    expect(await toolText('get_program', { key: 'A' })).toContain('sledlat');
+    expect(await toolText('get_program', { key: 'B' })).not.toContain('sledlat');
+    expect(await toolText('compare_programs', { first: 'A', second: 'B' })).toContain('sledlat');
+  });
+  it('a Program A that was never stored reads as no exercises, which is what the Board of a synced account shows (empty days)', async () => {
+    const m = fakeModel(toolUse('draft_program', { goal: 'g', daysPerWeek: 3, base: 'A' }), text('never reached'));
+    const events = await run(m, { ...data, cfg: cfgFrom({ ex }), programs: {} });
+    expect(JSON.stringify(events)).toContain('no exercises');
+    expect(m.calls()).toBe(1); // the chat call only: no draft call
   });
   it('refuses a program with a superset, or none, with a sentence and no draft call', async () => {
     const sup = { days: [{ title: 'Upper', slots: [{ id: 'ss', type: 'superset', items: [{ ex: 'squat', ph: 'strength', w: null }, { ex: 'bench', ph: 'strength', w: null }] }] }] };
