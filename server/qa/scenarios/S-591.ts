@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-591', feature: 'Program mode change notice', title: 'Switching one week with the A and B buttons says so with Undo, and Undo puts the week back on its program', persona: 'superset-builder', brief: 'mode-change-notice',
   steps: [
     'Sign in as Superset builder, open the Board on this week and set the Program mode menu to Monthly.',
-    'Press the B button of the Program A / B slider at the right end of the week bar, then tick the first exercise card of a day.',
+    'Press the B button of the Program A / B slider at the right end of the week bar, check the slider and the week show Program B (under Monthly some months already show B, so the button may change nothing), then tick the first exercise card of a day.',
     'Press the A button of the slider.',
     'Read the notice that appears, then press Undo on it.',
   ],
