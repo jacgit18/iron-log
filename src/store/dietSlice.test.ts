@@ -1131,6 +1131,8 @@ describe('a logged saved meal keeps its parts (brief saved-meal-parts)', () => {
     expect(st().updateDietEntry(r.id!, { kcal: 200, p: 5, x: null, from: null, parts: [{ n: 'Oat cereal', from: 'oats', q: 1, kcal: 150, p: 5 }, { n: 'Egg', q: 1, kcal: 50, p: 0 }] })).toBeNull();
     const e = st().diet.find(x => x.id === r.id)!;
     expect(e.x).toBeUndefined(); expect(e.from).toBeUndefined(); expect(e.parts).toHaveLength(2);
+  });
+});
 
 describe('replaceDietEntry (brief goes-with-combine)', () => {
   const parts = [{ n: 'Cereal', q: 1, kcal: 150, p: 3 }, { n: 'Milk', q: 1, kcal: 100, p: 8 }];
