@@ -46,7 +46,7 @@ export default function PlateSheet() {
   const key = JSON.stringify([shownName, lines.map(l => [l.from, l.n, l.q])]);
   const any = choices.foods.length + choices.meals.length + choices.sauces.length > 0;
   const setLine = (i: number, patch: Partial<PlateLine>) => { setMsg(''); setLines(ls => ls.map((l, k) => (k === i ? { ...l, ...patch } : l))); };
-  const add = (c: PlateChoice) => { const l = lineFromFood(c.food); if (!l) { setMsg(`${c.food.n} needs numbers first.`); return; } setMsg(''); setLines(ls => [...ls, l]); };
+  const add = (c: PlateChoice) => { const l = lineFromFood(c.food); if (!l) { setMsg(`Add calories and protein to ${c.food.n} first.`); return; } setMsg(''); setLines(ls => [...ls, l]); };
   const match = (c: PlateChoice) => !q.trim() || c.food.n.toLowerCase().includes(q.trim().toLowerCase());
   const st = () => useAppStore.getState();
 
