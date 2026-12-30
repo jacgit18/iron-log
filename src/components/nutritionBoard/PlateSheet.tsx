@@ -63,7 +63,7 @@ export default function PlateSheet() {
     if ('error' in made) { setMsg(made.error); return; }
     if (replaceId) {
       // The single entry was changed since the chip was tapped (Less or More, Edit, another tab): do not throw that change away without saying so.
-      if (original && Array.isArray(modal?.seed) && entryChanged(original, modal.seed as PlateLine[])) { setMsg(`${original.n} changed since you logged it. Close this and tap the suggestion again.`); return; }
+      if (original && Array.isArray(modal?.seed) && entryChanged(original, modal.seed as PlateLine[])) { setMsg(`${original.n} changed since you logged it, so nothing was replaced. Close this and log the foods again.`); return; }
       const r = st().replaceDietEntry(replaceId, original ? withMealOf(made.entry, original) : slot ? { ...made.entry, s: slot } : made.entry);
       if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
       setDone({ text: `${loggedPlate(made.entry.n, lines.length)}${r.replaced ? '' : ` ${modal?.replaceName ?? 'The first entry'} was already gone.`}`, undo: r.replaced ? r.undo : null });
