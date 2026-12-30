@@ -19,7 +19,8 @@ export const workoutSlots = <T extends CardLike>(cfg: Cfg, week: WeekIn, slots: 
 /** Which half of the day a cardio exercise sits in: the exercise's own choice, Post when it has none. */
 export const cardioPartOf = (cfg: Cfg, exId: string): 'pre' | 'post' => (exInfo(cfg, exId).cardioAt === 'pre' ? 'pre' : 'post');
 
-export type CardioRowData = { slotId: string; idx: number; ex: string; name: string; done: boolean; line: string; planned: boolean };
+/** `skipped`: the card is skipped for this week (brief cardio-skip): the row stays, struck through, with an Undo; it is never `done`. */
+export type CardioRowData = { slotId: string; idx: number; ex: string; name: string; done: boolean; line: string; planned: boolean; skipped: boolean };
 
 /** This week's entry for the exercise on this card (the check-off or the one logged by hand), newest last wins. */
 export function cardioEntryFor(logs: Logs, ex: string, slotId: string, wk: string): LogEntry | null {
@@ -46,15 +47,20 @@ export function cardioRowLine(cfg: Cfg, week: WeekIn, logs: Logs, wk: string, s:
   return { line: rx.trim() || 'Tap to set the time', planned: true };
 }
 
-/** The cardio rows one Board column draws in one half of its day, in program order. A skipped card has no row. */
+/** The line a skipped row shows in place of its plan. */
+export const CARDIO_SKIPPED_LINE = 'Skipped for this week';
+
+/** The cardio rows one Board column draws in one half of its day, in program order. A card skipped for the week keeps its row, flagged `skipped` (struck through, with an Undo). */
 export function cardioRowsOf(cfg: Cfg, week: WeekIn, logs: Logs, wk: string, slots: Slotish[], col: number, part: 'pre' | 'post'): CardioRowData[] {
   const out: CardioRowData[] = [];
   (currentLayout(week, slots)[col] || []).forEach(s => {
-    if (!isCardioSlot(cfg, week, s) || isSkipped(s, week)) return;
+    if (!isCardioSlot(cfg, week, s)) return;
+    const skipped = isSkipped(s, week);
     s.items.forEach((it, idx) => {
       if (cardioPartOf(cfg, it.ex) !== part) return;
+      if (skipped) { out.push({ slotId: s.id, idx, ex: it.ex, name: exInfo(cfg, it.ex).n, done: false, line: CARDIO_SKIPPED_LINE, planned: false, skipped: true }); return; }
       const { line, planned } = cardioRowLine(cfg, week, logs, wk, s, idx);
-      out.push({ slotId: s.id, idx, ex: it.ex, name: exInfo(cfg, it.ex).n, done: isItemDone(s, idx, week), line, planned });
+      out.push({ slotId: s.id, idx, ex: it.ex, name: exInfo(cfg, it.ex).n, done: isItemDone(s, idx, week), line, planned, skipped: false });
     });
   });
   return out;

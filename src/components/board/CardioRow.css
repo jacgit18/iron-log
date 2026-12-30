@@ -46,4 +46,78 @@
 .cardiorow[data-done="true"] .cardiorow-line {
   color: var(--accent);
 }
+/* Skip (brief cardio-skip): the button at the right end is a 44 px tap area; a skipped row is struck through and muted, with Undo in the same place. */
+.cardiorow-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--sp-8);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.cardiorow.skipped {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.cardiorow.skipped .cardiorow-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.cardiorow.skipped .cardiorow-btn {
+  color: var(--accent);
+}
+.cardiorow-gap {
+  flex: none;
+  width: 24px;
+}
+.cardiorow-static {
+  cursor: default;
+}
+/* The swipe: the row follows the finger and the Skip or Undo word shows behind it, the way a card's does (styles.css `.card.swiping`). */
+.cardiorow.swipable {
+  touch-action: pan-y;
+}
+.cardiorow.swipable:not(.swiping) {
+  transition: transform .18s ease-out;
+}
+.cardiorow.swiping {
+  transition: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cardiorow.swiping[data-hint] {
+  --swipe-c: var(--accent);
+  position: relative;
+  box-shadow: inset 0 0 0 1px var(--swipe-c);
+}
+.cardiorow.swiping[data-act="skip"] {
+  --swipe-c: var(--muted);
+}
+.cardiorow.swiping[data-hint]::before {
+  content: attr(data-hint) / "";
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  transform: translateY(-50%);
+  padding: var(--sp-4) 9px;
+  border-radius: var(--r-pill);
+  background: var(--swipe-c);
+  font-weight: 700;
+  font-size: var(--fs-xs);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--bg);
+  pointer-events: none;
+}
+.cardiorow.swiping[data-dir="right"]::before {
+  left: 10px;
+}
+.cardiorow.swiping[data-dir="left"]::before {
+  right: 10px;
+}
 }
