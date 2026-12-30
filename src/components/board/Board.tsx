@@ -15,6 +15,7 @@ import { LS } from '../../lib/storage.js';
 import { motionOK } from '../../lib/motion.js';
 import Card from './Card.jsx';
 import BodyWeightRow, { type BodyWeightDraft } from './BodyWeightRow.jsx';
+import HiddenWeekNote from './HiddenWeekNote.jsx';
 import IdeasToTry from './IdeasToTry.jsx';
 import FinishedGroup from './FinishedGroup.jsx';
 import FirstRun from './FirstRun.jsx';
@@ -185,6 +186,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   const missingNotice = !fromRecord && !programs[progKey] && <div className="notice">{progName(cfg, progKey)} is scheduled this week but hasn't been added yet, so {progName(cfg, 'A')} is shown.</div>;
   const notices = (
     <>
+      <HiddenWeekNote />
       {storeMode === 'local' && !tipHidden('hidelocal') && (
         <div className="notice tip">
           <span>{window.claude ? 'Saving on this device only. Open the published page on claude.ai to keep your log everywhere.' : 'Your data is saved in this browser only. Use Export all data in Settings to keep a copy.'}</span>

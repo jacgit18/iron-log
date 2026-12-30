@@ -1,0 +1,8 @@
+@layer base, components;
+@layer components {
+/* The line under the week card (HiddenWeekNote.tsx); colours and size come from the shared .notice. */
+.hiddenwk {
+  line-height: 1.4;
+  margin-block: 0 var(--sp-12);
+}
+}

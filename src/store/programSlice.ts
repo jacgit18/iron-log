@@ -1,11 +1,29 @@
 import { exInfo } from '../lib/data.js';
 import { addDays, ymd } from '../shared/dates.js';
-import { DAYS, altDay, autoEntry, colOf, dayAt, injuryPreventionOn, isSkipped, moveClashes, newEntryId, orderAfterUntick, orderOf, overflowSlots, programFor, restDateCap, restDatesOf, restInPlace, restOwnDate, restTookOf, restsOf, workoutsOf } from '../lib/logic.js';
+import { hiddenWeekState, modeChangeNotice } from '../lib/hiddenWeekState.js';
+import { DAYS, altDay, autoEntry, colOf, dayAt, injuryPreventionOn, isSkipped, moveClashes, newEntryId, orderAfterUntick, orderOf, overflowSlots, programFor, progName, restDateCap, restDatesOf, restInPlace, restOwnDate, restTookOf, restsOf, workoutsOf } from '../lib/logic.js';
 import type { ProgKey, Week, WeekLayout } from '../types.ts';
 import type { Flag, ProgramSlice, StoreGet, StoreSet } from './types.ts';
 
 let swapFlashTimer: ReturnType<typeof setTimeout> | null = null;
 const SWAP_FLASH_MS = 1800; // how long the two swapped days stay outlined
+
+// Choosing the program of a week (the A / B switch): the rest days go with it, an auto pick is stored as null, and the old record is dropped.
+function swapWeekProg(get: StoreGet, k: ProgKey): boolean {
+  const from = get().activeProgKey(); const auto = programFor(get().cfg, get().weekStart);
+  return get().mutateWeek(w => { swapLayout(w, from, k); w.prog = k === auto ? null : k; delete w.ran; });
+}
+
+// After a change that may have swapped the shown program from `from`: when this week holds ticks, skips, moves or phase picks that
+// now belong to the program left, say so with an Undo. Nothing is written by the notice. `undo` returns false when it does nothing.
+function noteHiddenState(get: StoreGet, how: 'mode' | 'week', from: ProgKey, undo: () => boolean) {
+  const to = get().activeProgKey(); if (to === from) return;
+  const wk = get().weekKey();
+  const h = hiddenWeekState(get().week, get().activeProgram(), to, get().programs, wk);
+  if (!h || h.prog !== from) return;
+  const n = modeChangeNotice(get().cfg, how, from, to);
+  get().noteRemoved('board:' + wk, n.text, () => get().weekKey() === wk && undo(), { verb: n.verb, undone: () => `Back to ${progName(get().cfg, from)}` });
+}
 
 // Rest days, day order and rest date belong to the program being shown: switching programs parks them under the one left and
 // brings back the ones parked for the one chosen, so a rest day ticked on one program never shows on the other.
@@ -107,8 +125,27 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
   },
   // Choosing the program of a week that is over takes today's version of it: its old record is for the other one. Choosing the
   // program it already shows changes nothing, so its record stays.
-  setWeekProg(k) { const from = get().activeProgKey(); if (k === from) return; const auto = programFor(get().cfg, get().weekStart); get().mutateWeek(w => { swapLayout(w, from, k); w.prog = k === auto ? null : k; delete w.ran; }); },
-  setMode(mode) { if (get().mutateCfg(c => { c.mode = mode; })) get().refreshRan(); },
+  setWeekProg(k) {
+    const from = get().activeProgKey(); if (k === from) return;
+    const { prog: wasProg, ran: wasRan } = get().week; const ran = wasRan ? structuredClone(wasRan) : undefined; // the switch drops the week's record of what it ran; Undo puts it back
+    if (!swapWeekProg(get, k)) return;
+    noteHiddenState(get, 'week', from, () => {
+      if (get().activeProgKey() !== k || !swapWeekProg(get, from)) return false;
+      return get().mutateWeek(w => { w.prog = wasProg ?? null; if (ran) w.ran = ran; });
+    });
+  },
+  // Changing the mode can swap the program this week shows; the ticks and moves made on the other program then stay in the week
+  // but no card shows them. Say so, with Undo (brief mode-change-notice).
+  setMode(mode) {
+    const before = get().cfg.mode; const from = get().activeProgKey();
+    if (!get().mutateCfg(c => { c.mode = mode; })) return;
+    get().refreshRan();
+    noteHiddenState(get, 'mode', from, () => {
+      if (get().cfg.mode !== mode) return false; // changed again since: leave it
+      if (!get().mutateCfg(c => { c.mode = before; })) return false;
+      get().refreshRan(); return true;
+    });
+  },
 
   moveSlot(slotId, day) {
     const s = get().slotById(slotId); if (!s) return;
