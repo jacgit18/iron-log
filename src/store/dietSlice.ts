@@ -107,6 +107,30 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     return { id: e.id, error: null };
   },
 
+  replaceDietEntry(id, d) {
+    const list = get().diet, i = list.findIndex(e => e.id === id), orig = i >= 0 ? list[i] : undefined;
+    const rest = orig ? list.filter(e => e.id !== id) : list;
+    if (!roomOn(rest, d.d)) return { id: null, error: `You can log ${MAX_DIET_PER_DAY} things a day.`, replaced: false, undo: null };
+    const now = new Date(), today = ymd(now);
+    const hour = orig?.t !== undefined ? { t: orig.t } : d.d === today ? { t: now.getHours() } : {};
+    const e = normDietEntry({ ...d, id: newId(list), ...hour });
+    if (!e) return { id: null, error: bad(), replaced: false, undo: null };
+    if (e.d < oldestDay(today)) return { id: null, error: `Entries are kept for ${RETAIN_DAYS} days, so that day is too far back.`, replaced: false, undo: null };
+    const next = [...rest]; next.splice(orig ? Math.min(i, next.length) : next.length, 0, e);
+    set({ diet: pruned(next, today) });
+    get().saveDiet();
+    const written = JSON.stringify([e.n, e.kcal, e.p, e.parts]);
+    // Undo takes the combined entry out and the original back where it was, but only while the combined entry is as it was written and the day has room.
+    const undo = () => {
+      const cur = get().diet.find(x => x.id === e.id);
+      if (get().blocked() || !cur || JSON.stringify([cur.n, cur.kcal, cur.p, cur.parts]) !== written || (orig && get().diet.some(x => x.id === orig.id))) return false;
+      const l = get().diet.filter(x => x.id !== e.id);
+      if (orig) { if (!roomOn(l, orig.d)) return false; l.splice(Math.min(i, l.length), 0, orig); }
+      set({ diet: normDietEntries(l) }); get().saveDiet(); return true;
+    };
+    return { id: e.id, error: null, replaced: !!orig, undo };
+  },
+
   copyDietEntry(id, toDay, move = false) {
     const list = get().diet, today = ymd(new Date());
     const r = copyEaten(list, id, toDay, today, newId(list), move);

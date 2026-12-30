@@ -1131,5 +1131,53 @@ describe('a logged saved meal keeps its parts (brief saved-meal-parts)', () => {
     expect(st().updateDietEntry(r.id!, { kcal: 200, p: 5, x: null, from: null, parts: [{ n: 'Oat cereal', from: 'oats', q: 1, kcal: 150, p: 5 }, { n: 'Egg', q: 1, kcal: 50, p: 0 }] })).toBeNull();
     const e = st().diet.find(x => x.id === r.id)!;
     expect(e.x).toBeUndefined(); expect(e.from).toBeUndefined(); expect(e.parts).toHaveLength(2);
+
+describe('replaceDietEntry (brief goes-with-combine)', () => {
+  const parts = [{ n: 'Cereal', q: 1, kcal: 150, p: 3 }, { n: 'Milk', q: 1, kcal: 100, p: 8 }];
+  const combo = { d: day, n: 'Cereal with Milk', kcal: 250, p: 11, parts };
+
+  it('takes the single entry out and puts one combined entry in its place, keeping the hour and position', () => {
+    const a = st().addDietEntry({ ...rice, s: 'lunch' } as never).id!;
+    const mid = st().addDietEntry({ ...rice, n: 'Cereal', s: 'lunch' } as never).id!;
+    const b = st().addDietEntry(rice).id!;
+    useAppStore.setState({ diet: st().diet.map(e => (e.id === mid ? { ...e, t: 9 } : e)) });
+    const r = st().replaceDietEntry(mid, { ...combo, s: 'lunch' });
+    expect(r).toMatchObject({ error: null, replaced: true });
+    expect(st().diet.map(e => e.id)).toEqual([a, r.id, b]);
+    expect(st().diet[1]).toMatchObject({ n: 'Cereal with Milk', s: 'lunch', parts, t: 9 });
+  });
+  it('at 20 entries the replace is net zero and allowed; a plain add is still refused', () => {
+    for (let i = 0; i < MAX_DIET_PER_DAY; i++) st().addDietEntry(rice);
+    const one = st().diet[3]!.id;
+    expect(st().addDietEntry(combo).error).toBe('You can log 20 things a day.');
+    const r = st().replaceDietEntry(one, combo);
+    expect(r.error).toBeNull();
+    expect(st().diet).toHaveLength(MAX_DIET_PER_DAY);
+    expect(st().diet.some(e => e.id === one)).toBe(false);
+  });
+  it('Undo puts the single entry back in its place and removes the combined one', () => {
+    const a = st().addDietEntry(rice).id!;
+    const mid = st().addDietEntry({ ...rice, n: 'Cereal' }).id!;
+    const before = JSON.stringify(st().diet);
+    const r = st().replaceDietEntry(mid, combo);
+    expect(r.undo!()).toBe(true);
+    expect(JSON.stringify(st().diet)).toBe(before);
+    expect(st().diet.map(e => e.id)).toEqual([a, mid]);
+  });
+  it('Undo leaves both alone once the combined entry was edited or removed', () => {
+    const mid = st().addDietEntry({ ...rice, n: 'Cereal' }).id!;
+    const r = st().replaceDietEntry(mid, combo);
+    st().updateDietEntry(r.id!, { n: 'Breakfast' });
+    expect(r.undo!()).toBe(false);
+    expect(st().diet.map(e => e.n)).toEqual(['Breakfast']);
+    const r2 = st().replaceDietEntry(r.id!, combo);
+    st().removeDietEntry(r2.id!, false);
+    expect(r2.undo!()).toBe(false);
+    expect(st().diet).toEqual([]);
+  });
+  it('when the single entry is already gone, the combined one is just added and says so', () => {
+    const r = st().replaceDietEntry('nope', combo);
+    expect(r).toMatchObject({ error: null, replaced: false });
+    expect(st().diet).toHaveLength(1);
   });
 });
