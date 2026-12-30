@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-570', feature: 'Receipt tidy names', title: 'Leave the screen or the sheet mid-edit', persona: 'new-user', brief: 'receipt-tidy-names', edge: true,
+  id: 'S-577', feature: 'Receipt tidy names', title: 'Leave the screen or the sheet mid-edit', persona: 'new-user', brief: 'receipt-tidy-names', edge: true,
   steps: [
     'With items from a receipt on the list, open Tidy names, type a new name in one row and press Escape (or Back).',
     'Press Keep editing, then Close and Discard. Open another tab and come back to Groceries.',
