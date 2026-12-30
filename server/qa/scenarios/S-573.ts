@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-570', feature: 'Cardio logging', title: 'Undo brings a skipped cardio row back, from the notice and from the row after the notice is gone', persona: 'paid-monthly', brief: 'cardio-skip',
+  id: 'S-573', feature: 'Cardio logging', title: 'Undo brings a skipped cardio row back, from the notice and from the row after the notice is gone', persona: 'paid-monthly', brief: 'cardio-skip',
   steps: [
     'Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "30 min, effort 6" in "Target" and press "Save". Open the Board, Day 5.',
     'Press "Skip" on the "Zone 2 bike" row. While the notice "Skipped Zone 2 bike for this week." is showing, press its "Undo" button.',

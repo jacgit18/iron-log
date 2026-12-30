@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-571', feature: 'Cardio logging', title: 'A ticked cardio row that is skipped and then undone comes back ticked', persona: 'paid-monthly', brief: 'cardio-skip', edge: true,
+  id: 'S-574', feature: 'Cardio logging', title: 'A ticked cardio row that is skipped and then undone comes back ticked', persona: 'paid-monthly', brief: 'cardio-skip', edge: true,
   steps: [
     'Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "30 min, effort 6" in "Target", choose "Pre-workout" in "Shows on the Board" and press "Save". Open the Board, Day 5.',
     'Tick the box "Log Zone 2 bike with the planned values".',
