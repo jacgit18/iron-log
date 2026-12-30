@@ -23,7 +23,7 @@ test('today\'s meals each have an Add; its sheet says which meal and offers only
   await slot(page, 'Breakfast').getByRole('button', { name: 'Add to Breakfast' }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('Adding to Thu 24 · today · into Breakfast');
-  await expect(sheet.locator('.nb-menu .btn b')).toHaveText(['Quick add', 'One-off food', 'Find food', 'Recipes', 'Saved meals']); // no scan, no Copy yesterday, no Save as a meal
+  await expect(sheet.locator('.nb-menu .btn b')).toHaveText(['Quick add', 'One-off food', 'Combine foods', 'Find food', 'Recipes', 'Saved meals']); // no scan, no Copy yesterday, no Save as a meal
   await expect(sheet.getByRole('group', { name: 'Which meal' })).toHaveCount(0); // today asks no meal: the one pressed is the meal
 });
 
