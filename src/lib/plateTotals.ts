@@ -2,11 +2,12 @@ import { MAX_DIET_NAME, MAX_PARTS, cleanGrams, cleanKcal, cleanPartAmount, clean
 import { cleanMicro } from '../shared/foodMicro.js';
 import type { Micro } from '../shared/foodMicro.js';
 import { NUTRIENT_KEYS } from '../shared/nutrientKeys.js';
-import type { DietEntry, DietPart, Recipe } from '../types.ts';
+import type { DietEntry, DietPart, Recipe, RecipeIngredient, SavedItem } from '../types.ts';
 import { ateMax, hasMacros } from './dietLog.js';
 import { usualStart } from './foodUnit.js';
 import { foodCandidates } from './mealRollup.js';
 import { PORTION_STEP } from './portionBasis.js';
+import { savedMealToRecipe } from './savedMealToRecipe.js';
 import { tabOf } from './recipeList.js';
 
 /* ---------- Combine foods (brief meal-composer): put saved foods together into one logged entry that keeps its parts. Pure: the sheet only draws it and the store writes it. ----------
@@ -141,3 +142,17 @@ export const hasLine = (lines: readonly PlateLine[], id: string): boolean => lin
 
 /** The words after Log: "Logged Turkey with Bread, 2 foods." */
 export const loggedPlate = (name: string, count: number): string => `Logged ${name}, ${count} food${count === 1 ? '' : 's'}.`;
+
+/** The Recipes meal "Save as meal" makes, as a draft: the same object Make a meal and a saved meal become. When every line is a saved food that can be a part of a meal (not a Sauce or Seasoning, with numbers), its lines link the foods (`rid` and `q`), so the meal rolls up from them and gets their chips; otherwise it keeps the typed totals and names its foods, as a saved meal does. A name another recipe has gets " (saved)" (`savedMealToRecipe`). */
+export function plateToRecipe(typed: string, lines: readonly PlateLine[], recipes: readonly Recipe[]): Omit<Recipe, 'id'> | null {
+  const n = plateName(typed, lines), parts = lines.map(l => partOf(l));
+  if (!n || parts.some(x => x === null)) return null;
+  const items: SavedItem[] = parts.map(x => ({ n: x!.n, kcal: x!.kcal, p: x!.p, ...(x!.c !== undefined ? { c: x!.c } : {}), ...(x!.f !== undefined ? { f: x!.f } : {}), ...(x!.from ? { from: x!.from } : {}) }));
+  const draft = savedMealToRecipe({ id: '', n, items }, recipes, false); // the name rule and the totals fallback
+  const foods = lines.map(l => (l.from ? recipes.find(r => r.id === l.from) : undefined));
+  if (foods.every(r => r && r.cat !== 'sauces' && r.cat !== 'seasonings' && hasMacros(r) && !!r.kcal)) {
+    const ing: RecipeIngredient[] = lines.map((l, i) => ({ n: foods[i]!.n, rid: foods[i]!.id, q: l.q }));
+    return { n: draft.n, cat: 'other', servings: 1, ing, steps: [] };
+  }
+  return draft;
+}

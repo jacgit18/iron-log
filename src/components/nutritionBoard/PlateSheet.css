@@ -1,0 +1,63 @@
+@layer base, components;
+@layer components {
+/* Combine foods sheet (brief meal-composer). Targets are 44 px; every size, gap and radius is a token. */
+.plate .pl-lines,
+.plate .pl-pick {
+  display: grid;
+  gap: var(--sp-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plate .pl-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-8);
+  padding: var(--sp-6) var(--sp-8);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.plate .pl-n {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plate .pl-kcal {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.plate .pl-x {
+  min-width: 44px;
+  min-height: 44px;
+  justify-self: end;
+}
+.plate .pl-tag {
+  margin-left: var(--sp-6);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.plate .pl-total {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-8) var(--sp-12);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.plate .pl-big {
+  font-size: var(--fs-lg);
+}
+.plate .pl-grouph {
+  margin: var(--sp-12) 0 var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.plate .pl-pick li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+  min-height: 44px;
+}
+}

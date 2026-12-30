@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { entryText } from '../../lib/dietLog.js';
-import { rowStepper, type Say } from '../../lib/eatenStep.js';
+import { composedNote, isComposed, rowStepper, type Say } from '../../lib/eatenStep.js';
 import { shortDay } from '../../lib/nutritionBoard.js';
 import { ymd } from '../../shared/dates.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -21,7 +21,7 @@ export function EatenRow({ e, recipe, onMsg }: { e: DietEntry; recipe?: Recipe; 
   const body = (
     <>
       <span className="nb-eatn">{e.n}</span>
-      <span className="wb-cm">{entryText(e)}</span>
+      <span className="wb-cm">{entryText(e)}{composedNote(e) && ` · ${composedNote(e)}`}</span>
       <span className="nb-eatmark"><Icon name="check" />Eaten</span>
       <MicroLine micro={e.micro} est={e.est === true} />
     </>
@@ -29,7 +29,7 @@ export function EatenRow({ e, recipe, onMsg }: { e: DietEntry; recipe?: Recipe; 
   return (
     <li className="nb-eat">
       <button type="button" className="nb-eatrow" aria-haspopup="dialog" onClick={() => useAppStore.getState().openModal({ type: 'nbeaten', id: e.id, onMsg })}>{body}</button>
-      <PortionStepper name={e.n} text={step.text} less={step.less} more={step.more} onLess={to => stepEatenRow(e, to, recipe, today, onMsg)} onMore={to => stepEatenRow(e, to, recipe, today, onMsg)} />
+      {!isComposed(e) && <PortionStepper name={e.n} text={step.text} less={step.less} more={step.more} onLess={to => stepEatenRow(e, to, recipe, today, onMsg)} onMore={to => stepEatenRow(e, to, recipe, today, onMsg)} />}
     </li>
   );
 }

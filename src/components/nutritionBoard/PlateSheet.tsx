@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ateDayError, fmtNum, roomOn } from '../../lib/dietLog.js';
+import type { Say } from '../../lib/eatenStep.js';
+import { amountText } from '../../lib/foodUnit.js';
+import { leaveSheet } from '../../lib/backNav.js';
+import { MAX_PLATE_NAME, MAX_PLATE_PARTS, defaultName, hasLine, isMeal, lineFromFood, linesFromParts, loggedPlate, macroText, partOf, plateChoices, plateEntry, platePatch, plateProblem, plateToRecipe, plateTotal, stepLine, type PlateChoice, type PlateLine } from '../../lib/plateTotals.js';
+import { stampMeal } from '../../lib/stampMeal.js';
+import { SLOT_LABEL } from '../../lib/weekBoard.js';
+import { PLAN_SLOTS } from '../../shared/diet.js';
+import { ymd } from '../../shared/dates.js';
+import { useAppStore } from '../../store/useAppStore.js';
+import { useToday } from '../../store/useToday.js';
+import Icon from '../Icon.jsx';
+import PortionStepper from '../PortionStepper.js';
+import Sheet from '../Sheet.js';
+import { navigate } from '../useRoute.js';
+import './PlateSheet.css';
+
+// Combine foods (brief meal-composer): pick saved foods, set an amount for each with Less and More, see one live total, then log one entry that keeps its parts or save the combination as a Recipes meal.
+// `modal.day` and `modal.meal` are where Log goes (the day and meal the Add food sheet was opened from); `modal.id` reopens a combined entry (Edit on its row); `modal.onMsg` is the board's status line.
+// Nothing here knows what a food is, no food group is required and Log is never held back for what is on the plate.
+export default function PlateSheet() {
+  const modal = useAppStore(s => s.modal);
+  const closeModal = useAppStore(s => s.closeModal);
+  const recipes = useAppStore(s => s.recipes);
+  const diet = useAppStore(s => s.diet);
+  const today = ymd(useToday(s => s.today));
+  const editId = typeof modal?.id === 'string' ? modal.id : undefined;
+  const entry = editId ? diet.find(e => e.id === editId) : undefined;
+  const day = entry ? entry.d : typeof modal?.day === 'string' ? modal.day : today;
+  const slot = entry ? entry.s : PLAN_SLOTS.find(s => s === modal?.meal);
+  const onMsg = modal?.onMsg as Say | undefined;
+  const [lines, setLines] = useState<PlateLine[]>(() => (entry?.parts ? linesFromParts(entry.parts, recipes) : []));
+  const [name, setName] = useState(entry ? entry.n : '');
+  const [named, setNamed] = useState(!!entry); // the name was typed (or came with the entry): until then it follows the foods
+  const [q, setQ] = useState('');
+  const [msg, setMsg] = useState('');
+  const [savedKey, setSavedKey] = useState('');
+  useEffect(() => { if (editId && !entry) closeModal(); }, [editId, entry, closeModal]);
+  const choices = useMemo(() => plateChoices(recipes), [recipes]);
+  const total = plateTotal(lines);
+  const shownName = named ? name : defaultName(lines.map(l => l.n));
+  const problem = lines.length ? plateProblem(lines) : null;
+  const full = !editId && !roomOn(diet, day);
+  const key = JSON.stringify([shownName, lines.map(l => [l.from, l.n, l.q])]);
+  const any = choices.foods.length + choices.meals.length + choices.sauces.length > 0;
+  const setLine = (i: number, patch: Partial<PlateLine>) => { setMsg(''); setLines(ls => ls.map((l, k) => (k === i ? { ...l, ...patch } : l))); };
+  const add = (c: PlateChoice) => { const l = lineFromFood(c.food); if (!l) { setMsg(`${c.food.n} needs numbers first.`); return; } setMsg(''); setLines(ls => [...ls, l]); };
+  const match = (c: PlateChoice) => !q.trim() || c.food.n.toLowerCase().includes(q.trim().toLowerCase());
+  const st = () => useAppStore.getState();
+
+  const log = () => {
+    const bad = ateDayError(day, today);
+    if (bad) { setMsg(bad); return; }
+    const made = plateEntry(day, named ? name : '', lines);
+    if ('error' in made) { setMsg(made.error); return; }
+    const r = stampMeal(st(), slot).addDietEntry(made.entry);
+    if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
+    const id = r.id;
+    closeModal();
+    onMsg?.(loggedPlate(made.entry.n, lines.length), () => st().removeDietEntry(id, false));
+  };
+  const save = () => {
+    if (!entry) return;
+    const made = platePatch(named ? name : '', lines);
+    if ('error' in made) { setMsg(made.error); return; }
+    const err = st().updateDietEntry(entry.id, made.patch);
+    if (err) { setMsg(err); return; }
+    closeModal();
+    onMsg?.(`Saved ${made.patch.n}.`);
+  };
+  const saveMeal = () => {
+    const draft = plateToRecipe(named ? name : '', lines, recipes);
+    if (!draft) { setMsg(plateProblem(lines) ?? 'Couldn’t save that.'); return; }
+    const err = st().saveRecipe(draft);
+    if (err) { setMsg(err); return; }
+    setSavedKey(key);
+    setMsg(`Saved ${draft.n} as a meal in Recipes.`);
+  };
+  const toFoods = () => leaveSheet(window.history, window, () => navigate('daily/recipes', 'push'), closeModal);
+
+  const where = entry ? `Edit · ${entry.d}` : `${slot ? `${SLOT_LABEL[slot]} · ` : ''}${day === today ? 'today' : day}`;
+  const group = (label: string, list: PlateChoice[]) => {
+    const shown = list.filter(match);
+    return shown.length === 0 ? null : (
+      <section key={label} aria-label={label}>
+        <h3 className="pl-grouph">{label}</h3>
+        <ul className="pl-pick">
+          {shown.map(c => {
+            const have = hasLine(lines, c.food.id), blocked = c.needsNumbers || have || lines.length >= MAX_PLATE_PARTS;
+            return (
+              <li key={c.food.id}>
+                <span className="pl-n">{c.food.n}{isMeal(c.food) && <span className="pl-tag">meal</span>}</span>
+                {c.needsNumbers ? <span className="pl-tag" id={`pl-need-${c.food.id}`}>Needs numbers</span> : (
+                  <button type="button" className="btn sm" aria-label={`Add ${c.food.n}`} disabled={blocked} onClick={() => add(c)}>{have ? 'Added' : 'Add'}</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  };
+
+  return (
+    <Sheet className="nbsheet sheet-wide plate" aria-label={entry ? `Edit ${entry.n}` : 'Combine foods'}>
+      <h2 className="cond">{entry ? `Edit ${entry.n}` : 'Combine foods'}</h2>
+      <p className="note">{where}</p>
+      <label className="field" htmlFor="pl-name">Name
+        <input id="pl-name" value={shownName} maxLength={MAX_PLATE_NAME} autoComplete="off" placeholder="Named from its foods" onChange={e => { setNamed(true); setName(e.target.value); setMsg(''); }} />
+      </label>
+      {lines.length === 0 ? <p className="note">Pick a food below to start.</p> : (
+        <ul className="pl-lines" aria-label="Foods in this meal">
+          {lines.map((l, i) => {
+            const part = partOf(l);
+            return (
+              <li key={`${l.from ?? l.n}-${i}`} className="pl-line">
+                <span className="pl-n">{l.n}{l.gone && <span className="pl-tag">food removed</span>}</span>
+                <span className="pl-kcal">{part ? `${fmtNum(part.kcal)} kcal` : '—'}</span>
+                <PortionStepper name={l.n} text={amountText(l.q, { ...(l.unit ? { unit: l.unit } : {}), ...(l.plural ? { plural: l.plural } : {}) })} less={stepLine(l, -1)} more={stepLine(l, 1)} onLess={to => setLine(i, { q: to })} onMore={to => setLine(i, { q: to })} />
+                <button type="button" className="btn sm pl-x" aria-label={`Remove ${l.n}`} onClick={() => { setMsg(''); setLines(ls => ls.filter((_, k) => k !== i)); }}><Icon name="close" /></button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="pl-total" role="status" aria-live="polite" aria-label="Total">
+        {total ? (<><b className="pl-big">{fmtNum(total.kcal)} kcal</b><span>{macroText(total)}</span></>) : <span>{problem ?? 'Total: add a food to see it.'}</span>}
+      </div>
+      {problem && total === null && lines.length > 0 && <p className="note" role="alert">{problem}</p>}
+      {msg && <p className="note" role="status">{msg}</p>}
+      {full && <p className="note">That’s 20 things for the day. Delete one to add another.</p>}
+      <div className="actions">
+        {entry
+          ? <button type="button" className="btn primary" disabled={!total} onClick={save}>Save changes</button>
+          : <button type="button" className="btn primary" disabled={!total || full} onClick={log}>{slot ? `Log to ${SLOT_LABEL[slot]}` : 'Log'}</button>}
+        <button type="button" className="btn" disabled={!total || savedKey === key} onClick={saveMeal}>{savedKey === key ? 'Saved as a meal' : 'Save as a meal'}</button>
+        <button type="button" className="btn" onClick={closeModal}>{entry ? 'Cancel' : 'Done'}</button>
+      </div>
+      <h3 className="pl-grouph">Add a food</h3>
+      {!any ? (
+        <p className="note">You have no saved foods yet. <button type="button" className="nb-inlink" onClick={toFoods}>Add a food in Foods</button>, then come back to combine it.</p>
+      ) : (
+        <>
+          <label className="field" htmlFor="pl-q">Search your foods
+            <input id="pl-q" type="search" value={q} maxLength={80} autoComplete="off" onChange={e => setQ(e.target.value)} />
+          </label>
+          {lines.length >= MAX_PLATE_PARTS && <p className="note">A meal can hold {MAX_PLATE_PARTS} foods.</p>}
+          {group('Foods', choices.foods)}
+          {group('Meals', choices.meals)}
+          {group('Sauces and Seasonings', choices.sauces)}
+        </>
+      )}
+    </Sheet>
+  );
+}

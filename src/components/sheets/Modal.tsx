@@ -50,6 +50,7 @@ import QaPickerSheet from './QaPickerSheet.js';
 import DraftForm from '../assistant/DraftForm.js';
 
 const TidyNamesSheet = lazy(() => import('../grocery/TidyNamesSheet.js')); // its own chunk: opened only from the Tidy names row (brief receipt-tidy-names)
+const PlateSheet = lazy(() => import('../nutritionBoard/PlateSheet.js')); // its own chunk (brief meal-composer): opened only from Add food > Combine foods or a combined row's Edit
 const AssistantSheet = lazy(() => import('../assistant/AssistantSheet.js')); // its own chunk (ADR 180): the chat loads when the button is first pressed
 
 // Shown while the assistant's chunk loads: dims the screen, closes on a tap, and keeps the page behind out of reach like a Sheet does.
@@ -97,6 +98,7 @@ export default function Modal() {
     case 'bulkshare': return <BulkShareSheet />;
     case 'nbadd': return <AddFoodSheet key={String(modal.day ?? '')} />;
     case 'nbdrink': return <DrinkSheet key={String(modal.day ?? '')} />;
+    case 'nbplate': return <Suspense fallback={<LoadingScrim />}><PlateSheet key={`${String(modal.day ?? '')}:${String(modal.id ?? '')}`} /></Suspense>;
     case 'nbplanmove': return <PlanMoveSheet />;
     case 'nbeaten': return <EatenRowSheet key={String(modal.id ?? '')} id={String(modal.id ?? '')} />;
     case 'nbmanage': return <ManageSheet />;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recipe } from '../types.ts';
-import { defaultName, hasLine, lineFromFood, linesFromParts, macroText, partOf, plateChoices, plateEntry, platePatch, plateName, plateTotal, stepLine, type PlateLine } from './plateTotals.js';
+import { plateToRecipe, defaultName, hasLine, lineFromFood, linesFromParts, macroText, partOf, plateChoices, plateEntry, platePatch, plateName, plateTotal, stepLine, type PlateLine } from './plateTotals.js';
 import { mealRollup } from './mealRollup.js';
 import { normDietEntry } from '../shared/diet.js';
 
@@ -133,5 +133,23 @@ describe('stepLine and reopened lines', () => {
     const e = plateEntry('2026-12-30', 'x'.repeat(80), Array.from({ length: 10 }, (_, i) => ({ ...lineFromFood(food(`f${i}`, 'N'.repeat(80), 100, 5, { c: 5, f: 5 }))! })));
     if (!('entry' in e)) throw new Error('no entry');
     expect(JSON.stringify(e.entry).length * 20).toBeLessThan(200_000);
+  });
+});
+
+describe('plateToRecipe (Save as meal)', () => {
+  it('links every saved food with rid and q, and rolls up to the plate total', () => {
+    const ls = lines([bread, 2], [turkey]);
+    const draft = plateToRecipe('', ls, all)!;
+    expect(draft.ing).toEqual([{ n: 'Bread', rid: 'bread', q: 2 }, { n: 'Turkey', rid: 'turkey', q: 1 }]);
+    expect(draft.n).toBe('Bread with Turkey');
+    expect(mealRollup(draft, all)!.per.kcal).toBe(plateTotal(ls)!.kcal);
+  });
+  it('a name another recipe has gets (saved)', () => {
+    expect(plateToRecipe('Bread', lines([bread]), all)!.n).toBe('Bread (saved)');
+  });
+  it('a sauce is not a part of a meal: the meal keeps the typed totals and names the foods', () => {
+    const d = plateToRecipe('Sandwich', lines([bread, 2], [mayo]), all)!;
+    expect(d.ing.every(i => i.rid === undefined)).toBe(true);
+    expect(d).toMatchObject({ kcal: 250, p: 6 });
   });
 });
