@@ -470,7 +470,7 @@ export function stampMoves(before: WeekIn, after: Week, date: string): void {
 }
 /** The program day a card sat on at the end of `date` (0 = its own day), from its trail. */
 const placeOn = (legs: MoveLeg[], date: string) => legs.reduce((day, l) => (l.on <= date ? l.day : day), 0);
-const weekOfEntry = (e: LogEntry) => e.wk || ymd(weekStartOf(parseDate(e.d)));
+export const weekOfEntry = (e: LogEntry) => e.wk || ymd(weekStartOf(parseDate(e.d)));
 // The day a board was worked: the date most of its cards were logged on (each card counts once, by its earliest entry this week).
 // A tie goes to the later date, so a session that runs past midnight shows the day it ended. One card moved in from another day
 // therefore cannot take over the stamp.
