@@ -1,0 +1,21 @@
+@layer base, components;
+@layer components {
+/* Add all unmatched lines (brief receipt-add-all-unmatched): the button and its status line above the receipt sheet's lines. */
+.rcaddall {
+  display: grid;
+  gap: var(--sp-8);
+  justify-items: start;
+  margin: var(--sp-8) 0;
+}
+.rcaddallnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  margin: 0;
+}
+.rcaddallnote .rclink {
+  min-height: 44px;
+  min-width: 44px;
+}
+}
