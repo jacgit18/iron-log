@@ -43,7 +43,8 @@
   cursor: pointer;
 }
 .ql-undoslot {
-  min-height: 132px; /* the notice wraps to about 110 px in a seven-column day, 90 px on a phone; the slot never changes height */
+  min-height: 132px;
+  /* the notice wraps to about 110 px in a seven-column day, 90 px on a phone; the slot never changes height */
 }
 .ql-now {
   padding: 1px var(--sp-6);
