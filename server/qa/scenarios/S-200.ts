@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Press Done. Tap tomorrow\'s name and press Add food again.',
   ],
   expected: [
-    'Today lists seven ways in three groups, each with an icon and a one-line hint: Fastest (Quick add, Scan and log, One-off food), From what you have (Find food, Recipes) and Whole days and meals (Saved meals, Copy yesterday); once something is eaten that day, Save as a meal in Recipes joins the last group (S-203); every row starts at the same left edge.',
+    'Today lists eight ways in three groups, each with an icon and a one-line hint: Fastest (Quick add, Scan and log, One-off food), From what you have (Combine foods, Find food, Recipes) and Whole days and meals (Saved meals, Copy yesterday); once something is eaten that day, Save as a meal in Recipes joins the last group (S-203); every row starts at the same left edge.',
     'The sheet\'s title changes to the way you opened; Back to ways of adding returns to the list; Done closes the sheet.',
     'A day ahead lists only Recipes and Saved meals, under From what you have and Whole days and meals (food is eaten on the day; ahead it only plans).',
   ],

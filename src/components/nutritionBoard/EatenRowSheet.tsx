@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { entryText } from '../../lib/dietLog.js';
+import { isComposed } from '../../lib/eatenStep.js';
+import { amountText } from '../../lib/foodUnit.js';
 import { goLabel, pickerDays } from '../../lib/dayPicker.js';
 import { canSaveToRecipe, portionBasis, recipeSaveBlock } from '../../lib/portionBasis.js';
 import { ymd } from '../../shared/dates.js';
@@ -26,7 +28,7 @@ export default function EatenRowSheet({ id }: { id: string }) {
   const [picked, setPicked] = useState<string[]>([]);
   useEffect(() => { if (!entry) closeModal(); }, [entry, closeModal]);
   if (!entry) return null;
-  if (editing) {
+  if (editing && !isComposed(entry)) {
     const basis = portionBasis(entry);
     return (
       <Sheet className="nbsheet" aria-label={`Edit ${entry.n}`}>
@@ -60,6 +62,11 @@ export default function EatenRowSheet({ id }: { id: string }) {
       <h2 className="cond">{entry.n}</h2>
       <p className="nb-eatsheet-nums">{entryText(entry)}</p>
       <MicroList micro={entry.micro} est={entry.est === true} />
+      {entry.parts && (
+        <ul className="nb-eatparts" aria-label="Foods, as you ate them">
+          {entry.parts.map((p, i) => <li key={`${p.n}-${i}`}>{p.n} · {amountText(p.q, { ...(p.u ? { unit: p.u } : {}) })} · {p.kcal} kcal</li>)}
+        </ul>
+      )}
       {note && <p className="note" role="status">{note}</p>}
       {picking && (
         <>
@@ -70,7 +77,7 @@ export default function EatenRowSheet({ id }: { id: string }) {
       <div className="actions">
         {can && <button type="button" className="btn" aria-pressed={picking === 'copy'} onClick={() => toggle('copy')}>Copy to…</button>}
         {can && <button type="button" className="btn" aria-pressed={move} onClick={() => toggle('move')}>Move to…</button>}
-        <button type="button" className="btn" onClick={() => setEditing(true)}>Edit</button>
+        <button type="button" className="btn" onClick={() => (isComposed(entry) ? useAppStore.getState().openModal({ type: 'nbplate', id: entry.id, onMsg: modal?.onMsg }) : setEditing(true))}>Edit</button>
         <ArmedButton className="btn danger" aria-label={`Delete ${entry.n}`} label="Delete" armedLabel="Tap again to delete" onConfirm={() => { useAppStore.getState().removeDietEntry(entry.id); }} />
         <button type="button" className="btn primary" onClick={closeModal}>Done</button>
       </div>
