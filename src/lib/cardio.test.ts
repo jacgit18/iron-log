@@ -90,6 +90,43 @@ describe('a cardio tick through autoEntry and autoLogs', () => {
   });
 });
 
+describe('a cardio skip through autoLogs (brief cardio-skip)', () => {
+  const wk = '2026-12-20';
+  const skip = (logs: Logs, before: object, after: object) => autoLogs(cfg(), logs, [slot('30 min, effort 6')], normWeek(before), normWeek(after), wk, '2026-12-27');
+  const isMark = (e: LogEntry) => e.auto && e.n === 'Skipped';
+  it('a skipped, never-ticked cardio card writes one Skipped mark for the day; unskipping removes it', () => {
+    const out = skip({}, {}, { skipped: { 'A-d1s1': true } });
+    expect(out.bike).toHaveLength(1); expect(out.bike![0]).toMatchObject({ d: '2026-12-27', ph: 'cardio', slot: 'A-d1s1', wk, auto: true, n: 'Skipped' });
+    expect(skip(out, { skipped: { 'A-d1s1': true } }, { skipped: { 'A-d1s1': true } })).toEqual({}); // nothing changed: nothing written
+    expect(skip(out, { skipped: { 'A-d1s1': true } }, {}).bike).toEqual([]);
+  });
+  it('a session already logged that week gets no mark, and the logged session stays', () => {
+    const real: LogEntry = run('2026-12-22', 1500, { eff: 5 }, { slot: 'A-d1s1', wk });
+    const out = skip({ bike: [real] }, {}, { skipped: { 'A-d1s1': true } });
+    expect(out.bike ?? [real]).toEqual([real]);
+  });
+  it('a ticked card that is skipped loses its check-off entry and gets the mark; Undo (tick back) is a store step', () => {
+    const ticked = autoLogs(cfg(), {}, [slot('30 min')], normWeek({}), normWeek({ done: { 'A-d1s1': true } }), wk, '2026-12-27');
+    const out = skip({ ...ticked }, { done: { 'A-d1s1': true } }, { skipped: { 'A-d1s1': true } });
+    expect(out.bike!.filter(e => !isMark(e))).toEqual([]); expect(out.bike!.filter(isMark)).toHaveLength(1);
+  });
+  it('a skip mark in another week is never touched by this week\'s unskip', () => {
+    const old: LogEntry = { d: '2026-12-13', ph: 'cardio', auto: true, n: 'Skipped', slot: 'A-d1s1', wk: '2026-12-13' };
+    const out = skip({ bike: [old] }, { skipped: { 'A-d1s1': true } }, {});
+    expect(out.bike ?? [old]).toContainEqual(old);
+  });
+  it('Progress cardio ignores the mark: minutes, sessions and series are identical with and without it', () => {
+    const sess = run('2026-12-22', 1800, { eff: 5, dist: 10, hr: 140 }, { slot: 'A-d1s1', wk });
+    const mark: LogEntry = { d: '2026-12-27', ph: 'cardio', auto: true, n: 'Skipped', slot: 'A-d1s1', wk: '2026-12-27' };
+    const without: Logs = { bike: [sess] }, withMark: Logs = { bike: [sess, mark] };
+    expect(cardioEntries(withMark)).toEqual(cardioEntries(without));
+    const weeks = ['2026-12-20', '2026-12-27'];
+    expect(cardioMinutesByWeek(withMark, weeks)).toEqual(cardioMinutesByWeek(without, weeks));
+    expect(cardioPace(cardioEntries(withMark))).toEqual(cardioPace(cardioEntries(without)));
+    expect(cardioEfforts(cardioEntries(withMark))).toEqual(cardioEfforts(cardioEntries(without)));
+  });
+});
+
 describe('cardioLine', () => {
   it('reads minutes, effort, distance and heart rate, each only when logged', () => {
     expect(cardioLine(run('2026-12-01', 1800, { eff: 6, dist: 8.2, hr: 142 }))).toBe('30 min · effort 6 · 8.2 km · 142 bpm');

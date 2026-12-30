@@ -27,6 +27,7 @@ export function programFor(cfg: Cfg, date: Date): ProgKey {
   const m = date.getMonth() + 1; // 1..12
   if (cfg.mode === 2) { const even = m % 2 === 0; const evenProg = cfg.m2Even || 'A'; return even ? evenProg : (evenProg === 'A' ? 'B' : 'A'); }
   if (cfg.mode === 3) { const idx = Math.floor((((m - cfg.m3Start) % 12) + 12) % 12 / 6); return idx === 0 ? cfg.m3First : (cfg.m3First === 'A' ? 'B' : 'A'); }
+  if (cfg.mode === 4) { const idx = Math.floor((((m - cfg.m3Start) % 6) + 6) % 6 / 3); return idx === 0 ? cfg.m3First : (cfg.m3First === 'A' ? 'B' : 'A'); } // quarterly: three months on one program, three on the other, from the same start month and first program as mode 3
   return 'A';
 }
 export const progName = (cfg: Cfg, k: string) => (cfg.progNames && cfg.progNames[k]) || `Program ${k}`;
@@ -469,7 +470,7 @@ export function stampMoves(before: WeekIn, after: Week, date: string): void {
 }
 /** The program day a card sat on at the end of `date` (0 = its own day), from its trail. */
 const placeOn = (legs: MoveLeg[], date: string) => legs.reduce((day, l) => (l.on <= date ? l.day : day), 0);
-const weekOfEntry = (e: LogEntry) => e.wk || ymd(weekStartOf(parseDate(e.d)));
+export const weekOfEntry = (e: LogEntry) => e.wk || ymd(weekStartOf(parseDate(e.d)));
 // The day a board was worked: the date most of its cards were logged on (each card counts once, by its earliest entry this week).
 // A tie goes to the later date, so a session that runs past midnight shows the day it ended. One card moved in from another day
 // therefore cannot take over the stamp.

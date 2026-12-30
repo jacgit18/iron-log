@@ -53,19 +53,19 @@ function ModePanel() {
   const cfg = useAppStore(s => s.cfg); const st = useAppStore.getState();
   const now = useToday(s => s.today); const yr = now.getFullYear();
   const a = progName(cfg, 'A'), b = progName(cfg, 'B');
-  const modes = [[1, `${a} only`, `Run ${a} every week.`], [2, 'Alternate monthly', `${a} and ${b} take turns by month.`], [3, 'Swap every 6 months', 'Six months on one program, then six on the other.']];
+  const modes = [[1, `${a} only`, `Run ${a} every week.`], [2, 'Alternate monthly', `${a} and ${b} take turns by month.`], [3, 'Semi-annual', 'Six months on one program, then six on the other.'], [4, 'Quarterly', 'Three months on one program, then three on the other.']];
   return (
     <section className="panel">
       <h3>Program mode</h3>
       <div className="modes">
         {modes.map(([m, t, dsc]) => (
           <label className="mode" key={m}>
-            <input type="radio" name="mode" id={`mode-${m}`} value={m} checked={cfg.mode === m} onChange={() => st.setMode(m as 1 | 2 | 3)} />
+            <input type="radio" name="mode" id={`mode-${m}`} value={m} checked={cfg.mode === m} onChange={() => st.setMode(m as 1 | 2 | 3 | 4)} />
             <div><b>Mode {m} · {t}</b><span>{dsc}</span></div>
           </label>
         ))}
       </div>
-      {cfg.mode === 3 && (
+      {(cfg.mode === 3 || cfg.mode === 4) && (
         <div className="inline flexwrap">
           <label htmlFor="m3s">First block starts in</label>
           <select id="m3s" className="btn sm" value={cfg.m3Start} onChange={e => st.setCfgField('m3Start', Number(e.target.value))}>

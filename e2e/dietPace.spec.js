@@ -4,11 +4,13 @@ import { openManage } from './nutritionBoardHelpers.js';
 
 // Diet pace: how fast to gain or lose. The numbers (presets, limits, the calorie floor, the goal date) are node tests in dietTarget.test.ts; this covers
 // what a unit test cannot see: the picker on the card, the pick surviving a reload, Custom, the goal date's "By date" choice, and the missing-input buttons.
-const seed = (page, { goal, weight, by }) => page.addInitScript(([g, w, b]) => {
+const seed = (page, { goal, weight, byDays }) => page.addInitScript(([g, w, n]) => {
+  const t = new Date(); t.setDate(t.getDate() + (n || 0)); // the page clock the fixture pins, never the real one
+  const b = n ? `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` : '';
   if (localStorage.getItem('ironlog:config/main')) return; // seed once: the script runs again on every reload and would wipe what the test saved
   localStorage.setItem('ironlog:config/main', JSON.stringify(g ? { bwGoal: { w: g, ...(b ? { by: b } : {}) } } : {}));
   if (w) localStorage.setItem('ironlog:body/main', JSON.stringify({ schema: 1, entries: [{ wk: '2026-09-20', d: '2026-09-21', w }] }));
-}, [goal, weight, by]);
+}, [goal, weight, byDays]);
 const diet = page => page.getByRole('dialog', { name: 'Manage' }); // the pace picker is in the Manage sheet
 const nutrition = async page => { await page.click('#tab-daily'); await page.click('#daily-supplements'); await openManage(page); };
 const chip = (page, name) => diet(page).getByRole('button', { name: new RegExp(`^${name}`) });
@@ -66,8 +68,7 @@ test('Custom works when the calorie floor holds the pace under the lowest rate y
 });
 
 test('with a goal date, By date is the default and a preset overrides it', async ({ page }) => {
-  const by = new Date(Date.now() + 105 * 864e5).toISOString().slice(0, 10); // about 15 weeks away: 15 lb in 15 weeks is 1 lb a week
-  await seed(page, { goal: 165, weight: 180, by });
+  await seed(page, { goal: 165, weight: 180, byDays: 105 }); // 105 days after the page clock the fixture pins: 15 weeks, 15 lb is 1 lb a week (taken from the real clock it was Slow's 0.5 on 2026-12-30)
   await page.reload();
   await nutrition(page);
   await expect(chip(page, 'By date')).toHaveAttribute('aria-pressed', 'true');
@@ -75,7 +76,7 @@ test('with a goal date, By date is the default and a preset overrides it', async
   await expect(diet(page)).toContainText('2,450 kcal');
   await chip(page, 'By date').click();
   await expect(chip(page, 'By date')).toHaveAttribute('aria-pressed', 'true');
-  await expect(diet(page)).not.toContainText('2,450 kcal');
+  await expect(diet(page)).toContainText('2,200 kcal'); // 1 lb a week
 });
 
 test('an unsafe goal weight gets no recommendation, a note, and a way to change it', async ({ page }) => {

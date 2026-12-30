@@ -3,7 +3,7 @@ import { catalogName, catalogPickError, catalogSnapshot } from '../lib/catalogEx
 import { exIdsInUse } from '../lib/exerciseLibrary.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { setOverride } from './librarySlice.js';
-import { programFromDraft, resolveDraft, savedName } from '../lib/draftProgram.js';
+import { changedName, programFromDraft, resolveDraft, savedName } from '../lib/draftProgram.js';
 import { buildStarter, starterById } from '../lib/starterPrograms.js';
 import { progName, dayAt, DAYS, colOf, currentLayout, isFinished } from '../lib/logic.js';
 import { progFields, stepsError } from '../shared/stretchSteps.js';
@@ -327,12 +327,12 @@ export const editorSlice = (set: StoreSet, get: StoreGet, flag: Flag): EditorSli
 
   // A program the assistant drafted (ADR 163, 176), saved as a NEW library program. Its catalog and new exercises join the exercise library first (Custom for a new one), all in one write; never A or B, the Board or the log.
   // Everything is settled before the first write (`resolveDraft`), so a refused draft adds nothing.
-  createProgramFromDraft(draft, names) {
+  createProgramFromDraft(draft, names, base) {
     if (get().blocked()) return 'Wait a moment and try again.';
     const r = resolveDraft(draft, get().cfg, names, exIdsInUse(get(), get().cfg));
     if ('issue' in r) return r.issue;
-    const built = programFromDraft(r.draft, get().logs, ymd(weekStartOf(new Date())));
-    const it = get().libSnapshot(savedName(draft.title), built, 'A', false); it.created = true; delete it.from;
+    const built = programFromDraft(r.draft, get().logs, ymd(weekStartOf(new Date())), base); // `base`: a change to Program A or B keeps that program's planned weights (ADR 178)
+    const it = get().libSnapshot(base ? changedName(base.name) : savedName(draft.title), built, 'A', false); it.created = true; delete it.from;
     reId(it.prog, slotsFor(built), 'P' + it.id.slice(-5), {}); // its own card ids, so nothing mixes with Program A's
     if (r.adds.length) get().mutateCfg(c => {
       for (const a of r.adds) { Object.assign(c.ex!, { [a.id]: a.info }); if (a.tags) c.muscleMap = { ...(c.muscleMap || {}), [a.id]: a.tags }; }

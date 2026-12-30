@@ -99,7 +99,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
   const [splitOpen, setSplitOpen] = useState<string | null>(null); // the month whose folded split section is open (one at a time, closed each time Shopping or Bought opens)
   // Expand all and Collapse all on a store cover its rows to get and the ones already bought this month (a row ticked while open stays open in the fold).
   const storeRows = (grp: { store: string; items: GroceryItem[] }) => grp.items;
-  const rs = useReceiptScan(g, mk);
+  const rs = useReceiptScan(mk);
   const [armingSkip, setArmingSkip] = useState(false); // Skip all was pressed once
   const [blocked, setBlocked] = useState<string | null>(null); // why an untick was refused (a one-time item would come back as a twin)
   const [quick, setQuick] = useState<{ id: string; name: string; label: string; t: number } | null>(null); // the item just quick-added, for its notice (Undo)

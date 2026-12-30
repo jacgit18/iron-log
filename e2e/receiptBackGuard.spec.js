@@ -54,10 +54,10 @@ test('Back on an untouched receipt closes it, and the Resume row brings it back'
   await expect(page.locator('#groc-resume')).toHaveCount(0); // hidden while the sheet is open
 });
 
-test('Close keeps a draft with its edits; Resume restores them; Apply erases the draft', async ({ page }) => {
+test('Save for later keeps a draft with its edits; Resume restores them; Apply erases the draft', async ({ page }) => {
   await scan(page);
   await oil(page).uncheck();
-  await page.getByRole('button', { name: 'Close' }).click(); // Close is deliberate: it does not ask, it keeps a draft
+  await page.getByRole('button', { name: 'Save for later' }).click(); // Close now asks first (brief receipt-bulk-ticks-close-guard); Save for later is the way out that keeps a draft with no prompt
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /^Resume / }).click();
   await expect(oil(page)).not.toBeChecked();
@@ -102,4 +102,40 @@ test('a draft older than 7 days is not offered', async ({ page }) => {
   await page.reload();
   await expect(page.locator('#groc-scan')).toBeVisible();
   await expect(page.locator('#groc-resume')).toHaveCount(0);
+});
+
+// Close button and bulk ticks (brief receipt-bulk-ticks-close-guard): the rules are node tests (receiptBulkTick.test.ts, receiptDraft.test.ts); this covers the wiring.
+const eggs = page => page.getByRole('dialog').getByLabel('Include EGGS LRG 5 DZ');
+test('the Close button asks first on a changed receipt like Back, and closes an untouched one at once', async ({ page }) => {
+  await scan(page);
+  await page.getByRole('button', { name: 'Close without applying' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0); // untouched: no prompt
+  await scan(page);
+  await oil(page).uncheck();
+  await page.getByRole('button', { name: 'Close without applying' }).click();
+  await expect(prompt(page)).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(prompt(page)).toHaveCount(0);
+  await expect(oil(page)).not.toBeChecked(); // the change is still there
+  await page.getByRole('button', { name: 'Close without applying' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+test('Untick all and Tick all set every line with an item, and a press that changes nothing is not an edit', async ({ page }) => {
+  await scan(page);
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Tick all', exact: true }).click(); // already all ticked: nothing changes
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0); // not an edit: no prompt
+  await scan(page);
+  await sheet.getByRole('button', { name: 'Untick all' }).click();
+  await expect(eggs(page)).not.toBeChecked();
+  await expect(oil(page)).not.toBeChecked();
+  await sheet.getByRole('button', { name: 'Tick all', exact: true }).click();
+  await expect(eggs(page)).toBeChecked();
+  await expect(oil(page)).toBeChecked();
+  await sheet.getByRole('button', { name: 'Untick all' }).click();
+  await oil(page).check(); // then tick the one wanted
+  await expect(sheet.getByRole('button', { name: /^Apply 1 item/ })).toBeEnabled();
 });

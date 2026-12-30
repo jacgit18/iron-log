@@ -8,21 +8,21 @@ import { MAX_RECEIPT_SIDE, RECEIPT_TEXT, scanReceipt, shrinkToJpegBase64 } from 
 import { takeReadyResume } from '../../lib/sharingIntent.js';
 import type { ItemRef, Receipt } from '../../shared/receipt.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import type { Grocery } from '../../types.ts';
 import Notice, { UNDO_MS } from '../Notice.js';
 import { navigate } from '../useRoute.js';
 import ReceiptResume from './ReceiptResume.js';
 import ReceiptToLog from './ReceiptToLog.js';
+import TidyNamesRow, { openTidyNames, useTidyCount } from './TidyNamesRow.js';
 import './ReceiptScan.css';
 
-// Scan receipt (brief receipt-scan): admin only. Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
+// Scan receipt (brief receipt-scan): everyone signed in, on an empty list too. Two buttons (the camera, and the photo library: Android's photo picker offers no camera), the call to
 // /api/scan/receipt, and the review sheet (ReceiptSheet.tsx, opened through the store's `modal`). Nothing is written until Apply in the sheet; the sheet hands
 // back a one-step Undo, which this row shows because the sheet is closed by then.
 // Keep a copy of the photo (brief receipt-save-photo): the shrunk photo stays in memory while the sheet is open; only when the person ticks the box and presses
 // Apply does the sheet hand it to `onKeep`, which uploads it here in a separate call. A failed save leaves the prices applied and a notice with Try again.
-export interface Applied { text: string; undo: () => void }
+export interface Applied { text: string; undo: () => void; /** The receipt created items: the notice offers Tidy names. */ tidy?: boolean }
 
-export function useReceiptScan(g: Grocery, mk: string) {
+export function useReceiptScan(mk: string) {
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
   const snapInput = useRef<HTMLInputElement>(null);
@@ -36,8 +36,8 @@ export function useReceiptScan(g: Grocery, mk: string) {
   const [opening, setOpening] = useState<string | null>(null);
   const [openFail, setOpenFail] = useState<{ row: SavedReceipt; text: string } | null>(null); // Open could not check the receipt's status: a notice with Try again
   const refresh = async () => { const r = await listReceipts(); if (mounted.current && r.ok) setSaved(r); }; // a list that cannot load just leaves the card out
-  const months = useAppStore(s => s.groceryMonths);
-  const canScan = withoutUsed(g, months).items.length > 0;
+  const ready = useAppStore(st => st.isReady()); // an empty list scans too (a new account, or every one-time item used): the sheet adds items from unmatched lines; only a load still in progress would match nothing
+  const canScan = ready;
 
   // A receipt left without Apply or Discard stays as a draft on this device for 7 days, up to 5 (briefs receipt-back-guard and receipt-drafts-list): the Drafts rows reopen the sheet with this screen's own callbacks.
   const readNow = () => ({ drafts: readDrafts(Date.now()), at: Date.now() });
@@ -146,10 +146,12 @@ export function useReceiptScan(g: Grocery, mk: string) {
     const { receipt, remembered } = applySavedNames(r.result.receipt, catalogue.items); // the person's saved receipt names win over the model's guess (brief receipt-rename-memory)
     useAppStore.getState().openModal({ type: 'receipt', receipt, remembered, mk, image: r.image, onApplied: (a: Applied) => setApplied({ ...a, mk, t: Date.now() }), onKeep: (meta: KeepMeta) => void keep(r.image, meta) });
   };
+  const tidyCount = useTidyCount();
   const notes = (
     <>
       {drafts.length > 0 && !sheetOpen && <ReceiptResume drafts={drafts} now={left.at} onResume={resume} onDiscard={id => { dropDraft(id); setLeft(readNow()); }} />}
       <ReceiptToLog rows={toLogRows(saved?.receipts ?? [])} opening={opening} onOpen={row => void openRow(row)} onDeleted={id => setSaved(l => withoutReceipt(l, id))} />
+      <TidyNamesRow />
       {msg && <p className="note" role="status">{msg}</p>}
       {openFail && <Notice kind="warning" actions={[{ label: 'Try again', onClick: () => void openRow(openFail.row) }, { label: 'Dismiss', ghost: true, onClick: () => setOpenFail(null) }]}>{openFail.text}</Notice>}
       {kept && (kept.busy ? <p className="note" role="status">Saving the photo...</p> : (
@@ -160,7 +162,7 @@ export function useReceiptScan(g: Grocery, mk: string) {
       ))}
       {applied && applied.mk === mk && (
         <Notice kind="undo" expire={{ ms: UNDO_MS, onExpire: () => setApplied(null), key: applied.t }}
-          actions={[{ label: 'Undo', onClick: () => { applied.undo(); setApplied(null); } }, { label: 'Dismiss', ghost: true, onClick: () => setApplied(null) }]}>{applied.text}</Notice>
+          actions={[{ label: 'Undo', onClick: () => { applied.undo(); setApplied(null); } }, tidyCount > 0 && applied.tidy && { label: 'Tidy names', onClick: openTidyNames }, { label: 'Dismiss', ghost: true, onClick: () => setApplied(null) }]}>{applied.text}</Notice>
       )}
     </>
   );
@@ -171,7 +173,7 @@ export function useReceiptScan(g: Grocery, mk: string) {
       {canScan && <input ref={snapInput} type="file" accept="image/*" capture="environment" hidden aria-label="Snap and save camera" onChange={e => { void snap(e.target.files?.[0]); e.target.value = ''; }} />}
     </>
   );
-  const hasNotes = !!openFail || drafts.length > 0 || toLogRows(saved?.receipts ?? []).length > 0 || !!msg || !!kept || (!!applied && applied.mk === mk);
+  const hasNotes = tidyCount > 0 || !!openFail || drafts.length > 0 || toLogRows(saved?.receipts ?? []).length > 0 || !!msg || !!kept || (!!applied && applied.mk === mk);
   return { canScan, busy, inputs, notes, hasNotes, openCamera: () => camera.current?.click(), openLibrary: () => library.current?.click(), openSnap: () => snapInput.current?.click() };
 }
 export type ReceiptScanState = ReturnType<typeof useReceiptScan>;

@@ -129,3 +129,22 @@ describe('a draft card', () => {
     expect(chatBlocked({ status: ok, turns: [], pending: null, capSec: null }, true)).toBe(false);
   });
 });
+
+describe('the change line on a revised card', () => {
+  const card = (...days: string[][]) => ({ ok: true, text: 'Here.', tools: ['draft_program'], draft: { draft: { title: 'P', days: days.map((d, i) => ({ title: `D${i + 1}`, items: d.map(ex => ({ ex, sets: 3, reps: 8, phase: 'hyp' })) })) }, left: {}, note: '' } });
+  it('compares a revision with the card that was tapped, so a second revision compares with the first revision', async () => {
+    reply = card(['a', 'b', 'c']); await st().send('draft');
+    expect(st().turns[1]!.draft!.change).toBeUndefined(); // a fresh draft has none
+    reply = card(['a', 'b']); st().setRevising(1); await st().send('drop c');
+    expect(st().turns[3]!.draft!.change).toMatchObject({ added: 0, removed: 1, kept: 2 });
+    reply = card(['a', 'x']); st().setRevising(3); await st().send('swap b for x');
+    expect(st().turns[5]!.draft!.change).toMatchObject({ added: 1, removed: 1, kept: 1 }); // against the second card, not the first
+  });
+  it('survives the History record: the turn kept from the store restores with its change', async () => {
+    reply = card(['a', 'b']); await st().send('draft');
+    reply = card(['a']); st().setRevising(1); await st().send('drop b');
+    const { toConversation, restoreTurns } = await import('../lib/assistantHistory.js');
+    const c = toConversation('id', 1, st().turns)!;
+    expect(restoreTurns(JSON.parse(JSON.stringify(c)))[3]!.draft!.change).toMatchObject({ removed: 1, kept: 1 });
+  });
+});

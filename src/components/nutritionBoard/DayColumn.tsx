@@ -24,7 +24,7 @@ export default function DayColumn({ v, today, selected, onPick, onLog, onMsg, on
       {v.kind !== 'past' && <DrinksSection view={v.plan} today={today} onLog={onLog} onMsg={onMsg} />}
       {v.kind !== 'future' && <NotInMeal day={v.day} entries={v.placed.none} onMsg={onMsg} always={v.kind === 'past'} />}
       {v.fatNote && <p className="wb-fatnote">{v.fatNote}</p>}
-      <SupplementsSection day={v.day} folded={v.kind === 'past'} />
+      <SupplementsSection day={v.day} today={today} folded={v.kind === 'past'} />
       <HydrationSection day={v.day} today={today} />
     </div>
   );

@@ -1,0 +1,57 @@
+@layer base, components;
+@layer components {
+/* Quick water chips and Take all (brief quick-water-supplement-log). Every target is 44 px; the usual size is drawn in the water colour. */
+.ql-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+.ql-chip {
+  min-height: 44px;
+  padding: 0 var(--sp-12);
+  border: 1px solid var(--wb-water);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--wb-water);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ql-chip.usual {
+  background: var(--wb-water);
+  color: var(--surface);
+}
+.ql-slothd {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.ql-slothd .ql-all {
+  margin-left: auto;
+}
+.ql-all {
+  min-height: 44px;
+  padding: 0 var(--sp-12);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ql-undoslot {
+  min-height: 132px;
+  /* the notice wraps to about 110 px in a seven-column day, 90 px on a phone; the slot never changes height */
+}
+.ql-now {
+  padding: 1px var(--sp-6);
+  border-radius: var(--r-pill);
+  background: var(--wb-water);
+  color: var(--surface);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+}

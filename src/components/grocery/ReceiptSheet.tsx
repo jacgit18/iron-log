@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NEW_STORE, addedText, applyPlan, checkText, createStaged, isStaged, matchStore, movedText, moveNote, movesText, paidAfterRewards, parseRewards, planReceipt, proposeItem, receiptTotal, remapPlan, restoreSnapshot, stageDraft, stagedAt, takeSnapshot, withRewards, withoutReceiptMoney, type Choice, type ItemDraft, type Staged } from '../../lib/groceryReceipt.js';
+import { hasTickable, setAllIncluded } from '../../lib/receiptBulkTick.js';
+import { addAllText, showAddAll, stageAllUnmatched, undoAddAll } from '../../lib/receiptAddAll.js';
 import { aliasAddsFor, applyNames, movedFrom, resolveName, savedNamesText, type RowEdit } from '../../lib/groceryAliases.js';
 import { madeFoodsText } from '../../lib/foodFromItem.js';
 import { MAX_STORES, RESERVED_STORE, centsText, isReservedName, money, monthLabel, withoutUsed } from '../../lib/grocery.js';
@@ -19,6 +21,7 @@ import type { Receipt } from '../../shared/receipt.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Sheet from '../Sheet.js';
 import { navigate } from '../useRoute.js';
+import ReceiptAddAll from './ReceiptAddAll.js';
 import ReceiptApplyBar from './ReceiptApplyBar.js';
 import ReceiptLeave from './ReceiptLeave.js';
 import ReceiptLineName from './ReceiptLineName.js';
@@ -74,6 +77,7 @@ export default function ReceiptSheet() {
   const [stagedRaw, setStaged] = useState<Staged[]>(() => restore?.staged ?? []);
   const [form, setForm] = useState<{ line: number; draft: ItemDraft; error: string } | null>(null); // one form open at a time
   const seq = useRef(restore?.seq ?? 0);
+  const [allRes, setAllRes] = useState<{ ids: string[]; keys: string[]; text: string } | null>(null); // brief receipt-add-all-unmatched: what the last Add all press staged (sheet only, not kept in a draft)
   const [addOn, setAddOn] = useState(restore?.addOn ?? true); // brief receipt-add-store: ticked by default, and only offered when the receipt names a store the list does not have
   const [storeError, setStoreError] = useState(''); // the store could not be added: Apply stops here and nothing else is written
   const [typedName, setTypedName] = useState<string | null>(restore?.typedName ?? null); // null: the tidied name read from the photo, untouched
@@ -167,6 +171,23 @@ export default function ReceiptSheet() {
     setForm(null);
   };
   const stage = () => { if (form) stageFrom(form.line, form.draft); };
+  // Add all unmatched lines: every row with no item and a price becomes a staged item with the form's defaults; the row whose form is open is left to the person.
+  const addAll = () => {
+    const only = form ? rows.filter((_, i) => i !== form.line) : rows;
+    const r = stageAllUnmatched({ rows: only, lines: receipt.lines, choices, receiptStore: receipt.store, stores: g.stores, pickedStore: taxStore ?? '', newStore, listItems: g.items, staged, nextId: () => `new:${++seq.current}` });
+    setStaged(xs => [...xs, ...r.added]);
+    setChoices(cs => cs.map((c, j) => { const p = r.picks.find(x => x.lines.includes(j)); return p ? { itemId: p.id, include: true } : c; }));
+    const fresh = r.picks.map(p => p.key).filter(k => !touched.has(k)); // rows this press touched first: Undo untouches them, so the sheet does not read as edited
+    fresh.forEach(touch);
+    setAllRes({ ids: r.added.map(x => x.id), keys: fresh, text: addAllText(r) });
+  };
+  const tickAll = (include: boolean) => setChoices(cs => setAllIncluded(cs, include) as Choice[]); // brief receipt-bulk-ticks-close-guard: same array when nothing changes, so no edit
+  const askOrClose = () => { if (shouldAskOnBack(edited, asking)) setAsking(true); else closeModal(); }; // Close asks like Back, a tap outside and Escape
+  const undoAll = () => {
+    if (!allRes) return;
+    const u = undoAddAll(allRes.ids, stagedRaw, choices);
+    setStaged(u.staged); setChoices(u.choices); setTouched(x => { const n = new Set(x); allRes.keys.forEach(k => n.delete(k)); return n; }); setAllRes(null);
+  };
   // A name typed in a row's field (brief receipt-rename-memory): another item with that name takes the row, else the row's item is renamed, else a row with no item gets a new one.
   const commitName = (i: number, typed: string) => {
     const row = rows[i]!, c = choices[row.lines[0]!]!, all = [...listed, ...staged];
@@ -208,7 +229,7 @@ export default function ReceiptSheet() {
     finished.current = true; dropDraft(draftId.current); // applied: nothing left to resume
     closeModal();
     if (keep && canKeep) onKeep?.(keepMeta(receipt, mk));
-    if (done > 0 || out.unticked || real.taxStore || real.creditStore || made.created.length || made.refused.length || nm.saved) onApplied?.({ text: done === 0 && out.unticked && !real.taxStore ? `Moved ${out.unticked} ${out.unticked === 1 ? 'item' : 'items'} back to Shopping for ${monthLabel(mk)}.${addedText(made.created, made.refused)}${foodsText}` : `Applied ${done} ${done === 1 ? 'item' : 'items'}${real.taxStore ? ` and ${real.taxStore} tax` : ''} for ${monthLabel(mk)}.${movedText(real.moves, real.makeUsual, out.refused)}${storeText}${addedText(made.created, made.refused)}${foodsText}${namesText}${untickedText(out.unticked ?? 0)}`, undo: () => restoreSnapshot(snap, useAppStore.getState()) });
+    if (done > 0 || out.unticked || real.taxStore || real.creditStore || made.created.length || made.refused.length || nm.saved) onApplied?.({ text: done === 0 && out.unticked && !real.taxStore ? `Moved ${out.unticked} ${out.unticked === 1 ? 'item' : 'items'} back to Shopping for ${monthLabel(mk)}.${addedText(made.created, made.refused)}${foodsText}` : `Applied ${done} ${done === 1 ? 'item' : 'items'}${real.taxStore ? ` and ${real.taxStore} tax` : ''} for ${monthLabel(mk)}.${movedText(real.moves, real.makeUsual, out.refused)}${storeText}${addedText(made.created, made.refused)}${foodsText}${namesText}${untickedText(out.unticked ?? 0)}`, undo: () => restoreSnapshot(snap, useAppStore.getState()), ...(made.created.length ? { tidy: true } : {}) });
     return true;
   };
   // A receipt from To log claims its saved row first (one PATCH, only if it still waits): if another device logged or deleted it, nothing is applied here and the sheet says so.
@@ -226,7 +247,7 @@ export default function ReceiptSheet() {
     <Sheet className="rcsheet">
       <div className="rctop">
         <h2 className="cond">Receipt</h2>
-        <button type="button" className="btn ghost rcclose" id="rc-cancel" aria-label="Close without applying" onClick={closeModal}>Close</button>
+        <button type="button" className="btn ghost rcclose" id="rc-cancel" aria-label="Close without applying" onClick={askOrClose}>Close</button>
       </div>
       <p className="rcmeta">
         {receipt.store && <span>Store <b>{receipt.store}</b></span>}
@@ -273,6 +294,7 @@ export default function ReceiptSheet() {
       </div>
       {sharing && shareRows.length > 0 && <ReceiptSplitBox people={people} parties={wholeParties(g, shareChoices, shareRows.map(r => partiesByKey.get(r.key)!))} own={wholeIsSet(shareChoices)} owed={owed} onChange={sh => setShareChoices(c => setWhole(c, sh))} />}
       {!sharing && !hasSharing(g) && shareRows.length > 0 && <ReceiptSplitOffer hidden={splitHidden} onMake={makeGroup} onHide={() => setSplitHidden(true)} onShow={() => setSplitHidden(false)} />}
+      <ReceiptAddAll show={showAddAll(rows, choices)} status={allRes ? { text: allRes.text, undoable: allRes.ids.length > 0 } : null} onAdd={addAll} onUndo={undoAll} ticks={{ show: hasTickable(choices), onTick: tickAll }} />
       <ul className="rclines" aria-label="Receipt lines">
         {rows.map((l, i) => {
           const c = choices[l.lines[0]!]!;
