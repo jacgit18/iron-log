@@ -7,6 +7,7 @@ import { capWarning } from '../../lib/supplementIngredients.js';
 import { hasFoodData, limitWarning, totalsView } from '../../lib/supplementTotalsView.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
+import RemovedNotice from '../RemovedNotice.jsx';
 import './QuickLog.css';
 import './SupplementTotals.css';
 
@@ -15,7 +16,7 @@ import './SupplementTotals.css';
 // Also took opens a picker of library supplements with no time of day: one tap ticks one for the day (brief nutrition-items-row-sheet-and-more); they list under "Also took". Manage in the header keeps the library.
 // Totals opens the vitamin and mineral totals sheet (shown when something is scheduled or a food eaten that day lists vitamins or minerals, and the day's vitamin meter is not drawing its rows: that meter reaches the same sheet, `sectionTotalsVisible`); a line under the ticks appears only when a total of what was taken
 // and eaten passes its limit (briefs supplement-nutrient-totals, food-vitamins-minerals).
-// Quick log (brief quick-water-supplement-log): each time of day has Take all (n), or Undo all once all are taken, and today's due time carries a Now tag. Either offers Undo (noteRemoved scope "quick-supp:<day>"; the notice is drawn in the Hydration card just below, so nothing above the water chips moves when it appears or expires). Take all works on any day, like single ticks.
+// Quick log (brief quick-water-supplement-log): each time of day has Take all (n), or Undo all once all are taken, and today's due time carries a Now tag. Either offers Undo (noteRemoved scope "quick-supp:<day>"; the notice is drawn in a slot of fixed height at the bottom of the time-of-day rows, so it appears, wraps and expires without moving anything around it). Take all works on any day, like single ticks.
 export default function SupplementsSection({ day, today, folded = false }: { day: string; today: string; folded?: boolean }) {
   const [open, setOpen] = useState(false); // a past day shows one summary line until tapped
   const supp = useAppStore(s => s.supp);
@@ -69,6 +70,7 @@ export default function SupplementsSection({ day, today, folded = false }: { day
           ))}
         </div>
       )}
+      {v.total > 0 && !(fold && !open) && <div className="ql-undoslot"><RemovedNotice scope={'quick-supp:' + day} expires /></div>}
       {warn && <p className="nb-suppwarn" role="status">{warn}</p>}
       {capWarn && <p className="nb-suppwarn" id={`nb-supp-capwarn-${day}`} role="status">{capWarn}</p>}
       <div className="nb-suppact">

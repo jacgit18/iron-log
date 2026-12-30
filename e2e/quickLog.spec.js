@@ -96,13 +96,17 @@ test('the Undo notice sits in the same day column as the tap, for a chip and for
   expect(await takenIds(page)).toEqual([]);
 });
 
-test('a Take all notice does not move the water chips', async ({ page }) => {
+test('a Take all notice and its expiry move nothing: the water chips and the card keep their place', async ({ page }) => {
   await boot(page);
   const col = todayCol(page);
   const first = col.locator('.ql-chip').first();
   const offset = async () => (await first.boundingBox()).y - (await col.boundingBox()).y; // the page scrolls to the tapped button, so measure inside the column
-  const before = await offset();
+  const height = async () => (await col.boundingBox()).height;
+  const before = [await offset(), await height()];
   await takeAll(col, 'Night').click();
   await expect(col.getByText('Took 1 supplement (Night).')).toBeVisible();
-  expect(await offset()).toBe(before);
+  expect([await offset(), await height()]).toEqual(before);
+  await col.getByRole('button', { name: 'Dismiss' }).click(); // what expiry does
+  await expect(col.getByText('Took 1 supplement (Night).')).toHaveCount(0);
+  expect([await offset(), await height()]).toEqual(before);
 });
