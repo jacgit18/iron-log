@@ -78,3 +78,35 @@ test.describe('as an admin', () => {
     await expect(sheet.getByRole('alert')).toHaveText('Give the item a name.');
   });
 });
+
+// Add all unmatched lines (brief receipt-add-all-unmatched): the rules are node tests (receiptAddAll.test.ts); this is the button's wiring on a new account's empty list.
+test('Add all unmatched lines stages every priced line, its Undo frees them, and Apply then Undo goes through the real store', async ({ page }) => {
+  await page.click('#tab-daily'); await page.click('#daily-grocery'); await page.click('#groc-view-shopping');
+  await page.route('**/api/scan/receipt', async route => {
+    const receipt = { store: "BJ'S", date: '2026-09-24', totalCents: 1399, taxCents: 0, lines: [
+      { text: 'ZEVIA SODA 12PK', qty: 1, grossCents: 899, discountCents: 0, matchId: null },
+      { text: 'EGGS LRG', qty: 1, grossCents: 500, discountCents: 0, matchId: null },
+      { text: 'MEMBER SAVINGS', qty: 1, grossCents: 0, discountCents: 0, matchId: null },
+    ] };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { kind: 'ok', receipt } }) });
+  });
+  await page.getByLabel('Receipt photo').setInputFiles(photo);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: 'Receipt' })).toBeVisible();
+  await sheet.getByLabel('Add this store to your stores').uncheck();
+  await expect(sheet.getByRole('button', { name: 'Add all unmatched lines' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add all unmatched lines' }).click();
+  await expect(sheet.locator('#rc-add-all-note')).toContainText('Added 2 new items (saved when you press Apply). 1 skipped: 1 with no price.');
+  await expect(sheet.getByText('2 new items will be added.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Add all unmatched lines' })).toHaveCount(0); // nothing left to add
+  await sheet.locator('#rc-add-all-undo').click();
+  await expect(sheet.locator('#rc-add-all-note')).toHaveCount(0);
+  await expect(sheet.getByLabel('Item for ZEVIA SODA 12PK')).toHaveValue('');
+  await expect(sheet.getByRole('button', { name: 'Add all unmatched lines' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add all unmatched lines' }).click();
+  await sheet.getByRole('button', { name: 'Apply 2 items' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('#groc-summary')).toContainText('Bought 2 of 2');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Zevia soda 12pk')).toHaveCount(0);
+});
