@@ -127,8 +127,12 @@ export const programSlice = (set: StoreSet, get: StoreGet, flag: Flag): ProgramS
   // program it already shows changes nothing, so its record stays.
   setWeekProg(k) {
     const from = get().activeProgKey(); if (k === from) return;
+    const { prog: wasProg, ran: wasRan } = get().week; const ran = wasRan ? structuredClone(wasRan) : undefined; // the switch drops the week's record of what it ran; Undo puts it back
     if (!swapWeekProg(get, k)) return;
-    noteHiddenState(get, 'week', from, () => get().activeProgKey() === k && swapWeekProg(get, from));
+    noteHiddenState(get, 'week', from, () => {
+      if (get().activeProgKey() !== k || !swapWeekProg(get, from)) return false;
+      return get().mutateWeek(w => { w.prog = wasProg ?? null; if (ran) w.ran = ran; });
+    });
   },
   // Changing the mode can swap the program this week shows; the ticks and moves made on the other program then stay in the week
   // but no card shows them. Say so, with Undo (brief mode-change-notice).

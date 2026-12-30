@@ -11,6 +11,7 @@ import './Toaster.css';
    Each note is still cleared by its own store action; this only draws them. Removed notices on other screens stay beside their list. */
 export default function Toaster({ info }: { info: string }) {
   const tab = useAppStore(s => s.tab);
+  const weekStart = useAppStore(s => s.weekStart);
   return (
     <div className="toasts">
       {/* The status line is the live region itself (always in the page, so the screen reader hears a message when it appears; a
@@ -21,6 +22,8 @@ export default function Toaster({ info }: { info: string }) {
         {info === 'Loading…' || info === 'Saved' ? <span className="vh">{info}</span> : info && <Notice kind="info" silent actions={[]}>{info}</Notice>}
       </div>
       {tab === 'board' && <BoardNotices />}
+      {/* The Program mode radios in Settings can swap the week's program too: its Undo notice (scope board:<week>) shows there, not later on the Board (brief mode-change-notice). */}
+      {tab === 'settings' && <RemovedNotice scope={'board:' + ymd(weekStart)} expires />}
     </div>
   );
 }

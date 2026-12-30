@@ -1,4 +1,4 @@
-// Brief mode-change-notice (ADR 190): a Program mode change or the A / B switch that makes the week show the other program says so with Undo
+// Brief mode-change-notice (ADR 187): a Program mode change or the A / B switch that makes the week show the other program says so with Undo
 // when the week holds ticks or moves of the program left; ticks and moves stay stored under that program's card ids, nothing is rewritten.
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
@@ -75,4 +75,13 @@ describe('setWeekProg (the A / B switch)', () => {
     expect(st().activeProgKey()).toBe('B'); expect(shown(id)).toBeTruthy(); expect(stored()).toEqual(kept); expect(st().removed).toBeNull();
   });
   it('no notice when nothing is held for the program left', () => { st().setWeekProg('A'); expect(st().removed).toBeNull(); });
+});
+
+describe('Undo of the A / B switch', () => {
+  it('puts back the week\'s own pick and its record of what it ran', () => {
+    tickAndMove(); const ran = structuredClone(st().week.ran);
+    st().setWeekProg('A'); expect(st().week.ran?.prog).not.toBe('B');
+    st().undoRemoved();
+    expect(st().week.prog).toBe(null); expect(st().week.ran).toEqual(ran);
+  });
 });
