@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recipe } from '../types.ts';
-import { combineSeed, replacesText, withMealOf } from './goesWithCombine.js';
+import { combineSeed, entryChanged, replacesText, withMealOf } from './goesWithCombine.js';
 import { plateEntry } from './plateTotals.js';
 
 const food = (id: string, n: string, kcal: number, p: number, extra: Partial<Recipe> = {}): Recipe => ({ id, n, cat: 'ready', type: 'ingredient', ing: [], steps: [], kcal, p, ...extra });
@@ -30,4 +30,17 @@ describe('the replacement entry', () => {
     expect(withMealOf(e, {})).toBe(e);
   });
   it('says what it replaces', () => { expect(replacesText({ n: 'Cereal' })).toBe('Replaces Cereal'); });
+});
+
+describe('entryChanged', () => {
+  const seed = combineSeed(cereal, 2, milk)!; // cereal 2 cups = 300 kcal
+  it('is false for the entry as logged, even a calorie off from rounding', () => {
+    expect(entryChanged({ kcal: 300 }, seed)).toBe(false);
+    expect(entryChanged({ kcal: 301 }, seed)).toBe(false);
+  });
+  it('is true once its calories moved (Less, More, Edit, another tab)', () => {
+    expect(entryChanged({ kcal: 150 }, seed)).toBe(true);
+    expect(entryChanged({ kcal: 450 }, seed)).toBe(true);
+  });
+  it('is false with no seed line to compare', () => { expect(entryChanged({ kcal: 5 }, [])).toBe(false); });
 });

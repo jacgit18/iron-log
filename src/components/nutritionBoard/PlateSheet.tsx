@@ -3,7 +3,7 @@ import { ateDayError, fmtNum, roomOn } from '../../lib/dietLog.js';
 import type { Say } from '../../lib/eatenStep.js';
 import { amountText } from '../../lib/foodUnit.js';
 import { leaveSheet } from '../../lib/backNav.js';
-import { replacesText, withMealOf } from '../../lib/goesWithCombine.js';
+import { entryChanged, replacesText, withMealOf } from '../../lib/goesWithCombine.js';
 import { MAX_PLATE_NAME, MAX_PLATE_PARTS, defaultName, hasLine, isMeal, lineFromFood, linesFromParts, loggedPlate, macroText, partOf, plateChoices, plateEntry, platePatch, plateProblem, plateToRecipe, plateTotal, sameParts, stepLine, type PlateChoice, type PlateLine } from '../../lib/plateTotals.js';
 import { shortDay } from '../../lib/nutritionBoard.js';
 import { stampMeal } from '../../lib/stampMeal.js';
@@ -63,8 +63,7 @@ export default function PlateSheet() {
     if ('error' in made) { setMsg(made.error); return; }
     if (replaceId) {
       // The single entry was changed since the chip was tapped (Less or More, Edit, another tab): do not throw that change away without saying so.
-      const first = Array.isArray(modal?.seed) ? partOf((modal.seed as PlateLine[])[0]!) : null;
-      if (original && first && Math.abs(original.kcal - first.kcal) > 1) { setMsg(`${original.n} changed since you logged it. Close this and tap the suggestion again.`); return; }
+      if (original && Array.isArray(modal?.seed) && entryChanged(original, modal.seed as PlateLine[])) { setMsg(`${original.n} changed since you logged it. Close this and tap the suggestion again.`); return; }
       const r = st().replaceDietEntry(replaceId, original ? withMealOf(made.entry, original) : slot ? { ...made.entry, s: slot } : made.entry);
       if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
       setDone({ text: `${loggedPlate(made.entry.n, lines.length)}${r.replaced ? '' : ` ${modal?.replaceName ?? 'The first entry'} was already gone.`}`, undo: r.replaced ? r.undo : null });
