@@ -444,14 +444,15 @@ export function baseAsDraft(program: Program | undefined | null, cfg: Cfg, label
       seen.add(it.ex);
       const phase: PhaseKey = it.ph ?? cfg.exPh?.[it.ex] ?? 'strength';
       if (!DRAFT_PHASES.includes(phase)) return no(REASONS.cardio);
-      if (!it.ph || it.note || it.bw || slot.note) loose = true;
+      const sledCard = (it.ex === 'sled' || it.ex === 'sledlat') && slot.sec === 'Optional' && slot.note === 'Optional'; // the built-in sled card says nothing about the person's own cards
+      if (!it.ph || it.note || it.bw || (slot.note && !sledCard)) loose = true;
       const m = RX_RE.exec(rxOf(cfg, { ...it, ph: it.ph ?? phase }, it.ph ?? phase));
       if (!m) return no(REASONS.rx);
       const sets = Number(m[1]), n = Number(m[2]);
       const hold = !!m[4];
       if (m[3]) range = true;
       if (!inRange(sets, DRAFT_LIMITS.sets) || !inRange(n, hold ? DRAFT_LIMITS.seconds : DRAFT_LIMITS.reps)) return no(REASONS.rx);
-      if (slot.sec && day.title && slot.sec !== day.title) sections = true;
+      if (slot.sec && day.title && slot.sec !== day.title && !sledCard) sections = true;
       items.push({ ex: it.ex, sets, phase, ...(hold ? { seconds: n } : { reps: n }) });
     }
     if (items.length > DRAFT_LIMITS.maxItems) return no(REASONS.size);
