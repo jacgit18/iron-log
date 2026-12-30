@@ -66,7 +66,7 @@ test('Custom works when the calorie floor holds the pace under the lowest rate y
 });
 
 test('with a goal date, By date is the default and a preset overrides it', async ({ page }) => {
-  const by = new Date(Date.now() + 105 * 864e5).toISOString().slice(0, 10); // about 15 weeks away: 15 lb in 15 weeks is 1 lb a week
+  const by = '2027-01-07'; // the fixture pins the page clock to 2026-09-24, so this is exactly 15 weeks away: 15 lb in 15 weeks is 1 lb a week (never derive it from the real clock: by date was then Slow's 0.5 on 2026-12-30)
   await seed(page, { goal: 165, weight: 180, by });
   await page.reload();
   await nutrition(page);

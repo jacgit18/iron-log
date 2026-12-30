@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BodyEntry, BodyGoal } from '../types.ts';
+import { recommend } from './dietTarget.js';
 import { goalLine, recommendInputs } from './manageTargets.js';
 
 const entry = (wk: string, w: number): BodyEntry => ({ wk, d: wk, w, updatedAt: '2026-11-01T00:00:00Z' }) as BodyEntry;
@@ -19,4 +20,11 @@ describe('recommendInputs', () => {
     const r = recommendInputs(goal(175, '2027-01-07'), [entry('2026-11-09', 182.4)], today);
     expect(r.weeksLeft).toBeCloseTo(8, 0);
   });
+});
+
+describe('By date pace against a fixed today (e2e/dietPace.spec.js pins the page clock to 2026-09-24)', () => {
+  const pinned = new Date(2026, 8, 24);
+  const paceFor = (by: string) => { const r = recommendInputs(goal(165, by), [entry('2026-09-21', 180)], pinned); return recommend(r.goalLb, r.latest, r.weeksLeft); };
+  it('15 lb in 15 weeks is 1 lb a week, which is not Slow (0.5)', () => expect(paceFor('2027-01-07')).toMatchObject({ kcal: 2200, plan: { rate: 1, from: 'date' } }));
+  it('the same goal 30 weeks out is 0.5 lb a week: a date taken from the real clock instead of the pinned one lands here', () => expect(paceFor('2027-04-14')).toMatchObject({ kcal: 2450, plan: { rate: 0.5, from: 'date' } }));
 });
