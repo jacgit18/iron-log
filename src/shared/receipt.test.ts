@@ -100,7 +100,7 @@ describe('cleanReceiptAnswer', () => {
 });
 
 describe('cleanItemRefs', () => {
-  it('keeps ids and names, drops duplicates and bad rows, and returns null when nothing is usable', () => {
+  it('keeps ids and names, drops duplicates and bad rows, accepts an empty list, and returns null when a non-empty list has nothing usable', () => {
     expect(cleanItemRefs([{ id: 'a', n: 'Eggs' }, { id: 'a', n: 'Dup' }, { id: '', n: 'x' }, { id: 'b', n: 'Chicken', unit: 'lb' }, { id: 'c', n: 'Rice', unit: 'stone', price: 5 }])).toEqual([{ id: 'a', n: 'Eggs' }, { id: 'b', n: 'Chicken', unit: 'lb' }, { id: 'c', n: 'Rice' }]);
     expect(cleanItemRefs([])).toEqual([]);
     expect(cleanItemRefs([{ id: '', n: 'x' }])).toBeNull();
