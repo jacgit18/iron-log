@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_SLOTS, MAX_DIET_PER_DAY, MAX_DAY_ITEMS, MAX_DAY_STORED, MAX_PLAN_AHEAD, MAX_HANDY, MAX_REPEATS, isDrinkItem, normHintSkips, normHintsOff, normRepeatSkips, normRepeats, plannedCount, MAX_MEALS, MAX_MEAL_ITEMS, cleanGrams, cleanHour, dietPosition, cleanKcal, cleanProtein, normDietCfg, targetError, normDietEntries, normDietEntry, validDietEntry } from './diet.js';
+import { PLAN_SLOTS, MAX_DIET_PER_DAY, MAX_DAY_ITEMS, MAX_DAY_STORED, MAX_PLAN_AHEAD, MAX_HANDY, MAX_REPEATS, isDrinkItem, normHintSkips, normHintsOff, normRepeatSkips, normRepeats, plannedCount, MAX_MEALS, MAX_MEAL_ITEMS, cleanGrams, cleanHour, dietPosition, cleanKcal, cleanProtein, normDietCfg, targetError, normDietEntries, normDietEntry, validDietEntry, MAX_PARTS, normDietParts, MAX_DIET_NAME } from './diet.js';
 import { normRecipe } from './recipes.js';
 import { normConfig } from './config.js';
 import { validateSaveListItem } from './commands.js';
@@ -329,5 +329,64 @@ describe('hintsOff and hintSkips in cfg.diet (brief nutrition-plate-hints-per-me
     expect(normDietCfg(cfg, '2026-10-30')).toEqual(cfg);
     expect(normDietCfg({ hintsOff: [], hintSkips: {} })).toBeUndefined();
     expect(normDietCfg({ hintsOff: ['brunch'] })).toBeUndefined();
+  });
+});
+
+// Combined entries (brief meal-composer, PR 1): the foods an entry was made of ride on `parts`.
+describe('parts of a combined entry', () => {
+  const a = { n: 'Bread', from: 'r1', q: 2, u: 'slice', kcal: 160, p: 6, c: 30, f: 2 };
+  const b = { n: 'Mayo', q: 0.5, kcal: 45, p: 0 };
+  const combo = { ...ok, n: 'Bread with Mayo', kcal: 205, p: 6, parts: [a, b] };
+  it('keeps a valid list, cleaned, and the entry is valid as written', () => {
+    expect(normDietEntry(combo)).toEqual(combo);
+    expect(validDietEntry(combo)).toBe(true);
+  });
+  it('writes part keys in one fixed order, whatever order they came in', () => {
+    const shuffled = { f: 2, c: 30, p: 6, kcal: 160, u: 'slice', q: 2, from: 'r1', n: 'Bread' };
+    const e = normDietEntry({ ...combo, parts: [shuffled, b] })!;
+    expect(Object.keys(e.parts![0]!)).toEqual(['n', 'from', 'q', 'u', 'kcal', 'p', 'c', 'f']);
+    expect(JSON.stringify(normDietEntry(e))).toBe(JSON.stringify(e)); // clean again writes the same bytes
+    expect(validDietEntry(e)).toBe(true);
+  });
+  it('rounds part numbers like the entry and leaves out an unusable carbs, fat or unit', () => {
+    const e = normDietEntry({ ...combo, parts: [{ ...a, kcal: 160.4, p: 6.26, c: -1, f: 'x', u: '9 bad' }] })!;
+    expect(e.parts).toEqual([{ n: 'Bread', from: 'r1', q: 2, kcal: 160, p: 6.3 }]);
+    expect(normDietEntry({ ...combo, parts: [{ ...a, q: 1.234 }] })!.parts![0]!.q).toBe(1.23);
+  });
+  it.each([
+    ['not a list', 'x'], ['an object', { n: 'x' }], ['empty', []], ['a part that is not an object', [a, null]], ['a nameless part', [{ ...a, n: ' ' }]],
+    ['amount under 0.5', [{ ...a, q: 0.4 }]], ['amount over 100', [{ ...a, q: 101 }]], ['text amount', [{ ...a, q: '2' }]],
+    ['zero calories', [{ ...a, kcal: 0 }]], ['negative protein', [{ ...a, p: -1 }]], ['one bad part among good ones', [a, { ...b, kcal: 'x' }, a]],
+  ])('drops the whole list for %s and keeps the entry with its stored totals', (_name, parts) => {
+    const e = normDietEntry({ ...combo, parts });
+    expect(e).toEqual({ ...ok, n: 'Bread with Mayo', kcal: 205, p: 6 });
+    expect(e && 'parts' in e).toBe(false);
+  });
+  it('allows MAX_PARTS parts and drops the list for one more', () => {
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ ...b, n: `Part ${i}` }));
+    expect(MAX_PARTS).toBe(MAX_MEAL_ITEMS);
+    expect(normDietEntry({ ...combo, parts: mk(MAX_PARTS) })!.parts).toHaveLength(MAX_PARTS);
+    expect(normDietEntry({ ...combo, parts: mk(MAX_PARTS + 1) })!.parts).toBeUndefined();
+    expect(normDietParts(mk(MAX_PARTS + 1))).toBeNull();
+  });
+  it('bounds a part name and id like the entry', () => {
+    const e = normDietEntry({ ...combo, parts: [{ ...a, n: 'x'.repeat(200), from: 'y'.repeat(200) }] })!;
+    expect(e.parts![0]!.n).toHaveLength(MAX_DIET_NAME);
+    expect(e.parts![0]!.from).toHaveLength(60);
+  });
+  it('does not recompute the entry totals from the parts', () => {
+    expect(normDietEntry({ ...combo, kcal: 999, p: 99 })).toMatchObject({ kcal: 999, p: 99 });
+  });
+  it('leaves an entry without parts exactly as before, byte for byte', () => {
+    const full = { ...ok, c: 40, f: 10, from: 'r1', t: 12, s: 'lunch', micro: { calcium: 300 }, est: true, x: 2 };
+    const e = normDietEntry(full)!;
+    expect('parts' in e).toBe(false);
+    expect(JSON.stringify(e)).toBe(JSON.stringify(normDietEntry(e)));
+    expect(JSON.stringify(normDietEntry(ok))).toBe('{"id":"e1","d":"2026-10-29","n":"Rice","kcal":200,"p":4}');
+  });
+  it('travels through the list-item command check the server runs', () => {
+    expect(validateSaveListItem({ list: 'diet_entry', item: combo, position: 100 })).not.toBeNull();
+    const dropped = validateSaveListItem({ list: 'diet_entry', item: { ...combo, parts: [] }, position: 100 });
+    expect(dropped === null || !('parts' in dropped.item)).toBe(true);
   });
 });

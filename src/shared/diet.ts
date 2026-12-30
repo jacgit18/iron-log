@@ -1,4 +1,4 @@
-import type { DailySnack, DietCfg, DietEntry, PlanItem, PlanSlot, RepeatItem, SavedItem, SavedMeal } from '../types.ts';
+import type { DailySnack, DietCfg, DietEntry, DietPart, PlanItem, PlanSlot, RepeatItem, SavedItem, SavedMeal } from '../types.ts';
 import { addDays, parseDate, ymd } from './dates.js';
 import { cleanMicro } from './foodMicro.js';
 import { same } from './same.js';
@@ -229,6 +229,35 @@ export const cleanSlot = (v: unknown): PlanSlot | null => (typeof v === 'string'
 /** The portions an entry's totals are for as stored: 0.5 to 99, two decimals, or null. */
 export const cleanPortion = (v: unknown): number | null => (fin(v) && v >= 0.5 && v <= 99 ? Math.round(v * 100) / 100 : null);
 
+/** The most parts a combined entry keeps: the same limit as a saved meal's foods. */
+export const MAX_PARTS = MAX_MEAL_ITEMS;
+/** The longest unit text of a part. Same bound and letters-first rule as a food's unit in `src/shared/recipes.ts` (not imported: that file imports this one). */
+const MAX_PART_UNIT = 20;
+const PART_UNIT_RE = /^\p{L}[\p{L} '-]*$/u;
+
+/** The amount of a part as stored: 0.5 to 100, two decimals, or null. */
+export const cleanPartAmount = (v: unknown): number | null => (fin(v) && v >= 0.5 && v <= 100 ? Math.round(v * 100) / 100 : null);
+
+/** One part of a combined entry, cleaned: null without a name, an amount in range, or calories and protein in range. Keys come out in one fixed order. */
+export function normDietPart(x: unknown): DietPart | null {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const o = x as Record<string, unknown>;
+  const n = str(o.n, MAX_DIET_NAME), from = str(o.from, MAX_DIET_ID), q = cleanPartAmount(o.q);
+  const kcal = cleanKcal(o.kcal), p = cleanProtein(o.p);
+  if (!n || q === null || kcal === null || p === null) return null;
+  const ut = str(o.u, MAX_PART_UNIT), u = ut && PART_UNIT_RE.test(ut) ? ut : '';
+  const c = o.c === undefined ? null : cleanGrams(o.c), f = o.f === undefined ? null : cleanGrams(o.f);
+  return { n, ...(from ? { from } : {}), q, ...(u ? { u } : {}), kcal, p, ...(c !== null ? { c } : {}), ...(f !== null ? { f } : {}) };
+}
+
+/** The parts of a combined entry, cleaned: a list of 1 to MAX_PARTS usable parts, or null. One bad part, an empty or longer list, or a value that is not a list drops the whole list (a half list would no longer add up to the entry's totals). */
+export function normDietParts(x: unknown): DietPart[] | null {
+  if (!Array.isArray(x) || x.length < 1 || x.length > MAX_PARTS) return null;
+  const out: DietPart[] = [];
+  for (const raw of x) { const part = normDietPart(raw); if (!part) return null; out.push(part); }
+  return out;
+}
+
 /** One entry, cleaned. Null without an id, a real date, a name, or numbers in range. */
 export function normDietEntry(x: unknown): DietEntry | null {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
@@ -241,7 +270,8 @@ export function normDietEntry(x: unknown): DietEntry | null {
   const s = cleanSlot(o.s); // the meal it was logged into; optional, an unknown word is left out
   const micro = cleanMicro(o.micro); // vitamins and minerals as eaten; unusable keys are dropped, none left means no field
   const xp = cleanPortion(o.x); // the portions the totals are for; optional
-  return { id, d: o.d, n, kcal, p, ...(c !== null ? { c } : {}), ...(f !== null ? { f } : {}), ...(from ? { from } : {}), ...(t !== null ? { t } : {}), ...(s ? { s } : {}), ...(micro ? { micro } : {}), ...(micro && o.est === true ? { est: true as const } : {}), ...(xp !== null ? { x: xp } : {}) };
+  const parts = normDietParts(o.parts); // the foods a combined entry was made of; an unusable list is dropped whole and the entry keeps its totals
+  return { id, d: o.d, n, kcal, p, ...(c !== null ? { c } : {}), ...(f !== null ? { f } : {}), ...(from ? { from } : {}), ...(t !== null ? { t } : {}), ...(s ? { s } : {}), ...(micro ? { micro } : {}), ...(micro && o.est === true ? { est: true as const } : {}), ...(xp !== null ? { x: xp } : {}), ...(parts ? { parts } : {}) };
 }
 
 /** Whether `v` is an entry exactly as the app writes one. */
