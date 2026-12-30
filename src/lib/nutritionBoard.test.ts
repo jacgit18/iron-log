@@ -317,7 +317,7 @@ describe('addGroups', () => {
     for (const d of [TODAY, '2026-11-01']) {
       const g = addGroups(d, TODAY, 0);
       expect(g.flatMap(x => x.flows)).not.toContain('savemeal');
-      expect(g.flatMap(x => x.flows).sort()).toEqual(['barcode', 'copy', 'find', 'meals', 'oneoff', 'quick', 'recipes']);
+      expect(g.flatMap(x => x.flows).sort()).toEqual(['barcode', 'combine', 'copy', 'find', 'meals', 'oneoff', 'quick', 'recipes']);
       expect(g.find(x => x.label === 'Whole days and meals')?.flows).toEqual(['meals', 'copy']);
     }
     expect(addFlows(TODAY, TODAY, 0)).not.toContain('savemeal');
@@ -487,13 +487,13 @@ describe('mealGroups: the menu of a pressed meal', () => {
     expect(groups.map(g => g.label)).toEqual(['Fastest', 'From what you have', 'Whole days and meals']);
     const merged = mealGroups(groups);
     expect(merged.map(g => g.label)).toEqual(['Fastest', 'From what you have']);
-    expect(merged[1]!.flows).toEqual(['find', 'recipes', 'meals']);
+    expect(merged[1]!.flows).toEqual(['combine', 'find', 'recipes', 'meals']);
   });
 });
 
 describe('mealFlows: the ways that log into a pressed meal', () => {
   it('keeps Quick add, One-off, Find food, Saved meals and Recipes; leaves out the scan, Copy yesterday and Save as a meal', () => {
-    expect(mealFlows(addFlows('2026-09-24', '2026-09-24', 3))).toEqual(['quick', 'oneoff', 'find', 'meals', 'recipes']);
+    expect(mealFlows(addFlows('2026-09-24', '2026-09-24', 3))).toEqual(['quick', 'oneoff', 'combine', 'find', 'meals', 'recipes']);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DietEntry } from '../types.ts';
 import { entryTotalsAt } from './portionBasis.js';
-import { eatenAmount, eatenMax, loggedEntry, plannedEntryStep, plannedStep, rowStepper, tickLabel, tickWord } from './eatenStep.js';
+import { composedNote, eatenAmount, eatenMax, isComposed, loggedEntry, plannedEntryStep, plannedStep, rowStepper, tickLabel, tickWord } from './eatenStep.js';
 
 const entry = (o: Partial<DietEntry> = {}): DietEntry => ({ id: 'e1', d: '2026-11-15', n: 'Oats', kcal: 300, p: 10, ...o });
 const oats = { cat: 'other' as const, kcal: 300, p: 10 };
@@ -99,5 +99,16 @@ describe('tickLabel and tickWord (brief nutrition-planned-available-tray)', () =
   it('the button says Ate for a food and Drank for a drink', () => {
     expect(tickWord(false)).toBe('Ate');
     expect(tickWord(true)).toBe('Drank');
+  });
+});
+
+describe('a combined row (brief meal-composer)', () => {
+  const parts = [{ n: 'Bread', q: 2, kcal: 160, p: 6 }, { n: 'Turkey', q: 1, kcal: 60, p: 12 }];
+  it('is composed only with parts; the row shows how many foods and offers no step', () => {
+    expect(isComposed({ parts })).toBe(true);
+    expect(isComposed({})).toBe(false);
+    expect(composedNote({ parts })).toBe('2 foods');
+    expect(composedNote({ parts: [parts[0]!] })).toBe('1 food');
+    expect(composedNote({})).toBeNull();
   });
 });

@@ -239,7 +239,7 @@ const PART_UNIT_RE = /^\p{L}[\p{L} '-]*$/u;
 export const cleanPartAmount = (v: unknown): number | null => (fin(v) && v >= 0.5 && v <= 100 ? Math.round(v * 100) / 100 : null);
 
 /** A part's calories as stored: a whole number from 0 to 9,999, or null. Zero is allowed here (a diet drink, a seasoning), unlike an entry's own total. */
-const cleanPartKcal = (v: unknown): number | null => (fin(v) && Math.round(v) >= 0 && Math.round(v) <= MAX_KCAL ? Math.round(v) : null);
+export const cleanPartKcal = (v: unknown): number | null => (fin(v) && Math.round(v) >= 0 && Math.round(v) <= MAX_KCAL ? Math.round(v) : null);
 
 /** One part of a combined entry, cleaned: null without a name, an amount in range, or calories and protein in range. Keys come out in one fixed order. */
 export function normDietPart(x: unknown): DietPart | null {

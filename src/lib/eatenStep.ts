@@ -21,6 +21,11 @@ export const eatenAmount = (e: Pick<DietEntry, 'x'>, recipe?: Unit): string => {
 /** The most portions More offers for an entry: the recipe's own limit when it has one (`ateMax`), else the shared ceiling. `entryTotalsAt` still holds it to what the totals can fit. */
 export const eatenMax = (recipe?: Unit): number => (recipe ? ateMax(recipe) : PORTION_CEIL);
 
+/** Whether an eaten entry was made from combined foods (brief meal-composer): its totals are the sum of its parts, so it has no Less and More, and Edit reopens Combine foods. */
+export const isComposed = (e: Pick<DietEntry, 'parts'>): boolean => !!e.parts?.length;
+/** The words after a combined row's numbers: "3 foods". Null for an entry without parts. */
+export const composedNote = (e: Pick<DietEntry, 'parts'>): string | null => (e.parts?.length ? `${e.parts.length} food${e.parts.length === 1 ? '' : 's'}` : null);
+
 /** What an eaten row draws between its name and its mark: the amount, and the count Less and More would save (null = no step, the button is disabled). */
 export function rowStepper(e: Stepped, recipe?: Unit): { text: string; less: number | null; more: number | null } {
   const max = eatenMax(recipe);

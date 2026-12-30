@@ -42,7 +42,7 @@ import DayPicker from './DayPicker.js';
 
 type Scope = 'one' | 'onward' | 'pick';
 const SCOPES: readonly { id: Scope; label: string }[] = [{ id: 'one', label: 'Just this day' }, { id: 'onward', label: 'This day on' }, { id: 'pick', label: 'Pick days' }];
-const FLOW_ICON: Record<AddFlow, IconName> = { quick: 'spark', barcode: 'scan', oneoff: 'edit', find: 'search', meals: 'star', recipes: 'book', copy: 'undo', savemeal: 'plus' };
+const FLOW_ICON: Record<AddFlow, IconName> = { quick: 'spark', barcode: 'scan', oneoff: 'edit', combine: 'plus', find: 'search', meals: 'star', recipes: 'book', copy: 'undo', savemeal: 'plus' };
 const KEY = 'nb-last-meal';
 const lastMeal = (): PlanSlot | null => { try { const v = localStorage.getItem(KEY); return PLAN_SLOTS.find(s => s === v) ?? null; } catch { return null; } };
 const remember = (s: PlanSlot) => { try { localStorage.setItem(KEY, s); } catch { /* private window: the pick just is not remembered */ } };
@@ -73,7 +73,8 @@ export default function AddFoodSheet() {
     useAppStore.getState().openModal({ type: 'barcode', onFound: (h: FoodHit) => onScan?.(h), onType: () => setTimeout(() => reopen({}), 0) }); // a miss: Type the name comes back to Find food, with its search box ready
   };
   const pick = (s: PlanSlot) => { setMeal(s); setExplicit(true); remember(s); };
-  const choose = (f: AddFlow) => { if (f === 'barcode') { scan(); return; } setFlow(f); setMsg(''); setUndo(null); };
+  // Combine foods is its own sheet: it logs one entry and says so on the board's status line
+  const choose = (f: AddFlow) => { if (f === 'barcode') { scan(); return; } if (f === 'combine') { useAppStore.getState().openModal({ type: 'nbplate', day, ...(intoMeal ? { meal: intoMeal } : {}), onMsg: modal?.onMsg }); return; } setFlow(f); setMsg(''); setUndo(null); };
   const said: Say = (t, u) => { setMsg(t); setUndo(u ? () => u : null); (modal?.onMsg as Say | undefined)?.(t, u); };
   const resume = modal?.resume as ScanResume | undefined;
   const reopen = (r: ScanResume) => useAppStore.getState().openModal({ ...(modal ?? { type: 'nbadd' }), type: 'nbadd', day, flow: 'find', resume: r });
