@@ -49,6 +49,7 @@ import RowMenuSheet from '../program/RowMenuSheet.js';
 import QaPickerSheet from './QaPickerSheet.js';
 import DraftForm from '../assistant/DraftForm.js';
 
+const TidyNamesSheet = lazy(() => import('../grocery/TidyNamesSheet.js')); // its own chunk: opened only from the Tidy names row (brief receipt-tidy-names)
 const AssistantSheet = lazy(() => import('../assistant/AssistantSheet.js')); // its own chunk (ADR 180): the chat loads when the button is first pressed
 
 // Shown while the assistant's chunk loads: dims the screen, closes on a tap, and keeps the page behind out of reach like a Sheet does.
@@ -108,6 +109,7 @@ export default function Modal() {
     case 'portion': return <PortionSheet key={String(modal.id ?? '')} />;
     case 'pricehistory': return <PriceHistorySheet key={String(modal.id ?? '')} />;
     case 'receipt': return <ReceiptSheet />;
+    case 'tidynames': return <Suspense fallback={<LoadingScrim />}><TidyNamesSheet /></Suspense>;
     case 'receiptlater': return <ReceiptLater key={String((modal.receipt as { id?: string } | undefined)?.id ?? '')} />;
     case 'receiptview': return <ReceiptViewer key={String((modal.receipt as { id?: string } | undefined)?.id ?? '')} />;
     case 'recipefilters': return <RecipeFilters />;

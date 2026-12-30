@@ -215,7 +215,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         const used = usedOneTime(g, get().groceryMonths); // a used one-time item is out of the list, so it does not block the same name
         if (g.items.some(i => !used.has(i.id) && i.n.toLowerCase() === n.toLowerCase() && i.store === store)) return 'That item is already in this store’s list.';
         const full = ensureStore(g, store); if (full) return full;
-        const item: GroceryItem = { id: newGroceryId(g.items, n, Object.values(get().groceryMonths).flatMap(m => Object.keys(m.lines))), n, store, qty, cents, every: !d.oneTime, out: !!d.oneTime, ...(d.oneTime ? { oneTime: monthKey(new Date()) } : {}), ...(d.nonFood ? { nonFood: true as const } : {}), ...(note ? { note } : {}), ...(unit ? { unit } : {}) };
+        const item: GroceryItem = { id: newGroceryId(g.items, n, Object.values(get().groceryMonths).flatMap(m => Object.keys(m.lines))), n, store, qty, cents, every: !d.oneTime, out: !!d.oneTime, ...(d.oneTime ? { oneTime: monthKey(new Date()) } : {}), ...(d.nonFood ? { nonFood: true as const } : {}), ...(d.tidy ? { tidy: 'receipt' as const } : {}), ...(note ? { note } : {}), ...(unit ? { unit } : {}) };
         g.items.unshift(item); made.it = item;
         return null;
       });
@@ -248,6 +248,8 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (patch.aliases !== undefined) { const a = cleanAliases(patch.aliases); if (a) it.aliases = a; else delete it.aliases; } // receipt names (brief receipt-rename-memory); an empty list clears them
         if (patch.oneTime !== undefined) { if (patch.oneTime) it.oneTime = monthKey(new Date()); else delete it.oneTime; } // the Edit row's One-time item box
         if (patch.nonFood !== undefined) { if (patch.nonFood) it.nonFood = true; else delete it.nonFood; } // the Edit row's Not a food box (brief grocery-not-food)
+        if (patch.tidy !== undefined) { if (patch.tidy) it.tidy = 'receipt'; else delete it.tidy; } // the Tidy names marker (brief receipt-tidy-names)
+        else if (patch.n !== undefined && wasName !== undefined && it.n !== wasName) delete it.tidy; // a name the person set is confirmed
         if (patch.every !== undefined) { it.every = patch.every; if (it.every) it.out = false; }
         const used = usedOneTime(g, get().groceryMonths);
         if (g.items.some(i => i !== it && !used.has(i.id) && i.n.toLowerCase() === it.n.toLowerCase() && i.store === it.store)) return 'That item is already in this store’s list.';
@@ -301,6 +303,50 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         x.aliases = before;
         return null;
       }) === null);
+    },
+
+    // Looks fine (brief receipt-tidy-names): the marker comes off the items that still have it, read as they are now (a name changed on another device already cleared it).
+    confirmGroceryTidy(ids) {
+      const want = new Set(ids);
+      if (!get().grocery.items.some(i => want.has(i.id) && i.tidy)) return;
+      mutateCatalogue(g => { for (const it of g.items) if (want.has(it.id)) delete it.tidy; return null; });
+    },
+
+    // Tidy names (brief receipt-tidy-names): renames each item through updateGroceryItem (its rules, its refusals) and the Food made for it while that Food is untouched,
+    // then offers one Undo for all of it. A refused row stops only itself; Undo puts back what still holds the new name.
+    tidyGroceryNames(renames) {
+      const done: string[] = []; const refused: { id: string; reason: string }[] = [];
+      const was: { id: string; from: string; to: string; aliases: string[]; marked: boolean; food?: string }[] = [];
+      let skipped = 0, back = 0; // rows Undo could not put back (the old name is taken, or the item changed meanwhile)
+      for (const { id, n } of renames) {
+        const it = get().grocery.items.find(i => i.id === id);
+        if (!it) { refused.push({ id, reason: 'That item is gone.' }); continue; }
+        const food = get().recipes.find(r => r.cat === 'ready' && r.home === id && r.fromGroc && r.n.toLowerCase() === it.n.toLowerCase())?.id;
+        const from = it.n, aliases = [...(it.aliases ?? [])];
+        const err = get().updateGroceryItem(id, { n });
+        if (err) { refused.push({ id, reason: err }); continue; }
+        const to = get().grocery.items.find(i => i.id === id)?.n ?? n;
+        const renamed = food && get().renameMadeFood(food, from, to) ? food : undefined;
+        was.push({ id, from, to, aliases, marked: !!it.tidy, ...(renamed ? { food: renamed } : {}) });
+        done.push(id);
+      }
+      const foods = was.filter(w => w.food).length;
+      if (was.length) {
+        get().noteRemoved('grocerytidy', `${was.length} ${was.length === 1 ? 'item' : 'items'}`, () => {
+          back = 0; skipped = 0;
+          for (const w of was) {
+            const cur = get().grocery.items.find(i => i.id === w.id);
+            if (!cur || cur.n !== w.to) { skipped++; continue; } // gone, or renamed again meanwhile: leave it
+            if (get().updateGroceryItem(w.id, { n: w.from }) !== null) { skipped++; continue; }
+            if (w.marked) get().updateGroceryItem(w.id, { tidy: true });
+            get().updateGroceryItem(w.id, { aliases: w.aliases }); // after the name, so the rename's own receipt-name note is taken off again
+            if (w.food) get().renameMadeFood(w.food, w.to, w.from);
+            back++;
+          }
+          return back > 0;
+        }, { verb: 'Renamed', undone: () => (skipped ? `${back} ${back === 1 ? 'name' : 'names'} put back, ${skipped} left as they are now (renamed or taken since)` : 'Names put back') });
+      }
+      return { done, refused, foods };
     },
 
     addGroceryStore(name) {

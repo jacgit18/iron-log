@@ -129,6 +129,15 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     return [...unpin];
   },
 
+  renameMadeFood(foodId, from, to) {
+    const list = get().recipes, f = list.find(r => r.id === foodId);
+    if (!get().recipesLoaded || !f || f.cat !== 'ready' || !f.fromGroc || f.n.toLowerCase() !== from.toLowerCase()) return false; // edited, confirmed or already renamed: left alone
+    if (list.some(r => r.id !== foodId && r.n.toLowerCase() === to.toLowerCase())) return false; // never a second Food of that name
+    set({ recipes: settleMeals(list.map(r => (r.id === foodId ? { ...r, n: to } : r))) });
+    get().saveRecipes();
+    return true;
+  },
+
   repinFoods(ids, itemId) {
     for (const id of ids) { const r = get().recipes.find(x => x.id === id); if (r && !r.home) get().setRecipeHome(id, itemId); }
   },

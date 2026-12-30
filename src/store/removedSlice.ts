@@ -12,7 +12,7 @@ export const removedSlice = (set: StoreSet, get: StoreGet, flag: Flag): RemovedS
   undoRemoved() {
     const r = get().removed; if (!r) return;
     set({ removed: null });
-    if (r.restore() !== false) flag(r.undone || 'Put back');
+    if (r.restore() !== false) flag((typeof r.undone === 'function' ? r.undone() : r.undone) || 'Put back');
   },
   dismissRemoved(scope) { const r = get().removed; if (r && (scope == null || r.scope === scope)) set({ removed: null }); },
 });
