@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_USUAL_OZ, showWaterChips, undoWaterIndex, waterChips } from './quickWater.js';
+
+describe('waterChips', () => {
+  it('puts the usual size first, then 8 and 24 oz', () => {
+    expect(waterChips(16).map(c => c.oz)).toEqual([16, 8, 24]);
+    expect(waterChips(16)[0]).toEqual({ oz: 16, usual: true, text: '+16 oz your usual' });
+    expect(waterChips(16)[1]).toMatchObject({ usual: false, text: '+8 oz' });
+  });
+  it('moves a remembered size to the front without repeating it', () => {
+    expect(waterChips(24).map(c => c.oz)).toEqual([24, 8]);
+    expect(waterChips(16.9).map(c => c.oz)).toEqual([16.9, 8, 24]);
+  });
+  it('falls back to the default when nothing valid is remembered', () => {
+    expect(waterChips(null)[0]!.oz).toBe(DEFAULT_USUAL_OZ);
+    expect(waterChips(-3)[0]!.oz).toBe(DEFAULT_USUAL_OZ);
+    expect(waterChips(9999)[0]!.oz).toBe(DEFAULT_USUAL_OZ);
+  });
+});
+
+describe('showWaterChips', () => {
+  it('shows on today and past days, not on a day ahead', () => {
+    expect(showWaterChips('2026-09-24', '2026-09-24')).toBe(true);
+    expect(showWaterChips('2026-09-20', '2026-09-24')).toBe(true);
+    expect(showWaterChips('2026-09-25', '2026-09-24')).toBe(false);
+  });
+});
+
+describe('undoWaterIndex', () => {
+  it('finds the last drink while the day is as the tap left it', () => {
+    expect(undoWaterIndex([8, 16], '8,16')).toBe(1);
+  });
+  it('does nothing when the day changed since, or is empty', () => {
+    expect(undoWaterIndex([8, 16, 8], '8,16')).toBeNull();
+    expect(undoWaterIndex(undefined, '')).toBeNull();
+  });
+});

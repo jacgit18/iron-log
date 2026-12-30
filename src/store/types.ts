@@ -319,11 +319,11 @@ export interface NotAFoodDone { itemId: string; removed: Recipe | null; kept: st
 export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean; /** The receipt form's Not a food tick (brief grocery-not-food): the item is made already flagged, so it makes no Food. */ nonFood?: boolean }
 
 /** What the last single-item delete took out (or, with `verb`, what an add put in): `text` is the notice ("Removed <text>."), `restore` puts it back. */
-export interface Removed { id: number; scope: string; text: string; restore: () => boolean | void; /** The bold first word of the notice (default Removed); an Undo of an add says Added. */ verb?: string; /** The flag Undo shows (default Put back); an Undo of an add says Removed. */ undone?: string }
+export interface Removed { id: number; scope: string; text: string; restore: () => boolean | void; /** The bold first word of the notice (default Removed); an Undo of an add says Added. */ verb?: string; /** The flag Undo shows (default Put back); an Undo of an add says Removed. */ undone?: string; /** True when the notice must not take focus (a one-tap log on a long page: the page must not jump). */ quiet?: boolean }
 
 export interface RemovedSlice {
   removed: Removed | null;
-  noteRemoved(scope: string, text: string, restore: () => boolean | void, opts?: { verb?: string; undone?: string }): void;
+  noteRemoved(scope: string, text: string, restore: () => boolean | void, opts?: { verb?: string; undone?: string; quiet?: boolean }): void;
   undoRemoved(): void;
   /** Drop the Undo; with a scope, only when it belongs to that list. */
   dismissRemoved(scope?: string): void;

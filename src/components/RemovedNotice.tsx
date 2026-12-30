@@ -10,7 +10,7 @@ let lastFocused = 0;
 export default function RemovedNotice({ scope, expires = false }: { scope: string; expires?: boolean }) {
   const r = useAppStore(s => (s.removed && s.removed.scope === scope ? s.removed : null));
   const undoRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (r && r.id > lastFocused) { lastFocused = r.id; undoRef.current?.focus(); } }, [r]);
+  useEffect(() => { if (r && r.id > lastFocused) { lastFocused = r.id; if (!r.quiet) undoRef.current?.focus(); } }, [r]);
   useEffect(() => () => { useAppStore.getState().dismissRemoved(scope); }, [scope]);
   if (!r) return null;
   const st = useAppStore.getState();
