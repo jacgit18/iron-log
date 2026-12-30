@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Read the Morning button.',
     'Tap it.',
     'Untick "Magnesium glycinate" under Morning by hand.',
-    'Press "Undo" in the notice.',
+    'Press "Undo" in the notice, within about 10 seconds of step 3 (after that the notice goes away by itself).',
   ],
   expected: [
     'Step 2: the button reads "Take all (1)": only the unticked item counts.',

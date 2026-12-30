@@ -7,7 +7,7 @@ const scenario: Scenario = {
     'Look at the row of chips under it: the first reads "+16 oz your usual", then "+8 oz" and "+24 oz", then "Other".',
     'Tap "+16 oz your usual".',
     'Tap "+8 oz".',
-    'Press "Undo" in the notice.',
+    'Press "Undo" in the notice (it stays about 10 seconds; the clock stops while the pointer or focus is on it).',
   ],
   expected: [
     'Step 3: the Hydration status falls by 16 oz and a notice reads "Added 16 oz of water."',

@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-564', feature: 'Nutrition board', title: 'The last water size used becomes the usual chip, and Other opens the drink sheet', persona: 'vitamin-tracker', brief: 'quick-water-supplement-log',
   steps: [
-    'Open Daily, Nutrition. In today\'s Hydration card the first chip reads "+16 oz your usual" (a fresh device has no remembered size).',
+    'Open Daily, Nutrition. In today\'s Hydration card the first chip reads "+16 oz your usual" (on a device that has not used a water chip before; otherwise it shows the size you used last, so clear the site data first).',
     'Tap "+24 oz".',
     'Look at the chips again without leaving the board.',
     'Reload the page and open the Nutrition board again.',
