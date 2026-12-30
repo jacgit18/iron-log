@@ -1,6 +1,5 @@
-import type { LiftGoalStatus } from '../../lib/goalRows.js';
 import { goalPhaseLabel } from '../../lib/liftGoal.js';
-import { headlineGoal } from '../../lib/goalRows.js';
+import { headlineGoal, type LiftGoalStatus } from '../../lib/goalRows.js';
 import { fmtLb } from '../../lib/body.js';
 import Icon from '../Icon.jsx';
 import LiftGoal from './LiftGoal.jsx';

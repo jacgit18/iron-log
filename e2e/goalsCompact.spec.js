@@ -72,3 +72,16 @@ test('Remove still asks twice, the row stays for Undo, and the fold opens to its
   await panel(page).getByText('Reached (3)').click();
   await expect(panel(page).locator('.gr-fold > .goalrow').first().locator('.gr-head')).toBeVisible();
 });
+
+test('removing the last goal of a reached row keeps its Undo notice (the row stays in the fold)', async ({ page }) => {
+  await seed(page);
+  await open(page);
+  await panel(page).getByText('Reached (3)').click();
+  const row = panel(page).locator('.gr-fold > .goalrow', { hasText: 'Test Lift 01' });
+  await row.locator('.gr-head').click();
+  for (const name of ['Remove Any phase goal', 'Remove Hypertrophy goal']) {
+    await row.getByRole('button', { name, exact: true }).click();
+    await row.getByRole('button', { name: 'Tap again to remove' }).click();
+  }
+  await expect(panel(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+});
