@@ -72,6 +72,7 @@ test.describe('for everyone, with no admin flag', () => {
     await scan(page);
     await page.getByRole('dialog').getByLabel('Keep a copy of this photo').check();
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Discard' }).click(); // Close asks first on a changed sheet (brief receipt-bulk-ticks-close-guard)
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(api.posts).toHaveLength(0);
 

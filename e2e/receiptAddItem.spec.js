@@ -61,6 +61,7 @@ test.describe('as an admin', () => {
     await sheet.getByRole('button', { name: 'Add to list: ZEVIA SODA 12PK' }).click();
     await sheet.locator('#rc-new-add').click();
     await sheet.locator('#rc-cancel').click();
+    await page.getByRole('button', { name: 'Discard' }).click(); // Close asks first on a changed sheet (brief receipt-bulk-ticks-close-guard)
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('#groc-summary')).toContainText('Bought 0 of 2');
   });
