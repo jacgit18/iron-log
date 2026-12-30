@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Cfg, FlatSlot, LibraryItem, LogEntry, Logs, Program } from '../types.ts';
 import { DEFAULT_CFG, normWeek, weekSlotsAll } from './logic.js';
-import { cardioDefaultMixed, cardioEntryFor, cardioMixError, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, dayAddPhaseKeys, isCardioSlot, programCards, workoutSlots } from './cardioBoard.js';
+import { CARDIO_SKIPPED_LINE, cardioDefaultMixed, cardioEntryFor, cardioMixError, cardioPartOf, cardioRowLine, cardioRowsOf, cardioTickAction, dayAddPhaseKeys, isCardioSlot, programCards, workoutSlots } from './cardioBoard.js';
 
 const cfg = (over: Partial<Cfg> = {}, ex: Cfg['ex'] = {}): Cfg => ({ ...structuredClone(DEFAULT_CFG), ...over, ex: { ...structuredClone(DEFAULT_CFG).ex, bike: { n: 'Zone 2 bike' }, ...ex } });
 const wk = '2026-12-20';
@@ -66,9 +66,20 @@ describe('cardioRowsOf', () => {
     expect(rows(2, 'post')).toEqual(['Zone 2 bike']);
     expect(rows(3, 'post')).toEqual([]);
   });
-  it('reads the done state, and drops a skipped card', () => {
+  it('reads the done state', () => {
     expect(cardioRowsOf(c, done('C1'), {}, wk, slots, 1, 'post')[0]!.done).toBe(true);
-    expect(cardioRowsOf(c, normWeek({ skipped: { C1: true } }), {}, wk, slots, 1, 'post')).toEqual([]);
+    expect(cardioRowsOf(c, done('C1'), {}, wk, slots, 1, 'post')[0]!.skipped).toBe(false);
+  });
+  it('keeps a skipped card as a flagged row that is never done, for this week only (brief cardio-skip)', () => {
+    const sk = cardioRowsOf(c, normWeek({ skipped: { C1: true } }), {}, wk, slots, 1, 'post');
+    expect(sk).toHaveLength(1);
+    expect(sk[0]).toMatchObject({ slotId: 'C1', skipped: true, done: false, line: CARDIO_SKIPPED_LINE, planned: false });
+    expect(cardioRowsOf(c, normWeek({ skipped: { C1: true } }), {}, wk, slots, 1, 'pre').map(r => r.skipped)).toEqual([false]); // the other card in the other half is untouched
+    expect(cardioRowsOf(c, normWeek({}), {}, wk, slots, 1, 'post')[0]!.skipped).toBe(false); // another week's document has no skip
+  });
+  it('a skipped row is not a workout card and never counts in the day', () => {
+    const w = normWeek({ skipped: { C1: true } });
+    expect(workoutSlots(c, w, slots).map(s => s.id)).toEqual([lift.id]);
   });
   it('a card moved to another day takes its row with it', () => {
     expect(cardioRowsOf(c, normWeek({ moved: { C3: 4 } }), {}, wk, slots, 4, 'post').map(r => r.slotId)).toEqual(['C3']);
