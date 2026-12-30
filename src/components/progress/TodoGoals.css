@@ -1,34 +1,6 @@
 @layer base, components;
 @layer components {
-/* To-do goals on Progress → Goals (TodoGoals.tsx, TodoGoalSheet.tsx): the switch below 1000 px, two columns from it. */
-.goalsarea {
-  display: block;
-}
-.goalsarea .tg-switch {
-  margin: 0 0 var(--sp-8);
-}
-.goalsarea .tg-switch button {
-  min-height: 44px;
-}
-.goalsarea.on-weight .ga-todo,
-.goalsarea.on-todo .ga-weight {
-  display: none;
-}
-@media (min-width: 1000px) {
-  .goalsarea {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-    gap: var(--sp-12);
-    align-items: start;
-  }
-  .goalsarea .tg-switch {
-    display: none;
-  }
-  .goalsarea.on-weight .ga-todo,
-  .goalsarea.on-todo .ga-weight {
-    display: block;
-  }
-}
+/* To-do goals, its own Progress section and page `progress/todo` (TodoGoals.tsx, TodoGoalSheet.tsx). */
 .todogoals h2 {
   margin: 0 0 var(--sp-8);
 }

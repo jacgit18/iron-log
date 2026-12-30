@@ -16,7 +16,8 @@ import { describe, stallOf, backoffOf } from '../../lib/logic.js';
 import { WEEK_GOAL_DAYS } from '../../lib/trends.js';
 import { historyRows } from '../../lib/historyRows.js';
 import FreqGoals from './FreqGoals.jsx';
-import GoalsArea from './TodoGoals.jsx';
+import GoalsPanel from './GoalsPanel.jsx';
+import { TodoGoalsPanel } from './TodoGoals.jsx';
 import Trends from './Trends.jsx';
 import Muscles from '../muscles/Muscles.jsx';
 import LineChart from '../LineChart.js';
@@ -25,6 +26,7 @@ import { ExerciseRows, GoalRows, MuscleChip } from './MuscleLists.jsx';
 import { pageOf } from '../../lib/route.js';
 import { goUp, navigate, useRoutePath } from '../useRoute.js';
 import { useFiltered } from './useFiltered.js';
+import { goalCounts } from '../../lib/todoGoals.js';
 import { hasProgressData } from '../../lib/progressPage.js';
 import CardioProgress from './CardioProgress.jsx';
 import OnePage from './OnePage.jsx';
@@ -132,13 +134,14 @@ function ProgressMain() {
   const loadHistory = useAppStore(s => s.loadHistory);
   const storeMode = useAppStore(s => s.storeMode); // history waits until the data source is known
   useEffect(() => { if (!weekHist && !loading && storeMode !== 'loading') loadHistory(); }, [weekHist, loading, storeMode, loadHistory]);
-  type Page = 'goals' | 'hist' | 'freq' | 'lifts' | 'trends';
+  type Page = 'goals' | 'todo' | 'hist' | 'freq' | 'lifts' | 'trends';
   // The open page is in the address (#/progress/trends): opening one adds a Back step, and a reload or a pasted address reopens it.
   const page = pageOf(useRoutePath(), 'progress') as Page | null;
   const setPage = (k: Page) => navigate(`progress/${k}`, 'push');
   // A muscle picked on the map filters the lists below it for this visit only.
   useEffect(() => () => useAppStore.getState().selectMuscle(null), []);
   const onePage = useOnePage();
+  const todoOpen = useAppStore(s => goalCounts(s.cfg.goalList || []).open);
   useEffect(() => { if (!onePage) window.scrollTo(0, 0); }, [page, onePage]); // a sub-page opens at its top, and Back returns to the top of the hub
   // A wide screen: every section on one page, the same components the hub and its pages use. `progress/<page>` scrolls to its section (OnePage).
   if (onePage) return (
@@ -146,7 +149,8 @@ function ProgressMain() {
       overview: <Overview />,
       history: <History />,
       muscles: <><Muscles /><MuscleChip /></>,
-      goals: <GoalsArea byMuscle />,
+      goals: <GoalsPanel byMuscle />,
+      todo: <TodoGoalsPanel />,
       lifts: <><h2 className="pone-h">Exercises</h2><LiftList byMuscle /><CardioProgress /></>,
       freq: <FreqGoals />,
       trends: <><h2 className="pone-h">Training trends</h2><Trends part="trends" /></>,
@@ -156,7 +160,8 @@ function ProgressMain() {
   if (page) return (
     <>
       <div className="hubback"><button type="button" className="btn sm" onClick={() => goUp('progress')}><Icon name="chevron-left" /> Progress</button></div>
-      {page === 'goals' && <GoalsArea />}
+      {page === 'goals' && <GoalsPanel />}
+      {page === 'todo' && <TodoGoalsPanel />}
       {page === 'hist' && <History />}
       {page === 'freq' && <FreqGoals />}
       {page === 'lifts' && <><LiftList /><CardioProgress /></>}
@@ -179,6 +184,7 @@ function ProgressMain() {
       <CardioProgress />
       <Trends part="body" />
       <div className="hubtiles">
+        {tile('todo', 'To-do goals', `${todoOpen} open`)}
         {tile('freq', 'Frequency goals', 'Times per week for each exercise')}
         {tile('trends', 'Training trends', 'Sets, volume, bests · all lifts together')}
       </div>

@@ -10,16 +10,16 @@ const seed = page => page.addInitScript(() => {
   localStorage.setItem('ironlog:logs/latpd', JSON.stringify({ entries: [{ id: 'l1', d: '2026-09-21', w: 100, s: 3, r: 8, ph: 'hyp' }] }));
   localStorage.setItem('ironlog:config/main', JSON.stringify({ liftGoals: { hack: { any: { w: 300 } }, latpd: { any: { w: 200 } } } }));
 });
-const SECTIONS = ['overview', 'history', 'muscles', 'goals', 'freq', 'lifts', 'trends', 'body'];
+const SECTIONS = ['overview', 'history', 'muscles', 'goals', 'todo', 'freq', 'lifts', 'trends', 'body'];
 const hash = page => page.evaluate(() => location.hash);
 const rail = page => page.getByRole('navigation', { name: 'Jump to a Progress section' });
 const open = async page => { await page.click('#tab-progress'); await expect(rail(page)).toBeVisible(); };
 
-test('from 1280px: a rail and all eight sections, no hub tiles or "all" buttons', async ({ page }) => {
+test('from 1280px: a rail and all nine sections, no hub tiles or "all" buttons', async ({ page }) => {
   await seed(page);
   await page.reload();
   await open(page);
-  await expect(rail(page).getByRole('button')).toHaveText(['Overview', 'History', 'Muscles', 'Goals', 'Frequency', 'Exercises', 'Trends', 'Body weight']);
+  await expect(rail(page).getByRole('button')).toHaveText(['Overview', 'History', 'Muscles', 'Goals', 'To-do goals', 'Frequency', 'Exercises', 'Trends', 'Body weight']);
   const tops = [];
   for (const id of SECTIONS) tops.push((await page.locator(`#pg-${id}`).boundingBox()).y);
   expect(tops.every(t => t >= 0)).toBe(true);
@@ -27,6 +27,8 @@ test('from 1280px: a rail and all eight sections, no hub tiles or "all" buttons'
   await expect(page.getByRole('button', { name: /All 12 weeks|Manage goals|Exercise charts/ })).toHaveCount(0);
   await expect(page.locator('#pg-history .wkrow')).toHaveCount(1); // only the weeks since the first log, up to 12
   await expect(page.locator('#pg-lifts .pcard')).toHaveCount(2);
+  await expect(page.locator('#pg-todo')).toContainText('To-do goals');
+  await expect(page.locator('#pg-goals .tg-switch, #pg-goals .todogoals')).toHaveCount(0);
   await expect(page.locator('#pg-freq')).toContainText('Exercise frequency');
   await expect(page.locator('#pg-trends')).toContainText('Sets logged per week');
   await expect(page.locator('#pg-body')).toContainText('Body weight');
@@ -49,6 +51,21 @@ test('a Progress address scrolls to its section, on a reload too, and the rail s
   await expect.poll(() => hash(page)).toBe('#/progress');
   expect(await page.evaluate(() => history.length)).toBe(before);
   await expect(page.locator('.hubback')).toHaveCount(0);
+});
+
+test('progress/todo scrolls to the To-do goals section, the rail names it, a reload reopens it, and the address has no personal data', async ({ page }) => {
+  await seed(page);
+  await page.goto('/#/progress/todo');
+  await expect(rail(page)).toBeVisible();
+  await expect.poll(async () => (await page.locator('#pg-todo').boundingBox()).y).toBeLessThan(300);
+  await page.reload();
+  await expect.poll(async () => (await page.locator('#pg-todo').boundingBox()).y).toBeLessThan(300);
+  expect(await hash(page)).toBe('#/progress/todo');
+  await page.getByLabel('New goal').fill('Strict pull-up');
+  await page.getByLabel('New goal').press('Enter');
+  expect(await hash(page)).toBe('#/progress/todo'); // the title is data: it never reaches the address
+  await rail(page).getByRole('button', { name: 'Goals', exact: true }).click();
+  await expect.poll(() => hash(page)).toBe('#/progress/goals');
 });
 
 test('a muscle picked on the map filters Weight goals and Exercises on the one page', async ({ page }) => {
@@ -80,7 +97,7 @@ test('an empty account reads well: one overview tile and a note in each section'
 test('under 1280px it is the hub with drill-in tiles, no rail', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.click('#tab-progress');
-  await expect(page.locator('.hubtile')).toHaveCount(2);
+  await expect(page.locator('.hubtile')).toHaveCount(3);
   await expect(rail(page)).toHaveCount(0);
   await page.locator('.hubtile').first().click();
   await expect(page.locator('.hubback')).toBeVisible();

@@ -11,6 +11,12 @@ describe('Progress one page', () => {
       expect(parseRoute(`#/${pathOfSection(id!)}`)?.path).toBe(`progress/${p}`);
     }
   });
+  it('has a To-do goals section right after Goals, at progress/todo', () => {
+    const ids = SECTIONS.map(s => s.id);
+    expect(ids.indexOf('todo')).toBe(ids.indexOf('goals') + 1);
+    expect(sectionOfPage('todo')).toBe('todo');
+    expect(pathOfSection('todo')).toBe('progress/todo');
+  });
   it('sections without an address open plain Progress, and the plain address names no section', () => {
     for (const s of SECTIONS.filter(x => x.page === null)) expect(pathOfSection(s.id)).toBe('progress');
     expect(sectionOfPage(null)).toBeNull();

@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: 'history', label: 'History', page: 'hist' },
   { id: 'muscles', label: 'Muscles', page: null },
   { id: 'goals', label: 'Goals', page: 'goals' },
+  { id: 'todo', label: 'To-do goals', page: 'todo' },
   { id: 'freq', label: 'Frequency', page: 'freq' },
   { id: 'lifts', label: 'Exercises', page: 'lifts' },
   { id: 'trends', label: 'Trends', page: 'trends' },

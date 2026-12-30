@@ -1,22 +1,21 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
-// Brief todo-goals: the To-do goals panel on Progress → Goals. The rules (open and done order, overdue, step line, clean-up) are unit tests
+// Brief todo-goals: the To-do goals panel (its own Progress section and page, `progress/todo`). The rules (open and done order, overdue, step line, clean-up) are unit tests
 // (src/lib/todoGoals.test.ts, src/store/goalListSlice.test.ts); this checks the wiring: type and Enter, reload, tick with Undo, the edit sheet,
-// Add to Ideas to try, the step line from the exercise's own steps, the switch on a phone, and that Weight goals is still there.
+// Add to Ideas to try, the step line from the exercise's own steps, and its own address and tile on a phone.
 test.use({ viewport: { width: 1100, height: 900 } });
 const panel = page => page.locator('.todogoals');
-const open = async page => { await page.goto('/#/progress/goals'); await panel(page).waitFor(); };
+const open = async page => { await page.goto('/#/progress/todo'); await panel(page).waitFor(); };
 const add = async (page, t) => { await page.getByLabel('New goal').fill(t); await page.getByLabel('New goal').press('Enter'); };
 
-test('type a title and press Enter: it is added at the top and survives a reload; Weight goals is still beside it', async ({ page }) => {
+test('type a title and press Enter: it is added at the top and survives a reload', async ({ page }) => {
   await open(page);
   await expect(panel(page)).toContainText('Type a goal above');
   await add(page, 'Strict pull-up'); await add(page, 'Jump rope');
   await expect(panel(page).locator('.tg-row .tg-title')).toHaveText(['Jump rope', 'Strict pull-up']);
   await page.reload(); await panel(page).waitFor();
   await expect(panel(page).locator('.tg-row .tg-title')).toHaveText(['Jump rope', 'Strict pull-up']);
-  await expect(page.locator('.goalspanel')).toBeVisible();
 });
 
 test('ticking moves a goal to Done with Undo; unticking reopens it', async ({ page }) => {
@@ -76,14 +75,19 @@ test('a goal with an exercise adds it to Ideas to try once, and shows the exerci
   await expect(grip.getByRole('button', { name: 'Add to Ideas to try' })).toHaveCount(0);
 });
 
-test('on a phone the switch shows one panel at a time', async ({ page }) => {
+test('on a phone the hub has a To-do goals tile with the open count, and it opens the page; Weight goals has no switch', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/#/progress');
+  await page.getByRole('button', { name: /^To-do goals 0 open$/ }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/progress/todo');
+  await expect(panel(page)).toBeVisible();
+  await add(page, 'Jump rope');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^To-do goals 1 open$/ })).toBeVisible();
   await page.goto('/#/progress/goals');
   await expect(page.locator('.goalspanel')).toBeVisible();
-  await expect(panel(page)).toBeHidden();
-  await page.getByRole('button', { name: /^To-do goals · 0$/ }).click();
-  await expect(panel(page)).toBeVisible();
-  await expect(page.locator('.goalspanel')).toBeHidden();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Goal type' })).toHaveCount(0);
 });
 
 for (const scheme of ['light', 'dark']) {
@@ -95,7 +99,7 @@ for (const scheme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'Save' }).click();
     await panel(page).getByRole('checkbox', { name: 'Strict pull-up', exact: true }).click();
     await panel(page).locator('.tg-done summary').click();
-    const r = await new AxeBuilder({ page }).include('.goalsarea').analyze();
+    const r = await new AxeBuilder({ page }).include('.todogoals').analyze();
     expect(r.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
   });
 }

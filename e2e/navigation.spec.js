@@ -39,6 +39,21 @@ test('a Progress page adds one Back step, and a reload reopens it', async ({ pag
   expect(await hash(page)).toBe('#/progress');
 });
 
+test('the To-do goals page: one Back step up to the hub, a reload reopens it, no personal data in the address', async ({ page }) => {
+  await page.click('#tab-progress');
+  await page.getByRole('button', { name: /^To-do goals \d+ open$/ }).click();
+  await expect.poll(() => hash(page)).toBe('#/progress/todo');
+  await expect(page.locator('.todogoals')).toBeVisible();
+  await page.getByLabel('New goal').fill('Strict pull-up');
+  await page.getByLabel('New goal').press('Enter');
+  expect(await hash(page)).toBe('#/progress/todo');
+  await page.reload();
+  await expect(page.locator('.todogoals')).toBeVisible();
+  await page.locator('.hubback .btn').click();
+  expect(await hash(page)).toBe('#/progress');
+  await expect(trends(page)).toBeVisible();
+});
+
 test('Back from a Progress page returns to the Progress hub, not out of the app', async ({ page }) => {
   await page.click('#tab-progress');
   await trends(page).click();
