@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-572', feature: 'Receipt scan', title: 'Untick all and Tick all change every line with an item at once', persona: 'grocery-shopper', brief: 'receipt-bulk-ticks-close-guard', device: true,
+  id: 'S-579', feature: 'Receipt scan', title: 'Untick all and Tick all change every line with an item at once', persona: 'grocery-shopper', brief: 'receipt-bulk-ticks-close-guard', device: true,
   steps: [
     'Sign in as Grocery shopper on a phone, open Groceries, Shopping, then scan a receipt with several lines that match your list.',
     'Above the lines press Untick all.',

@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-573', feature: 'Receipt scan', title: 'Close asks before leaving a changed receipt, and an untouched one closes at once', persona: 'grocery-shopper', brief: 'receipt-bulk-ticks-close-guard', edge: true, device: true,
+  id: 'S-580', feature: 'Receipt scan', title: 'Close asks before leaving a changed receipt, and an untouched one closes at once', persona: 'grocery-shopper', brief: 'receipt-bulk-ticks-close-guard', edge: true, device: true,
   steps: [
     'Sign in as Grocery shopper on a phone, open Groceries, Shopping, scan a receipt and change nothing, then press Close at the top of the sheet.',
     'Scan again, untick one line, then press Close.',
