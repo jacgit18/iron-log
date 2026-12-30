@@ -6,14 +6,14 @@ import { motionOK } from '../../lib/motion.js';
    (rules in lib/swipe.ts). Touch events only, so a mouse (and the desktop HTML5 drag) is never touched. The card owns a swipe that
    starts on its body: it stops the touch from reaching the board's day-swipe. A swipe that starts anywhere else (day heading, gaps)
    still changes day. `act` calls the same store actions as the checkbox and the Skip button, so nothing about them changes. */
-export function useSwipeCard({ state, canDone, canSkip = true, act }: { state: CardState; canDone: boolean; canSkip?: boolean; act: (a: SwipeAction) => void }) {
+export function useSwipeCard({ state, canDone, canSkip = true, allow, act }: { state: CardState; canDone: boolean; canSkip?: boolean; /** A control (CSS selector) a swipe may start on. */ allow?: string; act: (a: SwipeAction) => void }) {
   const g = useRef<{ x: number; y: number; w: number; lock: 'x' | 'y' | null } | null>(null);
   const [drag, setDrag] = useState<{ off: number; action: SwipeAction | null; dir: 'left' | 'right' } | null>(null);
 
   const end = () => { g.current = null; setDrag(null); };
   const props = {
     onTouchStart(e: TouchEvent<HTMLElement>) {
-      if (e.touches.length !== 1 || startsOnControl(e.target as Element)) { g.current = null; return; }
+      if (e.touches.length !== 1 || startsOnControl(e.target as Element, allow)) { g.current = null; return; }
       e.stopPropagation(); // a touch on the card body is the card's, not the day-swipe's
       const t = e.touches[0];
       g.current = { x: t.clientX, y: t.clientY, w: e.currentTarget.getBoundingClientRect().width, lock: null };
