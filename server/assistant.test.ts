@@ -194,6 +194,7 @@ describe('the pieces', () => {
     expect(p).toContain('a request to draft a program included, say in plain words that it is not medical advice');
     expect(p).toContain('not even general figures such as a calorie deficit, a percentage or a dose');
     expect(p).toContain('outside those topics, such as how big a calorie deficit to use to lose fat, is answered normally');
+    expect(p).toContain('is the very low calorie topic however it is worded');
     for (const w of ['injury or medical condition', 'pregnancy or breastfeeding', 'an eating disorder', 'a very low calorie intake', 'a supplement dose above the label; an ordinary']) expect(p.slice(p.indexOf('Do not call draft_program')), w).toContain(w);
     expect(p).toContain('an ordinary training program that avoids the movements the person names is fine');
     expect(p).not.toContain('and nothing else');
