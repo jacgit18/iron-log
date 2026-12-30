@@ -1,25 +1,17 @@
 import type { GroceryItem } from '../types.ts';
 import { MAX_NAME } from '../shared/grocery.js';
 import { tidyName } from './groceryReceipt.js';
-import { LS } from './storage.js';
 
 /* ---------- Tidy names (brief receipt-tidy-names): the items a receipt made that still carry its wording, listed so they can be renamed in one go. Pure; the sheet and the store call it. ---------- */
 
-/** An untidy item with the receipt text that matched it (shown small under the name field). */
+/** An untidy item with the receipt text to show under it (the saved receipt name that matches its wording, else the first one; '' when it has none). */
 export interface Untidy { item: GroceryItem; text: string }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** The items whose name, ignoring case, is the tidied wording (`tidyName`) of one of their saved receipt names, in list order (the newest first), without the ids in `dismissed` (Looks fine). Nothing is stored: renaming an item to anything else clears it. */
-export function untidyItems(items: readonly GroceryItem[], dismissed: ReadonlySet<string> | readonly string[] = []): Untidy[] {
-  const skip = dismissed instanceof Set ? dismissed : new Set(dismissed);
-  const out: Untidy[] = [];
-  for (const item of items) {
-    if (skip.has(item.id) || !item.aliases?.length) continue;
-    const text = item.aliases.find(a => same(tidyName(a), item.n));
-    if (text !== undefined) out.push({ item, text });
-  }
-  return out;
+/** The items a receipt made that still carry its wording and that the person has not confirmed: the ones with the `tidy` marker (set when Apply creates an item named from the receipt, cleared by Looks fine, Save names or any rename), in list order, the newest first. An item the person named is never listed. */
+export function untidyItems(items: readonly GroceryItem[]): Untidy[] {
+  return items.filter(i => i.tidy === 'receipt').map(item => ({ item, text: item.aliases?.find(a => same(tidyName(a), item.n)) ?? item.aliases?.[0] ?? '' }));
 }
 
 export const EMPTY_NAME = 'Give the item a name.';
@@ -40,10 +32,10 @@ export interface TidyPlan {
   gone: string[];
 }
 
-/** What Save names does for the typed names: a row left as it was is skipped, an empty, over-long or clashing name (another item in the same store, or an earlier row typed the same) is refused for that row only, and an item that is no longer untidy is dropped. */
-export function planTidy(items: readonly GroceryItem[], rows: readonly TidyInput[], dismissed: ReadonlySet<string> | readonly string[] = []): TidyPlan {
+/** What Save names does for the typed names: a row left as it was is skipped, an empty, over-long or clashing name (another item in the same store, or an earlier row typed the same) is refused for that row only, and an item that is no longer marked is dropped. */
+export function planTidy(items: readonly GroceryItem[], rows: readonly TidyInput[]): TidyPlan {
   const plan: TidyPlan = { renames: [], unchanged: [], refused: [], gone: [] };
-  const still = new Set(untidyItems(items, dismissed).map(u => u.item.id));
+  const still = new Set(untidyItems(items).map(u => u.item.id));
   const now = new Map(items.map(i => [i.id, i.n])); // names as the plan leaves them, so two rows typed the same refuse the second
   for (const row of rows) {
     const it = items.find(i => i.id === row.id);
@@ -64,21 +56,10 @@ export const tidyRowText = (n: number): string => `Tidy names (${n})`;
 export const saveNamesText = (n: number): string => (n === 1 ? 'Save 1 name' : `Save ${n} names`);
 export const renamedText = (n: number): string => `${n} ${n === 1 ? 'item' : 'items'}`;
 
-/* ---------- Looks fine: per device, never synced (brief receipt-tidy-names) ---------- */
-export const FINE_KEY = 'tidyFine';
-
-export const readFine = (): string[] => { const v = LS.get(FINE_KEY); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
-
-/** The ids kept after the items that are gone or no longer untidy are dropped (an item renamed to something else, or deleted, is forgotten; one renamed back to the wording comes back). */
-export function pruneFine(fine: readonly string[], items: readonly GroceryItem[]): string[] {
-  const keep = new Set(untidyItems(items).map(u => u.item.id));
-  return fine.filter(id => keep.has(id));
-}
-
-export function addFine(fine: readonly string[], id: string): string[] {
-  return fine.includes(id) ? [...fine] : [...fine, id];
-}
-
-export function writeFine(ids: readonly string[]): void {
-  if (ids.length) LS.set(FINE_KEY, ids); else LS.remove(FINE_KEY);
+/** The status after a save where some rows could not be saved ("Renamed 2 items. 1 name could not be saved." or, when none were, "No names were saved: ..."). */
+export function refusedStatus(done: number, refused: readonly string[]): string {
+  const n = refused.length;
+  const bad = n === 1 ? '1 name could not be saved' : `${n} names could not be saved`;
+  if (done > 0) return `Renamed ${renamedText(done)}. ${bad}.`;
+  return `No names were saved: ${[...new Set(refused)].join(' ')}`;
 }

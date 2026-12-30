@@ -10,8 +10,8 @@ beforeEach(async () => {
   const { normGrocery } = await import('../lib/grocery.js');
   useAppStore.setState({ grocery: normGrocery(null), groceryMonths: {}, recipes: [], recipesLoaded: true, diet: [], removed: null });
 });
-const add = (n: string, alias?: string) => {
-  expect(st().addGroceryItem({ n, store: '', qty: '1', price: '', every: true })).toBeNull();
+const add = (n: string, alias?: string, tidy = true) => {
+  expect(st().addGroceryItem({ n, store: '', qty: '1', price: '', every: true, tidy })).toBeNull();
   const it = st().grocery.items.find(i => i.n === n)!;
   if (alias) st().updateGroceryItem(it.id, { aliases: [alias] });
   return st().grocery.items.find(i => i.id === it.id)!;
@@ -63,6 +63,25 @@ describe('tidyGroceryNames', () => {
     st().updateGroceryItem(a.id, { n: 'Fizzy' });
     st().undoRemoved();
     expect(name(a.id)).toBe('Fizzy'); expect(name(b.id)).toBe('Ks olive oil lt');
+  });
+  it('Save takes the marker off a renamed item, Undo puts it back, and the count says what Undo skipped', () => {
+    const a = add('Zevia soda 12pk', 'ZEVIA SODA 12PK'), b = add('Ks olive oil lt', 'KS OLIVE OIL LT');
+    expect(a.tidy).toBe('receipt');
+    st().tidyGroceryNames([{ id: a.id, n: 'Soda' }, { id: b.id, n: 'Olive oil' }]);
+    expect(st().grocery.items.find(i => i.id === a.id)!.tidy).toBeUndefined();
+    st().updateGroceryItem(b.id, { n: 'Oil' });
+    st().undoRemoved();
+    expect(st().grocery.items.find(i => i.id === a.id)!.tidy).toBe('receipt');
+    expect(name(b.id)).toBe('Oil');
+  });
+  it('a rename elsewhere (Edit) confirms the item; Looks fine clears the marker without renaming; an unmarked item is untouched', () => {
+    const a = add('Zevia soda 12pk', 'ZEVIA SODA 12PK'), b = add('Eggs lrg', 'EGGS LRG'), c = add('Rice', undefined, false);
+    expect(c.tidy).toBeUndefined();
+    st().updateGroceryItem(a.id, { n: 'Soda' });
+    expect(st().grocery.items.find(i => i.id === a.id)!.tidy).toBeUndefined();
+    st().confirmGroceryTidy([b.id, c.id]);
+    expect(st().grocery.items.find(i => i.id === b.id)!.tidy).toBeUndefined();
+    expect(name(b.id)).toBe('Eggs lrg');
   });
   it('offers no Undo when nothing was renamed', () => {
     const out = st().tidyGroceryNames([{ id: 'nope', n: 'x' }]);

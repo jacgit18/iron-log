@@ -316,14 +316,14 @@ export interface SettingsSlice {
 export interface NotAFoodDone { itemId: string; removed: Recipe | null; kept: string | null }
 
 /** The Grocery section's add-item form: what was typed. `price` is dollars as text; `every` makes it an Every-month item (else When out); `oneTime` (quick add on Shopping) makes a When-out item that is out, which is the only way `every` is read. */
-export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean; /** The receipt form's Not a food tick (brief grocery-not-food): the item is made already flagged, so it makes no Food. */ nonFood?: boolean }
+export interface GroceryForm { n: string; store: string; qty: string; price: string; every: boolean; note?: string; unit?: GroceryUnit | ''; oneTime?: boolean; /** The receipt form's Not a food tick (brief grocery-not-food): the item is made already flagged, so it makes no Food. */ nonFood?: boolean; /** Items a receipt made with its own wording as the name (brief receipt-tidy-names): marked until the person confirms the name. */ tidy?: boolean }
 
 /** What the last single-item delete took out (or, with `verb`, what an add put in): `text` is the notice ("Removed <text>."), `restore` puts it back. */
-export interface Removed { id: number; scope: string; text: string; restore: () => boolean | void; /** The bold first word of the notice (default Removed); an Undo of an add says Added. */ verb?: string; /** The flag Undo shows (default Put back); an Undo of an add says Removed. */ undone?: string; /** True when the notice must not take focus (a one-tap log on a long page: the page must not jump). */ quiet?: boolean }
+export interface Removed { id: number; scope: string; text: string; restore: () => boolean | void; /** The bold first word of the notice (default Removed); an Undo of an add says Added. */ verb?: string; /** The flag Undo shows (default Put back); an Undo of an add says Removed. A function is read after the restore, for a count only it knows. */ undone?: string | (() => string); /** True when the notice must not take focus (a one-tap log on a long page: the page must not jump). */ quiet?: boolean }
 
 export interface RemovedSlice {
   removed: Removed | null;
-  noteRemoved(scope: string, text: string, restore: () => boolean | void, opts?: { verb?: string; undone?: string; quiet?: boolean }): void;
+  noteRemoved(scope: string, text: string, restore: () => boolean | void, opts?: { verb?: string; undone?: string | (() => string); quiet?: boolean }): void;
   undoRemoved(): void;
   /** Drop the Undo; with a scope, only when it belongs to that list. */
   dismissRemoved(scope?: string): void;
@@ -421,10 +421,11 @@ export interface GrocerySlice {
   addGrocery(data: GroceryData): void; // an import, or this device's old list reaching the account, adds what is missing
   addGroceryItem(d: GroceryForm): string | null;
   markGroceryFromReceipt(month: string, id: string): void;
-  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean }>): string | null;
+  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean; tidy: boolean }>): string | null;
   flagNotFood(ids: string[]): void; // flags every listed item Not a food in one catalogue update (the sweep's unticked items)
   removeGroceryItem(id: string, opts?: { quiet?: boolean }): void;
   forgetGroceryAlias(id: string, text: string): void;
+  confirmGroceryTidy(ids: string[]): void; // Looks fine: the marker comes off every listed item that still has it (an item changed elsewhere is read as it is now)
   tidyGroceryNames(renames: { id: string; n: string }[]): { done: string[]; refused: { id: string; reason: string }[]; foods: number }; // brief receipt-tidy-names: renames the items and each one's untouched made Food together; one Undo (noteRemoved 'grocerytidy'); a refused row stops only itself
   addGroceryStore(name: string): string | null;
   removeGroceryStore(name: string, opts?: { quiet?: boolean }): string | null;

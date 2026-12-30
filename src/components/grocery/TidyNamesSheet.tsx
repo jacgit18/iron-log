@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { setLeaveGuard } from '../../lib/backNav.js';
 import { shouldAskOnBack } from '../../lib/receiptDraft.js';
-import { addFine, planTidy, readFine, renamedText, saveNamesText, untidyItems } from '../../lib/tidyNames.js';
+import { planTidy, refusedStatus, saveNamesText, untidyItems } from '../../lib/tidyNames.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Sheet from '../Sheet.js';
 import ReceiptLeave from './ReceiptLeave.js';
-import { setTidyFine, useTidyFine } from './useTidyFine.js';
 import './TidyNames.css';
 
 // The Tidy names sheet (brief receipt-tidy-names, owner picked row layout A from a preview): one row per item that still carries its receipt wording, a name field (selected on
@@ -15,19 +14,18 @@ export default function TidyNamesSheet() {
   const modal = useAppStore(s => s.modal);
   const closeModal = useAppStore(s => s.closeModal);
   const items = useAppStore(s => s.grocery.items);
-  const fine = useTidyFine();
-  const live = useMemo(() => untidyItems(items, fine), [items, fine]);
+  const live = useMemo(() => untidyItems(items), [items]);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('');
   const [asking, setAsking] = useState(false);
-  const [first] = useState(() => untidyItems(useAppStore.getState().grocery.items, readFine()).map(u => u.item.id)); // the rows as they first showed
+  const [first] = useState(() => untidyItems(useAppStore.getState().grocery.items).map(u => u.item.id)); // the rows as they first showed
   const [handled, setHandled] = useState<readonly string[]>([]); // renamed or marked Looks fine here
   const liveIds = new Set(live.map(u => u.item.id));
   const dirty = (id: string) => typed[id] !== undefined && typed[id]!.replace(/\s+/g, ' ').trim() !== (items.find(i => i.id === id)?.n ?? '');
   const inputs = live.filter(u => dirty(u.item.id)).map(u => ({ id: u.item.id, typed: typed[u.item.id]! }));
   const edited = inputs.length > 0;
-  const plan = planTidy(items, inputs, fine);
+  const plan = planTidy(items, inputs);
   const guard = useRef({ edited, asking });
   useEffect(() => { guard.current = { edited, asking }; });
   useEffect(() => setLeaveGuard({ holds: () => useAppStore.getState().modal?.type === 'tidynames' && shouldAskOnBack(guard.current.edited, guard.current.asking), ask: () => setAsking(true), cancel: () => { if (!guard.current.asking) return false; setAsking(false); return true; } }), []);
@@ -46,16 +44,16 @@ export default function TidyNamesSheet() {
     setHandled(h => [...h, ...out.done]);
     setTyped(t => Object.fromEntries(Object.entries(t).filter(([id]) => bad[id] !== undefined)));
     if (!Object.keys(bad).length) { closeModal(); return; }
-    setStatus(`Renamed ${renamedText(out.done.length)}. ${Object.keys(bad).length === 1 ? '1 name' : `${Object.keys(bad).length} names`} could not be saved.`);
+    setStatus(refusedStatus(out.done.length, Object.values(bad)));
   };
   const looksFine = (id: string) => {
-    setTidyFine(addFine(fine, id));
+    useAppStore.getState().confirmGroceryTidy([id]); // read as the item is now: a name changed in another tab already cleared it
     setHandled(h => [...h, id]);
     setTyped(t => { const { [id]: _gone, ...rest } = t; return rest; });
     setErrors(e => { const { [id]: _gone, ...rest } = e; return rest; });
   };
   const refusedHere = new Map([...plan.refused.map(r => [r.id, r.reason] as const), ...Object.entries(errors)]);
-  const changedElsewhere = first.filter(id => !liveIds.has(id) && !handled.includes(id)); // gone, or no longer carrying the wording, because of another device
+  const changedElsewhere = first.filter(id => !liveIds.has(id) && !handled.includes(id)); // gone, or confirmed or renamed on another device or tab
   return (
     <Sheet className="tnsheet">
       <div className="tntop">
@@ -70,7 +68,7 @@ export default function TidyNamesSheet() {
             <li key={id} className="tnrow2" data-item={id}>
               <input id={`tn-${id}`} className="tninput" type="text" maxLength={80} value={name} aria-label={`Name for ${u.item.n}`} aria-invalid={err ? true : undefined} aria-describedby={err ? `tn-${id}-e` : undefined}
                 onFocus={e => e.currentTarget.select()} onChange={e => { setTyped(t => ({ ...t, [id]: e.target.value })); setErrors(x => { const { [id]: _gone, ...rest } = x; return rest; }); setStatus(''); }} />
-              <small className="tnfrom">From the receipt: {u.text}</small>
+              {u.text && <small className="tnfrom">From the receipt: {u.text}</small>}
               {err && <small className="tnerr" id={`tn-${id}-e`} role="alert">{err}</small>}
               <button type="button" className="btn sm ghost tnfine" aria-label={`Looks fine: ${u.item.n}`} onClick={() => looksFine(id)}>Looks fine</button>
             </li>
