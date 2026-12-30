@@ -322,13 +322,15 @@ export const changeAsksForLess = (changes: string): boolean =>
     const key = new RegExp(`\\b${LESS}\\b`, 'i').exec(clause);
     return !!key && !NEGATION.test(clause.slice(0, key.index));
   });
+// Words that name an amount or a part of a session, not an exercise: a verb on them is not a removal ("drop the weight", "cut sets to 2", "skip warmups"). A miss is the safe side.
+const QUANTITY = '(?:weights?|loads?|intensit(?:y|ies)|volumes?|rest|times?|paces?|reps?|sets?|calories|carbs|warm-?ups?|costs?|days?)';
 const REMOVE_VERBS = "(?:drop(?:s|ped|ping)?|remov(?:e|es|ed|ing)|delet(?:e|es|ed|ing)|(?:take|takes|took|taking|taken)\\s+out|(?:get|gets|got|getting)\\s+rid\\s+of)";
 const REMOVE_NEGATED = new RegExp(`\\b(?:don'?t|do not|doesn'?t|did not|didn'?t|not|never|no)\\s+(?:(?:to|just|ever|really|even|simply)\\s+)*(?:${REMOVE_VERBS}|cut(?:s|ting)?|skip(?:s|ped|ping)?)\\b`, 'gi');
 // Not a removal: the verb as something not done ("instead of dropping the squat", "without dropping") or applied to a quantity ("drop the weight").
 const NOT_DONE = new RegExp(`\\b(?:instead of|rather than|without|avoid|avoiding|stop|stopping)\\s+${REMOVE_VERBS}\\b`, 'gi');
-const REMOVE_STRONG = new RegExp(`\\b${REMOVE_VERBS}\\b(?!\\s+(?:the\\s+|my\\s+|some\\s+)?(?:weight|load|intensity|volume|rest|time|pace|reps?|sets?)\\b)`, 'i');
+const REMOVE_STRONG = new RegExp(`\\b${REMOVE_VERBS}\\b(?!\\s+(?:(?:the|a|an|my|some)\\s+)?(?:${QUANTITY})\\b)`, 'i');
 // cut and skip also mean "shorten" and "move on" ("cut the rest short", "skip ahead", "cut 10 minutes"): they count only with an object that reads as an exercise, never a time, rest or direction.
-const NOT_AN_OBJECT = '(?:rest|time|volume|weight|min(?:ute)?s?|sec(?:ond)?s?|hours?|this|its|as|us|less|across|ahead|back|short)\\b';
+const NOT_AN_OBJECT = `(?:${QUANTITY}|min(?:ute)?s?|sec(?:ond)?s?|hours?|this|its|as|us|less|across|ahead|back|short)\\b`;
 const REMOVE_WEAK = new RegExp(`\\b(?:cut(?:s|ting)?|skip(?:s|ped|ping)?)\\s+(?:(?:the|a|an|my|all|any|some|those|these|\\d+|one|two|three)\\s+(?!${NOT_AN_OBJECT})\\w+|(?!${NOT_AN_OBJECT})\\w+s\\b)`, 'i');
 const SHORTEN = /\b(?:cut|cutting|cuts)\s+(?:the\s+)?(?:rest|it|things|session|sessions|workout|workouts|time)\b[^.,;]*\bshort\b/gi;
 /** Whether a change to the person's own program removes exercises (drop, remove, delete, take out, get rid of in any form; cut or skip with an exercise-like object): for a base, removing is the request, so a smaller copy is what was asked for (unlike a revision, where a miss is the safe side). "without" is not removal ("a workout without equipment"); a negated phrase ("don't drop the squat") is not either. */
