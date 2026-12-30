@@ -18,9 +18,10 @@ export function mealParts(meal: Recipe, recipes: readonly Recipe[], x: number): 
     const food = seen.has(i.rid) ? undefined : recipes.find(r => r.id === i.rid);
     const n = food ? numbersOf(food, recipes, seen, 0) : null;
     if (!food || !n) continue; // a deleted food, a loop or a food with no numbers is left out of the totals, so it is left out here
-    const q = cleanPartAmount(i.q * factor), kcal = cleanPartKcal(n.kcal * i.q * factor), p = cleanProtein(n.p * i.q * factor);
+    const q = cleanPartAmount(i.q * factor); // the numbers follow the amount as stored (two decimals), so a part reopened in Combine foods gives back the same per-unit numbers
+    const kcal = q === null ? null : cleanPartKcal(n.kcal * q), p = q === null ? null : cleanProtein(n.p * q);
     if (q === null || kcal === null || p === null) return null;
-    const c = n.c === undefined ? null : cleanGrams(n.c * i.q * factor), f = n.f === undefined ? null : cleanGrams(n.f * i.q * factor);
+    const c = n.c === undefined ? null : cleanGrams(n.c * q), f = n.f === undefined ? null : cleanGrams(n.f * q);
     out.push({ n: food.n.slice(0, MAX_DIET_NAME), from: food.id, q, ...(food.unit ? { u: food.unit } : {}), kcal, p, ...(c !== null ? { c } : {}), ...(f !== null ? { f } : {}) });
   }
   return out.length >= 1 && out.length <= MAX_PARTS ? out : null;
@@ -34,6 +35,6 @@ export function withMealParts<E extends Omit<DietEntry, 'id'>>(entry: E, recipes
   const x = entry.x ?? 1, nums = servingNumbers(meal, x);
   if (!nums || nums.kcal !== entry.kcal || nums.p !== entry.p || nums.c !== entry.c || nums.f !== entry.f) return entry;
   const parts = mealParts(meal, recipes, x);
-  if (!parts || Math.abs(parts.reduce((a, q) => a + q.kcal, 0) - entry.kcal) > parts.length) return entry; // a stale roll-up in the meal's stored numbers
+  if (!parts || Math.abs(parts.reduce((a, q) => a + q.kcal, 0) - entry.kcal) > Math.max(parts.length, entry.kcal * 0.03)) return entry; // a stale roll-up in the meal's stored numbers (3% allows for amounts kept to two decimals)
   return { ...entry, parts };
 }

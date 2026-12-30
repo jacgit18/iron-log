@@ -16,7 +16,7 @@ const scenario: Scenario = {
     'Step 3: the row shows the same kcal and protein as the total you noted in step 1 and "2 foods" after its numbers.',
     'Step 4: the row has no "Less" or "More" buttons.',
     'Step 5: the sheet is titled "Edit Baked salmon with Egg and spinach scramble" and is the Combine foods sheet: both foods are lines, each with the amount you set in step 1.',
-    'Step 7: the row now shows only the kcal and protein of the food left and "1 food" (or no foods count), and still has no Less or More.',
+    'Step 7: the row now shows only the kcal and protein of the food left and "1 food", and still has no Less or More.',
   ],
 };
 

@@ -107,6 +107,7 @@ describe('plateEntry and platePatch', () => {
     if (!('patch' in r)) throw new Error('no patch');
     expect(r.patch.c).toBeNull();
     expect(r.patch.x).toBeNull(); // the amounts are typed per food now, so the old portion count is cleared
+    expect(r.patch.from).toBeNull(); // and the entry no longer is that saved meal
     expect(r.patch.parts).toHaveLength(2);
   });
 });

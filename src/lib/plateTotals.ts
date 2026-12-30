@@ -131,12 +131,12 @@ export function plateEntry(day: string, typed: string, lines: readonly PlateLine
 }
 
 /** The patch that rewrites a composed entry from the sheet: the name, the totals and the parts (an amount left out is cleared). */
-export function platePatch(typed: string, lines: readonly PlateLine[]): { patch: { n: string; kcal: number; p: number; c: number | null; f: number | null; micro: Micro | null; x: null; parts: DietPart[] } } | { error: string } {
+export function platePatch(typed: string, lines: readonly PlateLine[]): { patch: { n: string; kcal: number; p: number; c: number | null; f: number | null; micro: Micro | null; x: null; from: null; parts: DietPart[] } } | { error: string } {
   const bad = plateProblem(lines);
   if (bad) return { error: bad };
   const total = plateTotal(lines), n = plateName(typed, lines);
   if (!total || !n) return { error: 'Couldn’t save that.' };
-  return { patch: { n, kcal: total.kcal, p: total.p, c: total.c ?? null, f: total.f ?? null, micro: total.micro ?? null, x: null, parts: lines.map(l => partOf(l)!) } };
+  return { patch: { n, kcal: total.kcal, p: total.p, c: total.c ?? null, f: total.f ?? null, micro: total.micro ?? null, x: null, from: null, parts: lines.map(l => partOf(l)!) } };
 }
 
 /** What the live total says: "Protein 31 g · Carbs 40 g · Fat 9 g", leaving out what a part lacks. */

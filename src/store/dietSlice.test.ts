@@ -1124,11 +1124,12 @@ describe('a logged saved meal keeps its parts (brief saved-meal-parts)', () => {
     expect(st().diet.find(x => x.id === a.id)!.parts).toBeUndefined();
     expect(st().diet.find(x => x.id === b.id)).toEqual({ id: b.id, ...rice });
   });
-  it('clears the portions when its parts are rewritten with x null', () => {
+  it('clears the portions and the meal link when its parts are rewritten', () => {
     setRecipes();
-    const r = st().addDietEntry({ d: day, n: 'Cereal bowl', kcal: 300, p: 10, from: 'bowl' });
-    expect(st().updateDietEntry(r.id!, { kcal: 200, p: 5, x: null, parts: [{ n: 'Oat cereal', from: 'oats', q: 1, kcal: 150, p: 5 }, { n: 'Egg', q: 1, kcal: 50, p: 0 }] })).toBeNull();
+    const r = st().addDietEntry({ d: day, n: 'Cereal bowl', kcal: 600, p: 20, from: 'bowl', x: 2 });
+    expect(st().diet.find(x => x.id === r.id)).toMatchObject({ x: 2, from: 'bowl' }); // stored before the rewrite
+    expect(st().updateDietEntry(r.id!, { kcal: 200, p: 5, x: null, from: null, parts: [{ n: 'Oat cereal', from: 'oats', q: 1, kcal: 150, p: 5 }, { n: 'Egg', q: 1, kcal: 50, p: 0 }] })).toBeNull();
     const e = st().diet.find(x => x.id === r.id)!;
-    expect(e.x).toBeUndefined(); expect(e.parts).toHaveLength(2); expect(e.from).toBe('bowl');
+    expect(e.x).toBeUndefined(); expect(e.from).toBeUndefined(); expect(e.parts).toHaveLength(2);
   });
 });

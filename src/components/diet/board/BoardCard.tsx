@@ -1,5 +1,5 @@
 import { canBePlanned, isEaten } from '../../../lib/dietPlan.js';
-import { eatenMax, loggedEntry, plannedEntryStep, plannedStep, tickLabel, tickWord } from '../../../lib/eatenStep.js';
+import { eatenMax, isComposed, loggedEntry, plannedEntryStep, plannedStep, tickLabel, tickWord } from '../../../lib/eatenStep.js';
 import { amountText } from '../../../lib/foodUnit.js';
 import { macroLine } from '../../../lib/macroLine.js';
 import { cardVitamins } from '../../../lib/microLine.js';
@@ -27,7 +27,7 @@ export default function BoardCard({ item, day, today, open, stock, variant = 'pl
   const st = () => useAppStore.getState();
   const eaten = useAppStore(s => isEaten(r.item, s.diet));
   const entry = useAppStore(s => (isEaten(r.item, s.diet) && r.item.k === 'r' ? loggedEntry(r.item.e, s.diet) : undefined)); // the one entry a ticked recipe card logged: Less and More change it together with the plan
-  const lessT = entry ? plannedEntryStep(entry, -1, eatenMax(r.recipe)) : null, moreT = entry ? plannedEntryStep(entry, 1, eatenMax(r.recipe)) : null; // a ticked card steps its entry's own count (an edit to the entry is kept) and the plan follows
+  const lessT = entry && !isComposed(entry) ? plannedEntryStep(entry, -1, eatenMax(r.recipe)) : null, moreT = entry && !isComposed(entry) ? plannedEntryStep(entry, 1, eatenMax(r.recipe)) : null; // an entry that keeps its parts has no stepper (setDietPortion refuses it): both buttons stay disabled; // a ticked card steps its entry's own count (an edit to the entry is kept) and the plan follows
   const less = entry ? lessT?.count ?? null : plannedStep(r.portion, -1), more = entry ? moreT?.count ?? null : plannedStep(r.portion, 1);
   const vit = cardVitamins(r.item.k, entry, r.recipe, r.portion); // a saved meal card and a food with no vitamins draw nothing (lib/microLine.ts)
   const checkable = day === today && !r.gone;

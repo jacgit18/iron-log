@@ -32,7 +32,8 @@ test('a saved meal logged from Recipes keeps its parts; the row has no Less and 
   await sheet(page).getByRole('button', { name: 'Remove Whole milk' }).click();
   await sheet(page).getByRole('button', { name: 'Save changes' }).click();
   const after = (await stored(page))[0];
-  expect(after).toMatchObject({ kcal: 150, p: 5, from: 'bowl' });
+  expect(after).toMatchObject({ kcal: 150, p: 5 });
+  expect(after.from).toBeUndefined(); // no longer the saved meal
   expect(after.parts).toHaveLength(1);
   expect(after.x).toBeUndefined();
 });

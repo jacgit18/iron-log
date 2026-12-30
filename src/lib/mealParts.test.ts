@@ -29,6 +29,18 @@ describe('mealParts', () => {
     const four = mealOf('four', [line(oats, 4), line(milk, 4)], [oats, milk], { servings: 4 });
     expect(mealParts(four, [oats, milk, four], 2)).toEqual([expect.objectContaining({ q: 2, kcal: 300 }), expect.objectContaining({ q: 2, kcal: 300 })]);
   });
+  it('keeps a fraction of a line for a meal that makes several servings, numbers following the stored amount', () => {
+    const four = mealOf('four', [line(oats, 1), line(milk, 2)], [oats, milk], { servings: 4 });
+    expect(mealParts(four, [oats, milk, four], 1)).toEqual([expect.objectContaining({ q: 0.25, kcal: 38 }), expect.objectContaining({ q: 0.5, kcal: 75 })]);
+    const three = mealOf('three', [line(oats, 1)], [oats], { servings: 3 });
+    const part = mealParts(three, [oats, three], 1)![0]!;
+    expect(part.q).toBe(0.33); expect(part.kcal).toBe(50); // 150 x 0.33, so kcal / q gives back the same per-unit numbers
+  });
+  it('logs a many-serving meal with its parts through withMealParts', () => {
+    const four = mealOf('four', [line(oats, 1), line(milk, 2)], [oats, milk], { servings: 4 });
+    const e = (ateEntry(four, 1, '2026-12-30', '2026-12-30') as { entry: Omit<DietEntry, 'id'> }).entry;
+    expect(withMealParts(e, [oats, milk, four]).parts).toHaveLength(2);
+  });
   it('makes a nested meal one part with its rolled-up numbers', () => {
     const outer = mealOf('outer', [line(bowl, 2), line(milk, 1)], all);
     const parts = mealParts(outer, [...all, outer], 1)!;

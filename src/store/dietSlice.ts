@@ -172,7 +172,6 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
     const merged: Record<string, unknown> = { ...cur, ...patch };
     if (merged.c === null) delete merged.c; // null clears an optional number
     if (merged.f === null) delete merged.f;
-    if (merged.x === null) delete merged.x; // null clears the portions: a rewritten combined entry's amounts are typed per food
     // An explicit `micro` (the typed rows of brief type-food-amounts; null clears) is the person's say. Without one, changed calories mean a changed portion: the amounts would no longer match (the One-off form's rule).
     // The `est` mark says the amounts were estimated from recipe lines; a hand edit of them (or their going away with a changed portion) makes them the person's own (PR 1009 review).
     // The row sheet sends its `micro` on every save, so the mark goes only when the amounts differ from what was stored (review finding 8).
