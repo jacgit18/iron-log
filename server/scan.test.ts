@@ -199,7 +199,8 @@ describe('POST /api/scan/receipt', () => {
     const post = await startReceipt({ key: 'k', fetch: ask as unknown as typeof fetch });
     expect((await post({ items })).status).toBe(422);
     expect((await post({ image: jpeg })).status).toBe(422);
-    expect((await post({ image: jpeg, items: [] })).status).toBe(422);
+    expect((await post({ image: jpeg, items: [{ id: '', n: 'x' }] })).status).toBe(422);
+    expect((await post({ image: jpeg, items: 'x' })).status).toBe(422);
     expect((await post({ image: 'iVBOR' + 'A'.repeat(200), items })).status).toBe(422);
     expect(ask).not.toHaveBeenCalled();
   });

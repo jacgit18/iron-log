@@ -82,7 +82,7 @@ export function cleanReceiptAnswer(body: unknown, known: ReadonlySet<string>): R
   return cleanReceipt({ store: r.store, date: r.date, lines, tax: r.taxCents, subtotal: r.subtotalCents, total: r.totalCents, paid: r.paidCents, rewards: r.rewardsCents }, known);
 }
 
-/** What the request may say about the list: at most MAX_ITEMS_SENT items with an id and a name; anything else is dropped. Null when nothing usable is left. */
+/** What the request may say about the list: at most MAX_ITEMS_SENT items with an id and a name; anything else is dropped. An empty array stays empty (a new account has no list yet); null when the array had entries and none was usable, or it was not an array. */
 export function cleanItemRefs(v: unknown): ItemRef[] | null {
   if (!Array.isArray(v)) return null;
   const out: ItemRef[] = [];
@@ -94,5 +94,5 @@ export function cleanItemRefs(v: unknown): ItemRef[] | null {
     seen.add(id);
     out.push({ id, n, ...(typeof o.unit === 'string' && UNITS.includes(o.unit) ? { unit: o.unit as ReceiptUnit } : {}), ...(o.got === true ? { got: true as const } : {}) });
   }
-  return out.length ? out : null;
+  return out.length || v.length === 0 ? out : null; // [] is a real answer (a new account has no list yet); a non-empty array with nothing usable is not
 }
