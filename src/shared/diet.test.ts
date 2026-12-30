@@ -355,7 +355,7 @@ describe('parts of a combined entry', () => {
   });
   it.each([
     ['not a list', 'x'], ['an object', { n: 'x' }], ['empty', []], ['a part that is not an object', [a, null]], ['a nameless part', [{ ...a, n: ' ' }]],
-    ['amount under 0.5', [{ ...a, q: 0.4 }]], ['amount over 100', [{ ...a, q: 101 }]], ['text amount', [{ ...a, q: '2' }]],
+    ['amount under 0.1', [{ ...a, q: 0.05 }]], ['amount over 100', [{ ...a, q: 101 }]], ['text amount', [{ ...a, q: '2' }]],
     ['negative calories', [{ ...a, kcal: -1 }]], ['negative protein', [{ ...a, p: -1 }]], ['one bad part among good ones', [a, { ...b, kcal: 'x' }, a]],
   ])('drops the whole list for %s and keeps the entry with its stored totals', (_name, parts) => {
     const e = normDietEntry({ ...combo, parts });
