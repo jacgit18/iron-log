@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { backupScore, shouldWrite } from './autoBackup.js';
+import { gzipSync } from 'node:zlib';
+import { MAX_DIET_PER_DAY, MAX_PARTS } from '../shared/diet.js';
 import { buildDataFile, parseDataFile } from './export.js';
+import { copyEaten } from './moveCopyEaten.js';
 import { BUILTIN } from './data.js';
 import { dataStats } from './entryMerge.js';
 import type { DietEntry, DietPart, Snapshot } from '../types.ts';
-import { copyEaten } from './moveCopyEaten.js';
-import { MAX_DIET_PER_DAY, MAX_PARTS } from '../shared/diet.js';
-import { gzipSync } from 'node:zlib';
 
 // Diet safety checks (brief diet-safety-checks): the food log goes into the backup file, comes back out of it whole, counts toward the
 // same-day shrink guard, and a restore itself is covered by e2e-sync/diet.spec.js.

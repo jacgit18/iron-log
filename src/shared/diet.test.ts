@@ -356,11 +356,14 @@ describe('parts of a combined entry', () => {
   it.each([
     ['not a list', 'x'], ['an object', { n: 'x' }], ['empty', []], ['a part that is not an object', [a, null]], ['a nameless part', [{ ...a, n: ' ' }]],
     ['amount under 0.5', [{ ...a, q: 0.4 }]], ['amount over 100', [{ ...a, q: 101 }]], ['text amount', [{ ...a, q: '2' }]],
-    ['zero calories', [{ ...a, kcal: 0 }]], ['negative protein', [{ ...a, p: -1 }]], ['one bad part among good ones', [a, { ...b, kcal: 'x' }, a]],
+    ['negative calories', [{ ...a, kcal: -1 }]], ['negative protein', [{ ...a, p: -1 }]], ['one bad part among good ones', [a, { ...b, kcal: 'x' }, a]],
   ])('drops the whole list for %s and keeps the entry with its stored totals', (_name, parts) => {
     const e = normDietEntry({ ...combo, parts });
     expect(e).toEqual({ ...ok, n: 'Bread with Mayo', kcal: 205, p: 6 });
     expect(e && 'parts' in e).toBe(false);
+  });
+  it('keeps a 0 kcal part (water, a seasoning)', () => {
+    expect(normDietEntry({ ...combo, parts: [a, { ...b, kcal: 0, p: 0 }] })!.parts).toEqual([a, { ...b, kcal: 0, p: 0 }]);
   });
   it('allows MAX_PARTS parts and drops the list for one more', () => {
     const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ ...b, n: `Part ${i}` }));
@@ -386,7 +389,9 @@ describe('parts of a combined entry', () => {
   });
   it('travels through the list-item command check the server runs', () => {
     expect(validateSaveListItem({ list: 'diet_entry', item: combo, position: 100 })).not.toBeNull();
+    const kept = validateSaveListItem({ list: 'diet_entry', item: combo, position: 100 });
+    expect((kept!.item as { parts?: unknown }).parts).toEqual(combo.parts);
     const dropped = validateSaveListItem({ list: 'diet_entry', item: { ...combo, parts: [] }, position: 100 });
-    expect(dropped === null || !('parts' in dropped.item)).toBe(true);
+    expect(dropped).toBeNull(); // the server refuses an item the app would never send (the same strictness as validDietEntry)
   });
 });

@@ -238,12 +238,15 @@ const PART_UNIT_RE = /^\p{L}[\p{L} '-]*$/u;
 /** The amount of a part as stored: 0.5 to 100, two decimals, or null. */
 export const cleanPartAmount = (v: unknown): number | null => (fin(v) && v >= 0.5 && v <= 100 ? Math.round(v * 100) / 100 : null);
 
+/** A part's calories as stored: a whole number from 0 to 9,999, or null. Zero is allowed here (a diet drink, a seasoning), unlike an entry's own total. */
+const cleanPartKcal = (v: unknown): number | null => (fin(v) && Math.round(v) >= 0 && Math.round(v) <= MAX_KCAL ? Math.round(v) : null);
+
 /** One part of a combined entry, cleaned: null without a name, an amount in range, or calories and protein in range. Keys come out in one fixed order. */
 export function normDietPart(x: unknown): DietPart | null {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
   const o = x as Record<string, unknown>;
   const n = str(o.n, MAX_DIET_NAME), from = str(o.from, MAX_DIET_ID), q = cleanPartAmount(o.q);
-  const kcal = cleanKcal(o.kcal), p = cleanProtein(o.p);
+  const kcal = cleanPartKcal(o.kcal), p = cleanProtein(o.p); // a part may be 0 kcal (water, a seasoning); the entry's own total may not
   if (!n || q === null || kcal === null || p === null) return null;
   const ut = str(o.u, MAX_PART_UNIT), u = ut && PART_UNIT_RE.test(ut) ? ut : '';
   const c = o.c === undefined ? null : cleanGrams(o.c), f = o.f === undefined ? null : cleanGrams(o.f);
