@@ -64,8 +64,8 @@ test('the Skip and Undo buttons are 44 px tall and reachable by keyboard', async
 
 // Synthetic touch events (as swipe.spec.js): a real finger is the real test.
 const swipe = (page, dx) => page.evaluate(dx => {
-  const el = document.querySelector('.cardiorow');
-  const r = el.getBoundingClientRect(); const x0 = r.left + r.width * 0.6, y0 = r.top + r.height / 2;
+  const el = document.querySelector('.cardiorow-main'); const row = el.closest('.cardiorow'); // a finger lands on the name button, which fills the row
+  const r = row.getBoundingClientRect(); const x0 = r.left + r.width * 0.6, y0 = r.top + r.height / 2;
   const mk = (type, x, y) => { const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y }); return new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }); };
   el.dispatchEvent(mk('touchstart', x0, y0));
   for (const k of [0.25, 0.5, 0.75, 1]) el.dispatchEvent(mk('touchmove', x0 + dx * k, y0));

@@ -51,6 +51,14 @@ describe('skipping a cardio card', () => {
     st().skipCard(SLOT);
     expect(rows().map((r: any) => r.skipped)).toEqual([false]); expect(marks()).toHaveLength(0);
   });
+  it('a ticked row whose session was edited in the Log sheet keeps its details through Skip and Undo', () => {
+    st().checkItem(SLOT, 0, true);
+    const e = st().logs[exOf()][0];
+    const edited = { ...e, auto: undefined, sec: 2700, sets: [{ sec: 2700, dist: 12, hr: 150 }] }; delete (edited as any).auto; // the sheet drops `auto` on save
+    useAppStore.setState({ logs: { [exOf()]: [edited] } });
+    st().skipCard(SLOT); st().undoSkip();
+    expect(st().logs[exOf()]).toEqual([edited]);
+  });
   it('a session already logged by hand that week keeps its entry and gets no mark', () => {
     const wk = st().weekKey();
     const real = { id: 'L-real', d: '2026-12-22', ph: 'cardio', s: 1, sec: 1500, sets: [{ sec: 1500 }], slot: SLOT, wk };

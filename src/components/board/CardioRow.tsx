@@ -1,6 +1,7 @@
 import { useAppStore } from '../../store/useAppStore.js';
 import type { CardioRowData } from '../../lib/cardioBoard.js';
 import { cardioTickAction } from '../../lib/cardioBoard.js';
+import { cardioSwipeEffect } from '../../lib/swipe.js';
 import { useSwipeCard } from './useSwipeCard.js';
 import './CardioRow.css';
 
@@ -19,11 +20,12 @@ export default function CardioRow({ row }: { row: CardioRowData }) {
     else st.checkItem(slotId, idx, action === 'log');
   };
   const open = () => useAppStore.getState().openModal({ type: 'log', slotId, idx });
-  const skip = () => useAppStore.getState().skipCard(slotId); // skips an open row, takes a skipped one back
+  const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus()); // the pressed button goes away: keep the keyboard place
+  const skip = () => { useAppStore.getState().skipCard(slotId); focusSoon(skipped ? `cardio-skip-${slotId}-${idx}` : `cardio-unskip-${slotId}-${idx}`); }; // skips an open row, takes a skipped one back
   // Left skips an open row; on a done row a swipe unticks it (a stray swipe never skips a finished row, as on a card); on a skipped row either way takes the skip back.
   const sw = useSwipeCard({
-    state: skipped ? 'skipped' : done ? 'done' : 'open', canDone: false,
-    act: a => { if (a === 'skip' || skipped) skip(); else useAppStore.getState().checkItem(slotId, idx, false); },
+    state: skipped ? 'skipped' : done ? 'done' : 'open', canDone: false, allow: '.cardiorow-main', // the name button fills the row: a swipe may start on it, a tap still opens the Log sheet
+    act: a => { if (cardioSwipeEffect(a, skipped) === 'skip') skip(); else useAppStore.getState().checkItem(slotId, idx, false); },
   });
   if (skipped) {
     return (
