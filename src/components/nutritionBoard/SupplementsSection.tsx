@@ -70,7 +70,7 @@ export default function SupplementsSection({ day, today, folded = false }: { day
           ))}
         </div>
       )}
-      <RemovedNotice scope={'quick-supp:' + day} expires />
+      <div className="ql-noteslot"><RemovedNotice scope={'quick-supp:' + day} expires /></div>
       {warn && <p className="nb-suppwarn" role="status">{warn}</p>}
       {capWarn && <p className="nb-suppwarn" id={`nb-supp-capwarn-${day}`} role="status">{capWarn}</p>}
       <div className="nb-suppact">

@@ -95,3 +95,43 @@ test('the Undo notice sits in the same day column as the tap, for a chip and for
   await col.getByRole('button', { name: 'Undo', exact: true }).click();
   expect(await takenIds(page)).toEqual([]);
 });
+
+// Where each tap target sits inside the day column, so a scroll cannot fake a move.
+const spots = col => col.evaluate(c => {
+  const top = c.getBoundingClientRect().top;
+  const at = sel => { const e = c.querySelector(sel); return e ? Math.round((e.getBoundingClientRect().top - top) * 10) / 10 : null; };
+  return { chip: at('.ql-chip'), drink: at('.nb-drink'), all: at('.ql-all'), height: Math.round(c.getBoundingClientRect().height * 10) / 10 };
+});
+
+test('a notice appearing, being replaced or going away moves no chip, Take all or + Drink button', async ({ page }) => {
+  await boot(page);
+  const col = todayCol(page);
+  const before = await spots(col);
+  await takeAll(col, 'Morning').click();
+  await expect(col.getByText(/^Took /)).toBeVisible();
+  expect(await spots(col)).toEqual(before);
+  await chip(col, /^\+8 oz/).click();
+  await expect(col.getByText('Added 8 oz of water.')).toBeVisible();
+  expect(await spots(col)).toEqual(before);
+  await col.getByRole('button', { name: 'Dismiss', exact: true }).click();
+  await expect(col.locator('.removednote')).toHaveCount(0);
+  expect(await spots(col)).toEqual(before);
+});
+
+test('in the seven day columns the notice, with Undo and Dismiss, fits its column without overflow or overlap', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page);
+  await expect(page.locator('.nb-col')).toHaveCount(7);
+  const col = todayCol(page);
+  for (const act of [() => takeAll(col, 'Morning').click(), () => chip(col, /^\+8 oz/).click()]) {
+    await act();
+    const note = col.locator('.removednote');
+    await expect(note).toBeVisible();
+    const g = await note.evaluate(n => {
+      const c = n.closest('.nb-col').getBoundingClientRect(), r = n.getBoundingClientRect();
+      const b = [...n.querySelectorAll('button')].map(x => x.getBoundingClientRect());
+      return { inside: r.left >= c.left - 0.5 && r.right <= c.right + 0.5, noScroll: n.scrollWidth <= n.clientWidth && n.closest('.nb-col').scrollWidth <= n.closest('.nb-col').clientWidth + 1, buttons: b.length, apart: b.every((x, i) => b.every((y, j) => i === j || x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top)), inCol: b.every(x => x.left >= c.left - 0.5 && x.right <= c.right + 0.5) };
+    });
+    expect(g).toEqual({ inside: true, noScroll: true, buttons: 2, apart: true, inCol: true });
+  }
+});
