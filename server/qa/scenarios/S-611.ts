@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-598', feature: 'To-do goals', title: 'On a wide screen the Progress rail has a To-do goals entry that jumps to its section; the address reopens it after a reload', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
+  id: 'S-611', feature: 'To-do goals', title: 'On a wide screen the Progress rail has a To-do goals entry that jumps to its section; the address reopens it after a reload', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
   steps: [
     'On a desktop window at least 1280 px wide open the Progress tab.',
     'In the "Jump to a Progress section" rail read the entries, then press To-do goals.',

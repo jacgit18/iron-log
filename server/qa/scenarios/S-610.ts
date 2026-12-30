@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-597', feature: 'To-do goals', title: 'On a phone the Progress hub has a To-do goals tile with the open count; it opens its own page and the count follows', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
+  id: 'S-610', feature: 'To-do goals', title: 'On a phone the Progress hub has a To-do goals tile with the open count; it opens its own page and the count follows', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup',
   steps: [
     'On a phone (or a window under 1280 px wide) open the Progress tab.',
     'Find the tile named To-do goals and read its note.',

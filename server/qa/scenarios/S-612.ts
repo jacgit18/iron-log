@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-599', feature: 'To-do goals', title: 'An old progress/goals link shows Weight goals only, with no To-do goals and no switch', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup', edge: true,
+  id: 'S-612', feature: 'To-do goals', title: 'An old progress/goals link shows Weight goals only, with no To-do goals and no switch', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup', edge: true,
   steps: [
     'On a phone (a window under 1280 px) add one to-do goal: open Progress, press the To-do goals tile, type "Jump rope" and press Enter.',
     'Change the address to the end #/progress/goals (the old Goals address) and press Enter.',

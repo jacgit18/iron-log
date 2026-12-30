@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-600', feature: 'To-do goals', title: 'The hub tile counts only open goals: empty reads 0 open, ticking a goal lowers it, Undo raises it', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup', edge: true,
+  id: 'S-613', feature: 'To-do goals', title: 'The hub tile counts only open goals: empty reads 0 open, ticking a goal lowers it, Undo raises it', persona: 'new-user', brief: 'progress-goals-and-tips-cleanup', edge: true,
   steps: [
     'On a phone (a window under 1280 px) open Progress and read the To-do goals tile on a fresh account.',
     'Press the tile and read the sentence under the add box.',
