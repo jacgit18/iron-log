@@ -7,7 +7,7 @@ const scenario: Scenario = {
     'Open the assistant and type "What am I cooking this week and what do I need to buy?", then press "Send".',
   ],
   expected: [
-    'Step 2: tomorrow shows one item called removed with no calories or protein; today’s Chicken bowl is shown as eaten and is not counted in the planned figures or the batch list; the buy list holds "chicken breast" only for the not-yet-eaten Chicken bowl, and never "spaghetti".',
+    'Step 2: tomorrow shows one item called removed with no calories or protein; today’s Chicken bowl is shown as eaten with its name hidden as (eaten), and is not counted in the planned figures or the batch list; the buy list holds "chicken breast" only for the not-yet-eaten Chicken bowl, and never "spaghetti".',
   ],
 };
 

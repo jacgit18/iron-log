@@ -31,7 +31,7 @@ describe('planFacts', () => {
     expect(f.days.map(d => d.day)).toEqual(['2026-12-23', '2026-12-24', '2026-12-26']);
     const board = dayTotals(plan['2026-12-24'], recipes, [], {});
     expect(f.days[1]).toMatchObject({ plannedKcal: Math.round(board.kcal), plannedProtein: board.protein, withoutNumbers: 0 });
-    expect(f.days[0]!.items).toEqual([{ name: 'Chicken bowl', slot: 'dinner', amount: '1 portion', eaten: false }]);
+    expect(f.days[0]!.items).toEqual([{ name: 'Chicken bowl', slot: 'dinner', amount: '1 portion', planned: true, eaten: false }]);
     expect(f.days[1]!.items[1]).toMatchObject({ name: 'Greek yogurt', amount: '2 cups' });
   });
   it('batch view: a recipe planned on 3 days at 1, 1 and 2 portions is 4 portions on 3 days', () => {
@@ -54,7 +54,7 @@ describe('planFacts', () => {
     expect(f.toBuy.names).toEqual([]);
     expect(f.prep).toEqual([]);
     expect(f.days.map(d => d.day)).toEqual(['2026-12-23', '2026-12-24']); // the past day is not shown
-    expect(f.days[0]!.items[0]).toMatchObject({ name: 'Chicken bowl', eaten: true });
+    expect(f.days[0]!.items[0]).toMatchObject({ name: '(eaten)', eaten: true });
     expect(f.days[0]).toMatchObject({ plannedKcal: 0, plannedProtein: 0 });
   });
   it('an empty plan says nothing is planned and invents nothing', () => {
@@ -63,7 +63,7 @@ describe('planFacts', () => {
   });
   it('a removed recipe is listed as removed, with no numbers and no ingredients', () => {
     const f = planFacts(input({ diet: { plan: at(today, 'gone') } }), 3);
-    expect(f.days[0]!.items).toEqual([{ name: '(removed)', amount: '', eaten: false, removed: true }]);
+    expect(f.days[0]!.items).toEqual([{ name: '(removed)', amount: '', planned: true, eaten: false, removed: true }]);
     expect(f.days[0]).toMatchObject({ plannedKcal: 0, plannedProtein: 0, withoutNumbers: 1 });
     expect(f.prep).toEqual([]);
     expect(f.toBuy.names).toEqual([]);
@@ -74,10 +74,15 @@ describe('planFacts', () => {
     expect(f.days[0]).toMatchObject({ plannedKcal: 0, withoutNumbers: 1 });
     expect(f.toBuy.names).toEqual(['beans']);
   });
-  it('items not marked planned are left out, and the window ends after the days asked', () => {
+  it('an item not marked planned is listed as not planned, adds no figures or prep, but its ingredients are in toBuy (as Week to Shopping buys them); the window ends after the days asked', () => {
     const diet = { plan: { [today]: [{ k: 'r' as const, id: 'r1' }], '2026-12-30': [{ k: 'r' as const, id: 'r2', p: true as const }] } };
-    expect(planFacts(input({ diet }), 7).days).toEqual([]); // 30 Dec is day 8
-    expect(planFacts(input({ diet }), 8).days.map(d => d.day)).toEqual(['2026-12-30']);
+    const f7 = planFacts(input({ diet }), 7);
+    expect(f7.days).toHaveLength(1);
+    expect(f7.days[0]).toMatchObject({ plannedKcal: 0, plannedProtein: 0, items: [{ name: 'Chicken bowl', planned: false }] });
+    expect(f7.prep).toEqual([]);
+    expect(f7.toBuy.names).toEqual(['chicken breast', 'rice']);
+    expect(f7.nothingPlanned).toBeUndefined(); // 30 Dec is day 8
+    expect(planFacts(input({ diet }), 8).days.map(d => d.day)).toEqual(['2026-12-23', '2026-12-30']);
   });
   it('caps toBuy at 40 names and counts the rest', () => {
     const big = food('b1', 'Big stew', { cat: 'protein', ing: Array.from({ length: 45 }, (_, k) => ing(`ingredient${k}x${'q'.repeat(k + 1)}`)) });
@@ -92,6 +97,48 @@ describe('planFacts', () => {
   it('sends no id, eaten food name or amount of an ingredient', () => {
     const text = JSON.stringify(planFacts(input({ diet: { plan }, entries: [entry('q', today)] }), 7));
     expect(text).not.toMatch(/secret|"id"|"q"/);
+  });
+});
+
+describe('what the board shows besides stored items (review fixes)', () => {
+  it('lists a daily snack (via snack, not planned) and a repeat (via repeat), and a snacks-only day is not "nothing planned"', () => {
+    const f = planFacts(input({ diet: { snacks: [{ id: 'r3' }] } }), 2);
+    expect(f.nothingPlanned).toBeUndefined();
+    expect(f.days.map(d => d.day)).toEqual(['2026-12-23', '2026-12-24']);
+    expect(f.days[0]!.items).toMatchObject([{ name: 'Greek yogurt', amount: '1 cup', planned: false, eaten: false, via: 'snack' }]);
+  });
+  it('a snack-only recipe with missing ingredients is named in toBuy and also listed, so the two never disagree', () => {
+    const f = planFacts(input({ diet: { snacks: [{ id: 'r1' }] } }), 1);
+    expect(f.days[0]!.items[0]).toMatchObject({ name: 'Chicken bowl', via: 'snack', planned: false });
+    expect(f.toBuy.names).toEqual(['chicken breast', 'rice']);
+  });
+  it('lists a repeat as the board shows it (planned when the repeat is marked planned)', () => {
+    const diet = { repeats: [{ rid: 'rp1', k: 'r' as const, id: 'r2', days: [0, 1, 2, 3, 4, 5, 6], from: '2026-12-01', p: true as const }] };
+    const f = planFacts(input({ diet }), 1);
+    expect(f.days[0]!.items).toMatchObject([{ name: 'Pasta', via: 'repeat', planned: true }]);
+    expect(f.prep[0]).toMatchObject({ name: 'Pasta', portions: 1 });
+    expect(f.days[0]).toMatchObject({ plannedKcal: 600 });
+  });
+  it('never sends the name of an eaten item anywhere (item, prep, or toBuy), recipe or saved meal', () => {
+    const diet = { plan: { [today]: [{ k: 'r' as const, id: 'r2', p: true as const, e: ['x1'] }, { k: 'm' as const, id: 'm1', p: true as const, e: ['x2'] }, { k: 'r' as const, id: 'r1', p: true as const }] }, meals: [{ id: 'm1', n: 'Secret saved lunch', items: [{ n: 'a', kcal: 100, p: 1 }] }] };
+    const text = JSON.stringify(planFacts(input({ diet: diet as never, entries: [entry('x1', today), entry('x2', today)] }), 3));
+    expect(text).not.toMatch(/Pasta|Secret saved lunch|spaghetti/);
+    expect(text).toContain('(eaten)');
+    expect(text).toContain('Chicken bowl'); // the uneaten one is still named
+  });
+  it('a saved meal is listed with its name, a removed recipe as removed, and a past day is left out', () => {
+    const diet = { plan: { '2026-12-22': [{ k: 'r' as const, id: 'r1', p: true as const }], [today]: [{ k: 'm' as const, id: 'm1', p: true as const }, { k: 'r' as const, id: 'zz', p: true as const }] }, meals: [{ id: 'm1', n: 'Usual breakfast', items: [{ n: 'a', kcal: 400, p: 20 }] }] };
+    const f = planFacts(input({ diet: diet as never }), 2);
+    expect(f.days.map(d => d.day)).toEqual([today]);
+    expect(f.days[0]!.items.map(i => i.name)).toEqual(['Usual breakfast', '(removed)']);
+    expect(f.toBuy.names).toEqual([]);
+  });
+  it('passes on a note when Shopping was cut off or the window crosses into next month', () => {
+    const cut = planFacts(input({ diet: { plan: at(today, 'r1') }, shoppingCapped: true }), 1);
+    expect(cut.toBuy.notes?.[0]).toMatch(/cut off after 500/);
+    const crossing = planFacts(input({ today: '2026-12-30', diet: { plan: at('2026-12-30', 'r1') } }), 4);
+    expect(crossing.toBuy.notes?.join(' ')).toMatch(/this month/);
+    expect(planFacts(input({ diet: { plan: at(today, 'r1') } }), 3).toBuy.notes).toBeUndefined();
   });
 });
 

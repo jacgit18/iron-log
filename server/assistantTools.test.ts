@@ -151,6 +151,37 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect((await loadSavedFoods(app, b)).map(r => r.n)).toEqual(['B only food']);
     expect(await loadSavedFoods(app, '999999')).toEqual([]);
   });
+  it('loadShopping returns this person\'s grocery items and the asked month only, in order: not a deleted item, another list, another month or another person\'s; and says when the read was cut off', async () => {
+    const g = (id: string, n: string) => JSON.stringify({ id, n, store: 's', qty: 1, cents: null, every: false, out: false });
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 50, client_id: 'gi1', list: 'grocery_item', position: 1, data: g('gi1', 'Rice') },
+      { user_id: a, seq: 51, client_id: 'gi2', list: 'grocery_item', position: 0, data: g('gi2', 'Chicken') },
+      { user_id: a, seq: 52, client_id: 'gi3', list: 'grocery_item', position: 2, data: g('gi3', 'Deleted item'), deleted_at: new Date() },
+      { user_id: a, seq: 53, client_id: 'gi4', list: 'recipe', position: 3, data: JSON.stringify({ id: 'gi4', n: 'Not grocery' }) },
+      { user_id: a, seq: 54, client_id: 'gi5', list: 'grocery_item', position: 4, data: JSON.stringify({ nonsense: true }) },
+      { user_id: b, seq: 55, client_id: 'bgi', list: 'grocery_item', position: 0, data: g('bgi', 'B only item') },
+    ]).execute();
+    const line = JSON.stringify({ lines: { gi1: { have: true } }, pulled: [] });
+    await owner.insertInto('grocery_months').values([
+      { user_id: a, seq: 56, month: '2026-12', data: line },
+      { user_id: a, seq: 57, month: '2026-11', data: JSON.stringify({ lines: { gi2: { have: true } }, pulled: [] }) },
+      { user_id: b, seq: 58, month: '2026-12', data: JSON.stringify({ lines: { bgi: { have: true } }, pulled: [] }) },
+    ]).execute();
+    const mine = await loadShopping(app, a, '2026-12');
+    const names = mine.grocery.items.map(i => i.n); // earlier tests also left a valid grocery row or two for this person
+    expect(names).toEqual(expect.arrayContaining(['Chicken', 'Rice']));
+    expect(names.indexOf('Chicken')).toBeLessThan(names.indexOf('Rice')); // ordered by position
+    for (const x of ['Deleted item', 'Not grocery', 'B only item']) expect(names).not.toContain(x);
+    expect(Object.keys(mine.month.lines)).toEqual(['gi1']);
+    expect(mine.capped).toBe(false);
+    expect((await loadShopping(app, b, '2026-12')).grocery.items.map(i => i.n)).toEqual(['B only item']);
+    expect(Object.keys((await loadShopping(app, a, '2027-01')).month.lines)).toEqual([]); // no row for that month
+    await owner.insertInto('list_items').values(Array.from({ length: 500 }, (_, k) => ({ user_id: b, seq: 1000 + k, client_id: `cap${k}`, list: 'grocery_item', position: 10 + k, data: g(`cap${k}`, `Item ${k}`) }))).execute(); // b now has 501
+    const big = await loadShopping(app, b, '2026-12');
+    expect(big.capped).toBe(true);
+    expect(big.grocery.items).toHaveLength(500);
+    expect(big.grocery.items[0]!.n).toBe('B only item'); // the lowest position is kept, the cut is at the end
+  });
   it('loadAssistantConfig reads the settings alone: the same settings as the full read, and no program, library or log', async () => {
     const cfgOnly = await loadAssistantConfig(app, a, '2026-12-20');
     const full = await loadAssistantData(app, a, '2026-12-20');
