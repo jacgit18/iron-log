@@ -33,6 +33,13 @@ export function usualFromTyped(raw: string | number): number | null {
   return raw !== '' && validOz(n) ? Math.round(n * 10) / 10 : null;
 }
 
+/** Remembers a typed amount as the usual size (the drink sheet's Other amount box, after the drink was logged); returns the size kept, or null when the amount is not valid and nothing is saved. */
+export function rememberTypedUsual(raw: string | number): number | null {
+  const u = usualFromTyped(raw);
+  if (u != null) writeUsual(u);
+  return u;
+}
+
 /** The index of the drink a chip tap added, or null when the day's drinks are no longer as that tap left them (another device synced, a drink added by hand): Undo then does nothing. */
 export function undoWaterIndex(list: readonly number[] | undefined, left: string): number | null {
   const l = list ?? [];
