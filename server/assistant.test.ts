@@ -530,7 +530,7 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     expect(r.events.at(-1)).toMatchObject({ t: 'answer' });
   });
   it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
-    const p = systemPrompt();
+    const p = systemPrompt('2026-12-28');
     for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'nothingPlanned']) expect(p).toContain(w);
   });
 });

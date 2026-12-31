@@ -193,7 +193,7 @@ export const dbCatalog = (db: Kysely<DB>): CatalogReader => ({
   byKeys: (userId, keys) => findCatalogExercisesByKey(db, userId, keys),
 });
 
-interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number; draftEffort?: string; requestMs?: number; catalog?: CatalogReader; foods?: () => Promise<Recipe[]>; diet?: () => Promise<{ entries: DietEntry[]; body: BodyEntry[] }>; config?: (today: string) => Promise<AssistantData> }
+interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number; draftEffort?: string; requestMs?: number; catalog?: CatalogReader; foods?: () => Promise<Recipe[]>; diet?: () => Promise<{ entries: DietEntry[]; body: BodyEntry[] }>; shopping?: (month: string) => Promise<{ grocery: Grocery; month: GroceryMonth }>; config?: (today: string) => Promise<AssistantData> }
 
 /** What the browser sends along for a draft (ADR 163): the draft on screen (re-checked here, never trusted) and how many it has made in this conversation. */
 /** `revise` is true only when the page sends the card on screen for a free-text follow-up; the request form never sets it, so a second form answer is always a fresh draft. */
