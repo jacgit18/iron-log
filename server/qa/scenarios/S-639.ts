@@ -1,12 +1,12 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-639', feature: 'AI assistant', title: 'The privacy page (version 1.18) says the assistant is sent day totals and targets, never the names of what you ate', persona: 'assistant-tester', brief: 'assistant-nutrition-read', edge: true,
+  id: 'S-639', feature: 'AI assistant', title: 'The privacy page (version 1.19) says the assistant is sent day totals and targets, never the names of what you ate', persona: 'assistant-tester', brief: 'assistant-nutrition-read', edge: true,
   steps: [
     'Open the Privacy Policy (the link in Settings under Usage, or the address /privacy.html), read the line under the title and find the section "The assistant (a test feature, not open to most accounts)".',
   ],
   expected: [
-    'Step 1: the line under the title reads "Last updated: 30 December 2026 \u00b7 Version 1.18". The section says the app does not send your saved notes, "the names of what you ate or your nutrition plan", and that when you ask about your own nutrition the server works out your totals itself and sends only the results: for a day or a week the calories, protein, carbs and fat you ate, the calories and protein you planned but have not eaten, your daily targets and what is left, and which saved foods would fit what is left (names, units and usual amounts only). It says it never sends the names of what you ate or planned, or your vitamins and minerals, and does not send your body weight as such, but that when you have not typed a target the daily targets it sends are worked out from your goal weight and latest weight, so they can reveal those numbers; and that the assistant cannot log or plan anything.',
+    'Step 1: the line under the title reads "Last updated: 31 December 2026 \u00b7 Version 1.19". The section says the app does not send your saved notes, "the names of what you ate" (and that the meal plan is sent only when you ask about it), and that when you ask about your own nutrition the server works out your totals itself and sends only the results: for a day or a week the calories, protein, carbs and fat you ate, the calories and protein you planned but have not eaten, your daily targets and what is left, and which saved foods would fit what is left (names, units and usual amounts only). It says it never sends the names of what you ate, or your vitamins and minerals, and does not send your body weight as such, but that when you have not typed a target the daily targets it sends are worked out from your goal weight and latest weight, so they can reveal those numbers; and that the assistant cannot log or plan anything.',
   ],
 };
 

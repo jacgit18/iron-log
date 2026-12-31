@@ -84,7 +84,7 @@ export function nutritionTargets(i: Pick<NutritionInput, 'cfg' | 'body' | 'today
 }
 
 /** Planned things not yet eaten on a day, as the board shows the plan (saved daily snacks and repeats included): only items marked planned count, a ticked one is already in the log. */
-function plannedNotEaten(i: NutritionInput, day: string): NonNullable<NutritionDayFacts['planned']> {
+export function plannedNotEaten(i: NutritionInput, day: string): NonNullable<NutritionDayFacts['planned']> {
   const diet = i.cfg.diet;
   const items: PlanItem[] = effectivePlan(diet, [day], i.today, i.recipes)[day] ?? [];
   const eatenToday = i.entries.filter(e => e.d === day);

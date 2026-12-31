@@ -497,3 +497,40 @@ describe('the nutrition tools (brief assistant-nutrition-read, ADR 198)', () => 
     expect(resultOf(m, 1).is_error).toBe(true);
   });
 });
+
+describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
+  const r1 = { id: 'r1', n: 'Chicken bowl', cat: 'protein', uses: ['meal'], ing: [{ n: 'chicken breast' }], steps: [], kcal: 500, p: 40 } as unknown as Recipe;
+  const planned: AssistantData = { ...data, today: '2026-12-20', cfg: cfgFrom({ diet: { plan: { '2026-12-21': [{ k: 'r', id: 'r1', p: true, x: 2 }] } } }) };
+  const shopping = async () => ({ grocery: { stores: [], items: [] }, month: { lines: {}, pulled: [] } });
+  const resultOf = (m: ReturnType<typeof fakeModel>, call: number) => m.sent[call]!.messages.at(-1).content[0];
+  it('registers get_week_plan and answers with prep and what Week to Shopping would add, loading Shopping only for a plan question', async () => {
+    const shop = vi.fn(shopping);
+    const m = fakeModel(toolUse('get_week_plan', { days: 7 }), text('You cook the bowl.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => planned, foods: async () => [r1], diet: async () => ({ entries: [], body: [] }), shopping: shop });
+    const r = await ask('What am I cooking this week?');
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('get_week_plan');
+    expect(r.events.map(e => e.t)).toEqual(['tool', 'answer']);
+    const f = JSON.parse(resultOf(m, 1).content as string);
+    expect(f.prep).toEqual([{ name: 'Chicken bowl', portions: 2, amount: '2 portions', days: ['2026-12-21'], dayCount: 1 }]);
+    expect(f.toBuy.names).toEqual(['chicken breast']);
+    expect(shop).toHaveBeenCalledTimes(1);
+  });
+  it('never reads Shopping for a workout question', async () => {
+    const shop = vi.fn(shopping);
+    const m = fakeModel(toolUse('get_stalled_exercises', {}), text('Nothing stalled.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => planned, foods: async () => [r1], diet: async () => ({ entries: [], body: [] }), shopping: shop });
+    await ask('Which lifts have stalled?');
+    expect(shop).not.toHaveBeenCalled();
+  });
+  it('turns a failed Shopping read into a tool error, not a failed question', async () => {
+    const m = fakeModel(toolUse('get_week_plan', {}), text('I could not read that.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => planned, foods: async () => [r1], diet: async () => ({ entries: [], body: [] }), shopping: async () => { throw new Error('db down'); } });
+    const r = await ask('What do I need to buy?');
+    expect(JSON.parse(resultOf(m, 1).content)).toEqual({ error: 'the plan could not be read' });
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer' });
+  });
+  it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
+    const p = systemPrompt();
+    for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'nothingPlanned']) expect(p).toContain(w);
+  });
+});
