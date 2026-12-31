@@ -1,0 +1,34 @@
+@layer base, components;
+@layer components {
+.mealcard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  overflow-wrap: anywhere;
+  padding: var(--sp-12);
+}
+.mealcard-h {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+.mealcard-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mealcard-rows li {
+  display: flex;
+  gap: var(--sp-8);
+  justify-content: space-between;
+}
+.mealcard-amt {
+  color: var(--ink);
+  flex: none;
+}
+}

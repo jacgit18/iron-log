@@ -40,13 +40,15 @@ export default function PlateSheet() {
   // Add a food (brief meal-addon): opened on a logged entry with `addOn`; a single entry is the first line at its logged amount. `opened` is the entry as it was when the sheet opened, for the stale check and Undo.
   const addOn = modal?.addOn === true && !!entry;
   const opened = useRef(addOn ? entry : undefined);
-  const [lines, setLines] = useState<PlateLine[]>(() => (addOn && entry ? addOnSeed(entry, recipes) ?? [] : entry?.parts ? linesFromParts(entry.parts, recipes) : Array.isArray(modal?.seed) && replaceId ? (modal.seed as PlateLine[]) : []));
-  const [name, setName] = useState(entry ? entry.n : '');
-  const [named, setNamed] = useState(() => !!entry && !(addOn && !entry.parts && nameFollowsFoods(entry, recipes))); // until a name is typed it follows the foods; an add-on to a single entry still named as its food follows them too // the name was typed (or came with the entry): until then it follows the foods
+  // A meal draft from the assistant (brief meal-assistant-draft): `draftSeed` holds lines the app built from the person's saved foods, the model's optional name and the foods that could not be added. Nothing is logged until Log.
+  const draftSeed = modal?.draftSeed && typeof modal.draftSeed === 'object' ? (modal.draftSeed as { lines: PlateLine[]; name?: string; left?: string[] }) : undefined;
+  const [lines, setLines] = useState<PlateLine[]>(() => (addOn && entry ? addOnSeed(entry, recipes) ?? [] : entry?.parts ? linesFromParts(entry.parts, recipes) : Array.isArray(modal?.seed) && replaceId ? (modal.seed as PlateLine[]) : draftSeed && Array.isArray(draftSeed.lines) ? draftSeed.lines : []));
+  const [name, setName] = useState(entry ? entry.n : draftSeed?.name ?? '');
+  const [named, setNamed] = useState(() => (!!entry && !(addOn && !entry.parts && nameFollowsFoods(entry, recipes))) || !!draftSeed?.name); // until a name is typed it follows the foods; an add-on to a single entry still named as its food follows them too // the name was typed (or came with the entry): until then it follows the foods
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
   const [savedKey, setSavedKey] = useState('');
-  const [done, setDone] = useState<{ text: string; undo: (() => boolean) | null } | null>(null);
+  const [done, setDone] = useState<{ text: string; undo: (() => boolean) | null; undone?: string } | null>(null);
   useEffect(() => { if (editId && !entry) closeModal(); }, [editId, entry, closeModal]);
   const choices = useMemo(() => plateChoices(recipes), [recipes]);
   const total = plateTotal(lines);
@@ -76,6 +78,10 @@ export default function PlateSheet() {
     const r = stampMeal(st(), slot).addDietEntry(made.entry);
     if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
     const id = r.id;
+    if (draftSeed) { // opened from the assistant: there is no board line to say it, so the sheet does
+      setDone({ text: loggedPlate(made.entry.n, lines.length), undo: () => { if (!st().diet.some(e => e.id === id)) return false; st().removeDietEntry(id, false); return true; }, undone: 'Removed it.' });
+      return;
+    }
     closeModal();
     onMsg?.(loggedPlate(made.entry.n, lines.length), () => st().removeDietEntry(id, false));
   };
@@ -131,7 +137,7 @@ export default function PlateSheet() {
   };
 
   if (done) {
-    const back = () => { if (done.undo?.()) setDone({ text: 'Put back the single entry.', undo: null }); else setDone({ ...done, text: 'That entry was changed since, so it was left as it is.', undo: null }); };
+    const back = () => { if (done.undo?.()) setDone({ text: done.undone ?? 'Put back the single entry.', undo: null }); else setDone({ ...done, text: 'That entry was changed since, so it was left as it is.', undo: null }); };
     return (
       <Sheet className="nbsheet plate" aria-label="Combine foods">
         <h2 className="cond">Combine foods</h2>
@@ -148,6 +154,7 @@ export default function PlateSheet() {
     <Sheet className="nbsheet sheet-wide plate" aria-label={entry ? `${addOn && !entry.parts ? 'Add to' : 'Edit'} ${entry.n}` : 'Combine foods'}>
       <h2 className="cond">{entry ? `${addOn && !entry.parts ? 'Add to' : 'Edit'} ${entry.n}` : 'Combine foods'}</h2>
       <p className="note">{where}{original && !entry ? ` · ${replacesText(original)}` : ''}</p>
+      {draftSeed && <p className="note">Drafted by the assistant. Check the amounts, then Log.{draftSeed.left?.length ? ` Not added: ${draftSeed.left.join(', ')}.` : ''}</p>}
       <label className="field" htmlFor="pl-name">Name
         <input id="pl-name" value={shownName} maxLength={MAX_PLATE_NAME} autoComplete="off" placeholder="Named from its foods" onChange={e => { setNamed(true); setName(e.target.value); setMsg(''); }} />
       </label>

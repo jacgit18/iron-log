@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { capResult, loadAssistantData, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { capResult, FIND_FOODS_TOOL, loadAssistantData, loadSavedFoods, PROPOSE_MEAL_TOOL, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 
 // The privacy line of the assistant (ADR 162): every tool reads, none writes, none reads outside the three workout tables, and the rows come from the caller only.
@@ -18,9 +18,23 @@ describe('the tool list', () => {
       expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account/i);
     }
   });
-  it('reads only the program, the settings, the log and the public exercise catalog: no recipe, food, nutrition or grocery table', () => {
-    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items']);
+  it('reads only the program, the settings, the log, the public exercise catalog and the saved foods (list_items, recipe rows): no food log, nutrition or grocery table', () => {
+    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items']);
     for (const t of TOOLS) expect(`${t.name} ${t.description}`).not.toMatch(/recipe|food|meal|nutrition|grocery|supplement/i);
+  });
+});
+
+describe('the two meal tools (brief meal-assistant-draft, ADR 196)', () => {
+  const source = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  it('take no user id; a lookup takes only name words, a draft only ids and amounts, a name, a meal, a day and names not saved', () => {
+    expect(Object.keys((FIND_FOODS_TOOL.input_schema as { properties: object }).properties)).toEqual(['words']);
+    expect(Object.keys((PROPOSE_MEAL_TOOL.input_schema as { properties: object }).properties)).toEqual(['items', 'name', 'slot', 'day', 'notSaved']);
+    for (const t of [FIND_FOODS_TOOL, PROPOSE_MEAL_TOOL]) expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account|kcal|calorie|protein/i);
+    expect(TOOL_NAMES).not.toContain('find_saved_foods'); // the data tools stay the workout list; these two run inside assistant.ts like the catalog search and the draft
+  });
+  it('are named and read in one place: the foods come only through loadSavedFoods, from list_items rows of one list, and no write or food-log table appears', () => {
+    expect(source('./assistantTools.ts')).toMatch(/selectFrom\('list_items'\)\.select\(\['data'\]\)\.where\('user_id', '=', userId\)\.where\('list', '=', 'recipe'\)/);
+    for (const f of ['./assistant.ts', './assistantTools.ts']) expect(source(f), f).not.toMatch(/insertInto|updateTable|deleteFrom|diet_entry|from diet|selectFrom\('(?!config|programs|library_items|log_entries|list_items)/);
   });
 });
 
@@ -121,6 +135,19 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     const other = await loadAssistantData(app, b, '2026-12-20');
     expect(Object.keys(other.logs)).toEqual(['bench-of-b']);
     expect(other.programs.A?.days[0]?.title).toBe('B day');
+  });
+  it('loadSavedFoods returns this person\'s saved foods only: not a deleted one, another list\'s row or another person\'s', async () => {
+    const food = (id: string, n: string) => JSON.stringify({ id, n, cat: 'ready', type: 'ingredient', ing: [], steps: [], kcal: 100, p: 5 });
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 20, client_id: 'milk', list: 'recipe', position: 0, data: food('milk', 'Whole milk') },
+      { user_id: a, seq: 21, client_id: 'bad', list: 'recipe', position: 1, data: JSON.stringify({ nonsense: true }) },
+      { user_id: a, seq: 22, client_id: 'old', list: 'recipe', position: 2, data: food('old', 'Old food'), deleted_at: new Date() },
+      { user_id: a, seq: 23, client_id: 'g1', list: 'grocery_item', position: 0, data: JSON.stringify({ id: 'g1', n: 'Dish soap' }) },
+      { user_id: b, seq: 24, client_id: 'bfood', list: 'recipe', position: 0, data: food('bfood', 'B only food') },
+    ]).execute();
+    expect((await loadSavedFoods(app, a)).map(r => r.n)).toEqual(['Whole milk']);
+    expect((await loadSavedFoods(app, b)).map(r => r.n)).toEqual(['B only food']);
+    expect(await loadSavedFoods(app, '999999')).toEqual([]);
   });
   it('reads nothing for a person with no rows', async () => {
     const d = await loadAssistantData(app, '999999', '2026-12-20');
