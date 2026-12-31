@@ -35,6 +35,25 @@ test.describe('on a computer', () => {
     });
   }
 
+  test('pressing a tab keeps focus on that tab: the header card is not remounted', async ({ page }) => {
+    await open(page);
+    const saved = card(page).getByRole('button', { name: 'Saved', exact: true });
+    await saved.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/program\/saved$/);
+    await expect(card(page).getByRole('button', { name: 'Saved', exact: true })).toBeFocused();
+  });
+
+  test('Saved opened from a saved program in the editor shows Program A at once', async ({ page }) => {
+    await open(page, '/#/program/saved');
+    await page.locator('#lib-name').fill('Spring cut');
+    await page.getByRole('button', { name: 'Save a copy' }).click();
+    await page.getByRole('button', { name: 'Edit Spring cut' }).click();
+    await expect(card(page).locator('.ph-name')).toHaveText('Spring cut');
+    await card(page).getByRole('button', { name: 'Saved', exact: true }).click();
+    await expect(card(page).locator('.ph-name')).toHaveText('Program A');
+  });
+
   test('the tabs and the A | B switch are not solid gold; + New program is the one gold button', async ({ page }) => {
     await open(page);
     const bg = loc => loc.evaluate(el => getComputedStyle(el).backgroundColor);

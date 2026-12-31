@@ -51,7 +51,7 @@ function LibItemPanel({ it }: { it: LibraryItem }) {
 
 type TabProps = { tabs: readonly ProgramTab[]; view: string; onView: (v: string) => void };
 
-function ProgramEditor({ tabs, view, onView }: TabProps) {
+function ProgramEditor() {
   const cfg = useAppStore(s => s.cfg);
   const edDay = useAppStore(s => s.edDay); const edProg = useAppStore(s => s.edProg);
   const k = useAppStore(s => s.edKey()); const item = useAppStore(s => s.edItem());
@@ -116,8 +116,6 @@ function ProgramEditor({ tabs, view, onView }: TabProps) {
 
   return (
     <>
-      <ProgramGuide />
-      <ProgramHeader k={k} name={edName} prog={prog} lib={lib} tabs={tabs} view={view} onView={onView} />
       <div className="edtop">
         {wide ? (
           <div className="dtabs" role="group" aria-label="Jump to day">
@@ -290,7 +288,7 @@ function ProgramEditor({ tabs, view, onView }: TabProps) {
   );
 }
 
-// The program a view that is not the editor still shows in its header: the one being edited, with the A | B switch and Create a program.
+// The header card, drawn once above whichever view is showing so a tab press does not remount it (and drop focus): the program being edited, the tabs, the A | B switch, Tips and Create.
 function ProgramViewHeader({ tabs, view, onView }: TabProps) {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs);
   const k = useAppStore(s => s.edKey()); const item = useAppStore(s => s.edItem());
@@ -310,12 +308,12 @@ function TipsPage() {
 }
 
 // The Saved view: the Save a copy form, a search and the list of saved programs (desktop).
-function SavedView(p: TabProps) {
+function SavedView() {
   const edKey = useAppStore(s => s.edKey()); const programs = useAppStore(s => s.programs);
   const k = edKey === 'A' || edKey === 'B' ? edKey : 'A'; // a saved program open in the editor is not a slot: Save a copy and Put on Board work on a Board program
   useEffect(() => { if (edKey !== 'A' && edKey !== 'B') useAppStore.getState().setEdProg('A'); }, [edKey]); // the store's Save a copy reads the open program, so this view opens on A, not on the saved program that was being edited
   const custom = !useAppStore.getState().isOriginal(programs[k] as Program, k as ProgKey);
-  return <><ProgramViewHeader {...p} /><SavedPrograms k={k} custom={custom} tab /></>;
+  return <SavedPrograms k={k} custom={custom} tab />;
 }
 
 // The Program tab: the programs. Tips is a page of its own, opened by the Tips button in the header (ADR 199).
@@ -325,8 +323,19 @@ export default function Editor() {
   const wide = useWide();
   const tabs = programTabs(wide);
   const view = programView(page, tabs.map(([v]) => v)); // a phone has no Saved or Compare view, so those addresses show Programs
-  const setView = (v: string) => navigate(v === 'program' ? 'program' : `program/${v}`, 'replace');
+  const setView = (v: string) => {
+    // The Saved view works on a Board program: leave a saved program that was open in the editor before the view draws, so the header does not change a beat later.
+    const st = useAppStore.getState(); const ek = st.edKey();
+    if (v === 'saved' && ek !== 'A' && ek !== 'B') st.setEdProg('A');
+    navigate(v === 'program' ? 'program' : `program/${v}`, 'replace');
+  };
   if (view === 'tips') return <TipsPage />;
   const tp = { tabs, view, onView: setView };
-  return view === 'program' ? <ProgramEditor {...tp} /> : view === 'saved' ? <SavedView {...tp} /> : view === 'compare' ? <><ProgramViewHeader {...tp} /><ProgramCompare page /></> : null;
+  return (
+    <>
+      {view === 'program' && <ProgramGuide />}
+      <ProgramViewHeader {...tp} />
+      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <ProgramCompare page /> : null}
+    </>
+  );
 }

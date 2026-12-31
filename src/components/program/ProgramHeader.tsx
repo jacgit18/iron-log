@@ -14,7 +14,7 @@ export default function ProgramHeader({ k, name, prog, lib, tabs, view, onView }
   const st = useAppStore.getState();
   const tipCount = useAppStore(s => (s.cfg.tipList || []).length);
   return (
-    <section className="panel proghead" aria-label="Program you are editing">
+    <section className="panel proghead" aria-label="Program header">
       <div className="ph-top">
         {showTabRow(tabs) && (
           <div className="ph-tabs" role="group" aria-label="Program tab view">
