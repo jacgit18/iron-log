@@ -2,6 +2,7 @@ import { skipSnack } from '../lib/dailySnacks.js';
 import { dropRepeatSkips, pruneHandy, repeatPlanItem, removeRepeat, retargetRepeats, removeRepeatsFor, saveRepeat, skipRepeat, skipsAfterLeaving as repeatSkipsAfterLeaving, skipsAfterRemovingHandy, unskipRepeat } from '../lib/repeats.js';
 import { withHintSwitch } from '../lib/plate.js';
 import { oldestDay, pruned, roomOn } from '../lib/dietLog.js';
+import { changedSince } from '../lib/addOn.js';
 import { withMealParts } from '../lib/mealParts.js';
 import { addItem, canBePlanned, inWindow, markPlanned, planFullReason, removeItem, resolve, setEaten, setPortion, type Plan } from '../lib/dietPlan.js';
 import { applyForward, forwardText, planForward } from '../lib/planForward.js';
@@ -130,6 +131,15 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
       set({ diet: normDietEntries(l) }); get().saveDiet(); return true;
     };
     return { id: e.id, error: null, replaced: !!orig, undo };
+  },
+
+  // Undo of an add-on (brief meal-addon): put `orig` back in its own place, but only while the entry is still as the add-on wrote it (`written`), so a change made since is never thrown away.
+  restoreDietEntry(orig, written) {
+    const list = get().diet, cur = list.find(x => x.id === orig.id);
+    if (get().blocked() || !cur || changedSince(written, cur)) return false;
+    set({ diet: list.map(x => (x.id === orig.id ? orig : x)) });
+    get().saveDiet();
+    return true;
   },
 
   copyDietEntry(id, toDay, move = false) {
