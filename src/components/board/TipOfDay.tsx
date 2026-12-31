@@ -9,16 +9,16 @@ import { navigate } from '../useRoute.js';
 import Icon from '../Icon.jsx';
 import './TipOfDay.css';
 
-// Brief board-tip-of-the-day (ADR 199): one pinned tip a day under the week card. The pick is a pure function of the pinned list and
+// Brief board-tip-of-the-day (ADR 200): one pinned tip a day under the week card. The pick is a pure function of the pinned list and
 // today's local date (lib/tipOfDay.ts), so nothing is stored but the "hide for today" date on this device. No pinned tip: nothing is drawn.
 export default function TipOfDay() {
   const list = useAppStore(s => s.cfg.tipList);
   const today = useToday(s => s.today);
-  const [, bump] = useState(0);
+  const [hiddenNow, setHiddenNow] = useState(''); // a refused write (storage full or blocked) still hides it until the page reloads
   const key = ymd(today);
   const tip = tipOfDay(pinnedTips(list), key);
-  if (!tip || tipHiddenToday(LS.get(TIP_HIDE_KEY), key)) return null;
-  const hide = () => { LS.set(TIP_HIDE_KEY, key); bump(n => n + 1); };
+  if (!tip || hiddenNow === key || tipHiddenToday(LS.get(TIP_HIDE_KEY), key)) return null;
+  const hide = () => { LS.set(TIP_HIDE_KEY, key); setHiddenNow(key); };
   const seeAll = () => { useAppStore.getState().setTab('program'); navigate('program/tips', 'push'); };
   return (
     <div className="notice tipday" role="region" aria-label="Pinned tip">

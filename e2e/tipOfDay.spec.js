@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // Brief board-tip-of-the-day: the pick is a unit test (src/lib/tipOfDay.test.ts); this checks the wiring: no strip without a pinned tip, the
@@ -27,6 +28,8 @@ test('a pinned tip shows its title and text; See all opens Tips; Hide hides it f
   await expect(strip(page)).toContainText('Brace first');
   await expect(strip(page)).toContainText('Brace your core before every rep.');
   // Hide: gone now and after a reload, back when the stored date is not today's.
+  const axe = await new AxeBuilder({ page }).include('.tipday').analyze();
+  expect(axe.violations).toEqual([]);
   await strip(page).getByRole('button', { name: 'Hide the pinned tip for today' }).click();
   await expect(strip(page)).toHaveCount(0);
   await page.reload(); await page.locator('.boardroot').waitFor();

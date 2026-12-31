@@ -1,6 +1,7 @@
 import type { Tip } from '../types.ts';
 
 // Brief board-tip-of-the-day: the one pinned tip the Board shows today. Pure, so the strip only wires it.
+// The pick is an index into the pinned list, so pinning, unpinning or adding a tip can change today's pick (accepted in the brief).
 
 /** The device key that holds the date the strip was hidden for (the Board's other hints keep theirs the same way). */
 export const TIP_HIDE_KEY = 'hidetipday';
