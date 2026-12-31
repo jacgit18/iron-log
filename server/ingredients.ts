@@ -160,7 +160,7 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
       // Cached for everyone under this line's own key only when the row is this line's own answer: its term shares a word with the line, so a crafted line cannot steer another row into the shared cache. A row that is not worked out (a failed search, no usable term or grams, no pick for a shown food) is answered `none` with retry and never cached.
       let keep = termMatchesLine(p.term, t.line);
       if (p.skip) m = { status: 'skip' };
-      else if (p.over) { m = { status: 'none' }; keep = false; } // the model's amount hit the cap: not counted, and not cached for everyone on the model's word alone
+      else if (p.over) { m = { status: 'none' }; keep = false; } // the model's amount hit the cap and the line states no amount of its own: not counted, and not cached (a line that states up to 5 L never gets here: it counts from its own text)
       else if (!p.term) { m = { status: 'none', retry: true }; keep = false; why.noTerm++; }
       else if (failed.has(p.term.toLowerCase())) { m = { status: 'none', retry: true }; keep = false; why.searchFailed++; }
       else {
