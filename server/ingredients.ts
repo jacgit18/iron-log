@@ -7,7 +7,7 @@ import { dayCap } from './dayCap.ts';
 import type { DB } from './db/types.ts';
 import { askPlainFoods } from './foodSearch.ts';
 import { jsonFromReply } from '../src/shared/scan.ts';
-import { cleanLineMatch, cleanLines, cleanPicks, cleanPlan, confidenceOf, isSaltOnly, normalizeLine, hasAmount, rankForTerm, termMatchesLine, textGrams, MAX_LINE, MAX_LINES, type LineMatch } from '../src/shared/ingredientMatch.ts';
+import { cleanLineMatch, cleanLines, cleanPicks, cleanPlan, confidenceOf, isSaltOnly, normalizeLine, hasAmount, rankForTerm, statesOwnAmount, termMatchesLine, textGrams, textVolumeMl, MAX_LINE, MAX_LINES, type LineMatch } from '../src/shared/ingredientMatch.ts';
 import type { FoodHit } from '../src/shared/foods.ts';
 
 // Fill nutrition's resolver (brief recipe-auto-nutrition, ADR 133): ingredient lines in, one `LineMatch` per line out, mounted at /api/ingredients behind sign-in and a
@@ -133,8 +133,8 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
     }
     if (!plan) throw new Error('plan has the wrong length');
     // A line whose term is only salt is not counted whatever the model said: USDA's plain foods have no salt row, so searching only ends in a "none" (owner eval 2026-12-31: "¾ tsp salt" four times).
-    // A line that states its own weight is never over the cap: "5 kg flour" is 5000 g and the model's 5000 is right (review of PR 1241, finding 1); only a line with no readable weight ("80 pound pig") is not counted.
-    plan = plan.map((p, i) => (!p.skip && isSaltOnly(p.term) ? { ...p, skip: true } : p.over && textGrams(todo[i]!.line) !== null ? { ...p, over: false } : p));
+    // A line that states its own weight is never over the cap: "5 kg flour" is 5000 g and the model's 5000 is right (review of PR 1241, finding 1); a line that states a volume up to 5 L ("5 L stock", ADR 204 gap) is not over either; only a line with no readable weight or volume ("80 pound pig") is not counted.
+    plan = plan.map((p, i) => (!p.skip && isSaltOnly(p.term) ? { ...p, skip: true } : p.over && statesOwnAmount(todo[i]!.line) ? { ...p, over: false, grams: p.grams ?? textVolumeMl(todo[i]!.line) ?? null } : p)); // cleanPlan nulled the capped grams: a stated volume gives them back (a millilitre as a gram), a stated weight is read from the text below
     // USDA: one plain-food search per distinct term. A failed search leaves its line `none` for this answer and is not cached; every search failing is a failed request.
     const terms = [...new Set(plan.flatMap(p => (!p.skip && !p.over && p.term ? [p.term.toLowerCase()] : [])))];
     const found = new Map<string, FoodHit[]>();

@@ -108,6 +108,17 @@ export function leadingGrams(line: string): number | null {
 /** The grams the text itself states, leading weight first, else grams in brackets. */
 export const textGrams = (line: string): number | null => leadingGrams(line) ?? bracketGrams(line);
 
+/** The millilitres a line states as a leading volume in metric units ("5 L stock", "2.5 litres cream", "750 ml milk"), else null. A litre of a watery food is about a kilo, so a line that states up to 5 L is not "over" the 5000 g cap: the model's 5000 is a real answer there, not a clamp (ADR 204 gap, 2026-12-31). */
+export function textVolumeMl(line: string): number | null {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(l|lt|litres?|liters?|ml|millilit(?:re|er)s?)\b/i.exec(line);
+  if (!m) return null;
+  const n = Number(m[1]!.replace(',', '.')), ml = /^m/i.test(m[2]!) ? n : n * 1000;
+  return ml >= MIN_GRAMS ? ml : null;
+}
+
+/** Whether a line gives its own weight, or its own volume up to 5 L: then the model's 5000 g is read as a real answer, not the clamp for a far bigger amount. */
+export const statesOwnAmount = (line: string): boolean => textGrams(line) !== null || (textVolumeMl(line) ?? Infinity) <= MAX_GRAMS;
+
 /** Whether the line states any amount at all (a digit, a fraction glyph, or a number word; a bare "a" or "an" is not one). A line with none ("Olive oil", "Salt") can only have guessed grams, whatever the model says. */
 export const hasAmount = (line: string): boolean => /[\d¼-¾⅓-⅞]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|dozen)\b/i.test(line);
 
