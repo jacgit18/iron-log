@@ -62,7 +62,7 @@ test('a catalog exercise picked with the keyboard goes on the card and into the 
   await field(page).press('Enter');
   await expect(field(page)).toHaveValue('Cable Fly');
   await expect(page.getByRole('dialog').getByText('From the catalog. It will be added to your exercise library when you save.')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' })).toHaveValue('cable');
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' }).last()).toHaveValue('cable');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.edpanel:not(.lib) .edrow .edmain b')).toContainText(['Cable Fly']);
@@ -297,7 +297,7 @@ test('a built-in your program uses counts as yours: the catalog never offers a s
   // picked from Yours, the sheet treats it as the existing exercise: no "New exercise" note, its equipment filled in
   await page.getByRole('option', { name: /^Lat Pulldown, alternating single-arm/ }).click();
   await expect(page.getByRole('dialog').getByText('New exercise. It will be added to your exercise list.')).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' })).toHaveValue('cable');
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' }).last()).toHaveValue('cable');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await page.locator('.exlib').getByRole('searchbox').fill('lat pulldown');

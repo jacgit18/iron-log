@@ -1,7 +1,11 @@
 import { useEffect, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import type { CatalogItem, CatalogKind } from '../types.ts';
+import { M_KEYS, MUSCLES } from '../lib/muscles.js';
+import { eqOptions } from '../lib/equipment.js';
+import { NO_FILTER, filterOn, type PickerFilter } from '../lib/pickerFilter.js';
 import { pickerOptions, type MineOption, type PickerChoice } from '../lib/picker.js';
 import { useCatalogSearch, MIN_LETTERS } from '../hooks/useCatalogSearch.js';
+import FilterSelect from './FilterSelect.jsx';
 import './ItemPicker.css';
 
 /* Type a name and pick from your own items, the catalog, or a new one (ADR 036, spec inline-catalog-picker). An ARIA 1.2 combobox; the
@@ -24,17 +28,21 @@ type Props = {
   placeholder?: string;
   maxLength?: number;
   autoFocus?: boolean;
+  /** Exercises only: show Muscle and Equipment selects. `equipment` is the account's added equipment (cfg.equipment). */
+  filters?: { equipment?: Record<string, string> };
 };
 
 type Opt = { key: string; choice: PickerChoice; name: string; meta?: string; badge?: string };
 
-export default function ItemPicker({ id, label, value, onText, onPick, mine, also, kind, catalogMeta, createLabel, placeholder, maxLength, autoFocus }: Props) {
+export default function ItemPicker({ id, label, value, onText, onPick, mine, also, kind, catalogMeta, createLabel, placeholder, maxLength, autoFocus, filters }: Props) {
   const [open, setOpen] = useState(false);
   // The highlighted option, by key, so results arriving from the server do not move the highlight to another item.
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [flt, setFlt] = useState<PickerFilter>(NO_FILTER); // not stored: a picker opened again starts with All
+  const fOn = !!filters && filterOn(flt);
   const byBrand = kind === 'supplement';
   const { state: cat, retry } = useCatalogSearch(kind, value, open);
-  const o = pickerOptions(value, mine, cat.status === 'ready' ? cat.items : [], { byBrand, serverFiltered: byBrand && !(cat.status === 'ready' && cat.searching), also }); // an earlier search's answer, shown while the next runs, is filtered here so it never sits under unrelated words
+  const o = pickerOptions(value, mine, cat.status === 'ready' ? cat.items : [], { byBrand, serverFiltered: byBrand && !(cat.status === 'ready' && cat.searching), also, filter: fOn ? flt : undefined }); // an earlier search's answer, shown while the next runs, is filtered here so it never sits under unrelated words
 
   const mineOpts: Opt[] = o.mine.shown.map(m => ({ key: `m-${m.id}`, choice: { kind: 'mine', id: m.id }, name: m.name, meta: m.meta, badge: m.badge }));
   const catOpts: Opt[] = o.catalog.shown.map(c => ({ key: `c-${c.id}`, choice: { kind: 'catalog', item: c }, name: c.name, meta: catalogMeta?.(c) }));
@@ -51,6 +59,7 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
     else if (c.kind === 'catalog') onText(c.item.name);
     else onText(c.name);
     setOpen(false);
+    setFlt(NO_FILTER);
     onPick(c);
   };
 
@@ -74,14 +83,14 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
 
   const typed = value.trim() !== '';
   const total = (g: { shown: unknown[]; hidden: number }) => g.shown.length + g.hidden;
-  const catalogNote = !open || !typed ? null
+  const catalogNote = !open || (!typed && !fOn) ? null
     : cat.status === 'short' ? `Type at least ${MIN_LETTERS} letters to search the catalog.`
     : cat.status === 'loading' || (cat.status === 'ready' && cat.searching) ? 'Searching the catalog…'
     : cat.status === 'failed' ? (cat.reason === 'offline' ? 'The catalog needs a connection.' : cat.reason === 'refused' ? 'The catalog is not available to this account.' : 'The catalog could not be loaded.')
     : null;
   const status = !open ? '' : [
     `${total(o.mine)} of yours`,
-    cat.status === 'ready' && typed ? `${total(o.catalog)}${cat.more ? '+' : ''} in the catalog` : catalogNote,
+    cat.status === 'ready' && (typed || fOn) ? `${total(o.catalog)}${cat.more ? '+' : ''} in the catalog` : catalogNote,
   ].filter(Boolean).join(', ');
 
   let n = 0;
@@ -95,7 +104,8 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
       </div>
     );
   };
-  const more = (h: number) => (h ? <div className="note picknote" aria-hidden="true">{h} more. Keep typing to narrow it down.</div> : null);
+  const more = (h: number) => (h ? <div className="note picknote" aria-hidden="true">{h} more. {typed ? 'Keep typing to narrow it down.' : 'Type to narrow'}</div> : null);
+  const noMatch = open && fOn && mineOpts.length + catOpts.length === 0 && (cat.status === 'off' || cat.status === 'ready'); // not while the catalog loads or failed: its own note shows
 
   return (
     <div className="picker" onBlur={onBlur}>
@@ -104,6 +114,18 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
           aria-expanded={expanded} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={expanded && active >= 0 ? optId(active) : undefined}
           onFocus={() => setOpen(true)} onChange={e => { onText(e.target.value); setActiveKey(null); setOpen(true); }} onKeyDown={onKey} />
       </label>
+      {filters && (
+        <div className="pickfilters" onFocus={() => setOpen(true)}>
+          <FilterSelect label="Muscle" value={flt.muscle} onChange={v => { setFlt(f => ({ ...f, muscle: v })); setOpen(true); }}>
+            <option value="">All muscles</option>
+            {M_KEYS.map(k => <option key={k} value={k}>{MUSCLES[k].n}</option>)}
+          </FilterSelect>
+          <FilterSelect label="Equipment" value={flt.eq} onChange={v => { setFlt(f => ({ ...f, eq: v })); setOpen(true); }}>
+            <option value="">All equipment</option>
+            {eqOptions({ equipment: filters.equipment }).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </FilterSelect>
+        </div>
+      )}
       <div id={`${id}-list`} role="listbox" aria-label={label} className="picklist" hidden={!expanded}>
         {mineOpts.length > 0 && (
           <div role="group" aria-labelledby={`${id}-g-mine`}>
@@ -119,6 +141,7 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
         )}
         {createOpt && <div role="group" aria-label="New">{row(createOpt)}</div>}
       </div>
+      {noMatch && <div className="picknote"><span className="note">No match. Clear a filter, or create a new exercise.</span></div>}
       {catalogNote && (
         <div className="picknote">
           <span className={`note${cat.status === 'failed' ? ' err' : ''}`}>{catalogNote}</span>
