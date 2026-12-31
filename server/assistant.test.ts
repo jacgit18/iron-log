@@ -531,6 +531,6 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
   });
   it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
     const p = systemPrompt('2026-12-28');
-    for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'Never state a day count, a date range or a limit on how far ahead you can read', 'nothingShown']) expect(p).toContain(w);
+    for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'call get_week_plan first, even when you will then say you cannot add anything', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'Never state a day count, a date range or a limit on how far ahead you can read', 'nothingShown']) expect(p).toContain(w);
   });
 });
