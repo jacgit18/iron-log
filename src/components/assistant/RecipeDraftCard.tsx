@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { canPrice, numbersLine, priceLine, type Price } from '../../lib/recipeDraftState.js';
+import { canPrice, numbersLine, priceLine, savedLine, type Price } from '../../lib/recipeDraftState.js';
 import type { RecipeDraftEvent } from '../../shared/recipeDraft.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import './RecipeDraftCard.css';
@@ -44,7 +44,7 @@ export default function RecipeDraftCard({ turn, onSaved, onDiscard, onPrice }: {
       {canPrice(price, turn.tried === true) && !saved && <button type="button" className="btn sm" onClick={onPrice}>Work out the numbers</button>}
       {problem && <p className="note rdcard-err" role="alert">{problem}</p>}
       {saved
-        ? <p className="note" role="status">Saved to Recipes{withNumbers === false || (withNumbers === null && price?.s !== 'done') ? ', without numbers' : ''}. You can change it there.</p>
+        ? <p className="note" role="status">{savedLine(withNumbers, price)}</p>
         : (
           <div className="actions">
             <button type="button" className="btn primary" onClick={save}>Save to Recipes</button>

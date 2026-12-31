@@ -68,3 +68,11 @@ describe('readRecipeEvent', () => {
     expect(readRecipeEvent({ ...ok, name: 'Bowl 500 kcal' })?.name).toBe('Bowl');
   });
 });
+
+describe('withoutClaims hyphenated nutrient words', () => {
+  it('keeps a bracket that holds fat-free or low-fat, still strips a real claim', () => {
+    expect(withoutClaims('1 cup yogurt (2 tbsp fat-free)', false)).toBe('1 cup yogurt (2 tbsp fat-free)');
+    expect(withoutClaims('1 cup milk (1 cup low-fat)', false)).toBe('1 cup milk (1 cup low-fat)');
+    expect(withoutClaims('1 cup milk (about 8 g fat)', false)).toBe('1 cup milk');
+  });
+});

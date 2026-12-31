@@ -43,8 +43,14 @@ export function priceLine(price: Price | undefined, tried: boolean): string {
   return tried ? 'The numbers are not worked out yet.' : '';
 }
 
-/** Whether the card offers to work the numbers out: a draft that was tried before (a restored conversation, or an answer that never arrived) or that failed, and is not being worked out now. A cap or an offline answer is offered again too: the person decides when to spend another fill. */
-export const canPrice = (price: Price | undefined, tried: boolean): boolean => price?.s !== 'pricing' && price?.s !== 'done' && (tried || price?.s === 'failed' || price?.s === 'none');
+/** Whether the card offers to work the numbers out: a draft that was tried before (a restored conversation, or an answer that never arrived) or that failed, and is not being worked out now. A cap or an offline answer is offered again too: the person decides when to spend another fill. A `none` answer is not: the lines were just judged uncountable, so another fill would spend one of the 5 a day on the same answer. */
+export const canPrice = (price: Price | undefined, tried: boolean): boolean => price?.s !== 'pricing' && price?.s !== 'done' && price?.s !== 'none' && (tried || price?.s === 'failed');
+
+/** The line after Save to Recipes. `withNumbers` is what the Save tap saw (null when this card was not on screen then, for example after a reload); the live `price` is the fallback, and with neither known the line says nothing about numbers. */
+export function savedLine(withNumbers: boolean | null, price: Price | undefined): string {
+  const priced = withNumbers ?? (price ? price.s === 'done' : null);
+  return `Saved to Recipes${priced === false ? ', without numbers' : ''}. You can change it there.`;
+}
 
 /** The recipe Save to Recipes writes: a custom recipe (category Other, no source), the lines as ingredient rows, the steps, the servings and, when the card was priced, the numbers per serving with the Estimated mark. */
 export function recipeFromDraft(event: RecipeDraftEvent, price: Price | undefined): Omit<Recipe, 'id'> {

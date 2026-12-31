@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cleanRecipeDraft } from '../shared/recipeDraft.js';
 import type { LineMatch } from '../shared/ingredientMatch.js';
 import { normRecipe } from '../shared/recipes.js';
-import { canPrice, ingredientOf, numbersLine, priceFromResolve, priceLine, recipeFromDraft, type Price } from './recipeDraftState.js';
+import { canPrice, ingredientOf, numbersLine, priceFromResolve, priceLine, recipeFromDraft, savedLine, type Price } from './recipeDraftState.js';
 import { fillLines } from './recipeFill.js';
 
 const draft = cleanRecipeDraft({ name: 'Chicken bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 1/2 cups rice', '400g broccoli', 'salt to taste', 'olive oil'], steps: ['Cook.'], minutes: 25 }).event!;
@@ -53,7 +53,7 @@ describe('priceLine and canPrice', () => {
     expect(priceLine(undefined, true)).toMatch(/not worked out yet/);
   });
   it('offers the numbers again only when they are not there and nothing is running', () => {
-    const cases: [Price | undefined, boolean, boolean][] = [[undefined, false, false], [undefined, true, true], [{ s: 'pricing' }, true, false], [done, true, false], [{ s: 'none' }, true, true], [{ s: 'failed', reason: 'offline', retryAfterSec: null }, true, true]];
+    const cases: [Price | undefined, boolean, boolean][] = [[undefined, false, false], [undefined, true, true], [{ s: 'pricing' }, true, false], [done, true, false], [{ s: 'none' }, true, false], [{ s: 'failed', reason: 'offline', retryAfterSec: null }, true, true]];
     for (const [p, tried, want] of cases) expect(canPrice(p, tried), JSON.stringify([p?.s, tried])).toBe(want);
   });
 });
@@ -75,5 +75,18 @@ describe('recipeFromDraft', () => {
     expect(r.kcal).toBe(613);
     expect(r.est).toEqual({ of: 3, n: 4 });
     expect(normRecipe({ id: 'x', ...r })).toMatchObject({ kcal: 613, est: { of: 3, n: 4 } });
+  });
+});
+
+describe('savedLine', () => {
+  const done = { s: 'done' } as Price;
+  it('says without numbers only when it knows the save had none', () => {
+    expect(savedLine(false, done)).toBe('Saved to Recipes, without numbers. You can change it there.');
+    expect(savedLine(true, { s: 'none' })).toBe('Saved to Recipes. You can change it there.');
+    expect(savedLine(null, { s: 'none' })).toMatch(/without numbers/);
+    expect(savedLine(null, done)).not.toMatch(/without/);
+  });
+  it('says nothing about numbers for a restored card (no tap seen, no price)', () => {
+    expect(savedLine(null, undefined)).toBe('Saved to Recipes. You can change it there.');
   });
 });

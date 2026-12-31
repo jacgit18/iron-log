@@ -26,8 +26,8 @@ export interface RecipeDraftEvent {
 
 const nutrient = '(?:k?cal(?:ories?)?|kj|kilojoules?|protein|carbs?|carbohydrates?|fats?|macros?)';
 // "(about 450 kcal per serving)", "[40 g protein]": a bracketed part that holds a number and a nutrient word is a claim, not an ingredient.
-const BRACKETED = new RegExp(`\\s*[(\\[][^)\\]]*\\d[^)\\]]*\\b${nutrient}\\b[^)\\]]*[)\\]]`, 'gi');
-const BRACKETED_REV = new RegExp(`\\s*[(\\[][^)\\]]*\\b${nutrient}\\b[^)\\]]*\\d[^)\\]]*[)\\]]`, 'gi');
+const BRACKETED = new RegExp(`\\s*[(\\[][^)\\]]*\\d[^)\\]]*(?<!-)\\b${nutrient}\\b(?!-)[^)\\]]*[)\\]]`, 'gi');
+const BRACKETED_REV = new RegExp(`\\s*[(\\[][^)\\]]*(?<!-)\\b${nutrient}\\b(?!-)[^)\\]]*\\d[^)\\]]*[)\\]]`, 'gi');
 // An energy figure: "450 kcal", "450 calories", "2,000 kJ", "~450 cal".
 const ENERGY = /[~≈]?\s*\b\d[\d,.]*\s*(?:k?cals?\b|calories?\b|kj\b|kilojoules?\b)/gi;
 // A nutrient figure: "40 g protein", "30g of carbs", "protein: 40 g" (not "30 g protein powder": a food, not a claim).
