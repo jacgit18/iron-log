@@ -6,6 +6,7 @@ import { namesOf, type CardDay } from '../lib/draftProgram.js';
 import { cleanStore, draftsIn, HISTORY_KEY, restoreTurns, toConversation, toStored, upsert, type Conversation, type HistoryStore } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
 import type { MealDraftEvent } from '../shared/mealDraft.js';
+import type { WeekDraftEvent } from '../shared/weekDraft.js';
 import { DRAFT_LIMITS } from '../shared/programDraft.js';
 import { useAppStore } from './useAppStore.js';
 
@@ -13,7 +14,7 @@ import { useAppStore } from './useAppStore.js';
 // New conversation or a reload clears it. Each conversation is also kept on this device after every answer (History, ADR 183); nothing goes to the server. The request itself lives here, not in the sheet, so closing the sheet while an answer is
 // on its way loses nothing; only New conversation cuts a request off.
 export interface SavedDraft { id: string; name: string; added: number }
-export interface Turn extends ChatMessage { read?: string[]; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
+export interface Turn extends ChatMessage { read?: string[]; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; /** A week draft card (ADR 203): ids, days, meals and portions; `done` once Add to plan was tapped (the card is not offered again, also after a reload). */ week?: { event: WeekDraftEvent; gone?: boolean; done?: boolean }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
 
 export interface ChatState {
   /** The screen the sheet was opened from (a tab name); display only, never sent. */
@@ -51,6 +52,8 @@ export interface ChatState {
   setDraftOpen(turn: number, days: number[]): void;
   discardDraft(turn: number): void;
   discardMeal(turn: number): void;
+  discardWeek(turn: number): void;
+  weekAdded(turn: number): void;
 }
 
 /** What stops a question from being sent right now: one is already being answered, the assistant is off, the day's allowance is used, the conversation is full, or there is no connection. */
@@ -119,7 +122,7 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     set(s => ({ revising: revisingAfter(s.revising, { ok: r.ok, aborted }), ...(countsAsDraft({ ok: r.ok, hasDraft: r.ok && !!r.draft, aborted }) ? { draftsMade: s.draftsMade + 1 } : {}), pending: null }));
     if (r.ok) {
       const draft = r.draft ? { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg), ...(shownEvent ? { change: draftChange(shownEvent.draft, r.draft.draft) } : {}) } : undefined;
-      set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}), ...(r.meal ? { meal: { event: r.meal } } : {}) }] }));
+      set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}), ...(r.meal ? { meal: { event: r.meal } } : {}), ...(r.week ? { week: { event: r.week } } : {}) }] }));
       keepLive();
       return;
     }
@@ -138,6 +141,8 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   /** A saved card cannot be changed, so its Change tap ends; it keeps what it showed and its Saved line, so reopening the sheet does not offer Save a second time. */
   saveDraft: (turn, saved, frozen) => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, saved, frozen } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
   setDraftOpen: (turn, open) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, open } } : t)) })),
+  discardWeek: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.week ? { ...t, week: { ...t.week, gone: true } } : t)) })); keepLive(); },
+  weekAdded: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.week ? { ...t, week: { ...t.week, done: true } } : t)) })); keepLive(); },
   discardMeal: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.meal ? { ...t, meal: { ...t.meal, gone: true } } : t)) })); keepLive(); },
   discardDraft: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
 }));

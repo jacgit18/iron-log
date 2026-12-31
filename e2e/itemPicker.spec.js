@@ -244,23 +244,6 @@ test('Supplement add sheet: a slow answer to an older search never replaces the 
   await expect(results.filter({ hasText: 'Creatine Monohydrate' })).toHaveCount(0);
 });
 
-// Step 5: the libraries' own search shows catalog matches with Add; there is no Browse catalog any more.
-// ADR 199: dead (the catalog section under the exercise list is gone); fixme for the owner to retire. The picker's catalog list is covered by the specs above.
-test.fixme('Exercise library: the search shows catalog matches, Add moves one into your library, and Browse catalog is gone', async ({ page }) => {
-  await openSynced(page);
-  await page.goto('/#/settings/exercises');
-  await expect(page.getByRole('button', { name: 'Browse catalog' })).toHaveCount(0);
-  await page.locator('.exlib').getByRole('searchbox').fill('cable');
-  const fromCatalog = page.getByRole('region', { name: 'From the catalog' });
-  await expect(fromCatalog.locator('.exrow b')).toHaveText(['Cable Fly', 'Cable Lateral Raise (Kneeling)']);
-  await fromCatalog.getByRole('button', { name: 'Add Cable Fly from the catalog' }).click();
-  await expect(fromCatalog.locator('.exrow b')).toHaveText(['Cable Lateral Raise (Kneeling)']);
-  await expect(page.locator('.exlib > .exrows .exrow b').filter({ hasText: 'Cable Fly' })).toContainText('Library');
-  // the equipment filter applies to the catalog too
-  await page.locator('.exlib').getByRole('combobox', { name: 'Equipment' }).selectOption('barbell');
-  await expect(fromCatalog.getByText('No exercises in the catalog match that, or you have them all.')).toBeVisible();
-});
-
 test('Supplement add sheet: the search asks the server and Library only keeps it out of the schedule', async ({ page }) => {
   await page.route('**/api/catalog/search?*', search());
   await openSynced(page);

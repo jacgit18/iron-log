@@ -207,7 +207,9 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('our server works out your totals itself');
     expect(text).toContain('It never sends the names of what you ate, or your vitamins and minerals, and it does not send your body weight as such');
     expect(text).toContain('the daily targets it sends are the ones the app works out from your goal weight and latest weight, so they can reveal those numbers');
-    expect(text).toContain('The assistant cannot log, plan or add anything to Shopping');
+    expect(text).toContain('The assistant cannot log anything or add anything to Shopping, and it cannot change your plan by itself');
+    // brief assistant-week-draft, ADR 203 (privacy 1.20): a week draft sends the matching saved foods' names, units and usual amounts and the plan as above; nothing is added to the plan unless the person taps Add to plan.
+    expect(text).toContain('nothing is added to your plan unless you tap Add to plan on it, which you can undo');
     // brief assistant-plan-read, ADR 202 (privacy 1.19): planned recipe and saved meal names and the names of missing ingredients are sent when a plan question is asked; no ingredient amount, price or store.
     expect(text).toContain('our server reads your meal plan for up to 14 days from today');
     expect(text).toContain('on your plan, on your available list and among your daily snacks and repeats for the days asked about');

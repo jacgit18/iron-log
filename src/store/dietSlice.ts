@@ -14,6 +14,7 @@ import { copyEaten, copyEatenMany } from '../lib/moveCopyEaten.js';
 import { shortDay } from '../lib/nutritionBoard.js';
 import { followFoodMeal, snackMealOf } from '../lib/usualMeal.js';
 import { addItemsToDays, copyItemToDays, moveItem } from '../lib/weekBoard.js';
+import { applyWeekDraft, recipeIdsOf, undoWeekDraft } from '../lib/weekDraftApply.js';
 import { idsAdded, plannedShoppingIds } from '../lib/weekShopping.js';
 import { drinkIdsOf } from '../lib/recipeUses.js';
 import { savedMealToRecipe } from '../lib/savedMealToRecipe.js';
@@ -272,6 +273,20 @@ export const dietSlice = (set: StoreSet, get: StoreGet): DietSlice => ({
       if (clean) c.diet = clean; else delete c.diet;
     });
     return r.added;
+  },
+
+  // The assistant's week draft (brief assistant-week-draft, ADR 203): the person's tap on Add to plan is the only caller. One plan write, all or nothing, checked against the plan as it is now.
+  addWeekDraft(items) {
+    const r = applyWeekDraft(planOf(get), items, { today: ymd(new Date()), recipeIds: recipeIdsOf(get().recipes), snacks: get().cfg.diet?.snacks, drinks: drinksOf(get) });
+    if (!r.ok) return { error: r.error, added: [], skipped: [] };
+    putPlan(get, r.plan);
+    return { error: null, added: r.added, skipped: r.skipped };
+  },
+
+  undoWeekDraft(added) {
+    const r = undoWeekDraft(planOf(get), added);
+    if (r.removed) putPlan(get, r.plan);
+    return r.removed;
   },
 
   addPlanItem(day, kind, id, slot, portion) { return addPlanItemAt(get, day, kind, id, slot, portion).error; },

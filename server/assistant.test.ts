@@ -534,3 +534,63 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'call get_week_plan first, even when you will then say you cannot add anything', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'Never state a day count, a date range or a limit on how far ahead you can read', 'nothingShown']) expect(p).toContain(w);
   });
 });
+
+describe('the week draft (brief assistant-week-draft, ADR 203)', () => {
+  const food = (id: string, n: string): Recipe => ({ id, n, cat: 'ready', type: 'ingredient', ing: [], steps: [], kcal: 500, p: 40, unit: 'bowl' }) as Recipe;
+  const saved = [food('bowl', 'Chicken bowl'), food('chili', 'Turkey chili')];
+  const dayAt = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10); // the server's own clock is UTC; the test's world follows it
+  const find = (words: string[], id = 'tu_1') => toolUse('find_saved_foods', { words }, id);
+  const week = (items: unknown[], extra: object = {}, id = 'tu_2') => toolUse('propose_week', { items, ...extra }, id);
+  const resultOf = (m: ReturnType<typeof fakeModel>, call: number) => m.sent[call]!.messages.at(-1).content[0];
+  const world = (plan: Record<string, unknown[]> = {}): AssistantData => ({ ...data, today: dayAt(0), cfg: cfgFrom({ diet: { plan } }) });
+  const item = (n: number, slot: string, food_id: string, portion = 1) => ({ day: dayAt(n), slot, food_id, portion });
+
+  it('sends the page one week event of ids, days, meals and portions, and tells the model counts only', async () => {
+    const m = fakeModel(find(['bowl', 'chili']), week([item(1, 'lunch', 'bowl'), item(1, 'dinner', 'chili', 1.5)], { name: 'Batch week' }), text('Two meals on one day.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => world(), foods: async () => saved });
+    const r = await ask('plan my lunches and dinners');
+    expect(r.events.map(e => e.t)).toEqual(['tool', 'tool', 'week', 'answer']);
+    expect(r.events[2]).toEqual({ t: 'week', week: { items: [{ day: dayAt(1), slot: 'lunch', id: 'bowl', x: 1 }, { day: dayAt(1), slot: 'dinner', id: 'chili', x: 1.5 }], name: 'Batch week', notSaved: [], skipped: [] } });
+    expect(JSON.parse(resultOf(m, 2).content)).toEqual({ shown: true, items: 2, days: 1, dropped: 0, skippedMealAlreadyPlanned: 0, skippedDayFull: 0, skippedRecipeOnFiveDays: 0, notSaved: 0 });
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('propose_week');
+    expect(r.raw).not.toMatch(/kcal|"p":/);
+  });
+  it('skips a meal the stored plan already holds and lists it, and never invents an id', async () => {
+    const m = fakeModel(find(['bowl']), week([item(1, 'lunch', 'bowl'), item(2, 'lunch', 'bowl'), item(2, 'dinner', 'chili')]), text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => world({ [dayAt(1)]: [{ k: 'r', id: 'chili', s: 'lunch', p: true }] }), foods: async () => saved });
+    const r = await ask('plan my lunches');
+    const ev = (r.events.find(e => e.t === 'week') as Extract<Event, { t: 'week' }>).week;
+    expect(ev.items).toEqual([{ day: dayAt(2), slot: 'lunch', id: 'bowl', x: 1 }]); // chili was never looked up
+    expect(ev.skipped).toEqual([{ day: dayAt(1), slot: 'lunch', why: 'filled' }]);
+    expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ items: 1, dropped: 1, skippedMealAlreadyPlanned: 1 });
+  });
+  it('makes no card when nothing is usable, allows one week draft a question, and is an error for the second', async () => {
+    const none = fakeModel(find(['bowl']), week([item(1, 'lunch', 'ghost'), item(40, 'lunch', 'bowl')]), text('Nothing.'));
+    const a = await (await start({ key: 'k', fetch: none.fetch, load: async () => world(), foods: async () => saved })).ask('plan');
+    expect(a.events.map(e => e.t)).toEqual(['tool', 'tool', 'answer']);
+    expect(JSON.parse(resultOf(none, 2).content)).toMatchObject({ shown: false, items: 0, dropped: 2 });
+    await new Promise<void>(done => server!.close(() => done()));
+    const two = { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_a', name: 'propose_week', input: { items: [item(1, 'lunch', 'bowl')] } }, { type: 'tool_use', id: 'tu_b', name: 'propose_week', input: { items: [item(2, 'lunch', 'bowl')] } }], usage: { input_tokens: 10, output_tokens: 5 } };
+    const m = fakeModel(find(['bowl']), two, text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => world(), foods: async () => saved });
+    const r = await ask('plan');
+    expect(r.events.filter(e => e.t === 'week')).toHaveLength(1);
+    expect(m.sent[2]!.messages.at(-1).content[1]).toMatchObject({ is_error: true });
+  });
+  it('keeps the card and says so when the closing sentence fails', async () => {
+    const m = fakeModel(find(['bowl']), week([item(1, 'lunch', 'bowl')]), 500);
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => world(), foods: async () => saved });
+    const r = await ask('plan');
+    expect(r.events.at(-1)).toEqual({ t: 'answer', text: 'Here is the week draft.', tools: ['find_saved_foods', 'propose_week'] });
+  });
+  it('still drafts when the plan cannot be read (the page checks the plan again at the tap)', async () => {
+    const m = fakeModel(find(['bowl']), week([item(1, 'lunch', 'bowl')]), text('One meal.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => { throw new Error('db down'); }, foods: async () => saved });
+    const r = await ask('plan');
+    expect(r.events.some(e => e.t === 'week')).toBe(true);
+  });
+  it('the prompt carries the week rules: only the tap writes, empty meals only, the caps, one or two sentences, several lookups and the whole window', () => {
+    const p = systemPrompt('2026-12-30');
+    for (const w of ['propose_week', 'Add to plan', 'cannot add, replace, move or remove a planned item', 'Fill only empty meals', 'up to 4 days', 'at most 28 items', 'at most two short sentences', 'Look up several words at once', 'fill the whole window they asked for up to the caps', 'a very low calorie week', 'tap Week to Shopping']) expect(p.toLowerCase(), w).toContain(w.toLowerCase());
+  });
+});

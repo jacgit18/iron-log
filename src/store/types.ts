@@ -8,6 +8,8 @@ import type {
   ProgramSlot, SlotType, Snapshot, Stretch, StretchExperiment, StretchPhase, StretchStep, StretchWeek, SupplementIngredient, SupplementNutrient, SupplementServing, SupplementSlot, Supplements, Week,
 } from '../types.ts';
 import type { SkippedDay } from '../lib/dayPicker.ts';
+import type { AddedItem } from '../lib/weekDraftApply.ts';
+import type { WeekDraftItem, WeekSkip } from '../shared/weekDraft.ts';
 import type { Micro } from '../shared/foodMicro.ts';
 import type { ProgramDraft } from '../shared/programDraft.ts';
 import type { ChangeBase } from '../lib/draftProgram.js';
@@ -350,6 +352,8 @@ export interface DietSlice {
   copyDietEntries(id: string, days: string[], move?: boolean): BatchResult; // one eaten food to several days in one write: days up to today get an entry, days ahead a plan card (recipe-linked foods only); a full or invalid day is skipped and named; a move takes one day and offers Undo (brief nutrition-multi-day-picker)
   copyPlanItems(day: string, index: number, days: string[]): BatchResult; // a planned item to the same meal of several days in one plan write; days that can't take it are skipped and named
   addPlanItemToDays(kind: 'r' | 'm', id: string, days: string[], slot?: PlanSlot, portion?: number): BatchResult; // one recipe or saved meal on several days in one plan write; days that can't take it are skipped and named (`message` is empty on success: the caller words it)
+  addWeekDraft(items: WeekDraftItem[]): { error: string | null; added: AddedItem[]; skipped: WeekSkip[] }; // the assistant's week draft (brief assistant-week-draft): every usable line becomes a planned item in one plan write, or none does and an error text says why; checked against the plan as it is now
+  undoWeekDraft(added: AddedItem[]): number; // takes out exactly the items one addWeekDraft put there (not one eaten since) in one plan write; how many went
   addPlanItem(day: string, kind: 'r' | 'm', id: string, slot?: PlanSlot, portion?: number): string | null; // puts a recipe or saved meal on a day of the plan, in a meal when given; an error text, or null
   movePlanItem(day: string, index: number, toDay: string, slot?: PlanSlot): string | null; // moves a planned item to a meal of a day (the same day changes only its meal); an error text, or null
   setFoodMeal(id: string, meal: PlanSlot | undefined): string | null; // sets a food's usual meal (a recipe's `meal`) and makes every planned copy of it follow it; an error text, or null
