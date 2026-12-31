@@ -8,7 +8,7 @@ import { DEFAULT_CFG, progName, rxOf, stallOf } from '../lib/logic.js';
 import { M_KEYS, MUSCLES, tagsOf } from '../lib/muscles.js';
 import { isSkipMark } from '../lib/skipMark.js';
 import { entryWeek, personalBests } from '../lib/trends.js';
-import type { Cfg, LibraryItem, LogEntry, LogSet, Logs, PhaseKey, Program } from '../types.ts';
+import type { BodyEntry, Cfg, DietEntry, LibraryItem, LogEntry, LogSet, Logs, PhaseKey, Program } from '../types.ts';
 import { addDays, parseDate, ymd } from './dates.js';
 
 export interface AssistantData {
@@ -19,6 +19,8 @@ export interface AssistantData {
   /** Saved programs that were read but could not be understood (the app's own check dropped them); the tools say so instead of hiding them. */
   libraryUnreadable?: number;
   logs: Logs;
+  /** The diet log and body weights, read only for a question that calls a nutrition tool (brief assistant-nutrition-read, ADR 197). Absent otherwise and in older tests; the weights only work out the recommended target. */
+  diet?: { entries: DietEntry[]; body: BodyEntry[] };
   /** Today, YYYY-MM-DD (the server's day; passed in so tests are fixed). */
   today: string;
 }

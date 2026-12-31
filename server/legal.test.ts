@@ -197,12 +197,17 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('A general question that is not about your own data sends only that question');
     expect(text).toContain('it does not search the internet or look up articles');
     expect(text).toContain('What you type into a question is sent as you typed it');
-    expect(text).toContain('the app does not send your saved notes, your food log or your nutrition plan');
+    expect(text).toContain('the app does not send your saved notes, the names of what you ate or your nutrition plan');
     // brief meal-assistant-draft, ADR 196 (privacy 1.17): a meal draft sends the matching saved foods' names, units and usual amounts, never their numbers; nothing is logged unless the person taps Log.
     expect(text).toContain('only the saved foods that match the words in your question');
     expect(text).toContain('never its calories or any other nutrition numbers');
     expect(text).toContain('it is not logged or saved unless you tap Log there');
     expect(text).toContain('it reads your workout data when a question needs it (or answers from general knowledge)');
+    // brief assistant-nutrition-read, ADR 197 (privacy 1.18): day totals and targets are sent, never the names of what was eaten, vitamins or minerals or the body weight; the assistant cannot log or plan.
+    expect(text).toContain('our server works out your totals itself');
+    expect(text).toContain('It never sends the names of what you ate or planned, your vitamins and minerals, or your body weight');
+    expect(text).toContain('The assistant cannot log or plan anything');
+    expect(read('server/assistantTools.ts')).toContain("'diet_entry'");
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');
   });

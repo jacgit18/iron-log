@@ -4,8 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { capResult, FIND_FOODS_TOOL, loadAssistantData, loadSavedFoods, PROPOSE_MEAL_TOOL, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, capResult, FIND_FOODS_TOOL, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
+import type { Recipe } from '../src/types.ts';
 
 // The privacy line of the assistant (ADR 162): every tool reads, none writes, none reads outside the three workout tables, and the rows come from the caller only.
 const data: AssistantData = { cfg: cfgFrom({}), programs: {}, logs: { legext: [{ d: '2026-12-01', ph: 'strength', w: 100, r: 5, s: 4 }] }, today: '2026-12-20' };
@@ -18,8 +19,8 @@ describe('the tool list', () => {
       expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account/i);
     }
   });
-  it('reads only the program, the settings, the log, the public exercise catalog and the saved foods (list_items, recipe rows): no food log, nutrition or grocery table', () => {
-    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items']);
+  it('reads only the program, the settings, the log, the public exercise catalog, the saved foods and (for a nutrition question) the diet log and the weights: no grocery or supplement table', () => {
+    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items', 'body_entries']);
     for (const t of TOOLS) expect(`${t.name} ${t.description}`).not.toMatch(/recipe|food|meal|nutrition|grocery|supplement/i);
   });
 });
@@ -34,7 +35,8 @@ describe('the two meal tools (brief meal-assistant-draft, ADR 196)', () => {
   });
   it('are named and read in one place: the foods come only through loadSavedFoods, from list_items rows of one list, and no write or food-log table appears', () => {
     expect(source('./assistantTools.ts')).toMatch(/selectFrom\('list_items'\)\.select\(\['data'\]\)\.where\('user_id', '=', userId\)\.where\('list', '=', 'recipe'\)/);
-    for (const f of ['./assistant.ts', './assistantTools.ts']) expect(source(f), f).not.toMatch(/insertInto|updateTable|deleteFrom|diet_entry|from diet|selectFrom\('(?!config|programs|library_items|log_entries|list_items)/);
+    for (const f of ['./assistant.ts', './assistantTools.ts']) expect(source(f), f).not.toMatch(/insertInto|updateTable|deleteFrom|from diet|selectFrom\('(?!config|programs|library_items|log_entries|list_items|body_entries)/);
+    expect(source('./assistant.ts')).not.toContain('diet_entry'); // the diet log is read in one place only (loadDietData)
   });
 });
 
@@ -149,11 +151,63 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect((await loadSavedFoods(app, b)).map(r => r.n)).toEqual(['B only food']);
     expect(await loadSavedFoods(app, '999999')).toEqual([]);
   });
+  it('loadDietData returns this person\'s diet entries and latest weights only: not a deleted row, another list or another person\'s', async () => {
+    const e = (id: string, d: string, n: string) => JSON.stringify({ id, d, n, kcal: 300, p: 20 });
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 30, client_id: 'de1', list: 'diet_entry', position: 0, data: e('de1', '2026-12-20', 'A lunch') },
+      { user_id: a, seq: 31, client_id: 'de2', list: 'diet_entry', position: 1, data: e('de2', '2026-12-19', 'Deleted'), deleted_at: new Date() },
+      { user_id: a, seq: 32, client_id: 'de3', list: 'diet_entry', position: 2, data: JSON.stringify({ nonsense: true }) },
+      { user_id: a, seq: 33, client_id: 'g2', list: 'grocery_item', position: 0, data: JSON.stringify({ id: 'g2', n: 'Soap' }) },
+      { user_id: b, seq: 34, client_id: 'be1', list: 'diet_entry', position: 0, data: e('be1', '2026-12-20', 'B lunch') },
+    ]).execute();
+    await owner.insertInto('body_entries').values([
+      { user_id: a, seq: 35, wk: '2026-12-14', d: '2026-12-15', weight_lb: 190 },
+      { user_id: b, seq: 36, wk: '2026-12-14', d: '2026-12-15', weight_lb: 250 },
+    ]).execute();
+    const mine = await loadDietData(app, a);
+    expect(mine.entries.map(x => x.n)).toEqual(['A lunch']);
+    expect(mine.body).toEqual([{ wk: '2026-12-14', d: '2026-12-15', w: 190 }]);
+    expect((await loadDietData(app, b)).entries.map(x => x.n)).toEqual(['B lunch']);
+    expect(await loadDietData(app, '999999')).toEqual({ entries: [], body: [] });
+  });
   it('reads nothing for a person with no rows', async () => {
     const d = await loadAssistantData(app, '999999', '2026-12-20');
     expect(d.logs).toEqual({});
     expect(d.programs).toEqual({});
     expect(d.library).toEqual([]);
     expect(d.libraryUnreadable).toBe(0);
+  });
+});
+
+describe('the three nutrition tools (brief assistant-nutrition-read, ADR 197)', () => {
+  const source = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  it('are read-only, take no user id, and are not in the workout tool list', () => {
+    expect(NUTRITION_TOOLS.map(t => t.name)).toEqual(['get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining']);
+    for (const t of NUTRITION_TOOLS) {
+      expect(t.name).toMatch(/^(get|foods)_/);
+      expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account|kcal|protein/i);
+    }
+    expect(Object.keys((NUTRITION_TOOLS[0]!.input_schema as { properties: object }).properties)).toEqual(['day']);
+    expect(Object.keys((NUTRITION_TOOLS[2]!.input_schema as { properties: object }).properties)).toEqual(['day', 'slot']);
+    for (const t of NUTRITION_TOOLS) expect(TOOL_NAMES).not.toContain(t.name);
+  });
+  it('read the diet log in one place: own rows, an explicit user filter, inside the person\'s own transaction', () => {
+    const src = source('./assistantTools.ts');
+    expect(src).toMatch(/selectFrom\('list_items'\)\.select\(\['data'\]\)\.where\('user_id', '=', userId\)\.where\('list', '=', 'diet_entry'\)\.where\('deleted_at', 'is', null\)/);
+    expect(src).toMatch(/selectFrom\('body_entries'\)\.select\(\['wk', 'd', 'weight_lb'\]\)\.where\('user_id', '=', userId\)/);
+    expect(src).toMatch(/loadDietData[\s\S]{0,200}inUserTransaction\(db, userId/);
+  });
+  it('answer from the data given: a day, a week and a ranked list, and refuse an unknown name', () => {
+    const d: AssistantData = { cfg: cfgFrom({ diet: { kcal: 2000, protein: 150 } }), programs: {}, logs: {}, today: '2026-12-20', diet: { entries: [{ id: 'a', d: '2026-12-20', n: 'Secret', kcal: 500, p: 40 }], body: [] } };
+    const food: Recipe = { id: 'y', n: 'Yogurt', cat: 'ready', uses: ['meal'], ing: [], steps: [], kcal: 100, p: 20 };
+    const day = runNutritionTool('get_nutrition_day', {}, d, [food]);
+    expect(JSON.parse(day.text)).toMatchObject({ eaten: { kcal: 500, protein: 40 }, left: { kcal: 1500, protein: 110 } });
+    expect(day.text).not.toContain('Secret');
+    expect(JSON.parse(runNutritionTool('get_nutrition_week', { weeks: 2 }, d, [food]).text).days).toHaveLength(14);
+    const rest = runNutritionTool('foods_for_remaining', {}, d, [food]);
+    expect(rest.shown).toEqual(['y']);
+    expect(JSON.parse(rest.text).foods[0]).toEqual({ id: 'y', name: 'Yogurt', unit: 'none (servings)', usualAmount: 1, why: 'a light fit for the calories left' });
+    expect(runNutritionTool('get_nutrition_day', { day: 'nope' }, d, [])).toMatchObject({ ok: false });
+    expect(runNutritionTool('delete_everything', {}, d, [])).toMatchObject({ ok: false });
   });
 });
