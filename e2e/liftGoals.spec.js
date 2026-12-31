@@ -8,6 +8,8 @@ test.use({ viewport: { width: 1100, height: 900 } });
 const panel = page => page.locator('.goalspanel');
 // Weight goals rows are on the Progress page; the full goals page (the old panel) opens from Manage goals.
 // A reload on the goals page reopens it (screen addresses, #/progress/goals), so the button is only there when the hub is showing.
+// A row is one thin line until tapped; a goal just saved opens its row (GoalsPanel.tsx), a reload closes them all.
+const openRow = async (page, name) => { const head = panel(page).locator('.goalrow', { hasText: name }).locator('.gr-head'); if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click(); };
 const goals = async page => {
   await page.click('#tab-progress');
   const manage = page.getByRole('button', { name: 'Manage goals' });
@@ -35,6 +37,7 @@ test('a goal on an exercise with no log shows in Weight goals, fills in once a s
   await goals(page);
   await expect(panel(page).locator('.goalrow')).toContainText('135 lb');
 
+  await openRow(page, 'Hack Squat');
   await panel(page).getByRole('button', { name: 'Remove Any phase goal', exact: true }).dblclick();
   await expect(panel(page).locator('.goalrow .goalitem')).toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Undo' }).click();
@@ -99,6 +102,7 @@ test('300 lb set at 120 lb body weight shows 375 lb after a 150 lb weigh-in, and
   await expect(panel(page).locator('.goalrow')).toContainText('Any phase: 375 lb');
 
   // Unticking the switch keeps the 375 lb shown, not the 300 lb base.
+  await openRow(page, 'Hack Squat');
   await panel(page).getByRole('button', { name: 'Change Any phase goal' }).click();
   await panel(page).getByLabel('Scale with my body weight').uncheck();
   await expect(panel(page).getByLabel('Goal (lb)')).toHaveValue('375');
