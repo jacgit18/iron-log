@@ -1,0 +1,21 @@
+@layer base, components;
+@layer components {
+/* Settings, the max heart rate row (MaxHrRow.tsx): a labelled number box and Clear, each 44 px. */
+.mh-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-10);
+  margin: var(--sp-10) 0 0;
+}
+.mh-box {
+  display: grid;
+  gap: var(--sp-6);
+  max-width: min(12rem, 100%);
+}
+.mh-box input {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+}
+}

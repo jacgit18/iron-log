@@ -3,7 +3,8 @@
    Pure helpers only; the logic that reads logs and phases lives here so the components just wire it. */
 import type { Cfg, FlatSlot, LibraryItem, LogEntry, Logs, PhaseKey, Program } from '../types.ts';
 import { currentLayout, defaultPhase, isItemDone, isSkipped, phaseOf, rxOf } from './logic.js';
-import { cardioLine, cardioPlanEntry, isCardio } from './cardio.js';
+import { cardioLine, cardioPlanEntry, isCardio, parseCardioRx } from './cardio.js';
+import { maxHrOf, sessionVerdict, zoneTargetText } from './cardioZones.js';
 import { LIFT_PH_KEYS, exInfo, slotsFor } from './data.js';
 
 type WeekIn = Parameters<typeof phaseOf>[1];
@@ -36,14 +37,16 @@ export function cardioTickAction(cfg: Cfg, week: WeekIn, s: Slotish, idx: number
   return cardioPlanEntry(rxOf(cfg, it, phaseOf(cfg, week, s, idx)), 'cardio', '2000-01-01') ? 'log' : 'sheet';
 }
 
-/** The row's one line: what was logged (`30 min · effort 6 · 8.2 km · 142 bpm`), else the plan (the target's own minutes and effort), else the target text, else a prompt. */
+/** The row's one line: what was logged (`30 min · effort 6 · 8.2 km · 142 bpm · In zone`), else the plan (the target's own minutes and effort), else the target text, else a prompt. */
 export function cardioRowLine(cfg: Cfg, week: WeekIn, logs: Logs, wk: string, s: Slotish, idx: number): { line: string; planned: boolean } {
   const it = s.items[idx]!; const done = isItemDone(s, idx, week);
-  const entry = done ? cardioEntryFor(logs, it.ex, s.id, wk) : null;
-  if (entry) { const l = cardioLine(entry); if (l) return { line: l, planned: false }; }
   const rx = rxOf(cfg, it, phaseOf(cfg, week, s, idx));
+  const zone = parseCardioRx(rx).zone ?? null; // brief cardio-zones: a "Zone 2" target adds the band, and a logged average gets its chip
+  const max = zone == null ? null : maxHrOf(cfg, logs).max;
+  const entry = done ? cardioEntryFor(logs, it.ex, s.id, wk) : null;
+  if (entry) { const l = cardioLine(entry, sessionVerdict(entry, zone, max)); if (l) return { line: l, planned: false }; }
   const plan = cardioPlanEntry(rx, 'cardio', '2000-01-01');
-  if (plan) return { line: cardioLine(plan as LogEntry), planned: true };
+  if (plan) { const l = cardioLine(plan as LogEntry); return { line: zone == null ? l : `${l} · ${zoneTargetText(zone, max)}`, planned: true }; }
   return { line: rx.trim() || 'Tap to set the time', planned: true };
 }
 

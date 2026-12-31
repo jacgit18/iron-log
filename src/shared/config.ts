@@ -2,6 +2,7 @@ import { DEFAULT_CFG } from '../lib/logic.js';
 import type { Cfg, WarmupItem } from '../types.ts';
 import { normDietCfg } from './diet.js';
 import { cleanGoalList } from './goalList.js';
+import { cleanHrZones } from './hrZones.js';
 import { cleanProfile } from './profile.js';
 import { cleanTipList } from './tipList.js';
 import { normRecipeChips } from './recipes.js';
@@ -57,6 +58,7 @@ export function normConfig(c: any): Partial<Cfg> {
   if ('groceryBudget' in out && !validGroceryBudget(out.groceryBudget)) delete out.groceryBudget;
   if ('diet' in out) { const d = normDietCfg(out.diet); if (d) out.diet = d; else delete out.diet; }
   if ('profile' in out) { const pr = cleanProfile(out.profile); if (pr) out.profile = pr; else delete out.profile; }
+  if ('hrZones' in out) { const hz = cleanHrZones(out.hrZones); if (hz) out.hrZones = hz; else delete out.hrZones; }
   if ('recipeChips' in out) { const rc = normRecipeChips(out.recipeChips); if (rc) out.recipeChips = rc; else delete out.recipeChips; }
   if ('ingredientLimits' in out) { const il = ingredientLimitsOf(out.ingredientLimits); if (Object.keys(il).length) out.ingredientLimits = il; else delete out.ingredientLimits; }
   // The GitHub backup feature is gone: never keep its settings or a token, wherever the config came from.
@@ -73,7 +75,7 @@ export interface ConfigDoc extends Partial<Cfg> {
   waterMode?: 'weight' | 'fixed';
 }
 
-const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'tipList', 'rest', 'warmup', 'warmupMoved', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'ingredientLimits'] as const;
+const DOC_KEYS = ['ex', 'muscleMap', 'mode', 'm3Start', 'm3First', 'm2Even', 'pct', 'rxOverride', 'rm', 'phDef', 'exPh', 'progNames', 'bwGoal', 'groceryBudget', 'diet', 'liftGoals', 'equipment', 'freqGoals', 'goalList', 'tipList', 'rest', 'warmup', 'warmupMoved', 'injuryPrevention', 'hideKg', 'recipeChips', 'profile', 'hrZones', 'ingredientLimits'] as const;
 const progKey = (v: unknown) => v === 'A' || v === 'B';
 const MAX_WARMUP = 50;
 /** Old warm-up ids already moved into the stretch list (ADR 165): a stale resend of the old list never re-adds one the user deleted.
