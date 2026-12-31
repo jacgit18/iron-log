@@ -1,0 +1,56 @@
+import { test, expect } from './fixtures.js';
+
+// Brief board-tip-of-the-day: the pick is a unit test (src/lib/tipOfDay.test.ts); this checks the wiring: no strip without a pinned tip, the
+// strip shows the tip's title and one line, See all opens program/tips, Hide hides it for today only, a long title stays on one line.
+const strip = page => page.getByRole('region', { name: 'Pinned tip' });
+const add = async (page, t, body, pin) => {
+  await page.goto('/#/program/tips');
+  await page.locator('.tips').getByRole('button', { name: 'New tip' }).click();
+  await page.getByLabel('Title', { exact: true }).fill(t);
+  await page.getByLabel('Tip', { exact: true }).fill(body);
+  if (pin) await page.getByLabel('Pin to the top').check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+};
+const board = async page => { await page.goto('/#/board'); await page.locator('.boardroot').waitFor(); };
+
+test('no strip without tips or without a pinned tip, and it takes no space', async ({ page }) => {
+  await board(page);
+  await expect(strip(page)).toHaveCount(0);
+  await add(page, 'Unpinned', 'Not pinned');
+  await board(page);
+  await expect(strip(page)).toHaveCount(0);
+});
+
+test('a pinned tip shows its title and text; See all opens Tips; Hide hides it for today only', async ({ page }) => {
+  await add(page, 'Brace first', 'Brace your core before every rep.', true);
+  await board(page);
+  await expect(strip(page)).toContainText('Brace first');
+  await expect(strip(page)).toContainText('Brace your core before every rep.');
+  // Hide: gone now and after a reload, back when the stored date is not today's.
+  await strip(page).getByRole('button', { name: 'Hide the pinned tip for today' }).click();
+  await expect(strip(page)).toHaveCount(0);
+  await page.reload(); await page.locator('.boardroot').waitFor();
+  await expect(strip(page)).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem('ironlog:hidetipday', JSON.stringify('2000-01-01')));
+  await page.reload();
+  await expect(strip(page)).toBeVisible();
+  await strip(page).getByRole('button', { name: 'See all' }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/program/tips');
+  await expect(page.locator('.tips')).toBeVisible();
+});
+
+test('a very long title and text stay on one line and the buttons stay 44 px', async ({ page }) => {
+  await add(page, 'T'.repeat(80), 'word '.repeat(300), true);
+  await board(page);
+  const line = strip(page).locator('.tipday-line');
+  await expect(line).toBeVisible();
+  const h = await line.evaluate(el => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight), over: el.scrollWidth > el.clientWidth }));
+  expect(h.h).toBeLessThan(h.lh * 1.5);
+  expect(h.over).toBe(true);
+  for (const name of ['See all', 'Hide the pinned tip for today']) {
+    const b = await strip(page).getByRole('button', { name }).boundingBox();
+    expect(b.height).toBeGreaterThanOrEqual(44); expect(b.width).toBeGreaterThanOrEqual(44);
+  }
+  const doc = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(doc).toBe(true);
+});

@@ -16,6 +16,7 @@ import { motionOK } from '../../lib/motion.js';
 import Card from './Card.jsx';
 import BodyWeightRow, { type BodyWeightDraft } from './BodyWeightRow.jsx';
 import HiddenWeekNote from './HiddenWeekNote.jsx';
+import TipOfDay from './TipOfDay.jsx';
 import IdeasToTry from './IdeasToTry.jsx';
 import FinishedGroup from './FinishedGroup.jsx';
 import FirstRun from './FirstRun.jsx';
@@ -187,6 +188,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   const notices = (
     <>
       <HiddenWeekNote />
+      <TipOfDay />
       {storeMode === 'local' && !tipHidden('hidelocal') && (
         <div className="notice tip">
           <span>{window.claude ? 'Saving on this device only. Open the published page on claude.ai to keep your log everywhere.' : 'Your data is saved in this browser only. Use Export all data in Settings to keep a copy.'}</span>
