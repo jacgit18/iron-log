@@ -119,7 +119,7 @@ test('the old #/program/exercises address opens Settings > Your exercises', asyn
 test('on a phone the Tips button is easy to hit, opens the Tips page and nothing overflows', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/#/program');
-  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs']);
+  await expect(page.getByRole('group', { name: 'Program tab view' })).toHaveCount(0); // a phone has one view, so no tab row
   const tips = tipsButton(page);
   await expect(tips).toBeVisible();
   const box = await tips.boundingBox();

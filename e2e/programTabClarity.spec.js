@@ -32,11 +32,11 @@ test.describe('on a computer', () => {
     await expect(head).toContainText('Program A');
     await expect(head.getByText('On your Board')).toBeVisible();
     await expect(head.getByRole('group', { name: 'Program to edit' })).toBeVisible();
-    await expect(head.getByRole('button', { name: 'Create a program' })).toBeVisible();
+    await expect(head.getByRole('button', { name: '+ New program' })).toBeVisible();
     await expect(page.locator('.progstrip')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Program to edit' })).toHaveCount(1); // no second A | B row
     await expect(page.locator('.programfab')).toBeHidden();
-    await head.getByRole('button', { name: 'Create a program' }).click();
+    await head.getByRole('button', { name: '+ New program' }).click();
     await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
   });
 
