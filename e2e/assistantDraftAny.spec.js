@@ -48,7 +48,7 @@ test('the card marks each exercise as library, catalog or new, says what Save ad
   await expect(card.getByText('Save adds 2 exercises to your library: Farmer’s Walk, Gi towel hang.')).toBeVisible();
   await card.getByRole('button', { name: 'Save as a new program' }).click();
   await expect(card.getByText('Saved as “Grappler (draft)”. 2 exercises were added to your library.')).toBeVisible();
-  await expect(card.getByText('To undo: delete the program, then delete the added exercises in Program > Exercises.')).toBeVisible();
+  await expect(card.getByText('To undo: delete the program, then delete the added exercises in Settings > Your exercises.')).toBeVisible();
   await card.getByRole('button', { name: 'Open in the editor' }).click();
   await expect(page).toHaveURL(/#\/program/);
   await expect(page.getByText('Gi towel hang').first()).toBeVisible();

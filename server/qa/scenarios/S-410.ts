@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-410', feature: 'Tips library', title: 'Delete a tip in two taps and bring it back with Undo', persona: 'new-user', brief: 'tips-library',
   steps: [
-    'Open Program, then Exercises, then press Tips · n in the Library | Tips switch. Add a tip with the Title "Breathe out on the way up" and the Text "Exhale while pushing."',
+    'Open Program, then press Tips · n. Add a tip with the Title "Breathe out on the way up" and the Text "Exhale while pushing."',
     'Open the tip and press Edit, then press Delete once.',
     'Press the button, now reading "Tap again to delete".',
     'Press Undo in the notice that appears.',

@@ -45,7 +45,17 @@
   background: var(--iso-bg);
   color: var(--iso);
 }
-.proghead .createprog {
+.proghead .createprog,
+.proghead .tipsbtn {
+  min-height: 44px;
+}
+.ph-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+}
+.tipsback {
+  margin-bottom: var(--sp-8);
   min-height: 44px;
 }
 @media (max-width:700px) {

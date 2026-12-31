@@ -69,8 +69,11 @@ test('the day tabs, the editor, Day at a glance and the note keep their document
 test('Back from the Exercise library on the Program tab still returns and the address is kept at 1920px', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page);
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await expect(page).toHaveURL(/#\/program\/exercises$/);
+  await page.goto('/#/settings');
+  await page.getByRole('button', { name: 'Your exercises' }).click();
+  await expect(page).toHaveURL(/#\/settings\/exercises$/);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Exercises', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your exercises', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/settings$/);
 });

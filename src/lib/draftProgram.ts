@@ -169,7 +169,7 @@ export function sourcesText(days: readonly CardDay[]): string {
   return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? 'your library';
 }
 export const addLine = (names: readonly string[]): string => (names.length ? `Save adds ${names.length} exercise${names.length === 1 ? '' : 's'} to your library: ${names.join(', ')}.` : '');
-export const undoLine = (n: number): string => (n ? 'To undo: delete the program, then delete the added exercises in Program > Exercises.' : '');
+export const undoLine = (n: number): string => (n ? 'To undo: delete the program, then delete the added exercises in Settings > Your exercises.' : '');
 
 // ---- The Changes list of a draft made from Program A or B (ADR 178) ---------------------------------------------------------------------------------------------
 

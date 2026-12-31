@@ -8,7 +8,7 @@ const scenario: Scenario = {
     'Type the names Dead hang, Scapular pull-up, Negative pull-up, Band-assisted pull-up and Pull-up into the step boxes. Press Add step for steps 3, 4 and 5.',
     'Read the count on the bar again, then press Save.',
     'Press + Add exercise again and type "Pull-up Progression" in the Exercise box. Look at the bar.',
-    'Press Cancel. Reload the page, open Program > Exercises, press Edit Pull-up Progression and look at the bar.',
+    'Press Cancel. Reload the page, open Settings > Your exercises, press Edit Pull-up Progression and look at the bar.',
   ],
   expected: [
     'The bar is closed and shows "None". After the tap it opens with two empty rows, "Step 1 name" and "Step 2 name", each with a video link box and Up, Down and Remove buttons.',

@@ -6,7 +6,7 @@ const scenario: Scenario = {
     'Sign in as Heavy logger, open the Board on Day 2 and press Log on Kneeling Cable Ab Crunch. In "Machine max (lb)" type abc.',
     'Set 1: type 100 as the weight and 8 as the reps, then press Save set.',
     'Try 0, -5, 2001 and 100.3 in the box, one after the other.',
-    'Close the sheet without saving. Open Program, Exercises, Edit on the same exercise, type abc in Machine max (lb) and press Save.',
+    'Close the sheet without saving. Open Settings, Your exercises, Edit on the same exercise, type abc in Machine max (lb) and press Save.',
   ],
   expected: [
     'Step 1: a red line under the box reads "Enter a max above 0, up to 2000, in 0.5 steps."',
