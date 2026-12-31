@@ -6,7 +6,8 @@ import { cleanHits, cleanQuery, MAX_GRAMS, type FoodHit } from './foods.js';
 
 export const MAX_LINES = 40;
 export const MAX_LINE = 140;
-export const MIN_GRAMS = 1;
+/** The smallest amount a line can have, in grams: 0.1 (grams are kept to one decimal). It was 1, which made every spice under a gram ('¼ tsp nutmeg' is about 0.6 g) end as try again every time (owner eval rerun 2026-12-31). The prompt's "1 to 5000" is left as it is (a prompt change needs its own eval run): the model already answers 0.6 for such a line. */
+export const MIN_GRAMS = 0.1;
 
 /** One ingredient line's result, one per line sent, in order. This is the contract the Library recipe brief builds on: do not change it without that brief. */
 export interface LineMatch {
@@ -18,7 +19,7 @@ export interface LineMatch {
   fdcId?: number;
   /** USDA description, matched only. */
   food?: string;
-  /** 1 to 5000, matched only. */
+  /** 0.1 to 5000, matched only. */
   grams?: number;
   /** text: g, kg, oz, lb or grams in brackets; converted: cups, spoons, ml, counts of a sized item; guess: no amount. */
   gramsFrom?: 'text' | 'converted' | 'guess';

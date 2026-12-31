@@ -120,6 +120,13 @@ describe('resolveLines', () => {
     expect(calls.urls).toHaveLength(1);
   });
 
+  it('a spice under a gram is matched with its grams instead of ending as try again (owner eval rerun 2026-12-31)', async () => {
+    const plan = { lines: [{ term: 'flour', grams: 0.6, gramsFrom: 'converted', skip: false }] };
+    const { fn } = fakeFetch({ plan, picks: { picks: [{ i: 0, id: 11, approximate: false }] } });
+    const out = await resolveLines(['¼ tsp nutmeg'], deps(fn, memCache()));
+    expect(out.ok && out.lines.map(l => [l.status, l.grams, l.retry])).toEqual([['matched', 0.6, undefined]]);
+  });
+
   it('a line that states up to 5 L is matched at 5000 g, while 6 L and a line with no amount at the cap are not counted (ADR 204 gap)', async () => {
     const plan = { lines: ['5 L flour', '6 L flour', 'a vat of flour'].map(() => ({ term: 'flour', grams: 5000, gramsFrom: 'converted', skip: false })) };
     const { fn } = fakeFetch({ plan, picks: { picks: [{ i: 0, id: 11, approximate: false }] } });

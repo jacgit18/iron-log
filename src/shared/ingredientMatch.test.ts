@@ -129,6 +129,12 @@ describe('model answers are checked', () => {
     expect(cleanTerm('a')).toBeNull();
     expect(cleanTerm(5)).toBeNull();
   });
+  it('a spice under a gram keeps its grams, an amount under 0.1 g does not (owner eval rerun 2026-12-31: "¼ tsp nutmeg" ended as try again every time)', () => {
+    const grams = (g: number) => cleanPlan({ lines: [{ term: 'nutmeg, ground', grams: g, gramsFrom: 'converted' }] }, 1)![0]!.grams;
+    expect([0.6, 0.1, 0.04, 0, 1, 5].map(grams)).toEqual([0.6, 0.1, null, null, 1, 5]);
+    expect(leadingGrams('0.5 g saffron')).toBe(0.5);
+  });
+
   it('cleanPlan needs one entry per line and drops grams out of range', () => {
     expect(cleanPlan({ lines: [] }, 1)).toBeNull();
     expect(cleanPlan({ lines: [{ term: 'eggs', grams: 6000, gramsFrom: 'text' }, { skip: true }, 'junk'] }, 3)).toEqual([
