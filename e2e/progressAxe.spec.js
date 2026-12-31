@@ -23,6 +23,7 @@ for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     await seed(page);
     await page.evaluate(() => { location.hash = '#/progress/goals'; });
+    await page.locator('.goalspanel .gr-head').first().click(); // the goal's row opens to its buttons
     const remove = page.locator('.goalspanel .goalitem .actions button', { hasText: 'Remove' });
     await expect(remove.first()).toBeVisible();
     for (const name of await remove.evaluateAll(bs => bs.map(b => b.getAttribute('aria-label')))) expect(name).toMatch(/^Remove /);
