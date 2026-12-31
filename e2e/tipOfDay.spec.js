@@ -57,3 +57,29 @@ test('a very long title and text stay on one line and the buttons stay 44 px', a
   const doc = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(doc).toBe(true);
 });
+
+// The strip's label, region and icon-only buttons pass axe in both schemes at phone width (the Board's own specs never have a pinned tip).
+for (const scheme of ['light', 'dark']) {
+  test(`the pinned tip strip has no accessibility violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await add(page, 'Brace first', 'Brace your core before every rep.', true);
+    await board(page);
+    await expect(strip(page)).toBeVisible();
+    const r = await new AxeBuilder({ page }).include('[aria-label="Pinned tip"]').analyze();
+    expect(r.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' ')}`)).toEqual([]);
+  });
+}
+
+test('an app left open past midnight shows the next day\'s tip and brings a hidden strip back', async ({ page }) => {
+  await add(page, 'First', 'First body', true);
+  await add(page, 'Second', 'Second body', true);
+  await board(page);
+  const before = await strip(page).locator('.tipday-title').textContent();
+  await strip(page).getByRole('button', { name: 'Hide the pinned tip for today' }).click();
+  await expect(strip(page)).toHaveCount(0);
+  await page.clock.fastForward('24:00:00');
+  await expect(strip(page)).toBeVisible();
+  const after = await strip(page).locator('.tipday-title').textContent();
+  expect(after).not.toBe(before);
+});
