@@ -4,7 +4,7 @@ import { maxHrFromText, maxHrNote, withMaxHr } from '../../lib/maxHrEdit.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import './MaxHrRow.css';
 
-// Settings, App group: your max heart rate for cardio zones (brief cardio-zones, ADR 197). Stored in `cfg.hrZones.maxHr`, part of the settings document (syncs, backs up, goes with delete-my-data).
+// Settings, App group: your max heart rate for cardio zones (brief cardio-zones, ADR 198). Stored in `cfg.hrZones.maxHr`, part of the settings document (syncs, backs up, goes with delete-my-data).
 // With none typed, the highest logged max heart rate is used and the line says so. Zones are computed from it, never stored.
 export default function MaxHrRow() {
   const typed = useAppStore(s => s.cfg.hrZones?.maxHr);

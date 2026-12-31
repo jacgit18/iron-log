@@ -1,4 +1,4 @@
-/* ---------- Heart-rate zones (brief cardio-zones, ADR 197) ----------
+/* ---------- Heart-rate zones (brief cardio-zones, ADR 198) ----------
    Five zones as a share of the maximum heart rate. A zone is always computed from a heart rate and a max, never stored (a stored zone goes stale the moment the max changes).
    `cfg.hrZones` keeps the one typed number, `maxHr`, and any key a newer build wrote (ADR 122). Framework-free, so the client and the API share it (ADR 015). */
 import { keepUnknownKeys } from './unknownKeys.js';

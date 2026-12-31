@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.js';
 
-// Brief cardio-zones (ADR 197): a "Zone 2" target shows its band on the Board cardio row, the Log sheet and the Progress section, once a max heart rate is typed in Settings.
+// Brief cardio-zones (ADR 198): a "Zone 2" target shows its band on the Board cardio row, the Log sheet and the Progress section, once a max heart rate is typed in Settings.
 // The maths and the texts are unit tests (hrZones.test.ts, cardioZones.test.ts). What they cannot catch is here: the Settings field saving as you type and surviving a reload,
 // the row line, the Log sheet hint and chip, the Progress line, and that an entry with no zone target looks exactly as before.
 const dlg = page => page.getByRole('dialog');

@@ -1,4 +1,4 @@
-/* Cardio zones for the screens (brief cardio-zones, ADR 197): which max heart rate is in use, which zone an exercise's target names, and the band and chip text.
+/* Cardio zones for the screens (brief cardio-zones, ADR 198): which max heart rate is in use, which zone an exercise's target names, and the band and chip text.
    The maths is in src/shared/hrZones.ts; this reads the config, the programs and the logs. Pure helpers only. */
 import type { Cfg, LogEntry, Logs, Program } from '../types.ts';
 import { bandOf, bandText, inZone, maxHrInUse, type ZoneVerdict } from '../shared/hrZones.js';
