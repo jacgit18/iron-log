@@ -10,6 +10,12 @@ export default function MaxHrRow() {
   const typed = useAppStore(s => s.cfg.hrZones?.maxHr);
   const logs = useAppStore(s => s.logs);
   const [text, setText] = useState(typed !== undefined ? String(typed) : '');
+  const [seen, setSeen] = useState(typed);
+  if (typed !== seen) { // the saved max changed from outside this box (a synced change from another device): follow it unless the box already says that
+    setSeen(typed);
+    const cur = maxHrFromText(text);
+    if (!((cur.kind === 'save' && cur.value === typed) || (cur.kind === 'clear' && typed === undefined))) setText(typed !== undefined ? String(typed) : '');
+  }
   const r = maxHrFromText(text);
   const save = (v: number | null) => { useAppStore.getState().mutateCfg(c => { const next = withMaxHr(c.hrZones, v); if (next) c.hrZones = next; else delete c.hrZones; }); };
   const msg = r.kind === 'error' ? r.error : maxHrNote(typed, highestLoggedHrMax(logs));

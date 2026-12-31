@@ -57,8 +57,8 @@ export function EditCardioEntry({ exId, entry, onDone, cancelLabel = 'Cancel', f
   const [note, setNote] = useState(entry.auto ? '' : entry.n || '');
   const [f, setF] = useState<CardioFields>(() => cardioFieldsOf(entry));
   const [err, setErr] = useState('');
-  const cfg = useAppStore(x => x.cfg); const programs = useAppStore(x => x.programs); const logs = useAppStore(x => x.logs);
-  const zn = zoneOfRx(cardioRxOf(cfg, programs, logs, exId));
+  const cfg = useAppStore(x => x.cfg); const programs = useAppStore(x => x.programs); const logs = useAppStore(x => x.logs); const week = useAppStore(x => x.week);
+  const zn = zoneOfRx(cardioRxOf(cfg, programs, logs, exId, week));
   const save = (e: FormEvent) => {
     e.preventDefault();
     const r = parseCardioFields(f); if (!r.ok) { setErr(r.error); return; }

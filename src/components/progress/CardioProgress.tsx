@@ -16,8 +16,8 @@ const asEntries = (pts: { d: string; v: number }[], places = 2) => pts.map(p => 
 export default function CardioProgress() {
   const logs = useAppStore(s => s.logs); const cfg = useAppStore(s => s.cfg);
   const today = useToday(s => s.today);
-  const programs = useAppStore(s => s.programs);
-  const view = useMemo(() => cardioProgressOf(logs, today, ex => exInfo(cfg, ex).n, { max: maxHrOf(cfg, logs).max, zoneOf: ex => zoneOfRx(cardioRxOf(cfg, programs, logs, ex)) }), [logs, cfg, today, programs]);
+  const programs = useAppStore(s => s.programs); const week = useAppStore(s => s.week);
+  const view = useMemo(() => cardioProgressOf(logs, today, ex => exInfo(cfg, ex).n, { max: maxHrOf(cfg, logs).max, zoneOf: ex => zoneOfRx(cardioRxOf(cfg, programs, logs, ex, week)) }), [logs, cfg, today, programs, week]);
   const picked = useAppStore(s => s.bodySel) != null; // a muscle picked on the map filters the lists: the Cardio section follows it (the weekly total is every cardio exercise's, so it waits for the filter to clear)
   const keep = useFiltered(view ? view.exercises.map(e => e.ex) : []);
   if (!view) return null;

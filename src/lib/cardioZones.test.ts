@@ -78,6 +78,9 @@ describe('texts and the target lookup', () => {
     expect(zoneOfRx(cardioRxOf(cfg(), programs, { bike: [entry('2026-12-10', 120, { slot: 'C1' })] }, 'bike'))).toBe(2);
     expect(zoneOfRx(cardioRxOf(cfg(), programs, { bike: [entry('2026-12-10', 120, { slot: 'GONE' })] }, 'bike'))).toBe(2); // card no longer there: the first card holding it
     expect(cardioRxOf(cfg(), programs, {}, 'nope')).toBe('');
+    // the week's phase pick counts when a week is given (as on the Board row): picking Strength for C1 drops the cardio target
+    expect(cardioRxOf(cfg(), programs, { bike: [entry('2026-12-10', 120, { slot: 'C1' })] }, 'bike', normWeek({ ph: { 'C1:0': 'strength' } }))).not.toMatch(/Zone/);
+    expect(zoneOfRx(cardioRxOf(cfg(), programs, { bike: [entry('2026-12-10', 120, { slot: 'C1' })] }, 'bike', normWeek({})))).toBe(2);
   });
 });
 

@@ -166,8 +166,8 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
 
 // brief cardio-zones: a session's line with its In zone / Above / Below chip, judged against the exercise's target as it reads today.
 function useCardioZoneLine(exId: string): (e: LogEntry) => string {
-  const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs); const logs = useAppStore(s => s.logs);
-  const zone = zoneOfRx(cardioRxOf(cfg, programs, logs, exId)); const max = zone == null ? null : maxHrOf(cfg, logs).max;
+  const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs); const logs = useAppStore(s => s.logs); const week = useAppStore(s => s.week);
+  const zone = zoneOfRx(cardioRxOf(cfg, programs, logs, exId, week)); const max = zone == null ? null : maxHrOf(cfg, logs).max;
   return e => cardioLine(e, sessionVerdict(e, zone, max));
 }
 
