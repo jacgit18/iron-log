@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-634', feature: 'Machine max weight', title: 'Logging above the max warns, Raise max sets it, and the log still saves', persona: 'heavy-logger', brief: 'machine-max-weight',
+  id: 'S-651', feature: 'Machine max weight', title: 'Logging above the max warns, Raise max sets it, and the log still saves', persona: 'heavy-logger', brief: 'machine-max-weight',
   steps: [
     'Sign in as Heavy logger, open the Board on Day 2 and press Log on Kneeling Cable Ab Crunch.',
     'Type 90 in "Machine max (lb)". Set 1: type 100 as the weight and 8 as the reps.',

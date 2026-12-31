@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-633', feature: 'Machine max weight', title: 'At the max the card shows At max and one advice line, with no weight-up suggestion', persona: 'heavy-logger', brief: 'machine-max-weight',
+  id: 'S-650', feature: 'Machine max weight', title: 'At the max the card shows At max and one advice line, with no weight-up suggestion', persona: 'heavy-logger', brief: 'machine-max-weight',
   steps: [
     'Sign in as Heavy logger and open the Board on Day 2. Note the Kneeling Cable Ab Crunch card: its green badge reads "suggested, from 100 lb".',
     'Press Log on that card. In "Machine max (lb)" (under Weight step) type 100 and press Save set.',

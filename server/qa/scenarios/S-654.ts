@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-637', feature: 'Machine max weight', title: 'A max that is not allowed is refused', persona: 'heavy-logger', brief: 'machine-max-weight', edge: true,
+  id: 'S-654', feature: 'Machine max weight', title: 'A max that is not allowed is refused', persona: 'heavy-logger', brief: 'machine-max-weight', edge: true,
   steps: [
     'Sign in as Heavy logger, open the Board on Day 2 and press Log on Kneeling Cable Ab Crunch. In "Machine max (lb)" type abc.',
     'Set 1: type 100 as the weight and 8 as the reps, then press Save set.',

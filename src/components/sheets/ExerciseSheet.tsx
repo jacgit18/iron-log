@@ -37,7 +37,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const [err, setErr] = useState('');
   const [prog, setProg] = useState<ProgressionValue>(() => ({ prog: isNew ? [] : info.prog ?? [], ...(!isNew && info.progAt ? { progAt: info.progAt } : {}), error: null, touched: false })); // the progression steps block, as it reports itself (starts as the saved steps, so a save never clears them)
   const [stepTxt, setStepTxt] = useState(() => (isNew ? '' : stepText(info.step)));
-  const [maxTxt, setMaxTxt] = useState(() => (isNew ? '' : maxText((info as { max?: number }).max)));
+  const [maxTxt, setMaxTxt] = useState(() => (isNew ? '' : maxText(info.max)));
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const hasOwnTags = !isNew && !!(cfg.muscleMap && cfg.muscleMap[exId]) && !!MUSCLE_MAP[exId];
   // A catalog exercise has no built-in default (MUSCLE_MAP), so Use default muscles stays hidden for it; syncing, its catalog tags can be

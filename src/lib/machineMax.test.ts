@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { aboveMax, maxAdviceOf, maxOf, maxText, parseMax, repGoalOf } from './machineMax.js';
+import { aboveMax, maxAdviceOf, maxOf, maxText, parseMax, raisedMax, repGoalOf } from './machineMax.js';
 import { normConfig } from '../shared/config.js';
+import { validMax } from '../shared/validate.js';
 
 describe('machine max input', () => {
   it('empty means no max, a good number is the max', () => {
@@ -78,5 +79,19 @@ describe('advice at the max', () => {
   });
   it('shows a half pound max', () => {
     expect(maxAdviceOf({ ...base, max: 147.5 })).toContain('(147.5 lb)');
+  });
+});
+
+describe('review fixes', () => {
+  it('raisedMax rounds up to 0.5 and caps at 2000', () => {
+    expect(raisedMax(102.25)).toBe(102.5);
+    expect(raisedMax(105)).toBe(105);
+    expect(raisedMax(2500)).toBe(2000);
+    expect(validMax(raisedMax(102.25))).toBe(true);
+  });
+  it('parseMax takes a trailing or leading dot while typing', () => {
+    expect(parseMax('100.')).toEqual({ ok: true, max: 100 });
+    expect(parseMax('.5')).toEqual({ ok: true, max: 0.5 });
+    expect(parseMax('1.2.3')).toEqual({ ok: false });
   });
 });

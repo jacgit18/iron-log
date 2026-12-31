@@ -21,7 +21,7 @@ import Sheet from '../Sheet.jsx';
 import { liftGoalsStatus, liftGoalNote } from '../../lib/liftGoal.js';
 import { otherPhaseHint } from '../../lib/phaseHint.js';
 import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
-import { MAX_ERR, aboveMax, maxText, parseMax } from '../../lib/machineMax.js';
+import { MAX_ERR, aboveMax, maxText, parseMax, raisedMax } from '../../lib/machineMax.js';
 import { editModeText, sheetEntryFor } from '../../lib/loggedEntry.js';
 import { setError } from '../../shared/validate.js';
 import { selectOnFocus, advanceOnEnter, cellHint } from '../../lib/setCells.js';
@@ -137,7 +137,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
           <button type="button" className="btn sm ghost" onClick={() => setRows(rs => (rs.length > 1 ? rs.slice(0, -1) : rs))}>− Set</button>
           <span className="note">Change set 1 and the sets below follow, until you edit them.</span>
         </div>
-        {maxIn.ok && maxIn.max != null && over != null && <AboveMax max={maxIn.max} weight={over} onRaise={() => setMaxTxt(String(over))} />}
+        {maxIn.ok && maxIn.max != null && over != null && <AboveMax max={maxIn.max} weight={raisedMax(over)} onRaise={() => setMaxTxt(String(raisedMax(over)))} />}
         {err && <p className="note err" role="alert" id="log-err">{err}</p>}
       </div>
       <label className="field">Note

@@ -186,7 +186,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
                 </select>
                 {rx && <span className="rx">{rx}</span>}
                 {t.w != null
-                  ? <span className={`tw${t.up ? ' up' : ''}`}>{t.up ? '↑ ' : ''}{t.w} lb <small>{mx ? 'your machine max' : t.src}</small></span>
+                  ? <span className={`tw${t.up ? ' up' : ''}`}>{t.up ? '↑ ' : ''}{t.w} lb <small>{mx && Number(t.w) === mx.max ? 'your machine max' : t.src}</small></span>
                   : t.src && <span className="rx">{t.src}</span>}
                 {mx && <span className="atmax">At max</span>}
                 {hp && !isk && !sk && <button type="button" className="btn sm" id={`hold-${s.id}-${idx}`} aria-label={`Hold ${hp.sets}×${hp.hold}s: ${ex.n}`} onClick={() => startHold(ex.n, hp.sets, hp.hold)}>Hold {hp.sets}×{hp.hold}s</button>}

@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-640', feature: 'Machine max weight', title: 'A cardio exercise has no Machine max field', persona: 'heavy-logger', brief: 'machine-max-weight', edge: true,
+  id: 'S-657', feature: 'Machine max weight', title: 'A cardio exercise has no Machine max field', persona: 'heavy-logger', brief: 'machine-max-weight', edge: true,
   steps: [
     'Sign in as Heavy logger. Open Program, Exercises and press Edit on Kneeling Cable Ab Crunch. Check that "Machine max (lb)" shows under Weight step.',
     'In "Phase for this exercise on cards with no phase of their own" choose Cardio.',

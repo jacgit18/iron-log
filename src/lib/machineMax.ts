@@ -14,9 +14,12 @@ export type MaxInput = { ok: true; max: number | null } | { ok: false };
 export function parseMax(text: string): MaxInput {
   const t = text.trim().replace(',', '.');
   if (t === '') return { ok: true, max: null };
-  const n = /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+  const n = /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
   return validMax(n) ? { ok: true, max: n } : { ok: false };
 }
+
+/** The max that "Raise max" saves for a weight above it: the weight rounded up to the next 0.5 lb, never over the 2000 lb limit. */
+export const raisedMax = (weight: number): number => Math.min(2000, Math.ceil(weight * 2) / 2);
 
 /** The saved max as the field shows it ('' when none is saved or the stored value is not usable). */
 export const maxText = (max: unknown): string => (validMax(max) ? String(max) : '');
