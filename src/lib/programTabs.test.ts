@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { programTabs, showTabRow } from './programTabs.js';
+import { programTabs, showTabRow, tipsInIdentityRow } from './programTabs.js';
 import { programView } from './programView.js';
 
 describe('programTabs', () => {
@@ -20,5 +20,11 @@ describe('programTabs', () => {
     const views = programTabs(false).map(t => t[0]);
     expect(programView('saved', views)).toBe('program');
     expect(programView('compare', views)).toBe('program');
+  });
+  it('Tips moves into the identity row only on a phone with no tab row', () => {
+    expect(tipsInIdentityRow(false, false)).toBe(true);
+    expect(tipsInIdentityRow(true, true)).toBe(false);
+    expect(tipsInIdentityRow(true, false)).toBe(false);
+    expect(tipsInIdentityRow(false, true)).toBe(false);
   });
 });

@@ -18,6 +18,8 @@ test.describe('on a computer', () => {
     expect(tips.x).toBeGreaterThan(t.x + t.width);
     expect(create.x).toBeGreaterThan(tips.x);
     await expect(page.locator('.sectabs')).toHaveCount(0); // the old strip of tiles is gone
+    await expect(card(page).locator('.ph-top .tipsbtn')).toHaveCount(1); // wide screens keep Tips in the top band
+    await expect(card(page).locator('.ph-eyerow')).toHaveCount(0);
     await expect(card(page).getByRole('group', { name: 'Program to edit' })).toBeVisible();
   });
 
@@ -100,6 +102,7 @@ test.describe('on a phone', () => {
     await expect(card(page).getByRole('group', { name: 'Program tab view' })).toHaveCount(0);
     await expect(card(page).getByRole('button', { name: /^Tips · / })).toBeVisible();
     await expect(card(page).getByRole('button', { name: '+ New program' })).toBeHidden();
+    await expect(card(page).locator('.ph-top')).toHaveCount(0); // no empty top band
     await expect(page.locator('.programfab')).toBeVisible();
     const seg = await card(page).getByRole('group', { name: 'Program to edit' }).boundingBox();
     const c = await card(page).boundingBox();
@@ -107,5 +110,21 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await card(page).getByRole('button', { name: /^Tips · / }).click();
     await expect(page).toHaveURL(/#\/program\/tips$/);
+  });
+});
+
+test.describe('Tips on a phone sits in the You are editing row (option A, 2026-12-31)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('one Tips button, level with the eyebrow at its right, 44 px tall, and the card starts with that row', async ({ page }) => {
+    await open(page);
+    const tips = card(page).getByRole('button', { name: /^Tips · / });
+    await expect(tips).toHaveCount(1); // drawn once, not a hidden copy
+    const [t, eb, c] = [await tips.boundingBox(), await card(page).locator('.ph-eyebrow').boundingBox(), await card(page).boundingBox()];
+    expect(t.height).toBeGreaterThanOrEqual(43.5);
+    expect(t.x).toBeGreaterThan(eb.x + eb.width); // at the right of the eyebrow
+    expect(Math.abs((t.y + t.height / 2) - (eb.y + eb.height / 2))).toBeLessThanOrEqual(1); // on the same row
+    expect(t.y - c.y).toBeLessThanOrEqual(24); // nothing above the row but the card padding
+    await expect(card(page).locator('.ph-eyerow')).toContainText('You are editing');
   });
 });
