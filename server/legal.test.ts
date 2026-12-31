@@ -210,6 +210,8 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('The assistant cannot log, plan or add anything to Shopping');
     // brief assistant-plan-read, ADR 202 (privacy 1.19): planned recipe and saved meal names and the names of missing ingredients are sent when a plan question is asked; no ingredient amount, price or store.
     expect(text).toContain('our server reads your meal plan for up to 14 days from today');
+    expect(text).toContain('on your plan, on your available list and among your daily snacks and repeats for the days asked about');
+    expect(text).toContain('an item you already ate is sent without its name');
     expect(text).toContain('and the names (only the names) of the ingredients that are missing from your Shopping list');
     expect(text).toContain('sends no ingredient amount, price, store or quantity');
     expect(read('server/assistantTools.ts')).toContain("'grocery_item'");

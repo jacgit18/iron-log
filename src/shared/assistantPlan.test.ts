@@ -59,7 +59,7 @@ describe('planFacts', () => {
   });
   it('an empty plan says nothing is planned and invents nothing', () => {
     const f = planFacts(input(), undefined);
-    expect(f).toMatchObject({ days: [], prep: [], nothingPlanned: true, toBuy: { names: [], count: 0, more: 0, alreadyOnShopping: 0 } });
+    expect(f).toMatchObject({ days: [], prep: [], nothingShown: true, toBuy: { names: [], count: 0, more: 0, alreadyOnShopping: 0 } });
   });
   it('a removed recipe is listed as removed, with no numbers and no ingredients', () => {
     const f = planFacts(input({ diet: { plan: at(today, 'gone') } }), 3);
@@ -81,7 +81,7 @@ describe('planFacts', () => {
     expect(f7.days[0]).toMatchObject({ plannedKcal: 0, plannedProtein: 0, items: [{ name: 'Chicken bowl', planned: false }] });
     expect(f7.prep).toEqual([]);
     expect(f7.toBuy.names).toEqual(['chicken breast', 'rice']);
-    expect(f7.nothingPlanned).toBeUndefined(); // 30 Dec is day 8
+    expect(f7.nothingShown).toBeUndefined(); // 30 Dec is day 8
     expect(planFacts(input({ diet }), 8).days.map(d => d.day)).toEqual(['2026-12-23', '2026-12-30']);
   });
   it('caps toBuy at 40 names and counts the rest', () => {
@@ -103,7 +103,7 @@ describe('planFacts', () => {
 describe('what the board shows besides stored items (review fixes)', () => {
   it('lists a daily snack (via snack, not planned) and a repeat (via repeat), and a snacks-only day is not "nothing planned"', () => {
     const f = planFacts(input({ diet: { snacks: [{ id: 'r3' }] } }), 2);
-    expect(f.nothingPlanned).toBeUndefined();
+    expect(f.nothingShown).toBeUndefined();
     expect(f.days.map(d => d.day)).toEqual(['2026-12-23', '2026-12-24']);
     expect(f.days[0]!.items).toMatchObject([{ name: 'Greek yogurt', amount: '1 cup', planned: false, eaten: false, via: 'snack' }]);
   });
@@ -137,7 +137,9 @@ describe('what the board shows besides stored items (review fixes)', () => {
     const cut = planFacts(input({ diet: { plan: at(today, 'r1') }, shoppingCapped: true }), 1);
     expect(cut.toBuy.notes?.[0]).toMatch(/cut off after 500/);
     const crossing = planFacts(input({ today: '2026-12-30', diet: { plan: at('2026-12-30', 'r1') } }), 4);
-    expect(crossing.toBuy.notes?.join(' ')).toMatch(/this month/);
+    expect(crossing.toBuy.notes).toBeUndefined(); // the window crosses into January but nothing is shown there
+    const shownNext = planFacts(input({ today: '2026-12-30', diet: { plan: { ...at('2026-12-30', 'r1'), ...at('2027-01-01', 'r1') } } }), 4);
+    expect(shownNext.toBuy.notes?.join(' ')).toMatch(/this month/);
     expect(planFacts(input({ diet: { plan: at(today, 'r1') } }), 3).toBuy.notes).toBeUndefined();
   });
 });

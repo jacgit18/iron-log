@@ -36,7 +36,7 @@ export interface ToBuyFacts {
   /** Items already on Shopping that these recipes need. */
   alreadyOnShopping: number;
 }
-export interface PlanFacts { from: string; to: string; days: PlanDayFacts[]; prep: PrepFacts[]; toBuy: ToBuyFacts; nothingPlanned?: true; note?: string }
+export interface PlanFacts { from: string; to: string; days: PlanDayFacts[]; prep: PrepFacts[]; toBuy: ToBuyFacts; nothingShown?: true; note?: string }
 
 /** The number of days a question asks for, held to 1..14 (default 7); anything else is the default. */
 export const planDays = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(MAX_PLAN_DAYS, Math.max(1, Math.trunc(v))) : DEFAULT_PLAN_DAYS);
@@ -74,12 +74,12 @@ export function planFacts(i: PlanInput, daysAsked: unknown): PlanFacts {
   const need = shoppingNames(ids, recipes, i.grocery, i.month);
   const notes: string[] = [];
   if (i.shoppingCapped) notes.push('Your Shopping list was cut off after 500 items, so some ingredients you own may show as missing.');
-  if (window.some(d => d.slice(0, 7) !== i.today.slice(0, 7))) notes.push('Only this month\'s Shopping lines are counted (as Week to Shopping does), so ingredients bought for next month may show as missing.');
+  if (days.some(d => d.day.slice(0, 7) !== i.today.slice(0, 7))) notes.push('Only this month\'s Shopping lines are counted (as Week to Shopping does), so ingredients you bought for next month may show as missing for the days shown there.');
   const out: PlanFacts = {
     from: window[0] ?? i.today, to: window[window.length - 1] ?? i.today, days,
     prep: [...prep.values()].map(p => ({ name: p.name, portions: Math.round(p.portions * 10) / 10, amount: amountOf(Math.round(p.portions * 10) / 10, p.recipe), days: p.days, dayCount: p.days.length })),
     toBuy: { ...(notes.length ? { notes } : {}), names: need.names.slice(0, MAX_TO_BUY), count: need.names.length, more: Math.max(0, need.names.length - MAX_TO_BUY), alreadyOnShopping: need.already },
   };
-  if (!days.length) { out.nothingPlanned = true; out.note = 'nothing is planned in this window'; }
+  if (!days.length) { out.nothingShown = true; out.note = 'nothing is on the plan in this window (no planned, available, snack or repeat item is shown)'; }
   return out;
 }
