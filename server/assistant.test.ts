@@ -605,3 +605,55 @@ describe('the week draft (brief assistant-week-draft, ADR 203)', () => {
     for (const w of ['propose_week', 'Add to plan', 'cannot add, replace, move or remove a planned item', 'Fill only empty meals', 'up to 4 days', 'at most 28 items', 'at most two short sentences', 'Look up several words at once', 'fill the whole window they asked for up to the caps', 'a very low calorie week', 'tap Week to Shopping']) expect(p.toLowerCase(), w).toContain(w.toLowerCase());
   });
 });
+
+describe('the recipe draft (brief recipe-draft, ADR 205)', () => {
+  const recipe = (extra: object = {}, id = 'tu_1') => toolUse('propose_recipe', { name: 'Chicken and rice bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 cup uncooked rice', '1 tbsp olive oil'], steps: ['Cook the rice.', 'Sear the chicken.'], minutes: 30, ...extra }, id);
+  const resultOf = (m: ReturnType<typeof fakeModel>, call: number) => m.sent[call]!.messages.at(-1).content[0];
+
+  it('sends the page one recipe event with a name, servings, lines and steps, and tells the model counts only', async () => {
+    const m = fakeModel(recipe(), text('A bowl for two. The numbers on the card are an estimate.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('a high-protein chicken and rice bowl for two');
+    expect(r.events.map(e => e.t)).toEqual(['tool', 'recipe', 'answer']);
+    expect(r.events[1]).toEqual({ t: 'recipe', recipe: { name: 'Chicken and rice bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 cup uncooked rice', '1 tbsp olive oil'], steps: ['Cook the rice.', 'Sear the chicken.'], minutes: 30, extra: 0 } });
+    expect(JSON.parse(resultOf(m, 1).content)).toEqual({ shown: true, ingredients: 3, steps: 2, servings: 2, dropped: 0, over: 0 });
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('propose_recipe');
+  });
+  it('removes a calorie or nutrient figure the model wrote before the page sees it', async () => {
+    const m = fakeModel(recipe({ name: 'Bowl (550 kcal)', lines: ['200 g chicken breast (330 kcal)', '1 cup rice'], steps: ['Eat: 45 g protein per serving.'] }), text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('a bowl');
+    expect(JSON.stringify(r.events.find(e => e.t === 'recipe'))).not.toMatch(/kcal|protein/);
+    expect((r.events.find(e => e.t === 'recipe') as Extract<Event, { t: 'recipe' }>).recipe.name).toBe('Bowl');
+  });
+  it('makes no card without a name, servings or a line, allows one recipe draft a question, and the second is an error', async () => {
+    const none = fakeModel(recipe({ lines: [] }), text('I need more.'));
+    const a = await (await start({ key: 'k', fetch: none.fetch })).ask('a bowl');
+    expect(a.events.map(e => e.t)).toEqual(['tool', 'answer']);
+    expect(JSON.parse(resultOf(none, 1).content)).toMatchObject({ shown: false });
+    await new Promise<void>(done => server!.close(() => done()));
+    const two = { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_a', name: 'propose_recipe', input: { name: 'A', servings: 1, lines: ['1 egg'] } }, { type: 'tool_use', id: 'tu_b', name: 'propose_recipe', input: { name: 'B', servings: 1, lines: ['2 eggs'] } }], usage };
+    const m = fakeModel(two, text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('two recipes');
+    expect(r.events.filter(e => e.t === 'recipe')).toHaveLength(1);
+    expect(m.sent[1]!.messages.at(-1).content[1]).toMatchObject({ is_error: true });
+  });
+  it('keeps the card and says so when the closing sentence fails', async () => {
+    const m = fakeModel(recipe(), 500);
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('a bowl');
+    expect(r.events.at(-1)).toEqual({ t: 'answer', text: 'Here is the recipe draft.', tools: ['propose_recipe'] });
+  });
+  it('needs no saved food and no data load: the draft is the model\'s own writing', async () => {
+    const load = vi.fn(async () => data);
+    const m = fakeModel(recipe(), text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load });
+    await ask('a bowl');
+    expect(load).not.toHaveBeenCalled();
+  });
+  it('the prompt carries the recipe rules: only the tap saves, no figure of its own, not from a website, ask when vague, medical topics, two short sentences', () => {
+    const p = systemPrompt('2026-12-30');
+    for (const w of ['propose_recipe', 'Save to Recipes', 'is the only thing that saves anything', 'Never state or estimate calories, protein, carbohydrates, fat', 'not one from a website or a book', 'ask one short question and do not call propose_recipe', 'not medical advice', 'at most two short sentences', 'marked Estimated']) expect(p, w).toContain(w);
+  });
+});

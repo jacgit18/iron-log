@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRecipeDraft, readRecipeEvent, withoutClaims } from './recipeDraft.ts';
+import { cleanRecipeDraft, readRecipeEvent, withoutClaims } from './recipeDraft.js';
 
 const ok = { name: 'Chicken and rice bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 cup rice', 'olive oil'], steps: ['Cook the rice.', 'Sear the chicken.'], minutes: 30 };
 
