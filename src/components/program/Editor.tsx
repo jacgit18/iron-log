@@ -14,7 +14,7 @@ import ArmedButton from '../ArmedButton.jsx';
 import CommitInput from '../CommitInput.jsx';
 import DaySummary from './DaySummary.jsx';
 import Icon from '../Icon.jsx';
-import ExerciseLibrary from './ExerciseLibrary.jsx';
+import TipsLibrary from './TipsLibrary.jsx';
 import ProgramCompare from './ProgramCompare.jsx';
 import SavedPrograms from './SavedPrograms.jsx';
 import ProgramFab from './ProgramFab.jsx';
@@ -23,7 +23,7 @@ import ProgramHeader from './ProgramHeader.jsx';
 import { shiftOf, useDragReorder } from './useDragReorder.js';
 import { pageOf, programKey, programPath } from '../../lib/route.js';
 import { programView } from '../../lib/programView.js';
-import { navigate, useRoutePath } from '../useRoute.js';
+import { goUp, navigate, useRoutePath } from '../useRoute.js';
 import { useWide } from './useWide.js';
 import './Editor.css';
 
@@ -287,9 +287,9 @@ function ProgramEditor() {
   );
 }
 
-// A desktop has room for four views (Programs, Exercises, Saved, Compare); a phone keeps two; Tips is a side of Exercises (ADR 192) (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
-const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
-const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day'], ['exercises', 'Exercises', 'Every exercise you can use']] as const;
+// A desktop has room for three views (Programs, Saved, Compare); a phone has Programs alone. The exercise list moved to Settings > Your exercises and Tips is its own page (ADR 199) (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
+const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
+const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day']] as const;
 
 // The program a view that is not the editor still shows in its header: the one being edited, with the A | B switch and Create a program.
 function ProgramViewHeader() {
@@ -297,6 +297,17 @@ function ProgramViewHeader() {
   const k = useAppStore(s => s.edKey()); const item = useAppStore(s => s.edItem());
   const prog = item ? item.prog : programs[k];
   return <ProgramHeader k={k} name={item ? item.name : progName(cfg, k)} prog={prog} lib={!!item} />;
+}
+
+// The Tips page (#/program/tips): a back link to the Program tab, then the tips list. Back goes up one screen; a reload reopens it.
+function TipsPage() {
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  return (
+    <>
+      <button type="button" className="btn sm ghost tipsback" onClick={() => goUp('program')}><Icon name="chevron-left" /> Program</button>
+      <TipsLibrary />
+    </>
+  );
 }
 
 // The Saved view: the Save a copy form, a search and the list of saved programs (desktop).
@@ -308,14 +319,15 @@ function SavedView() {
   return <><ProgramViewHeader /><SavedPrograms k={k} custom={custom} tab /></>;
 }
 
-// The Program tab: the programs, and the exercise library (supplements are on Daily → Supplements, under Edit).
+// The Program tab: the programs. Tips is a page of its own, opened by the Tips button in the header (ADR 199).
 export default function Editor() {
-  // The view is in the address (#/program/exercises); the segmented control swaps it instead of adding a Back step.
+  // The view is in the address (#/program/saved); the segmented control swaps it instead of adding a Back step.
   const page = pageOf(useRoutePath(), 'program');
   const wide = useWide();
   const SECTIONS = wide ? SECTIONS_WIDE : SECTIONS_PHONE;
-  const { view, tips } = programView(page, SECTIONS.map(([v]) => v)); // #/program/tips is Exercises on its Tips side; a phone has no Saved or Compare view, so those addresses show Programs
+  const view = programView(page, SECTIONS.map(([v]) => v)); // a phone has no Saved or Compare view, so those addresses show Programs
   const setView = (v: string) => navigate(v === 'program' ? 'program' : `program/${v}`, 'replace');
+  if (view === 'tips') return <TipsPage />;
   return (
     <>
       <div className="sectabs" role="group" aria-label="Program tab view">
@@ -323,7 +335,7 @@ export default function Editor() {
           <button type="button" key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} aria-describedby={`sectab-${v}`} onClick={() => setView(v)}><b>{label}</b><span id={`sectab-${v}`} aria-hidden="true">{text}</span></button>
         ))}
       </div>
-      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : <ExerciseLibrary side={tips ? 'tips' : 'library'} />}
+      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : null}
     </>
   );
 }

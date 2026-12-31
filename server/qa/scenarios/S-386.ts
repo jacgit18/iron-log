@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-386', feature: 'Exercise progression steps', title: 'Give a library exercise progression steps with a video link and reopen it', persona: 'superset-builder', brief: 'exercise-progression-steps',
   steps: [
-    'Program tab > Exercises. Press + New exercise. In Name type "Dip Progression".',
+    'Settings > Your exercises. Press + New exercise. In Name type "Dip Progression".',
     'Tap the bar "Progression steps (optional)". Type "Bench dip" as step 1 and "Parallel bar dip" as step 2. In "Step 2 video link" paste https://youtu.be/abc123.',
     'Press Add step and type "Weighted dip" as step 3. Press "Move step 3 up", then "Move step 3 up" once more.',
     'Press Save. Press Edit Dip Progression in the list and look at the bar and the rows.',

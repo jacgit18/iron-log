@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maxesSummary, modeSummary, phasesSummary } from './settingsScreens.js';
+import { exercisesSummary, maxesSummary, modeSummary, phasesSummary } from './settingsScreens.js';
 
 describe('Settings screen summaries', () => {
   it('names the program mode', () => {
@@ -25,5 +25,12 @@ describe('Settings screen summaries', () => {
     expect(maxesSummary(0, 0)).toBe('No weighted exercises in your programs yet');
     expect(maxesSummary(12, 0)).toBe('None set yet · for reference only');
     expect(maxesSummary(12, 3)).toBe('3 of 12 set · for reference only');
+  });
+});
+
+describe('exercisesSummary', () => {
+  it('counts the exercises', () => {
+    expect(exercisesSummary(1)).toContain('1 exercise ·');
+    expect(exercisesSummary(46)).toContain('46 exercises ·');
   });
 });

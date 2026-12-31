@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-413', feature: 'Tips library', title: 'The Tag filter appears above six tips and combines with search', persona: 'new-user', brief: 'tips-library',
   edge: true,
   steps: [
-    'Open Program, then Exercises, then press Tips · n in the Library | Tips switch. Add six tips titled "Tip 1" to "Tip 6", each with the Tag General and any text.',
+    'Open Program, then press Tips · n. Add six tips titled "Tip 1" to "Tip 6", each with the Tag General and any text.',
     'Look for a Tag filter above the list.',
     'Add a seventh tip "Tip 7" with the Tag Hypertrophy (the Tag options are General, Strength, Isometric, Hypertrophy, Explosive, Mobility), any text.',
     'Pick Hypertrophy in the select labelled Tag (first option All tags).',

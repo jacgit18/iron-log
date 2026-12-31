@@ -25,8 +25,7 @@ for (const [w, zoom] of [[320, true], [390, true], [320, false]]) {
 for (const lib of ['Exercises']) {
   test(`${lib} at 320px: the Edit buttons stay on one line`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    await page.click('#tab-program');
-    await page.getByRole('button', { name: lib, exact: true }).click();
+    await page.goto('/#/settings/exercises');
     const edits = page.locator('.exlib .btn.sm', { hasText: /^Edit$/ });
     await expect(edits.first()).toBeVisible();
     const bad = await edits.evaluateAll(els => els.filter(e => e.getBoundingClientRect().height > 46).length);

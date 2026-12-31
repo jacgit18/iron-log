@@ -1,17 +1,17 @@
 import { test, expect } from './fixtures.js';
 
 // Program tab desktop layout (brief program-tab-desktop-layout). The search rule is a node test (savedProgramFilter.test.ts); this covers where things sit and what the tabs do:
-// the four tabs and their addresses with Back and reload, Add exercise and Copy day in the day heading, the day tabs with counts, the Saved and Compare views, and that a phone keeps
-// its two tabs, its day stepper and dropdown, and sees Compare above Saved.
+// the three tabs and their addresses with Back and reload, Add exercise and Copy day in the day heading, the day tabs with counts, the Saved and Compare views, and that a phone keeps
+// its one Programs tab, its day stepper and dropdown, and sees Compare above Saved.
 const open = async (page, path = '/#/program') => { await page.goto(path); await expect(page.getByRole('group', { name: 'Program tab view' })).toBeVisible(); };
 const tabs = page => page.getByRole('group', { name: 'Program tab view' });
 
 test.describe('on a computer', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('the strip has four tabs; Saved and Compare have addresses, Back goes up and a reload reopens them', async ({ page }) => {
+  test('the strip has three tabs; Saved and Compare have addresses, Back goes up and a reload reopens them', async ({ page }) => {
     await open(page);
-    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour weekly/, /^ExercisesEvery/, /^SavedPrograms you keep/, /^CompareTwo programs/]);
+    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour weekly/, /^SavedPrograms you keep/, /^CompareTwo programs/]);
     await tabs(page).getByRole('button', { name: /^Saved/ }).click();
     await expect(page).toHaveURL(/#\/program\/saved$/);
     await expect(page.getByRole('heading', { name: 'Saved programs' })).toBeVisible();
@@ -115,9 +115,9 @@ test.describe('on a computer', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('the tabs are one word each, the stepper and dropdown stay, and Compare sits above Saved programs', async ({ page }) => {
+  test('the strip is the single Programs tab, the stepper and dropdown stay, and Compare sits above Saved programs', async ({ page }) => {
     await open(page);
-    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour/, /^ExercisesEvery/]);
+    await expect(tabs(page).getByRole('button')).toHaveText([/^ProgramsYour/]);
     await expect(page.getByRole('button', { name: 'Next day' })).toBeVisible();
     await expect(page.getByLabel('Day to edit')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Jump to day' })).toHaveCount(0);
