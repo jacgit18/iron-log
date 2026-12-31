@@ -1,5 +1,11 @@
 @layer base, components;
 @layer components {
+.pickfilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-block: var(--sp-8);
+}
 .picklist {
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
