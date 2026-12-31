@@ -3,18 +3,77 @@
 /* The Programs view's header card (ProgramHeader.tsx). Three columns (what you are editing, the A | B switch, Create) from 701px; one stacked column on a phone,
    where Create is the floating pill instead. The name is user data (up to 60 characters), so it wraps inside the card. */
 .proghead {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto auto;
-  align-items: center;
-  gap: var(--sp-12) var(--sp-16);
+  gap: var(--sp-12);
   margin-bottom: var(--sp-12);
   max-width: none;
+}
+/* The top row: the tab row (Programs, Saved, Compare) at the left, Tips and + New program at the right, a hairline under. A phone has no tab row, so Tips sits at the right alone. */
+.ph-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8) var(--sp-12);
+  padding-bottom: var(--sp-12);
+  border-bottom: 1px solid var(--line);
+}
+.ph-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+/* The selected tab is a raised chip with a gold dot, not solid gold: solid gold is for the one primary action. */
+.ph-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 44px;
+  padding: var(--sp-6) var(--sp-12);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+.ph-tabs button.on {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.ph-tabs button.on::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+}
+.ph-id {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--sp-12) var(--sp-16);
 }
 .proghead .seg {
   margin-left: 0;
 }
 .proghead .seg button {
   min-height: 44px;
+}
+/* The program being edited is the same chip: raised, with a gold dot. */
+.proghead .seg button.on {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.proghead .seg button.on::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-8);
+  border-radius: 50%;
+  background: var(--accent-fill);
 }
 .ph-main {
   display: flex;
@@ -59,7 +118,10 @@
   min-height: 44px;
 }
 @media (max-width:700px) {
-  .proghead {
+  .ph-top {
+    justify-content: flex-end;
+  }
+  .ph-id {
     grid-template-columns: minmax(0,1fr);
   }
   .proghead .seg {

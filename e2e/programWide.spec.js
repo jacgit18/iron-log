@@ -43,7 +43,7 @@ for (const w of [375, 768, 1024, 1279]) {
 test('Create a program is in the header card, and opens the same sheet', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page);
-  await page.getByRole('button', { name: 'Create a program' }).click();
+  await page.getByRole('button', { name: '+ New program' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 

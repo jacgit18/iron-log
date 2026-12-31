@@ -256,44 +256,6 @@
     grid-row: 3;
   }
 }
-/* The Program tab's three sections (Editor.tsx): each is a button with a one-line description; a phone drops the description. */
-.sectabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-8);
-  padding-block: var(--sp-8) var(--sp-12);
-}
-.sectabs button {
-  flex: 1 1 200px;
-  max-width: 320px;
-  min-height: 52px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--sp-2);
-  text-align: left;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  color: var(--ink);
-  padding: var(--sp-8) var(--sp-12);
-}
-.sectabs button b {
-  font-size: var(--fs-lg);
-}
-.sectabs button span {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-.sectabs button.on {
-  background: var(--accent-fill);
-  border-color: var(--accent-fill);
-  color: var(--accent-ink);
-}
-.sectabs button.on span {
-  color: var(--accent-ink);
-}
 /* An exercise row (Editor.tsx): the name, then a line of pills and facts for each exercise on the card. */
 .edrow .edmain {
   gap: var(--sp-4);
@@ -374,26 +336,6 @@
 .edsmall .btn {
   flex: 1 1 0;
   min-height: 44px;
-}
-@media (max-width:700px) {
-  .sectabs {
-    flex-wrap: nowrap;
-    gap: var(--sp-6);
-  }
-  .sectabs button {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 44px;
-    max-width: none;
-    padding-inline: var(--sp-8);
-  }
-  .sectabs button b {
-    font-size: var(--fs-md);
-    overflow-wrap: anywhere;
-  }
-  .sectabs button span {
-    display: none;
-  }
 }
 /* Desktop: one row of day tabs with each day's exercise count replaces the stepper and the Day buttons; a phone keeps the stepper (brief program-tab-desktop-layout). The strip stays one row with no scrollbar: its bottom line is an inset shadow (not a border under the tabs' -1px margin, which overflowed the strip by 1px and, with overflow-x:auto, showed a vertical scrollbar), and overflow-y is hidden (owner, 2026-11-13). */
 .dtabs {

@@ -5,7 +5,6 @@ import { test, expect } from './fixtures.js';
 // or the notice, so these check the page.
 const openPrograms = async page => {
   await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Programs', exact: true }).click();
   await expect(page.locator('#ed-title')).toBeVisible();
 };
 const openCopy = async page => { const b = page.getByRole('button', { name: 'Copy day…' }); if (await b.count()) await b.click(); }; // a computer and a phone both fold the Copy row behind this button
@@ -14,9 +13,9 @@ const rows = page => page.locator('.edpanel.edprog:not(.lib) .edrow');
 
 test('Create a program is at the top, in the header card, and still opens the sheet', async ({ page }) => {
   await openPrograms(page);
-  const create = page.getByRole('button', { name: 'Create a program' });
+  const create = page.getByRole('button', { name: '+ New program' });
   await expect(page.getByRole('heading', { name: 'Saved programs' })).toHaveCount(0); // on a computer Saved programs has its own tab
-  await expect(page.locator('.proghead').getByRole('button', { name: 'Create a program' })).toBeVisible(); // the header card (a phone has the floating pill: `programWide.spec.js`)
+  await expect(page.locator('.proghead').getByRole('button', { name: '+ New program' })).toBeVisible(); // the header card (a phone has the floating pill: `programWide.spec.js`)
   await create.click();
   await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
 });
