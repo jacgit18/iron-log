@@ -39,6 +39,9 @@ const TOOL_WORDS: Record<string, string> = {
   get_training_frequency: 'how often you train',
   search_exercise_catalog: 'the exercise catalog',
   find_saved_foods: 'your saved foods',
+  get_nutrition_day: 'your day\u2019s nutrition',
+  get_nutrition_week: 'your week\u2019s nutrition',
+  foods_for_remaining: 'foods that fit what is left',
   propose_meal: 'a meal draft',
   draft_program: 'a draft program',
 };
