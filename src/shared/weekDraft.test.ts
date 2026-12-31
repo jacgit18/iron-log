@@ -36,6 +36,26 @@ describe('cleanWeekDraft', () => {
     expect(event?.items).toHaveLength(1);
     expect(event?.skipped).toEqual([{ day: TODAY, slot: 'dinner', why: 'full' }]);
   });
+  it('never counts a drink towards a day\'s 8, as Add to plan does', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => planned(`p${i}`, 'snack'));
+    const { event } = cleanWeekDraft({ items: [L(TODAY, 'lunch', 'a'), L(TODAY, 'dinner', 'b')] }, shown, TODAY, { plan: { [TODAY]: eight }, drinks: new Set(['a']) });
+    expect(event?.items.map(i => i.id)).toEqual(['a']); // a full day still takes the drink, which counts for nothing; b is full
+    expect(event?.skipped).toEqual([{ day: TODAY, slot: 'dinner', why: 'full' }]);
+    const seven = cleanWeekDraft({ items: [L(TODAY, 'lunch', 'a'), L(TODAY, 'dinner', 'b')] }, shown, TODAY, { plan: { [TODAY]: eight.slice(0, 7) }, drinks: new Set(['a']) });
+    expect(seven.event?.items).toHaveLength(2); // 7 + a drink + 1 food is 8: only a drink that counts for nothing leaves room for b
+    expect(seven.event?.skipped).toEqual([]);
+    const counted = cleanWeekDraft({ items: [L(TODAY, 'lunch', 'a'), L(TODAY, 'dinner', 'b')] }, shown, TODAY, { plan: { [TODAY]: eight.slice(0, 7) } });
+    expect(counted.event?.skipped).toEqual([{ day: TODAY, slot: 'dinner', why: 'full' }]); // the same draft with no drinks known is the old count
+  });
+  it('never counts a listed daily snack towards a day\'s 8, and counts an unlisted snack', () => {
+    const seven = Array.from({ length: 7 }, (_, i) => planned(`p${i}`, 'dinner'));
+    const items = [L(TODAY, 'snack', 'a'), L(TODAY, 'lunch', 'b')];
+    const listed = cleanWeekDraft({ items }, shown, TODAY, { plan: { [TODAY]: seven }, snacks: [{ id: 'a' }] });
+    expect(listed.event?.items.map(i => i.id)).toEqual(['a', 'b']); // a is a daily snack: 7 + 0 + 1 is 8
+    expect(listed.event?.skipped).toEqual([]);
+    const unlisted = cleanWeekDraft({ items }, shown, TODAY, { plan: { [TODAY]: seven } });
+    expect(unlisted.event?.skipped).toEqual([{ day: TODAY, slot: 'lunch', why: 'full' }]); // a counts, so b is the ninth
+  });
   it('lets one recipe be on 4 days and skips a fifth, but not a second meal on a day it is already on', () => {
     const days = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
     const { event } = cleanWeekDraft({ items: [...days.map(d => L(d, 'dinner', 'a')), L(days[0]!, 'lunch', 'a')] }, shown, TODAY);

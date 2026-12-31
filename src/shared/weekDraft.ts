@@ -1,6 +1,9 @@
 import type { PlanItem } from '../types.ts';
-import { MAX_DIET_NAME, MAX_PLAN_ITEMS, plannedCount } from './diet.js';
+import { MAX_DIET_NAME, MAX_PLAN_ITEMS, isDailySnackItem, isDrinkItem, plannedCount } from './diet.js';
 import { MAX_NOT_SAVED, MEAL_SLOTS, type MealSlot } from './mealDraft.js';
+import { drinkIdsOf } from '../lib/recipeUses.js';
+
+export { drinkIdsOf }; // server/ may import only from src/shared (ADR 015): the drink set the draft needs comes through here
 
 // The assistant's week draft (brief assistant-week-draft, ADR 203): the model proposes saved recipes for meals on days of the next two weeks. The draft is a list of
 // day, meal, saved-food id and portion and nothing else: no calorie, protein or other number crosses this seam in either direction (the card works the day totals out itself
@@ -59,14 +62,15 @@ export function cleanWeekDraft(raw: unknown, shown: ReadonlySet<string>, today: 
     const id = rec?.food_id, day = rec?.day, slot = MEAL_SLOTS.find(s => s === rec?.slot), portion = rec?.portion;
     if (items.length + skipped.length >= MAX_WEEK_ITEMS || typeof id !== 'string' || !shown.has(id) || !isDay(day) || !isDay(today) || dayNumber(day) < dayNumber(today) || dayNumber(day) > last || !slot || typeof portion !== 'number' || !Number.isFinite(portion)) { dropped++; continue; }
     const stored = seen?.plan[day];
+    const counts = !isDailySnackItem({ k: 'r', id, s: slot }, seen?.snacks) && !isDrinkItem({ k: 'r', id, s: slot }, seen?.drinks); // a drink or a daily snack never counts towards a day's 8 (as in Add to plan)
     let why: WeekSkipWhy | null = null;
     if (slotHeld(stored, slot) || items.some(k => k.day === day && k.slot === slot)) why = 'filled';
-    else if ((planned.get(day) ?? (stored ? plannedCount(stored, seen?.snacks, seen?.drinks) : 0)) >= MAX_PLAN_ITEMS) why = 'full';
+    else if (counts && (planned.get(day) ?? (stored ? plannedCount(stored, seen?.snacks, seen?.drinks) : 0)) >= MAX_PLAN_ITEMS) why = 'full';
     else if (!daysOf.get(id)?.has(day) && (daysOf.get(id)?.size ?? 0) >= MAX_REPEAT_DAYS) why = 'repeat';
     if (why) { skipped.push({ day, slot, why }); continue; }
     items.push({ day, slot, id, x: portionOf(portion) });
     (daysOf.get(id) ?? daysOf.set(id, new Set()).get(id)!).add(day);
-    planned.set(day, (planned.get(day) ?? (stored ? plannedCount(stored, seen?.snacks, seen?.drinks) : 0)) + 1);
+    if (counts) planned.set(day, (planned.get(day) ?? (stored ? plannedCount(stored, seen?.snacks, seen?.drinks) : 0)) + 1);
   }
   if (!items.length) return { event: null, dropped: dropped + skipped.length };
   const name = typeof o.name === 'string' ? o.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_DIET_NAME) : '';

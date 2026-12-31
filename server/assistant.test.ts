@@ -555,6 +555,17 @@ describe('the week draft (brief assistant-week-draft, ADR 203)', () => {
     expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('propose_week');
     expect(r.raw).not.toMatch(/kcal|"p":/);
   });
+  it('does not count a saved drink towards the 8 a day when it works out what fits', async () => {
+    const tea = { ...food('tea', 'Green tea'), uses: ['drink'] } as Recipe;
+    const seven = Array.from({ length: 7 }, (_, i) => ({ k: 'r', id: `p${i}`, s: 'snack', p: true }));
+    const m = fakeModel(find(['tea', 'bowl']), week([item(1, 'lunch', 'tea'), item(1, 'dinner', 'bowl')]), text('Two meals.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => world({ [dayAt(1)]: seven }), foods: async () => [tea, ...saved] });
+    const r = await ask('plan tomorrow');
+    const ev = (r.events.find(e => e.t === 'week') as Extract<Event, { t: 'week' }>).week;
+    expect(ev.items.map(i => i.id)).toEqual(['tea', 'bowl']); // 7 + a drink + 1 food: the drink counts for nothing, so the day still has room
+    expect(ev.skipped).toEqual([]);
+    expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ items: 2, skippedDayFull: 0 });
+  });
   it('skips a meal the stored plan already holds and lists it, and never invents an id', async () => {
     const m = fakeModel(find(['bowl']), week([item(1, 'lunch', 'bowl'), item(2, 'lunch', 'bowl'), item(2, 'dinner', 'chili')]), text('Done.'));
     const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => world({ [dayAt(1)]: [{ k: 'r', id: 'chili', s: 'lunch', p: true }] }), foods: async () => saved });
