@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-633', feature: 'Cardio zones', title: 'A max heart rate that is not a whole number from 100 to 230 is refused with a sentence and not saved', persona: 'paid-monthly', brief: 'cardio-zones', edge: true,
+  id: 'S-641', feature: 'Cardio zones', title: 'A max heart rate that is not a whole number from 100 to 230 is refused with a sentence and not saved', persona: 'paid-monthly', brief: 'cardio-zones', edge: true,
   steps: [
     'Open the Settings tab, find "Max heart rate (bpm)" and type 19.5.',
     'Replace it with 99.',

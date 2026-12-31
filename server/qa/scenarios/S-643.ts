@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-635', feature: 'Cardio zones', title: 'A session logged in, above and below the Zone 2 band shows In zone, Above or Below in the Log sheet, the row and the history', persona: 'paid-monthly', brief: 'cardio-zones',
+  id: 'S-643', feature: 'Cardio zones', title: 'A session logged in, above and below the Zone 2 band shows In zone, Above or Below in the Log sheet, the row and the history', persona: 'paid-monthly', brief: 'cardio-zones',
   steps: [
     'Open the Settings tab and type 190 in "Max heart rate (bpm)". Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "30 min, Zone 2" in "Target" and press "Save". Open the Board, Day 5.',
     'Tap the name "Zone 2 bike" on the row. Read the line under the heart rate boxes.',

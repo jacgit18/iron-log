@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-638', feature: 'Cardio zones', title: 'A session logged with no heart rate against a Zone 2 target shows no chip', persona: 'paid-monthly', brief: 'cardio-zones', edge: true,
+  id: 'S-646', feature: 'Cardio zones', title: 'A session logged with no heart rate against a Zone 2 target shows no chip', persona: 'paid-monthly', brief: 'cardio-zones', edge: true,
   steps: [
     'Open the Settings tab and type 190 in "Max heart rate (bpm)".',
     'Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "30 min, Zone 2" in "Target" and press "Save". Open the Board, Day 5 and tap the name "Zone 2 bike".',

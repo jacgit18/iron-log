@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-639', feature: 'Cardio zones', title: 'A typed max heart rate below a logged max is used and the field notes the higher logged number', persona: 'paid-monthly', brief: 'cardio-zones', edge: true,
+  id: 'S-647', feature: 'Cardio zones', title: 'A typed max heart rate below a logged max is used and the field notes the higher logged number', persona: 'paid-monthly', brief: 'cardio-zones', edge: true,
   steps: [
     'Open the Settings tab and make sure "Max heart rate (bpm)" is empty (press "Clear" if not).',
     'Open the Program tab, press "+ Add exercise", tick only Day 5, type "Zone 2 bike", choose "Cardio" in "Program phase", type "30 min, Zone 2" in "Target" and press "Save". Open the Board, Day 5, tap the name "Zone 2 bike", type 140 in "Average heart rate (bpm)" and 210 in "Max heart rate (bpm)", and press "Save session".',
