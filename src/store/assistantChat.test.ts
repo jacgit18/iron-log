@@ -9,6 +9,10 @@ vi.mock('../lib/assistantClient.js', () => ({
   getStatus: async () => statusNow ?? ok,
   ask: async (messages: { role: string; content: string }[], _t: unknown, signal: AbortSignal, extra: Record<string, unknown>) => { calls.push({ messages, extra }); if (gate) await gate; if (signal.aborted) return { ok: false, reason: 'unavailable', retryAfterSec: null }; return reply; },
 }));
+let resolveNow: unknown = { ok: false, reason: 'offline' };
+const resolved: string[][] = [];
+let resolveGate: Promise<void> | null = null;
+vi.mock('../lib/ingredientsClient.js', () => ({ resolveLines: async (lines: string[]) => { resolved.push(lines); if (resolveGate) await resolveGate; return resolveNow; } }));
 vi.mock('./useAppStore.js', () => ({ useAppStore: { getState: () => ({ cfg: { ex: {} } }) } }));
 
 const { useAssistantChat, chatBlocked } = await import('./assistantChat.js');
@@ -159,5 +163,88 @@ describe('a meal draft turn (ADR 196)', () => {
     st().discardMeal(1);
     expect(st().turns[1]!.meal).toEqual({ event: meal, gone: true });
     expect(st().turns[1]!.content).toBe('1 food.');
+  });
+});
+
+describe('a recipe draft turn (brief recipe-draft, ADR 205)', () => {
+  const event = { name: 'Bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 cup rice'], steps: ['Cook.'], extra: 0 };
+  const recipeReply = { ok: true, text: 'A bowl.', tools: ['propose_recipe'], recipe: event };
+  const matched = (line: string) => ({ line, status: 'matched', food: 'USDA row', confidence: 'high', grams: 200, gramsFrom: 'text', per100: { kcal: 150, p: 20, c: 5, f: 3 } });
+  beforeEach(() => { resolved.length = 0; resolveGate = null; resolveNow = { ok: false, reason: 'offline' }; });
+
+  it('prices itself once when it arrives: one fill with exactly the draft lines, numbers per serving kept on the turn', async () => {
+    resolveNow = { ok: true, lines: event.lines.map(matched), left: 4, max: 5 };
+    reply = recipeReply;
+    await st().send('a chicken bowl');
+    await vi.waitFor(() => expect(st().turns[1]!.recipe!.price?.s).toBe('done'));
+    expect(resolved).toEqual([event.lines]);
+    const price = st().turns[1]!.recipe!.price!;
+    expect(price.s === 'done' && price.filled.kcal).toBe(300); // 2 x 150 x 2 over 2 servings
+    expect(st().turns[1]!.recipe!.tried).toBe(true);
+  });
+  it('shows working-out while the fill is out, and a failed or capped fill leaves a card with no numbers and no second fill', async () => {
+    let open!: () => void; resolveGate = new Promise(r => { open = r; });
+    resolveNow = { ok: false, reason: 'cap', retryAfterSec: 3600 };
+    reply = recipeReply;
+    await st().send('a chicken bowl');
+    expect(st().turns[1]!.recipe!.price).toEqual({ s: 'pricing' });
+    await st().priceRecipe(1); // a second ask while one is out does nothing
+    expect(resolved).toHaveLength(1);
+    open();
+    await vi.waitFor(() => expect(st().turns[1]!.recipe!.price?.s).toBe('failed'));
+    expect(st().turns[1]!.recipe!.price).toEqual({ s: 'failed', reason: 'cap', retryAfterSec: 3600 });
+    expect(resolved).toHaveLength(1);
+  });
+  it('asks again only when the person taps for it, never while the numbers are there', async () => {
+    reply = recipeReply;
+    await st().send('a chicken bowl');
+    await vi.waitFor(() => expect(st().turns[1]!.recipe!.price?.s).toBe('failed'));
+    resolveNow = { ok: true, lines: event.lines.map(matched), left: 3, max: 5 };
+    await st().priceRecipe(1);
+    expect(st().turns[1]!.recipe!.price?.s).toBe('done');
+    await st().priceRecipe(1);
+    expect(resolved).toHaveLength(2);
+  });
+  it('a new conversation cut in while the fill was out leaves nothing behind', async () => {
+    let open!: () => void; resolveGate = new Promise(r => { open = r; });
+    reply = recipeReply;
+    await st().send('a chicken bowl');
+    st().restart();
+    resolveNow = { ok: true, lines: event.lines.map(matched), left: 3, max: 5 };
+    open();
+    await new Promise(r => setTimeout(r, 0));
+    expect(st().turns).toEqual([]);
+  });
+  it('one fill per draft: an answer that counted nothing is never asked again, and a failed one is asked again only on the tap', async () => {
+    resolveNow = { ok: true, lines: [{ line: 'x', status: 'none' }], left: 3, max: 5 };
+    reply = recipeReply;
+    await st().send('a chicken bowl');
+    await vi.waitFor(() => expect(st().turns[1]!.recipe!.price?.s).toBe('none'));
+    await st().priceRecipe(1);
+    await st().priceRecipe(1);
+    expect(resolved).toHaveLength(1);
+  });
+  it('a conversation reopened from History makes no fill by itself and offers the button; its numbers are not kept', async () => {
+    const { toConversation } = await import('../lib/assistantHistory.js');
+    const c = toConversation('c1', 1, [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', recipe: { event, tried: true, price: { s: 'done' } } } as never])!;
+    expect(st().openConversation(c)).toBe(true);
+    await new Promise(r => setTimeout(r, 0));
+    expect(resolved).toEqual([]);
+    expect(st().turns[1]!.recipe).toMatchObject({ event, tried: true });
+    expect(st().turns[1]!.recipe!.price).toBeUndefined();
+    resolveNow = { ok: true, lines: event.lines.map(matched), left: 3, max: 5 };
+    await st().priceRecipe(1); // the person's tap
+    expect(resolved).toHaveLength(1);
+  });
+  it('Discard and Saved are kept on the turn, and a discarded card is not priced', async () => {
+    reply = recipeReply;
+    await st().send('a chicken bowl');
+    st().recipeSaved(1);
+    expect(st().turns[1]!.recipe!.saved).toBe(true);
+    st().discardRecipe(1);
+    expect(st().turns[1]!.recipe!.gone).toBe(true);
+    resolved.length = 0;
+    await st().priceRecipe(1);
+    expect(resolved).toEqual([]);
   });
 });

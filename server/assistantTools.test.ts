@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import type { Recipe } from '../src/types.ts';
 
@@ -283,6 +283,11 @@ describe('the week draft tool (brief assistant-week-draft, ADR 203)', () => {
     expect(Object.keys((PROPOSE_WEEK_TOOL.input_schema as { properties: object }).properties)).toEqual(['items', 'name', 'notSaved']);
     expect(JSON.stringify(PROPOSE_WEEK_TOOL.input_schema)).not.toMatch(/user|email|account|kcal|calorie|protein/i);
     expect(PROPOSE_WEEK_TOOL.description).toMatch(/writes nothing/);
+    // brief recipe-draft, ADR 205: the recipe draft takes a name, servings, ingredient lines, steps and minutes and never a number about the food; it writes nothing
+    expect(Object.keys((PROPOSE_RECIPE_TOOL.input_schema as { properties: object }).properties)).toEqual(['name', 'servings', 'lines', 'steps', 'minutes']);
+    expect(JSON.stringify(PROPOSE_RECIPE_TOOL.input_schema)).not.toMatch(/user|email|account|kcal|calorie|protein|carb|fat/i);
+    expect(PROPOSE_RECIPE_TOOL.description).toMatch(/writes nothing/);
+    expect(TOOL_NAMES).not.toContain('propose_recipe');
     expect(TOOL_NAMES).not.toContain('propose_week'); // like the meal tools, it runs inside assistant.ts
   });
 });

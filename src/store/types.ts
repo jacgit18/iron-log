@@ -10,6 +10,8 @@ import type {
 import type { SkippedDay } from '../lib/dayPicker.ts';
 import type { AddedItem } from '../lib/weekDraftApply.ts';
 import type { WeekDraftItem, WeekSkip } from '../shared/weekDraft.ts';
+import type { Price } from '../lib/recipeDraftState.ts';
+import type { RecipeDraftEvent } from '../shared/recipeDraft.ts';
 import type { Micro } from '../shared/foodMicro.ts';
 import type { ProgramDraft } from '../shared/programDraft.ts';
 import type { ChangeBase } from '../lib/draftProgram.js';
@@ -393,6 +395,7 @@ export interface RecipesSlice {
   setRecipeHome(id: string, home: string | null): void; // a ready-made food's At home item: an item id, '-' for Not tracked, null to match by name again (brief ready-made-have-gate)
   toggleRecipeFav(id: string): void; // the star on a recipe (brief recipes-find-type-tabs); saved with the recipes
   saveRecipe(d: Omit<Recipe, 'id'> & { id?: string }): string | null; // create (no id) or update; an error text, or null when saved
+  addRecipeDraft(draft: RecipeDraftEvent, price: Price | undefined): string | null; // the assistant's recipe draft (brief recipe-draft, ADR 205): one custom recipe through saveRecipe, with its numbers only when the card was priced; an error text, or null when saved
   copyCatalogRecipe(item: CatalogItem, servings?: number): string | null; // a Library recipe joins Mine as a copy of its own (at `servings`, amounts scaled, when set)
   renameTag(from: string, to: string): { error: string | null; name: string }; // rename a tag on every recipe that has it (a name in use merges); an error text, or null, and the name it ends up with
   removeTag(tag: string): number; // take a tag off every recipe (the recipes stay); how many recipes had it

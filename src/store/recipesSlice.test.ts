@@ -446,3 +446,26 @@ describe('setRecipeHome (brief ready-made-have-gate)', () => {
     expect(st().recipes[0]).not.toHaveProperty('home');
   });
 });
+
+describe('addRecipeDraft (brief recipe-draft, ADR 205)', () => {
+  const event = { name: 'Chicken bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 cup rice'], steps: ['Cook.'], minutes: 30, extra: 0 };
+  it('saves one custom recipe with its lines as ingredient rows and steps, and no numbers when the card was not priced', () => {
+    expect(st().addRecipeDraft(event, undefined)).toBeNull();
+    expect(st().recipes).toHaveLength(1);
+    const r = st().recipes[0]!;
+    expect(r).toMatchObject({ n: 'Chicken bowl', cat: 'other', servings: 2, minutes: 30, steps: ['Cook.'], ing: [{ n: 'chicken breasts, 400 g', amt: '2' }, { n: 'rice', amt: '1 cup' }] });
+    expect(r).not.toHaveProperty('kcal');
+    expect(r).not.toHaveProperty('est');
+    expect(r).not.toHaveProperty('from');
+  });
+  it('carries the numbers per serving and the Estimated mark when the card was priced', () => {
+    const filled = { kcal: 540, p: 42, c: 50, f: 14, est: { of: 2, n: 2 } };
+    expect(st().addRecipeDraft(event, { s: 'done', filled })).toBeNull();
+    expect(st().recipes[0]).toMatchObject({ kcal: 540, p: 42, c: 50, f: 14, est: { of: 2, n: 2 } });
+  });
+  it('a failed fill still saves, and a name clash is saved as is (Recipes allows duplicates)', () => {
+    expect(st().addRecipeDraft(event, { s: 'failed', reason: 'cap', retryAfterSec: null })).toBeNull();
+    expect(st().addRecipeDraft(event, undefined)).toBeNull();
+    expect(st().recipes.map(r => r.n)).toEqual(['Chicken bowl', 'Chicken bowl']);
+  });
+});

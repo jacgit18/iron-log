@@ -1,0 +1,67 @@
+@layer base, components;
+@layer components {
+.rdcard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sheet);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  overflow-wrap: anywhere;
+  padding: var(--sp-12);
+}
+.rdcard-top {
+  align-items: baseline;
+  display: flex;
+  gap: var(--sp-8);
+  justify-content: space-between;
+}
+.rdcard-h {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+.rdcard-ing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rdcard-ing li {
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-4);
+}
+.rdcard-steps summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: var(--sp-12) 0;
+}
+.rdcard-steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding-left: var(--sp-16);
+}
+.rdcard-nums {
+  background: var(--bg);
+  border-radius: var(--r-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-8) var(--sp-12);
+}
+.rdcard-nums p {
+  margin: 0;
+}
+.rdcard-nums:empty {
+  display: none;
+}
+.rdcard-big {
+  font-weight: 600;
+}
+.rdcard-err {
+  font-weight: 600;
+}
+}

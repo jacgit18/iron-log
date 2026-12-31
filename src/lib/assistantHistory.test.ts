@@ -182,3 +182,27 @@ describe('a meal draft card is kept with its turn (ADR 196)', () => {
     expect(user.meal).toBeUndefined();
   });
 });
+
+describe('a recipe draft card is kept with its turn (brief recipe-draft, ADR 205)', () => {
+  const recipe = { name: 'Bowl', servings: 2, lines: ['1 cup rice'], steps: ['Cook.'], extra: 0 };
+  const withRecipe = (r: unknown) => ({ v: 1, items: [{ id: 'a', at: 1, title: 'q', turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', recipe: r }] }] });
+  it('keeps the event, saved, discarded and tried through a save and a read, and a read card is always marked tried so History never spends a fill', () => {
+    const c = toConversation('a', 1, [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', recipe: { event: recipe, saved: true, tried: true } }])!;
+    expect(c.turns[1]!.recipe).toEqual({ event: recipe, saved: true, tried: true });
+    expect(cleanStore(toStored([c], null), null).items[0]!.turns[1]!.recipe).toEqual({ event: recipe, saved: true, tried: true });
+    expect(cleanStore(withRecipe({ event: recipe }), null).items[0]!.turns[1]!.recipe).toEqual({ event: recipe, tried: true });
+    expect(restoreTurns(cleanStore(withRecipe({ event: recipe, gone: true }), null).items[0]!)[1]!.recipe).toEqual({ event: recipe, gone: true, tried: true });
+  });
+  it('never stores the numbers of a card (the price is in memory only), and cleans a stored event again', () => {
+    const c = toConversation('a', 1, [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', recipe: { event: recipe, tried: true, price: { s: 'done' } } } as never])!;
+    expect(JSON.stringify(c)).not.toContain('price');
+    expect(cleanStore(withRecipe({ event: { ...recipe, name: 'Bowl 500 kcal' } }), null).items[0]!.turns[1]!.recipe!.event.name).toBe('Bowl');
+  });
+  it('drops a card whose event is not the exact shape (the text stays), and a user turn never carries one', () => {
+    const bad = cleanStore(withRecipe({ event: { name: 'x', servings: 0, lines: [] } }), null).items[0]!.turns[1]!;
+    expect(bad.recipe).toBeUndefined();
+    expect(bad.content).toBe('a');
+    const user = cleanStore({ v: 1, items: [{ id: 'a', at: 1, title: 'q', turns: [{ role: 'user', content: 'q', recipe: { event: recipe } }, { role: 'assistant', content: 'a' }] }] }, null).items[0]!.turns[0]!;
+    expect(user.recipe).toBeUndefined();
+  });
+});

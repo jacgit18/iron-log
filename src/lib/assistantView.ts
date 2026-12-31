@@ -45,12 +45,13 @@ const TOOL_WORDS: Record<string, string> = {
   foods_for_remaining: 'foods that fit what is left',
   propose_meal: 'a meal draft',
   propose_week: 'a week draft',
+  propose_recipe: 'a recipe draft',
   draft_program: 'a draft program',
 };
 export const toolWords = (name: string): string => TOOL_WORDS[name] ?? 'your data';
 
 /** "Checking your program…" while the tools are read, the last one named. */
-export const checkingText = (tools: readonly string[]): string => (tools.length ? (tools[tools.length - 1] === 'draft_program' ? 'Drafting your program…' : `Reading ${toolWords(tools[tools.length - 1]!)}…`) : 'Checking your program…');
+export const checkingText = (tools: readonly string[]): string => (tools.length ? (tools[tools.length - 1] === 'draft_program' ? 'Drafting your program…' : tools[tools.length - 1] === 'propose_recipe' ? 'Writing your recipe…' : `Reading ${toolWords(tools[tools.length - 1]!)}…`) : 'Checking your program…');
 
 /** The chips under an answer: what was read, each once. */
 export const readChips = (tools: readonly string[]): string[] => [...new Set(tools.map(toolWords))];
