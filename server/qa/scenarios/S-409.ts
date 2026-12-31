@@ -3,11 +3,11 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-409', feature: 'Tips library', title: 'Add a tip with a title and text, then edit it; both survive a reload', persona: 'new-user', brief: 'tips-library',
   steps: [
-    'Open Program, then Tips, and press New tip.',
+    'Open Program, then Exercises, then press Tips · n in the Library | Tips switch, and press New tip.',
     'Leave Title and Tip empty and press Save.',
     'Type the Title "Rest 2 minutes" and leave Tip empty, then press Save.',
     'Type in Tip "Rest two minutes between heavy sets." and pick the Tag General, then press Save.',
-    'Reload the page and open Program, then Tips.',
+    'Reload the page and open Program, then Exercises, then press Tips · n.',
     'Press the row\'s title to open it, press Edit: Rest 2 minutes, change the Title to "Rest 3 minutes" and save.',
     'Reload again.',
   ],

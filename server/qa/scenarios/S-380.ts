@@ -7,8 +7,8 @@ const scenario: Scenario = {
     'In the address bar change the end to #/program/stretches and press Enter.',
   ],
   expected: [
-    'The tabs are Programs, Exercises, Saved, Compare, Tips on a computer (Programs, Exercises, Tips on a phone). There is no Stretches tab.',
-    'The Board opens on Stretches and the address now ends in #/board/stretches.',
+    'The tabs are Programs, Exercises, Saved, Compare on a computer (Programs, Exercises on a phone). There is no Stretches tab.',
+    'The Board opens (there is no Stretches page any more: the stretches are in each day) and the address now ends in #/board/workout.',
   ],
 };
 

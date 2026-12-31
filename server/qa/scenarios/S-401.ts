@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-401', feature: 'To-do goals', title: 'Two goals for the same exercise add it to Ideas to try only once', persona: 'paid-monthly', brief: 'todo-goals', edge: true,
   steps: [
-    'Open Progress, then Goals. Add two to-do goals, "Pistol squat" and "Pistol squat for reps".',
+    'Open Progress, then To-do goals (phone: the tile near the bottom; wide screen: the rail). Add two to-do goals, "Pistol squat" and "Pistol squat for reps".',
     'Edit both and pick the same library exercise in each; save.',
     'On the first goal press Add to Ideas to try.',
     'Look at the second goal.',

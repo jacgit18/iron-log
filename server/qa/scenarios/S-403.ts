@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-403', feature: 'To-do goals', title: 'Empty list explains itself; all done shows "Nothing open" with the Done list', persona: 'new-user', brief: 'todo-goals', edge: true,
   steps: [
-    'Open Progress, then Goals on a fresh account and look at To-do goals.',
+    'Open Progress, then To-do goals (phone: the tile near the bottom; wide screen: the rail) on a fresh account and look at To-do goals.',
     'Add one goal, "Jump rope", and tick it.',
     'Look at the panel, then open the Done list.',
   ],

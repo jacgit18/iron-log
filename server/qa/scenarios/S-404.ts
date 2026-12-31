@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-404', feature: 'To-do goals', title: 'An open goal past its target date shows an overdue chip; ticking it clears the chip', persona: 'new-user', brief: 'todo-goals', edge: true,
   steps: [
-    'Open Progress, then Goals. Add "Jump rope" and "Strict pull-up".',
+    'Open Progress, then To-do goals (phone: the tile near the bottom; wide screen: the rail). Add "Jump rope" and "Strict pull-up".',
     'Edit "Jump rope" and set the target date to a day last week; save.',
     'Edit "Strict pull-up" and set the target date to next month; save.',
     'Tick "Jump rope".',
