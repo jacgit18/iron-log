@@ -1,6 +1,6 @@
 @layer base, components;
 @layer components {
-/* Weight goals on Progress (GoalsPanel.tsx): one block per exercise, then the picker that sets a goal on any exercise. */
+/* Weight goals on Progress (GoalsPanel.tsx): one thin row per exercise that opens to its goals, a Reached fold, then the picker that sets a goal on any exercise. */
 .goalspanel .goalshead {
   display: flex;
   flex-wrap: wrap;
@@ -13,12 +13,77 @@
 }
 .goalspanel .goalrow {
   border-top: 1px solid var(--line);
-  padding-top: var(--sp-8);
+}
+.goalspanel .gr-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px auto auto;
+  grid-template-areas: "name bar now chev" "sub bar now chev";
+  align-items: center;
+  column-gap: var(--sp-10);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--sp-4) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.goalspanel .gr-name {
+  grid-area: name;
+  overflow: hidden;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goalspanel .gr-sub {
+  grid-area: sub;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goalspanel .gr-bar {
+  grid-area: bar;
+  height: 8px;
+  border-radius: var(--r-sm);
+  background: var(--sunk);
+  overflow: hidden;
+}
+.goalspanel .gr-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+}
+.goalspanel .gr-now {
+  grid-area: now;
+  min-width: 52px;
+  font-size: var(--fs-md);
+  text-align: right;
+  white-space: nowrap;
+}
+.goalspanel .gr-chev {
+  grid-area: chev;
+  display: flex;
+  color: var(--muted);
+}
+.goalspanel .gr-chev.open {
+  rotate: 180deg;
+}
+.goalspanel .gr-body {
+  padding-bottom: var(--sp-8);
+}
+.goalspanel .gr-fold {
   margin-top: var(--sp-8);
 }
-.goalspanel .goalrow h3 {
-  margin: 0 0 var(--sp-4);
-  font-size: var(--fs-base);
+.goalspanel .gr-fold summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
 }
 .goalspanel .goalbare .goalitem:first-child {
   margin-top: 0;
