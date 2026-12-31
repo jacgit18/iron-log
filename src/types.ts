@@ -3,6 +3,7 @@
 
 import type { IssueStatus } from './shared/issues.ts';
 import type { Micro } from './shared/foodMicro.ts';
+import type { HrZones } from './shared/hrZones.ts';
 import type { Profile } from './shared/profile.ts';
 import type { NutrientKey, NutrientUnit } from './shared/nutrientKeys.ts';
 export type PhaseKey = 'strength' | 'iso' | 'hyp' | 'exp' | 'mob' | 'cardio';
@@ -173,6 +174,8 @@ export interface Cfg extends ProgramCfg {
   diet?: DietCfg;
   /** Optional birth year and sex, used only to pick the recommended amounts in the Totals sheet (brief recommendations-by-age-sex). */
   profile?: Profile;
+  /** Your typed max heart rate for cardio zones (brief cardio-zones); zones are computed from it, never stored. */
+  hrZones?: HrZones;
   liftGoals?: Record<string, Record<string, LiftGoal>>;
   /** Equipment the user added: id (`x:` and a slug) to its name. */
   equipment?: Record<string, string>;

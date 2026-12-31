@@ -3,6 +3,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { useFiltered } from './useFiltered.js';
 import { useToday } from '../../store/useToday.js';
 import { exInfo } from '../../lib/data.js';
+import { cardioRxOf, maxHrOf, zoneOfRx } from '../../lib/cardioZones.js';
 import { cardioProgressOf } from '../../lib/cardioProgress.js';
 import { fmtShort, parseDate } from '../../shared/dates.js';
 import LineChart from '../LineChart.js';
@@ -15,7 +16,8 @@ const asEntries = (pts: { d: string; v: number }[], places = 2) => pts.map(p => 
 export default function CardioProgress() {
   const logs = useAppStore(s => s.logs); const cfg = useAppStore(s => s.cfg);
   const today = useToday(s => s.today);
-  const view = useMemo(() => cardioProgressOf(logs, today, ex => exInfo(cfg, ex).n), [logs, cfg, today]);
+  const programs = useAppStore(s => s.programs);
+  const view = useMemo(() => cardioProgressOf(logs, today, ex => exInfo(cfg, ex).n, { max: maxHrOf(cfg, logs).max, zoneOf: ex => zoneOfRx(cardioRxOf(cfg, programs, logs, ex)) }), [logs, cfg, today, programs]);
   const picked = useAppStore(s => s.bodySel) != null; // a muscle picked on the map filters the lists: the Cardio section follows it (the weekly total is every cardio exercise's, so it waits for the filter to clear)
   const keep = useFiltered(view ? view.exercises.map(e => e.ex) : []);
   if (!view) return null;
@@ -33,6 +35,10 @@ export default function CardioProgress() {
       {exercises.map(e => (
         <div className="cp-block" key={e.ex}>
           <h3>{e.name}<small> · {e.sessions} {e.sessions === 1 ? 'session' : 'sessions'}</small></h3>
+          {e.zone && <>
+            <p className="cp-zone"><b>In Zone {e.zone.zone} for {e.zone.inZone} of {e.zone.judged} {e.zone.judged === 1 ? 'session' : 'sessions'}</b> <span className="note">(from each average heart rate, against today's target)</span></p>
+            <LineChart entries={asEntries(e.zone.share, 0)} height={96} label={`${e.name} share of recent sessions in Zone ${e.zone.zone}`} unit="%" empty="Two sessions with a heart rate show the in-zone trend." />
+          </>}
           {e.pace.length > 0 && <>
             <p className="note">Pace, minutes per km (lower is faster)</p>
             <LineChart entries={asEntries(e.pace)} height={120} label={`${e.name} pace`} unit="min/km" empty="Two sessions with a distance show the pace trend." />

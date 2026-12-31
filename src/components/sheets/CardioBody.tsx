@@ -1,6 +1,8 @@
 import type { CardioFields } from '../../lib/cardioForm.js';
 import { selectOnFocus } from '../../lib/setCells.js';
 import { MAX_CARDIO_MIN } from '../../lib/cardio.js';
+import { zoneHint } from '../../lib/cardioZones.js';
+import { VERDICT_TEXT } from '../../shared/hrZones.js';
 import { LIMITS } from '../../shared/validate.js';
 import './CardioBody.css';
 
@@ -9,7 +11,8 @@ const nudge = (v: string, by: number): string => { const n = Number(v.replace(',
 
 // The Cardio body of the Log sheet and the edit form (brief cardio-logging): it replaces the weight and reps rows with the time (a stepper), the effort and the optional distance and heart rates.
 // The text stays text while typing; lib/cardioForm.ts checks it on save.
-export default function CardioBody({ value, onChange, firstRef }: { value: CardioFields; onChange: (patch: Partial<CardioFields>) => void; firstRef?: React.Ref<HTMLInputElement> }) {
+export default function CardioBody({ value, onChange, firstRef, zone }: { value: CardioFields; onChange: (patch: Partial<CardioFields>) => void; firstRef?: React.Ref<HTMLInputElement>; zone?: { zone: number; max: number | null } | null }) {
+  const hint = zone ? zoneHint(zone.zone, zone.max, value.hr) : null; // brief cardio-zones: the target zone's band, then the verdict once an average is typed
   return (
     <div className="cardiobody">
       <div className="cb-time">
@@ -35,6 +38,7 @@ export default function CardioBody({ value, onChange, firstRef }: { value: Cardi
           <input id="cardio-hrmax" type="number" inputMode="numeric" step="1" min={LIMITS.heartRate.min} max={LIMITS.heartRate.max} value={value.hrMax} placeholder="optional" onFocus={selectOnFocus} onChange={e => onChange({ hrMax: e.target.value })} />
         </label>
       </div>
+      {hint && <p className="note cb-zone" id="cardio-zone">{hint.line}{hint.verdict && <> · <b className={`zchip zchip-${hint.verdict}`}>{VERDICT_TEXT[hint.verdict]}</b> (from the average heart rate)</>}</p>}
     </div>
   );
 }

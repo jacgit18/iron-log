@@ -13,6 +13,7 @@ import Icon from '../Icon.jsx';
 import EditEntry from './EditEntry.jsx';
 import { NewCardioLog } from './CardioLog.jsx';
 import { cardioLine, isCardioEntry } from '../../lib/cardio.js';
+import { cardioRxOf, maxHrOf, sessionVerdict, zoneOfRx } from '../../lib/cardioZones.js';
 import EquipmentField from '../EquipmentField.jsx';
 import StepField from '../StepField.jsx';
 import Kg, { KgAfter } from '../Kg.jsx';
@@ -158,15 +159,23 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
         <button type="button" className="btn" onClick={st.closeModal}>Cancel</button>
         <button type="submit" className="btn primary">Save set</button>
       </div>
-      <RecentTable entries={hist} />
+      <RecentTable entries={hist} exId={it.ex} />
     </Sheet>
   );
+}
+
+// brief cardio-zones: a session's line with its In zone / Above / Below chip, judged against the exercise's target as it reads today.
+function useCardioZoneLine(exId: string): (e: LogEntry) => string {
+  const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs); const logs = useAppStore(s => s.logs);
+  const zone = zoneOfRx(cardioRxOf(cfg, programs, logs, exId)); const max = zone == null ? null : maxHrOf(cfg, logs).max;
+  return e => cardioLine(e, sessionVerdict(e, zone, max));
 }
 
 const recentOf = (entries: LogEntry[] | undefined) => (entries || []).slice(-6).reverse();
 
 // With `onEdit` each date is a button that opens that session in the edit form (the Log sheet of a done or skipped card); `editingId` marks the open one.
-function RecentTable({ entries, onEdit, editingId }: { entries: LogEntry[]; onEdit?: (e: LogEntry) => void; editingId?: string }) {
+function RecentTable({ entries, exId, onEdit, editingId }: { entries: LogEntry[]; exId: string; onEdit?: (e: LogEntry) => void; editingId?: string }) {
+  const zl = useCardioZoneLine(exId);
   if (!entries.length) return null;
   return (
     <div className="hist-box">
@@ -181,7 +190,7 @@ function RecentTable({ entries, onEdit, editingId }: { entries: LogEntry[]; onEd
                 : <button type="button" className="btn sm ghost" aria-label={`${fmtShort(parseDate(e.d))} · Edit entry`} onClick={() => onEdit(e)}>{fmtShort(parseDate(e.d))} · Edit</button>}</td>
               <td role="cell">{e.ph ? PHASES[e.ph].label : '—'}</td>
               <td role="cell" className="num">{isCardioEntry(e) ? '—' : e.w != null && (e.w as unknown) !== '' ? <>{e.w} lb <KgAfter lb={e.w} /></> : 'Bodyweight'}</td>
-              <td role="cell" className="num">{isCardioEntry(e) ? cardioLine(e) : volText(e)}</td>
+              <td role="cell" className="num">{isCardioEntry(e) ? zl(e) : volText(e)}</td>
             </tr>
           ))}
         </tbody>
@@ -199,6 +208,7 @@ function LoggedView({ slotId, idx, entry, skipped }: { slotId: string; idx: numb
   const it = s.items[idx]; const ex = exInfo(cfg, it.ex);
   const [shown, setShown] = useState(entry); // the session in the form: this card's, or one picked from Recent
   const mine = entryId(shown) === entryId(entry);
+  const zl = useCardioZoneLine(it.ex);
   return (
     <Sheet>
       {!skipped && <div className="editbanner"><Icon name="edit" /><b>Edit mode</b><span>{editModeText(fmtShort(parseDate(shown.d)))}</span></div>}
@@ -206,12 +216,12 @@ function LoggedView({ slotId, idx, entry, skipped }: { slotId: string; idx: numb
         <h2 className="cond">{ex.n}</h2>
         <span className="loggedchip"><Icon name="check" />Logged</span>
       </div>
-      <p className="loggedsum">{fmtShort(parseDate(shown.d))} · {shown.ph ? PHASES[shown.ph].label : 'No phase'} · {isCardioEntry(shown) ? cardioLine(shown) : describe(shown)}{mine && skipped ? ' · Skipped this week' : ''}</p>
+      <p className="loggedsum">{fmtShort(parseDate(shown.d))} · {shown.ph ? PHASES[shown.ph].label : 'No phase'} · {isCardioEntry(shown) ? zl(shown) : describe(shown)}{mine && skipped ? ' · Skipped this week' : ''}</p>
       <EditEntry key={entryId(shown)} exId={it.ex} entry={shown} onDone={st.closeModal} cancelLabel={skipped ? 'Close' : 'Cancel'}
         footer={!mine ? undefined : skipped
           ? <button type="button" className="btn sm ghost mr-auto" onClick={() => { if (isItemSkipped(s, idx, st.week)) st.skipItem(slotId, idx); else st.skipCard(slotId); st.checkItem(slotId, idx, true); st.closeModal(); }}>Undo skip</button>
           : <button type="button" className="btn sm ghost mr-auto" onClick={() => { st.checkItem(slotId, idx, false); st.closeModal(); }}>Uncheck and remove</button>} />
-      <RecentTable entries={recentOf(logs[it.ex])} onEdit={setShown} editingId={entryId(shown)} />
+      <RecentTable entries={recentOf(logs[it.ex])} exId={it.ex} onEdit={setShown} editingId={entryId(shown)} />
     </Sheet>
   );
 }

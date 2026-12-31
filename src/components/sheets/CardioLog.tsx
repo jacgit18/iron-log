@@ -6,6 +6,7 @@ import { exInfo } from '../../lib/data.js';
 import { phaseOf, rxOf, defaultLogDate, isPaired } from '../../lib/logic.js';
 import { ymd } from '../../shared/dates.js';
 import { parseCardioRx } from '../../lib/cardio.js';
+import { cardioRxOf, maxHrOf, zoneOfRx } from '../../lib/cardioZones.js';
 import { cardioFieldsOf, parseCardioFields, type CardioFields } from '../../lib/cardioForm.js';
 import Sheet from '../Sheet.jsx';
 import CardioBody from './CardioBody.jsx';
@@ -18,6 +19,7 @@ export function NewCardioLog({ slotId, idx }: { slotId: string; idx: number }) {
   const s = st.slotById(slotId)!; const it = s.items[idx]!; const ex = exInfo(cfg, it.ex);
   const rx = rxOf(cfg, it, phaseOf(cfg, week, s, idx));
   const [f, setF] = useState<CardioFields>(() => cardioFieldsOf(null, parseCardioRx(rx)));
+  const zn = zoneOfRx(rx); const logs = useAppStore(x => x.logs);
   const [date, setDate] = useState(() => defaultLogDate(weekStart));
   const [note, setNote] = useState('');
   const [done, setDone] = useState(true);
@@ -36,7 +38,7 @@ export function NewCardioLog({ slotId, idx }: { slotId: string; idx: number }) {
       <h2 className="cond">{ex.n}</h2>
       <div className="target"><span>Target<br /><b>{rx || '—'}</b></span></div>
       <label className="field">Date<input id="f-d" type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
-      <CardioBody value={f} onChange={p => setF(x => ({ ...x, ...p }))} firstRef={firstRef} />
+      <CardioBody value={f} onChange={p => setF(x => ({ ...x, ...p }))} firstRef={firstRef} zone={zn != null ? { zone: zn, max: maxHrOf(cfg, logs).max } : null} />
       <label className="field">Note<input type="text" value={note} placeholder="Route, how it felt" onChange={e => setNote(e.target.value)} /></label>
       <label className="inline"><input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} /> {isPaired(s) ? 'Check off this exercise' : 'Check off the card'}</label>
       {err && <p className="note err" role="alert" id="log-err">{err}</p>}
@@ -55,6 +57,8 @@ export function EditCardioEntry({ exId, entry, onDone, cancelLabel = 'Cancel', f
   const [note, setNote] = useState(entry.auto ? '' : entry.n || '');
   const [f, setF] = useState<CardioFields>(() => cardioFieldsOf(entry));
   const [err, setErr] = useState('');
+  const cfg = useAppStore(x => x.cfg); const programs = useAppStore(x => x.programs); const logs = useAppStore(x => x.logs);
+  const zn = zoneOfRx(cardioRxOf(cfg, programs, logs, exId));
   const save = (e: FormEvent) => {
     e.preventDefault();
     const r = parseCardioFields(f); if (!r.ok) { setErr(r.error); return; }
@@ -67,7 +71,7 @@ export function EditCardioEntry({ exId, entry, onDone, cancelLabel = 'Cancel', f
   return (
     <form className="setbox" noValidate onSubmit={save} aria-label="Edit session">
       <label className="field">Date<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
-      <CardioBody value={f} onChange={p => setF(x => ({ ...x, ...p }))} />
+      <CardioBody value={f} onChange={p => setF(x => ({ ...x, ...p }))} zone={zn != null ? { zone: zn, max: maxHrOf(cfg, logs).max } : null} />
       <label className="field">Note<input type="text" value={note} onChange={e => setNote(e.target.value)} /></label>
       {children}
       {err && <p className="note err" role="alert">{err}</p>}

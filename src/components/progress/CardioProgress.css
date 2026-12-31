@@ -14,6 +14,9 @@
   color: var(--muted);
   font-weight: 400;
 }
+.cardioprog .cp-zone {
+  margin: 0 0 var(--sp-6);
+}
 .cardioprog .cp-recent {
   display: grid;
   gap: var(--sp-4);

@@ -21,4 +21,19 @@
   min-height: 44px;
   font-size: var(--fs-lg);
 }
+.cardiobody .cb-zone {
+  margin: 0;
+}
+.zchip {
+  font-weight: 700;
+}
+.zchip-in {
+  color: var(--exp);
+}
+.zchip-above {
+  color: var(--str);
+}
+.zchip-below {
+  color: var(--warn-ink);
+}
 }

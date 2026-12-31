@@ -67,7 +67,7 @@ async function fillEverything() {
   const wk = st().weekKey();
   const mine = structuredClone(st().programs.A); mine.days[0].title = 'Push day';
   useAppStore.setState({
-    cfg: { ...structuredClone(pristine.cfg as object), rest: 120, groceryBudget: 40000, bwGoal: { w: 175, d: wk }, profile: { birthYear: 1990, sex: 'male' }, diet: { kcal: 2200, protein: 150, pace: 'steady' }, equipment: { 'x:bands': 'Bands' }, freqGoals: { hack: 2 }, tipList: [{ id: 'T1', t: 'Rest', body: 'About 1 minute.', tag: 'strength', ex: 'hack', pin: true }, { id: 'T2', t: 'Breathing', body: 'Exhale on the lift.' }], goalList: [{ id: 'G1', t: 'Strict pull-up', note: 'build to 3 negatives', by: '2027-03-01', ex: 'hack' }, { id: 'G2', t: 'Jump rope', done: '2026-12-01' }], injuryPrevention: false, hideKg: true, recipeChips: { hide: ['drinks'], order: ['sides'] }, ingredientLimits: { 'omega-3': { kind: 'cap', amount: 3000, unit: 'mg', name: 'Omega-3' } } },
+    cfg: { ...structuredClone(pristine.cfg as object), rest: 120, groceryBudget: 40000, bwGoal: { w: 175, d: wk }, profile: { birthYear: 1990, sex: 'male' }, hrZones: { maxHr: 190, method: 'reserve' }, diet: { kcal: 2200, protein: 150, pace: 'steady' }, equipment: { 'x:bands': 'Bands' }, freqGoals: { hack: 2 }, tipList: [{ id: 'T1', t: 'Rest', body: 'About 1 minute.', tag: 'strength', ex: 'hack', pin: true }, { id: 'T2', t: 'Breathing', body: 'Exhale on the lift.' }], goalList: [{ id: 'G1', t: 'Strict pull-up', note: 'build to 3 negatives', by: '2027-03-01', ex: 'hack' }, { id: 'G2', t: 'Jump rope', done: '2026-12-01' }], injuryPrevention: false, hideKg: true, recipeChips: { hide: ['drinks'], order: ['sides'] }, ingredientLimits: { 'omega-3': { kind: 'cap', amount: 3000, unit: 'mg', name: 'Omega-3' } } },
     recipes: [{ id: 'chili-ab12', n: 'Chili', cat: 'protein', tags: ['Meal prep'], ing: [{ n: 'beans' }], steps: ['Simmer.'], servings: 4, kcal: 400, p: 30, micro: { iron: 3 } }],
     diet: [{ id: 'f1', d: wk, n: 'Oats', kcal: 300, p: 10, c: 50, f: 5, t: 8, micro: { calcium: 120 } }],
     programs: { A: mine, B: st().programs.B },
@@ -162,6 +162,7 @@ describe('backup coverage', () => {
     await fillEverything();
     const first = await exportData();
     expect(first.config.profile).toEqual({ birthYear: 1990, sex: 'male' });
+    expect(first.config.hrZones).toEqual({ maxHr: 190, method: 'reserve' });
     expect(first.config.diet.kcal).toBe(2200);
     expect(first.config.groceryBudget).toBe(40000);
     expect(first.config.equipment).toEqual({ 'x:bands': 'Bands' });
