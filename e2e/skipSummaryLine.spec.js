@@ -22,17 +22,20 @@ test('two skipped weeks show one summary line and leave Last and Sessions alone'
 test('one skipped week shows no line', async ({ page }) => {
   await seed(page, ['2026-09-13']);
   await open(page);
+  await expect(card(page).locator('.pstats')).toContainText('Sessions 1'); // the card is drawn with its stats, so the missing line is not a missing card
   await expect(card(page)).not.toContainText('Skipped');
 });
 
 test('several skips in one week count as one week', async ({ page }) => {
   await seed(page, ['2026-09-13', '2026-09-13', '2026-09-13']);
   await open(page);
+  await expect(card(page).locator('.pstats')).toContainText('Sessions 1'); // the card is drawn with its stats, so the missing line is not a missing card
   await expect(card(page)).not.toContainText('Skipped');
 });
 
 test('a skip older than the eight-week window is not counted', async ({ page }) => {
   await seed(page, ['2026-07-26', '2026-09-13']); // 2026-07-26 is nine weeks back
   await open(page);
+  await expect(card(page).locator('.pstats')).toContainText('Sessions 1'); // the card is drawn with its stats, so the missing line is not a missing card
   await expect(card(page)).not.toContainText('Skipped');
 });
