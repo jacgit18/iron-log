@@ -16,7 +16,7 @@ export const PATHS: readonly string[] = [
   'plans',
   'program', 'program/a', 'program/b', 'program/compare', 'program/exercises', 'program/saved', 'program/tips',
   'progress', ...PROGRESS_PAGES.map(p => `progress/${p}`),
-  'settings', 'settings/accounts',
+  'settings', 'settings/accounts', 'settings/exercises',
 ];
 const KNOWN = new Set(PATHS);
 
