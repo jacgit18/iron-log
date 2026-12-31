@@ -229,4 +229,22 @@
   opacity: .35;
   cursor: default;
 }
+.atmax {
+  padding: var(--sp-2) var(--sp-10);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.atmaxline {
+  align-self: flex-start;
+  margin-top: var(--sp-4);
+  padding: var(--sp-2) var(--sp-8);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
 }

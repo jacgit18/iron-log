@@ -111,6 +111,8 @@ export interface ExerciseInfo {
   eq?: EquipmentId;
   /** How many lb the suggested weight goes up by; absent means the default (2.5 under 50 lb, else 5). */
   step?: number;
+  /** The heaviest weight (lb) the machine goes to; absent means no limit. Weight suggestions stop here (brief machine-max-weight). */
+  max?: number;
   /** One note for the exercise, shown on every card, idea and sheet with it (up to 200 characters; brief exercise-notes-persist). */
   note?: string;
   /** Progression steps of the exercise (2 to 12, easiest first; brief exercise-progression-steps). Not `step`, which is the weight step in lb. */

@@ -29,7 +29,7 @@ export type PhaseChoice = PhaseKey | '' | null;
 /** The Experiment sheet and the board's add-to-day sheet (which has no id). */
 export interface ExperimentForm extends ExerciseChoice, ExerciseExtras { id?: string; ph: PhaseChoice; note?: string }
 /** The exercise details sheet. Fields left out stay as they were. `tags: null` means back to the default tags. */
-export interface ExerciseDetailsForm { name?: string; url?: string; eq?: EquipmentId | ''; step?: number | null; ph?: PhaseChoice; rm?: string | number | null; tags?: MuscleTags | null; /** Progression steps (2 to 12) and the current one; `null` clears them, left out keeps them. */ prog?: StretchStep[] | null; progAt?: number | null; /** Cardio only: the half of the Board day the exercise sits in; `post` clears it (the default). */ cardioAt?: 'pre' | 'post' }
+export interface ExerciseDetailsForm { name?: string; url?: string; eq?: EquipmentId | ''; step?: number | null; max?: number | null; ph?: PhaseChoice; rm?: string | number | null; tags?: MuscleTags | null; /** Progression steps (2 to 12) and the current one; `null` clears them, left out keeps them. */ prog?: StretchStep[] | null; progAt?: number | null; /** Cardio only: the half of the Board day the exercise sits in; `post` clears it (the default). */ cardioAt?: 'pre' | 'post' }
 export interface SlotFormItem extends ExerciseChoice, ExerciseExtras { ph: PhaseChoice; /** Cardio only: the exercise's Pre-workout or Post-workout choice (saved on the exercise). */ cardioAt?: 'pre' | 'post'; w: number | null; bw?: boolean; rx?: string; note?: string; /** The exercise's progression steps and current one as the form shows them; left out keeps what the exercise has. */ prog?: StretchStep[]; progAt?: number }
 /** The card (slot) editor. `target` aims it at a program and day when it was opened from the board. */
 export interface SlotForm {
@@ -49,6 +49,7 @@ export interface LogForm {
   entry: LogEntry; ph: PhaseKey | null; makeDefault: boolean; makeExDefault: boolean;
   rm: number | null | undefined; done: boolean; eq?: EquipmentId | ''; url?: string;
   step?: number | null; // lb the exercise goes up by; null clears it, left out leaves it as saved
+  max?: number | null; // lb the machine goes up to (brief machine-max-weight); null clears it, left out leaves it as saved
 }
 /** Anything a sheet or host gives us that has no shape of its own yet. */
 type Loose = any; // eslint-disable-line @typescript-eslint/no-explicit-any

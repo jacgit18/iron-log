@@ -8,7 +8,7 @@ import { normRecipeChips } from './recipes.js';
 import { UNSAFE } from './unknownKeys.js';
 import { progFields } from './stretchSteps.js';
 import { ingredientLimitsOf } from './supplementIngredients.js';
-import { LIMITS, validBodyLb, validDate, validGroceryBudget, validFreq, validGoal, validLiftGoalLb, validMode, validPct, validRest, validRm, validStep } from './validate.js';
+import { LIMITS, validBodyLb, validDate, validGroceryBudget, validFreq, validGoal, validLiftGoalLb, validMax, validMode, validPct, validRest, validRm, validStep } from './validate.js';
 
 /* ---------- Config shape ----------
    normConfig takes anything (a stored doc, a file, a database snapshot) and returns the keys that can be used.
@@ -36,6 +36,7 @@ export function normConfig(c: any): Partial<Cfg> {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
     let r = v;
     if ('step' in r && !validStep(r.step)) { const { step: _step, ...rest } = r; r = rest; }
+    if ('max' in r && !validMax(r.max)) { const { max: _max, ...rest } = r; r = rest; }
     if ('note' in r && !(typeof r.note === 'string' && r.note.length <= EX_NOTE_MAX)) { const { note: _note, ...rest } = r; r = rest; }
     if ('cardioAt' in r && r.cardioAt !== 'pre' && r.cardioAt !== 'post') { const { cardioAt: _c, ...rest } = r; r = rest; }
     if ('prog' in r || 'progAt' in r) { // steps are cleaned like a stretch's; a bad list drops with its place, a bad place drops alone
