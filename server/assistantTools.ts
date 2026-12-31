@@ -4,17 +4,19 @@ import type { DB } from './db/types.ts';
 import { cfgFrom, compareFacts, exerciseHistory, exerciseList, knownIds, programDetail, programList, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
 import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
 import { MAX_DRAFT_LINES, MAX_FIND_WORDS, MAX_MATCHES, MAX_NOT_SAVED, MEAL_SLOTS } from '../src/shared/mealDraft.ts';
+import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
+import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
 import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
-import type { LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
+import type { BodyEntry, DietEntry, LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
 
 // The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
 // own database transaction (row-level security) and with an explicit user_id filter besides. The model never chooses whose data: no tool takes a user id.
-// The tables read are the ones below. `list_items` is read only for the signed-in person's saved foods (rows with `list = 'recipe'`, `loadSavedFoods`, ADR 196) and only to look foods up by name; nothing here reads the food log, the nutrition board or any number about a food.
+// The tables read are the ones below. `list_items` is read for the signed-in person's saved foods (rows with `list = 'recipe'`, `loadSavedFoods`, ADR 196: names, units and usual amounts, never a number about a food) and, only for a question that calls a nutrition tool (ADR 198), their diet log (rows with `list = 'diet_entry'`, `loadDietData`); `body_entries` is read in that same call only for the latest weights, which work out the recommended target the way the Nutrition board does, and no weight is sent on as such (a recommended target worked out from it is sent, and can reveal the goal and latest weight: privacy 1.18 says so). What leaves the server about the food log is day totals and targets, never a food name.
 
 /** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). `catalog_items` is the shared public exercise list (ADR 176): no personal data, read only by the three
  *  functions in `server/catalog.ts` (`searchExercises`, `readCatalogExercises`, `findCatalogExercisesByKey`), which a test checks. */
-export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items'] as const;
+export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items', 'body_entries'] as const;
 
 /** How far back the log is loaded (days); the tools answer from this window. */
 export const LOG_WINDOW_DAYS = 400;
@@ -75,7 +77,7 @@ export const FIND_FOODS_TOOL: ToolDef = {
 /** The tool that makes a meal draft (ADR 196): it only asks the server for a card to show; nothing is written and nothing is logged. It has no run function here: assistant.ts checks it with `cleanMealDraft` (an id find_saved_foods did not show is dropped) and sends the page a `meal` event of ids and amounts. */
 export const PROPOSE_MEAL_TOOL: ToolDef = {
   name: 'propose_meal',
-  description: `Show the person a draft meal to review in Combine foods. It writes nothing. Use only ids that find_saved_foods returned. Each amount is in that food's own unit, 0.5 to 100 in steps of 0.5. At most ${MAX_DRAFT_LINES} foods. List foods you could not match in notSaved. Call it once per question. You never see or give calories: the app adds them up.`,
+  description: `Show the person a draft meal to review in Combine foods. It writes nothing. Use only ids that find_saved_foods or foods_for_remaining returned. Each amount is in that food's own unit, 0.5 to 100 in steps of 0.5. At most ${MAX_DRAFT_LINES} foods. List foods you could not match in notSaved. Call it once per question. You never see or give calories: the app adds them up.`,
   input_schema: { type: 'object', additionalProperties: false, required: ['items'], properties: {
     items: { type: 'array', maxItems: MAX_DRAFT_LINES, items: { type: 'object', additionalProperties: false, required: ['food_id', 'amount'], properties: { food_id: { type: 'string' }, amount: { type: 'number' } } } },
     name: { type: 'string', description: 'A short name for the meal, optional.' },
@@ -84,6 +86,45 @@ export const PROPOSE_MEAL_TOOL: ToolDef = {
     notSaved: { type: 'array', maxItems: MAX_NOT_SAVED, items: { type: 'string' } },
   } },
 };
+
+/** The three nutrition tools (brief assistant-nutrition-read, ADR 198). They run inside assistant.ts like the food lookup: it loads the diet log lazily, and `runNutritionTool` answers from the pure functions in src/shared/assistantNutrition.ts, which use the app's own diet helpers. Read-only; no tool takes a user id; none returns the name of anything eaten. */
+export const NUTRITION_TOOLS: ToolDef[] = [
+  { name: 'get_nutrition_day', description: 'The person\'s nutrition for one day, worked out by the app: what was eaten (calories, protein, carbs and fat in grams, number of entries), what is planned and not yet eaten, their targets and what is left. It never gives the names of what was eaten. day is YYYY-MM-DD (default today; up to 400 days back and ahead to the end of their plan). Quote its figures exactly and never add, compare or round them yourself. nothingLogged means no food is logged for that day, not that zero was eaten. targetsFrom none means they have set no target. carbsFatMissing means the carbs and fat figures are partial.', input_schema: { type: 'object', additionalProperties: false, properties: { day: { type: 'string', description: 'YYYY-MM-DD. Leave out for today.' } } } },
+  { name: 'get_nutrition_week', description: 'The person\'s nutrition for the current week (Sunday to Saturday) and, with weeks, the weeks before it: each day\'s eaten and planned totals, how many days had food logged, the average eaten over completed days (before today) that have food, how many of those days reached the protein target, and todaySoFar, what today has so far, shown on its own and never in the average. targetsFrom is typed (every target typed), recommended (worked out by the app from their goal and weight), mixed (some typed, some worked out) or none. Every figure is worked out by the app; quote them exactly. Say how many days an average covers.', input_schema: { type: 'object', additionalProperties: false, properties: { weeks: { type: 'integer', description: 'How many weeks, 1 to 8 (default 1).' } } } },
+  { name: 'foods_for_remaining', description: 'Foods and meals the person saved that fit what is left of a day, best first, ranked by the app: id, name, unit, usualAmount and a short why. It has no calories or other numbers (get_nutrition_day has the day\'s figures). Use it for "what should I eat" questions, then draft with propose_meal. An empty list comes with a reason: say it in plain words. Only foods in this list may be proposed, and the app drops draft lines that together pass the calories left (propose_meal says which), so say so when it does.', input_schema: { type: 'object', additionalProperties: false, properties: { day: { type: 'string', description: 'YYYY-MM-DD, today or a day ahead. Leave out for today.' }, slot: { type: 'string', enum: [...MEAL_SLOTS], description: 'Only when the person said which meal.' } } } },
+];
+export const NUTRITION_TOOL_NAMES: readonly string[] = NUTRITION_TOOLS.map(t => t.name);
+
+/** The signed-in person's diet log and latest body weights, read once for a question that calls a nutrition tool. Own rows only, an explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. The weights are used by the app to work out the recommended target and are never sent on as such (the target itself is, and can reveal them). */
+export async function loadDietData(db: Kysely<DB>, userId: string): Promise<{ entries: DietEntry[]; body: BodyEntry[] }> {
+  return inUserTransaction(db, userId, async trx => {
+    const rows = await trx.selectFrom('list_items').select(['data']).where('user_id', '=', userId).where('list', '=', 'diet_entry').where('deleted_at', 'is', null).limit(MAX_DIET_ENTRIES).execute();
+    const weights = await trx.selectFrom('body_entries').select(['wk', 'd', 'weight_lb']).where('user_id', '=', userId).where('deleted_at', 'is', null).orderBy('wk', 'desc').limit(MAX_BODY_ROWS).execute();
+    return { entries: normDietEntries(rows.map(r => r.data)), body: weights.map(w => ({ wk: String(w.wk), d: String(w.d), w: Number(w.weight_lb) })) };
+  });
+}
+const MAX_BODY_ROWS = 200;
+
+/** What a nutrition tool answers, as the person's settings, saved foods and diet data say. The three tools return JSON text; `shown` are the saved-food ids a suggestion returned (they join the ids a meal draft may use). */
+export function runNutritionTool(name: string, input: unknown, d: AssistantData, recipes: readonly Recipe[]): ToolResult & { shown?: string[]; budget?: RemainingBudget | null } {
+  const args = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  const diet = d.diet ?? { entries: [], body: [] };
+  const cfg = { diet: normDietCfg(d.cfg.diet, d.today), bwGoal: d.cfg.bwGoal };
+  const i: NutritionInput = { cfg, entries: diet.entries, recipes, body: diet.body, today: d.today };
+  switch (name) {
+    case 'get_nutrition_day': {
+      const out = nutritionDay(i, args.day);
+      return 'error' in out ? { ok: false, text: JSON.stringify(out) } : { ok: true, text: capResult(out) };
+    }
+    case 'get_nutrition_week': return { ok: true, text: capResult(nutritionWeek(i, args.weeks)) };
+    case 'foods_for_remaining': {
+      const { result: out, budget } = foodsWithBudget(i, args.day, args.slot);
+      if ('error' in out) return { ok: false, text: JSON.stringify(out) };
+      return { ok: true, text: capResult(out), shown: out.foods.map(f => f.id), budget };
+    }
+    default: return { ok: false, text: JSON.stringify({ error: 'no such tool' }) };
+  }
+}
 
 /** The signed-in person's saved foods, read once for a question that looks one up. Own rows only: `list_items` rows with `list = 'recipe'`, an explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. No food log, no number is sent on from here (`findSavedFoods` keeps only id, name, unit and usual amount). */
 export async function loadSavedFoods(db: Kysely<DB>, userId: string): Promise<Recipe[]> {
@@ -95,9 +136,15 @@ export async function loadSavedFoods(db: Kysely<DB>, userId: string): Promise<Re
 const MAX_FOOD_ROWS = 2000;
 
 /** The person's data for one message, read once. `userId` is the session's, never a request field. */
+/** The settings document alone (no programs, library or log): what a nutrition question needs, so it does not read the whole workout log window. */
+export async function loadAssistantConfig(db: Kysely<DB>, userId: string, today: string): Promise<AssistantData> {
+  return inUserTransaction(db, userId, async trx => ({ cfg: cfgFrom((await readConfigRow(trx, userId))?.data), programs: {}, logs: {}, today }));
+}
+const readConfigRow = (trx: Parameters<Parameters<typeof inUserTransaction>[2]>[0], userId: string) => trx.selectFrom('config').select('data').where('user_id', '=', userId).where('deleted_at', 'is', null).executeTakeFirst();
+
 export async function loadAssistantData(db: Kysely<DB>, userId: string, today: string, since = ymdBack(today, LOG_WINDOW_DAYS)): Promise<AssistantData> {
   return inUserTransaction(db, userId, async trx => {
-    const config = await trx.selectFrom('config').select('data').where('user_id', '=', userId).where('deleted_at', 'is', null).executeTakeFirst();
+    const config = await readConfigRow(trx, userId);
     const progRows = await trx.selectFrom('programs').select(['key', 'data']).where('user_id', '=', userId).where('deleted_at', 'is', null).execute();
     const libRows = await trx.selectFrom('library_items').select(['data']).where('user_id', '=', userId).where('deleted_at', 'is', null).execute();
     const rows = await trx.selectFrom('log_entries')

@@ -53,7 +53,7 @@ test('the empty state and the small print say it also answers general fitness an
   await open(page, {}, '/#/progress');
   await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(page.getByText('answers general fitness and food questions too')).toBeVisible();
-  await expect(page.getByText('Anything you type, such as what you ate, is sent too; it cannot see your food log.')).toBeVisible();
+  await expect(page.getByText('Anything you type, such as what you ate, is sent too. For a nutrition question it sends only day totals and targets, never the names of what you ate.')).toBeVisible();
   await expect(page.getByText('your name and email are not')).toBeVisible();
 });
 
