@@ -27,6 +27,12 @@ export function writeUsual(oz: number) {
   try { localStorage.setItem(USUAL_KEY, String(oz)); } catch { /* storage blocked: the usual size is just not kept */ }
 }
 
+/** The size to remember as the usual after an amount is typed in the drink sheet's "Other amount" box: the amount as logged (one decimal), or null when it is not a valid size. */
+export function usualFromTyped(raw: string | number): number | null {
+  const n = Number(raw);
+  return raw !== '' && validOz(n) ? Math.round(n * 10) / 10 : null;
+}
+
 /** The index of the drink a chip tap added, or null when the day's drinks are no longer as that tap left them (another device synced, a drink added by hand): Undo then does nothing. */
 export function undoWaterIndex(list: readonly number[] | undefined, left: string): number | null {
   const l = list ?? [];

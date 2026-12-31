@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { HOT_OZ, TRAIN_OZ_PER_30, hydrationView, longDay, shortDay } from '../../lib/nutritionBoard.js';
+import { usualFromTyped, writeUsual } from '../../lib/quickWater.js';
 import { BOTTLES, CUP_OZ, cupsOf, fmtOz } from '../../lib/water.js';
 import { ymd } from '../../shared/dates.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -43,7 +44,7 @@ export default function DrinkSheet() {
               </button>
             ))}
           </div>
-          <form className="wcustom" noValidate onSubmit={e => { e.preventDefault(); if (st().addWater(day, custom)) setCustom(''); }}>
+          <form className="wcustom" noValidate onSubmit={e => { e.preventDefault(); { const u = usualFromTyped(custom); if (st().addWater(day, custom)) { if (u != null) writeUsual(u); setCustom(''); } } }}>
             <label className="field">Other amount (oz)<input id="water-custom" type="number" inputMode="decimal" min="0" step="any" value={custom} onChange={e => setCustom(e.target.value)} /></label>
             <button type="submit" className="btn sm primary" disabled={custom === ''}>Add</button>
           </form>
