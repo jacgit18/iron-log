@@ -7,7 +7,6 @@ import { atGoalCap, doneGoals, goalCounts, goalStepLine, GOAL_MAX, GOAL_TITLE_MA
 import type { TodoGoal } from '../../types.ts';
 import Icon from '../Icon.jsx';
 import RemovedNotice from '../RemovedNotice.jsx';
-import GoalsPanel from './GoalsPanel.jsx';
 import './TodoGoals.css';
 
 const shortDate = (s: string) => fmtShort(parseDate(s));
@@ -76,21 +75,5 @@ export function TodoGoalsPanel() {
         </details>
       )}
     </section>
-  );
-}
-
-// The Weight goals panel and the To-do goals panel: two columns from 1000 px, one at a time behind a switch below that.
-export default function GoalsArea({ byMuscle = false }: { byMuscle?: boolean }) {
-  const count = useAppStore(s => goalCounts(s.cfg.goalList || []).open);
-  const [tab, setTab] = useState<'weight' | 'todo'>('weight');
-  return (
-    <div className={`goalsarea on-${tab}`}>
-      <div className="seg tg-switch" role="group" aria-label="Goal type">
-        <button type="button" className={tab === 'weight' ? 'on' : ''} aria-pressed={tab === 'weight'} onClick={() => { useAppStore.getState().dismissRemoved('todogoal'); setTab('weight'); }}>Weight goals</button>
-        <button type="button" className={tab === 'todo' ? 'on' : ''} aria-pressed={tab === 'todo'} onClick={() => { useAppStore.getState().dismissRemoved('todogoal'); setTab('todo'); }}>To-do goals · {count}</button>
-      </div>
-      <div className="ga-weight"><GoalsPanel byMuscle={byMuscle} /></div>
-      <div className="ga-todo"><TodoGoalsPanel /></div>
-    </div>
   );
 }

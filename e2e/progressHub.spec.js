@@ -28,7 +28,7 @@ test('one page with no Progress/Muscles switch, sections in order', async ({ pag
   for (const loc of [page.locator('.kpis'), page.getByRole('heading', { name: 'Weekly history' }), page.locator('.figs'), page.locator('.chiprow'),
     page.getByRole('heading', { name: 'Weight goals' }), page.getByRole('heading', { name: 'Exercises' }), page.getByRole('heading', { name: 'Body weight', exact: true }), page.locator('.hubtile').first()]) tops.push((await loc.boundingBox()).y);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  await expect(page.locator('.hubtile')).toHaveCount(2);
+  await expect(page.locator('.hubtile')).toHaveCount(3);
   await expect(page.locator('.mapbox .legend')).toBeVisible();
   await expect(page.locator('.mapbox .mbar').first()).toBeVisible();
 });

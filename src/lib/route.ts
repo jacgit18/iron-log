@@ -1,7 +1,7 @@
 // Screen addresses (brief navigation-urls): the part of the address after `#` names a screen, never a person or a record. Pure, so
 // the table and the parser are unit-tested; src/components/useRoute.ts does the browser side (history, popstate).
 
-export const PROGRESS_PAGES = ['goals', 'hist', 'freq', 'lifts', 'trends'] as const;
+export const PROGRESS_PAGES = ['goals', 'todo', 'hist', 'freq', 'lifts', 'trends'] as const;
 
 /** The Foods sections (brief foods-made-and-store-bought), in the order the pills show them. Each one is an address under `daily/recipes`; lib/foodSections.ts holds their rules. */
 export const FOOD_SECTION_KEYS = ['meals', 'recipes', 'library', 'ingredients', 'ready', 'drinks'] as const;
