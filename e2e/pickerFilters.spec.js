@@ -70,3 +70,15 @@ test('the filters reset when the picker is used again', async ({ page }) => {
   await dlg(page).getByRole('listbox').getByRole('option').first().click();
   await expect(muscle(page)).toHaveValue('');
 });
+
+test('a filter with the catalog unreachable shows the catalog note, not "No match"', async ({ page }) => {
+  await open(page, true);
+  await page.route('**/api/catalog?*', json(503, { ok: false }));
+  await page.reload();
+  await page.click('#tab-program');
+  await page.getByRole('button', { name: '+ Add exercise', exact: true }).click();
+  await field(page).click();
+  await muscle(page).selectOption('quads');
+  await expect(dlg(page).getByText(/catalog/i).first()).toBeVisible();
+  await expect(dlg(page).getByText('No match. Clear a filter, or create a new exercise.')).toHaveCount(0);
+});

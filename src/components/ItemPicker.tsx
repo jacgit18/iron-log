@@ -83,14 +83,14 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
 
   const typed = value.trim() !== '';
   const total = (g: { shown: unknown[]; hidden: number }) => g.shown.length + g.hidden;
-  const catalogNote = !open || !typed ? null
+  const catalogNote = !open || (!typed && !fOn) ? null
     : cat.status === 'short' ? `Type at least ${MIN_LETTERS} letters to search the catalog.`
     : cat.status === 'loading' || (cat.status === 'ready' && cat.searching) ? 'Searching the catalog…'
     : cat.status === 'failed' ? (cat.reason === 'offline' ? 'The catalog needs a connection.' : cat.reason === 'refused' ? 'The catalog is not available to this account.' : 'The catalog could not be loaded.')
     : null;
   const status = !open ? '' : [
     `${total(o.mine)} of yours`,
-    cat.status === 'ready' && typed ? `${total(o.catalog)}${cat.more ? '+' : ''} in the catalog` : catalogNote,
+    cat.status === 'ready' && (typed || fOn) ? `${total(o.catalog)}${cat.more ? '+' : ''} in the catalog` : catalogNote,
   ].filter(Boolean).join(', ');
 
   let n = 0;
@@ -105,7 +105,7 @@ export default function ItemPicker({ id, label, value, onText, onPick, mine, als
     );
   };
   const more = (h: number) => (h ? <div className="note picknote" aria-hidden="true">{h} more. {typed ? 'Keep typing to narrow it down.' : 'Type to narrow'}</div> : null);
-  const noMatch = open && fOn && mineOpts.length + catOpts.length === 0;
+  const noMatch = open && fOn && mineOpts.length + catOpts.length === 0 && (cat.status === 'off' || cat.status === 'ready'); // not while the catalog loads or failed: its own note shows
 
   return (
     <div className="picker" onBlur={onBlur}>

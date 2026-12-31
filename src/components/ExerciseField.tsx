@@ -15,11 +15,13 @@ type Props = {
   onName: (v: string) => void; onUrl?: (v: string) => void; onEq?: (v: string) => void;
   /** The catalog exercise picked here, held until the sheet saves; null once the name no longer matches it. */
   cat?: CatalogItem | null; onCat?: (c: CatalogItem | null) => void;
+  /** Show the picker's Muscle and Equipment filters (the Program's add and edit sheets; not the Board's Ideas to try sheet, which is hands-off). */
+  filters?: boolean;
 };
 
 export const catalogMeta = (c: CatalogItem) => [c.data.eq ? EQUIPMENT[c.data.eq] : '', c.data.muscles?.p?.length ? muscleList(c.data.muscles.p) : ''].filter(Boolean).join(' · ');
 
-export default function ExerciseField({ cfg, id, name, url, eq = '', onName, onUrl, onEq, cat = null, onCat }: Props) {
+export default function ExerciseField({ cfg, id, name, url, eq = '', onName, onUrl, onEq, cat = null, onCat, filters }: Props) {
   // Your library, plus exercises your programs, versions, experiments or logs still use that are not in it (exerciseOptions).
   const inUse = useExIdsInUse(cfg);
   const mine = exerciseOptions(cfg, inUse);
@@ -45,7 +47,7 @@ export default function ExerciseField({ cfg, id, name, url, eq = '', onName, onU
   const onText = (v: string) => { onName(v); if (cat && pickerKey(v) !== pickerKey(cat.name)) onCat?.(null); };
   return (
     <>
-      <ItemPicker id={id} label="Exercise" kind="exercise" filters={{ equipment: cfg.equipment }} value={name} mine={mine} catalogMeta={catalogMeta}
+      <ItemPicker id={id} label="Exercise" kind="exercise" filters={filters ? { equipment: cfg.equipment } : undefined} value={name} mine={mine} catalogMeta={catalogMeta}
         placeholder="Type to search or add, e.g. Cable Lateral Raise" createLabel={n => `Create “${n}” as a new exercise`}
         onText={onText} onPick={c => onCat?.(c.kind === 'catalog' ? c.item : null)} />
       {onUrl && name.trim() !== '' && <label className="field">Video link (optional)<input type="url" value={url ?? ''} placeholder="https://" onChange={e => onUrl(e.target.value)} /></label>}
