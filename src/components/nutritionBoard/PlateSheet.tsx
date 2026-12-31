@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { addOnSeed, addedText, changedSince, nameFollowsFoods } from '../../lib/addOn.js';
 import { ateDayError, fmtNum, roomOn } from '../../lib/dietLog.js';
 import type { Say } from '../../lib/eatenStep.js';
 import { amountText } from '../../lib/foodUnit.js';
@@ -36,9 +37,12 @@ export default function PlateSheet() {
   const day = base ? base.d : typeof modal?.day === 'string' ? modal.day : today;
   const slot = base ? base.s : PLAN_SLOTS.find(s => s === modal?.meal);
   const onMsg = modal?.onMsg as Say | undefined;
-  const [lines, setLines] = useState<PlateLine[]>(() => (entry?.parts ? linesFromParts(entry.parts, recipes) : Array.isArray(modal?.seed) && replaceId ? (modal.seed as PlateLine[]) : []));
+  // Add a food (brief meal-addon): opened on a logged entry with `addOn`; a single entry is the first line at its logged amount. `opened` is the entry as it was when the sheet opened, for the stale check and Undo.
+  const addOn = modal?.addOn === true && !!entry;
+  const opened = useRef(addOn ? entry : undefined);
+  const [lines, setLines] = useState<PlateLine[]>(() => (addOn && entry ? addOnSeed(entry, recipes) ?? [] : entry?.parts ? linesFromParts(entry.parts, recipes) : Array.isArray(modal?.seed) && replaceId ? (modal.seed as PlateLine[]) : []));
   const [name, setName] = useState(entry ? entry.n : '');
-  const [named, setNamed] = useState(!!entry); // the name was typed (or came with the entry): until then it follows the foods
+  const [named, setNamed] = useState(() => !!entry && !(addOn && !entry.parts && nameFollowsFoods(entry, recipes))); // until a name is typed it follows the foods; an add-on to a single entry still named as its food follows them too // the name was typed (or came with the entry): until then it follows the foods
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
   const [savedKey, setSavedKey] = useState('');
@@ -77,12 +81,20 @@ export default function PlateSheet() {
   };
   const save = () => {
     if (!entry) return;
+    const was = opened.current;
+    if (addOn && was && changedSince(was, entry)) { setMsg(`${entry.n} changed since you opened this, so nothing was saved. Close this and try again.`); return; }
+    if (addOn && was && !was.parts && lines.length === 1 && lines[0]!.from === was.from && lines[0]!.q === (was.x ?? 1)) { closeModal(); return; } // nothing was added: a single entry stays a single entry
     const made = platePatch(named ? name : '', lines);
     if ('error' in made) { setMsg(made.error); return; }
     // Only the name changed: keep the stored totals, parts and vitamins and minerals exactly (a part keeps no amounts of its own, so a rebuild could lose them).
     const err = st().updateDietEntry(entry.id, sameParts(lines, entry.parts) ? { n: made.patch.n } : made.patch);
     if (err) { setMsg(err); return; }
     closeModal();
+    const after = st().diet.find(e => e.id === entry.id);
+    if (addOn && was && after) { // Undo puts the entry back as it was, while it is still as this wrote it
+      onMsg?.(addedText(was, lines, made.patch.n), () => { if (!st().restoreDietEntry(was, after)) onMsg?.('That entry was changed since, so it was left as it is.'); });
+      return;
+    }
     onMsg?.(`Saved ${made.patch.n}.`);
   };
   const saveMeal = () => {
@@ -108,7 +120,7 @@ export default function PlateSheet() {
               <li key={c.food.id}>
                 <span className="pl-n">{c.food.n}{isMeal(c.food) && <span className="pl-tag">meal</span>}</span>
                 {c.needsNumbers ? <span className="pl-tag" id={`pl-need-${c.food.id}`}>Needs numbers</span> : (
-                  <button type="button" className="btn sm" aria-label={`Add ${c.food.n}`} disabled={blocked} onClick={() => add(c)}>{have ? 'Added' : 'Add'}</button>
+                  <button type="button" className="btn sm" aria-label={`${have ? 'Added' : 'Add'} ${c.food.n}`} disabled={blocked} onClick={() => add(c)}>{have ? 'Added' : 'Add'}</button>
                 )}
               </li>
             );
@@ -133,8 +145,8 @@ export default function PlateSheet() {
   }
 
   return (
-    <Sheet className="nbsheet sheet-wide plate" aria-label={entry ? `Edit ${entry.n}` : 'Combine foods'}>
-      <h2 className="cond">{entry ? `Edit ${entry.n}` : 'Combine foods'}</h2>
+    <Sheet className="nbsheet sheet-wide plate" aria-label={entry ? `${addOn && !entry.parts ? 'Add to' : 'Edit'} ${entry.n}` : 'Combine foods'}>
+      <h2 className="cond">{entry ? `${addOn && !entry.parts ? 'Add to' : 'Edit'} ${entry.n}` : 'Combine foods'}</h2>
       <p className="note">{where}{original && !entry ? ` · ${replacesText(original)}` : ''}</p>
       <label className="field" htmlFor="pl-name">Name
         <input id="pl-name" value={shownName} maxLength={MAX_PLATE_NAME} autoComplete="off" placeholder="Named from its foods" onChange={e => { setNamed(true); setName(e.target.value); setMsg(''); }} />
@@ -173,7 +185,7 @@ export default function PlateSheet() {
       ) : (
         <>
           <label className="field" htmlFor="pl-q">Search your foods
-            <input id="pl-q" type="search" value={q} maxLength={80} autoComplete="off" onChange={e => setQ(e.target.value)} />
+            <input id="pl-q" type="search" value={q} maxLength={80} autoComplete="off" autoFocus={addOn} onChange={e => setQ(e.target.value)} />
           </label>
           {lines.length >= MAX_PLATE_PARTS && <p className="note">A meal can hold {MAX_PLATE_PARTS} foods.</p>}
           {group('Foods', choices.foods)}

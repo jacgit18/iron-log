@@ -1183,3 +1183,43 @@ describe('replaceDietEntry (brief goes-with-combine)', () => {
     expect(st().diet).toHaveLength(1);
   });
 });
+
+describe('restoreDietEntry (brief meal-addon)', () => {
+  const parts = [{ n: 'Cereal', q: 1, kcal: 150, p: 3 }, { n: 'Milk', q: 1, kcal: 100, p: 8 }];
+  const added = () => {
+    const a = st().addDietEntry({ ...rice, s: 'lunch' } as never).id!;
+    const id = st().addDietEntry({ ...rice, n: 'Cereal', s: 'lunch', x: 1 } as never).id!;
+    const b = st().addDietEntry(rice).id!;
+    const orig = st().diet.find(e => e.id === id)!;
+    expect(st().updateDietEntry(id, { n: 'Cereal with Milk', kcal: 250, p: 11, c: null, f: null, micro: null, x: null, from: null, parts })).toBeNull();
+    return { a, id, b, orig, written: st().diet.find(e => e.id === id)! };
+  };
+  it('an add-on saved in place keeps the id, the position and the day count', () => {
+    const { a, id, b, written } = added();
+    expect(st().diet.map(e => e.id)).toEqual([a, id, b]);
+    expect(written).toMatchObject({ n: 'Cereal with Milk', parts, s: 'lunch' });
+  });
+  it('puts the original back in its place while the entry is as it was written', () => {
+    const { a, id, b, orig, written } = added();
+    expect(st().restoreDietEntry(orig, written)).toBe(true);
+    expect(st().diet.map(e => e.id)).toEqual([a, id, b]);
+    expect(st().diet[1]).toEqual(orig);
+    expect(st().diet[1]!.parts).toBeUndefined();
+  });
+  it('leaves everything alone when the entry changed since, or is gone', () => {
+    const { id, orig, written } = added();
+    st().updateDietEntry(id, { n: 'Renamed' });
+    expect(st().restoreDietEntry(orig, written)).toBe(false);
+    expect(st().diet.find(e => e.id === id)!.n).toBe('Renamed');
+    st().removeDietEntry(id, false);
+    expect(st().restoreDietEntry(orig, written)).toBe(false);
+    expect(st().diet.some(e => e.id === id)).toBe(false);
+  });
+  it('at 20 entries nothing is added or removed', () => {
+    for (let i = 0; i < MAX_DIET_PER_DAY - 3; i++) st().addDietEntry(rice);
+    const { orig, written } = added();
+    expect(st().diet).toHaveLength(MAX_DIET_PER_DAY);
+    expect(st().restoreDietEntry(orig, written)).toBe(true);
+    expect(st().diet).toHaveLength(MAX_DIET_PER_DAY);
+  });
+});

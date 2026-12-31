@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { canAddOn } from '../../lib/addOn.js';
 import { entryText } from '../../lib/dietLog.js';
 import { isComposed } from '../../lib/eatenStep.js';
 import { amountText } from '../../lib/foodUnit.js';
@@ -18,6 +19,7 @@ import Sheet from '../Sheet.js';
 // If the entry is gone (deleted here, or by another device) the sheet closes itself, so nothing else changes.
 export default function EatenRowSheet({ id }: { id: string }) {
   const entry = useAppStore(s => s.diet.find(e => e.id === id));
+  const recipes = useAppStore(s => s.recipes);
   const recipe = useAppStore(s => (entry?.from ? s.recipes.find(r => r.id === entry.from) : undefined));
   const closeModal = useAppStore(s => s.closeModal);
   const modal = useAppStore(s => s.modal);
@@ -77,6 +79,7 @@ export default function EatenRowSheet({ id }: { id: string }) {
       <div className="actions">
         {can && <button type="button" className="btn" aria-pressed={picking === 'copy'} onClick={() => toggle('copy')}>Copy to…</button>}
         {can && <button type="button" className="btn" aria-pressed={move} onClick={() => toggle('move')}>Move to…</button>}
+        {canAddOn(entry, recipes) && <button type="button" className="btn" onClick={() => useAppStore.getState().openModal({ type: 'nbplate', id: entry.id, addOn: true, onMsg: modal?.onMsg })}>Add a food</button>}
         <button type="button" className="btn" onClick={() => (isComposed(entry) ? useAppStore.getState().openModal({ type: 'nbplate', id: entry.id, onMsg: modal?.onMsg }) : setEditing(true))}>Edit</button>
         <ArmedButton className="btn danger" aria-label={`Delete ${entry.n}`} label="Delete" armedLabel="Tap again to delete" onConfirm={() => { useAppStore.getState().removeDietEntry(entry.id); }} />
         <button type="button" className="btn primary" onClick={closeModal}>Done</button>
