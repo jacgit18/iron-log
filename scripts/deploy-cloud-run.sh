@@ -487,7 +487,7 @@ deploy_image() {
     secrets+=",STRIPE_SECRET_KEY=${SECRET_PREFIX}-stripe-secret-key:latest,STRIPE_WEBHOOK_SECRET=${SECRET_PREFIX}-stripe-webhook-secret:latest,STRIPE_PRICE_MONTHLY=${SECRET_PREFIX}-stripe-price-monthly:latest,STRIPE_PRICE_YEARLY=${SECRET_PREFIX}-stripe-price-yearly:latest"
     echo "Billing: the Stripe settings are passed to the service."
     # The server keeps billing off for a live (sk_live_) key unless BILLING_LIVE=1 is set (server/billing.ts), so going live is a deliberate
-    # step: export BILLING_LIVE=1 for the production deploy. --update-env-vars keeps it on later deploys, so it is passed once, not every time.
+    # step: export BILLING_LIVE=1 for the production deploy. The production deploy workflow exports it on every deploy; --update-env-vars also keeps it on a deploy that omits it.
     if [ "${BILLING_LIVE:-}" = 1 ] && [ "$IRON_LOG_ENV" = production ]; then
       billing_env=(BILLING_LIVE=1)
       echo "Billing: BILLING_LIVE=1 is passed, so a live Stripe key turns billing on."
