@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Cfg, FlatSlot, LogEntry, Logs, Program } from '../types.ts';
 import { DEFAULT_CFG, normWeek } from './logic.js';
 import { cardioLine, highestLoggedHrMax, parseCardioRx } from './cardio.js';
@@ -6,6 +6,8 @@ import { cardioRowLine } from './cardioBoard.js';
 import { cardioProgressOf, zoneView } from './cardioProgress.js';
 import { cardioRxOf, maxHrOf, sessionVerdict, zoneHint, zoneOfRx, zoneTargetText } from './cardioZones.js';
 import { maxHrFromText, maxHrNote, withMaxHr } from './maxHrEdit.js';
+
+vi.mock('./cardio.js', async orig => { const m = await orig<typeof import('./cardio.js')>(); return { ...m, highestLoggedHrMax: vi.fn(m.highestLoggedHrMax) }; });
 
 const cfg = (over: Partial<Cfg> = {}): Cfg => ({ ...structuredClone(DEFAULT_CFG), ...over, ex: { ...structuredClone(DEFAULT_CFG).ex, bike: { n: 'Bike' } } });
 const card = (id: string, rx: string, ex = 'bike'): FlatSlot => ({ id, day: 1, type: 'single', items: [{ ex, ph: 'cardio', w: null, rx }] } as unknown as FlatSlot);
@@ -56,6 +58,17 @@ describe('the Board row line', () => {
   });
   it('shows the target text as written when it names a zone but no minutes', () => {
     expect(cardioRowLine(cfg(), week, {}, '2026-12-20', card('C1', 'Zone 2'), 0).line).toBe('Zone 2');
+  });
+});
+
+describe('the logged max is read once per logs object', () => {
+  it('scans the logs once for repeated reads of the same logs object, and again for a new one (the store replaces logs on every change)', () => {
+    const logs: Logs = { bike: [entry('2026-12-20', 150, { sets: [{ sec: 1800, hr: 150, hrMax: 180 }] })] };
+    const scan = vi.mocked(highestLoggedHrMax); scan.mockClear();
+    for (let i = 0; i < 5; i++) expect(maxHrOf(cfg(), logs).max).toBe(180);
+    expect(scan).toHaveBeenCalledTimes(1);
+    maxHrOf(cfg(), { ...logs });
+    expect(scan).toHaveBeenCalledTimes(2);
   });
 });
 

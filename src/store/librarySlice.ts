@@ -8,7 +8,7 @@ import { exIdsInUse, usageOf } from '../lib/exerciseLibrary.js';
 import { EX, exInfo, findExId, isCatalogId, isOwnExercise, isVideoUrl, newExId, VIDEO_ERR } from '../lib/data.js';
 import { noteToSave } from '../lib/exerciseNote.js';
 import { MUSCLE_MAP } from '../lib/muscles.js';
-import { validRm, validStep } from '../shared/validate.js';
+import { validMax, validRm, validStep } from '../shared/validate.js';
 import type { Cfg, LibraryItem, PhaseKey, Program } from '../types.ts';
 import type { Flag, LibrarySlice, StoreGet, StoreSet } from './types.ts';
 
@@ -156,7 +156,7 @@ export const librarySlice = (set: StoreSet, get: StoreGet, flag: Flag): LibraryS
     if (d.prog && d.prog.length) { const bad = stepsError(d.prog); if (bad) return bad; }
     get().mutateCfg(c => {
       // Fields left out stay as they were.
-      setOverride(c, exId, { ...(url !== undefined ? { url } : {}), ...(d.eq !== undefined ? { eq: d.eq || '' } : {}), ...(d.step !== undefined ? { step: validStep(d.step) ? d.step : null } : {}), ...(prog ? { prog: prog.prog ?? null, progAt: prog.progAt ?? null } : {}), ...(d.cardioAt !== undefined ? { cardioAt: d.cardioAt === 'pre' ? 'pre' : null } : {}) });
+      setOverride(c, exId, { ...(url !== undefined ? { url } : {}), ...(d.eq !== undefined ? { eq: d.eq || '' } : {}), ...(d.step !== undefined ? { step: validStep(d.step) ? d.step : null } : {}), ...(d.max !== undefined ? { max: validMax(d.max) ? d.max : null } : {}), ...(prog ? { prog: prog.prog ?? null, progAt: prog.progAt ?? null } : {}), ...(d.cardioAt !== undefined ? { cardioAt: d.cardioAt === 'pre' ? 'pre' : null } : {}) });
       if (custom && name) c.ex[exId] = { ...c.ex[exId], n: name };
       const ph = d.ph;
       if (ph !== undefined && ph !== ((c.exPh || {})[exId] || '')) setExerciseDefault(c, exId, ph, get().programs, get().library);

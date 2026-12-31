@@ -1,18 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-660', feature: 'Board tip of the day', title: 'The Board shows one pinned tip, and the next day shows the next one', persona: 'new-user', brief: 'board-tip-of-the-day',
+  id: 'S-660', feature: 'Picker filters', title: 'With a filter set and no text, the picker lists at most 30 matches and says to type to narrow', persona: 'heavy-logger', brief: 'picker-muscle-equipment-filters',
   steps: [
-    'On the Program tips list (address program/tips), add three tips with different titles and text, and pin all three. Note their order in the list.',
-    'Open the Board and look under the week card (on a phone, under the day tabs).',
-    'Read the strip: its label, the title and the line of text.',
-    'Reload the page and read the strip again.',
-    'Another day, open the Board again and read the strip.',
+    'Draft: labels not checked. Sign in as Heavy logger on QA and open the picker that adds an exercise (Program tab, Add exercise).',
+    'Leave the text box empty and choose a muscle with many exercises in Muscle (for example Back). Count the rows and read the line under them.',
+    'Type a few letters of one exercise name in the text box.',
+    'Choose a muscle and an equipment that no exercise has together (try Calves with Barbell; if one matches, try another pair).',
   ],
   expected: [
-    'One strip under the week card is labelled "Pinned tip" and shows one pinned tip: its title in bold and one line of its text. Only one tip shows, not the three.',
-    'After a reload, and any time the same day, the strip shows the same tip.',
-    'The next calendar day it shows the next pinned tip in list order, and after the last one it goes back to the first.',
+    'No more than 30 rows show, and a line "Type to narrow" appears under them because more exist.',
+    'The list narrows to the matching exercises; the typed name and the Muscle filter both apply at once.',
+    'With no exercise matching, the list shows "No match. Clear a filter, or create a new exercise."',
   ],
 };
 

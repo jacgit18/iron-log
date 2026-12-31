@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-663', feature: 'Board tip of the day', title: 'A very long tip title and text stay on one line with an ellipsis', persona: 'new-user', brief: 'board-tip-of-the-day', edge: true,
+  id: 'S-678', feature: 'Board tip of the day', title: 'A very long tip title and text stay on one line with an ellipsis', persona: 'new-user', brief: 'board-tip-of-the-day', edge: true,
   steps: [
     'On the Program tips list (address program/tips), add one tip whose title is about 120 characters and whose text is several sentences long, and pin it.',
     'Open the Board on a phone width and read the strip.',

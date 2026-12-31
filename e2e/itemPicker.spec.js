@@ -37,10 +37,22 @@ async function openSynced(page, catalogAnswer = byKind) {
   await page.goto('/');
   await expect(page.locator('#chk-A-d1s1')).toBeVisible();
 }
+// A catalog exercise added the only way left: picked in the Add exercise sheet and saved (the list under Settings > Your exercises no longer browses the catalog, ADR 199).
+const addFromPicker = async (page, term, option) => {
+  await openAdd(page);
+  await field(page).fill(term);
+  await page.getByRole('option', { name: option }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/#/settings/exercises');
+  await page.locator('.exlib').waitFor();
+};
 const openAdd = async page => { await page.click('#tab-program'); await page.getByRole('button', { name: '+ Add exercise', exact: true }).click(); };
 const field = page => page.getByRole('dialog').getByRole('combobox', { name: 'Exercise' });
 const libraryNames = async page => {
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0); // a closing sheet pops its history entry; wait for that before changing the address
+  await page.goto('/#/settings/exercises');
+  await page.locator('.exlib').waitFor();
   return page.locator('.exlib .exrow .exmain b').allTextContents();
 };
 
@@ -62,7 +74,7 @@ test('a catalog exercise picked with the keyboard goes on the card and into the 
   await field(page).press('Enter');
   await expect(field(page)).toHaveValue('Cable Fly');
   await expect(page.getByRole('dialog').getByText('From the catalog. It will be added to your exercise library when you save.')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' })).toHaveValue('cable');
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' }).last()).toHaveValue('cable');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.edpanel:not(.lib) .edrow .edmain b')).toContainText(['Cable Fly']);
@@ -72,9 +84,8 @@ test('a catalog exercise picked with the keyboard goes on the card and into the 
 
 test('Cancel after picking a catalog exercise leaves the library as it was', async ({ page }) => {
   await openSynced(page);
-  await page.click('#tab-program');
   const before = await libraryNames(page);
-  await page.getByRole('button', { name: 'Programs', exact: true }).click();
+  await page.goto('/#/program');
   await page.getByRole('button', { name: '+ Add exercise', exact: true }).click();
   await field(page).fill('fly');
   await page.getByRole('option', { name: /Cable Fly/ }).click(); // a tap picks without the field losing focus first
@@ -234,10 +245,10 @@ test('Supplement add sheet: a slow answer to an older search never replaces the 
 });
 
 // Step 5: the libraries' own search shows catalog matches with Add; there is no Browse catalog any more.
-test('Exercise library: the search shows catalog matches, Add moves one into your library, and Browse catalog is gone', async ({ page }) => {
+// ADR 199: dead (the catalog section under the exercise list is gone); fixme for the owner to retire. The picker's catalog list is covered by the specs above.
+test.fixme('Exercise library: the search shows catalog matches, Add moves one into your library, and Browse catalog is gone', async ({ page }) => {
   await openSynced(page);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.goto('/#/settings/exercises');
   await expect(page.getByRole('button', { name: 'Browse catalog' })).toHaveCount(0);
   await page.locator('.exlib').getByRole('searchbox').fill('cable');
   const fromCatalog = page.getByRole('region', { name: 'From the catalog' });
@@ -267,7 +278,7 @@ test('Supplement add sheet: the search asks the server and Library only keeps it
 test('the Supplement library is in Manage on Daily → Nutrition, not on the Program tab', async ({ page }) => {
   await openSynced(page);
   await page.click('#tab-program');
-  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs', 'Exercises', 'Saved', 'Compare']);
+  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs', 'Saved', 'Compare']);
   await page.click('#tab-daily'); await page.click('#daily-supplements');
   await expect(page.locator('#suplib-h')).toHaveCount(0);
   await openSupplementEditor(page);
@@ -297,19 +308,13 @@ test('a built-in your program uses counts as yours: the catalog never offers a s
   // picked from Yours, the sheet treats it as the existing exercise: no "New exercise" note, its equipment filled in
   await page.getByRole('option', { name: /^Lat Pulldown, alternating single-arm/ }).click();
   await expect(page.getByRole('dialog').getByText('New exercise. It will be added to your exercise list.')).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' })).toHaveValue('cable');
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Equipment' }).last()).toHaveValue('cable');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await page.locator('.exlib').getByRole('searchbox').fill('lat pulldown');
-  await expect(page.getByRole('region', { name: 'From the catalog' }).getByText('No exercises in the catalog match that, or you have them all.')).toBeVisible();
 });
 
 test('a catalog exercise whose muscles you changed can get the catalog muscles back', async ({ page }) => {
   await openSynced(page);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await page.locator('.exlib').getByRole('searchbox').fill('cable fly');
-  await page.getByRole('region', { name: 'From the catalog' }).getByRole('button', { name: 'Add Cable Fly from the catalog' }).click();
+  await addFromPicker(page, 'cable fly', /Cable Fly/);
   const row = page.locator('.exlib > .exrows .exrow').filter({ hasText: 'Cable Fly' });
   await expect(row).toContainText('Chest');
   // change the muscles: tap Chest (primary → off) and save
@@ -329,10 +334,7 @@ test('a catalog exercise whose muscles you changed can get the catalog muscles b
 
 test('Use catalog muscles says so when the catalog lists none, and a chip tap clears its note', async ({ page }) => {
   await openSynced(page);
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await page.locator('.exlib').getByRole('searchbox').fill('hammer row');
-  await page.getByRole('region', { name: 'From the catalog' }).getByRole('button', { name: 'Add Hammer Row Test from the catalog' }).click();
+  await addFromPicker(page, 'hammer row', /Hammer Row Test/);
   await page.getByRole('button', { name: 'Edit Hammer Row Test' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Use catalog muscles' }).click();

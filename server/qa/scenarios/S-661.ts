@@ -1,20 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-661', feature: 'Board tip of the day', title: 'See all opens the tips list, and the hide control hides the strip for today only', persona: 'new-user', brief: 'board-tip-of-the-day',
+  id: 'S-661', feature: 'Picker filters', title: 'Clearing a filter restores the list, and typed text and filters combine', persona: 'heavy-logger', brief: 'picker-muscle-equipment-filters',
   steps: [
-    'On the Program tips list (address program/tips), add one tip and pin it.',
-    'Open the Board and find the "Pinned tip" strip under the week card.',
-    'Tap "See all".',
-    'Press Back, then use the strip\'s small hide control (the one that hides it for today).',
-    'Reload the page and look under the week card.',
-    'Another day, open the Board again.',
+    'Draft: labels not checked. Sign in as Heavy logger on QA and open the picker that adds an exercise (Program tab, Add exercise). Note the first few rows with nothing set.',
+    'Choose a muscle in Muscle, then an equipment in Equipment. Note the rows.',
+    'Type part of a name that matches one of those rows. Then type a name that belongs to another muscle.',
+    'Clear the text, then set Equipment back to its empty choice, then Muscle.',
   ],
   expected: [
-    '"See all" opens the tips list at program/tips; Back returns to the Board with the strip still there.',
-    'After the hide control the strip disappears and the rest of the Board does not shift except for the strip\'s own space.',
-    'After a reload the strip is still hidden the same day.',
-    'The next calendar day the strip is back. (Hiding is stored on this device only: another device still shows the strip.)',
+    'With both filters set, only exercises with that muscle and that equipment show.',
+    'The typed name narrows within the filtered rows; a name from another muscle shows no row (the "No match" line).',
+    'Clearing each filter widens the list again, and with both empty and no text the list is the same as at the start.',
   ],
 };
 

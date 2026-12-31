@@ -1,15 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-662', feature: 'Board tip of the day', title: 'With no pinned tip the Board shows no strip and leaves no gap', persona: 'new-user', brief: 'board-tip-of-the-day', edge: true,
+  id: 'S-662', feature: 'Picker filters', title: 'Not syncing: the filters still narrow your own exercises and no catalog is asked for', persona: 'superset-builder', brief: 'picker-muscle-equipment-filters', edge: true,
   steps: [
-    'Open the Board with this account, which has no tips. Look under the week card.',
-    'On the Program tips list (address program/tips), add one tip and leave it unpinned. Open the Board again.',
-    'Pin the tip, open the Board (the strip shows), then unpin it and open the Board once more.',
+    'Draft: labels not checked; how a tester runs the app not syncing on QA is not confirmed (see the report). Open the app with syncing off (signed out, in local mode) so it has its own program and exercises and no catalog.',
+    'Open the picker that adds an exercise (Program tab, Add exercise).',
+    'Choose a muscle in Muscle, then clear it and choose an equipment in Equipment.',
+    'Type a few letters of one of your own exercise names while a filter is set.',
   ],
   expected: [
-    'With no tips, and with a tip that is not pinned, no "Pinned tip" strip shows and there is no empty space where it would be: the notices area under the week card looks as it did before.',
-    'Pinned, the strip shows that tip; unpinned again, it is gone at once on the next Board visit.',
+    'Muscle and Equipment show and work on your own exercises; each row has the chosen muscle or equipment.',
+    'No catalog results, spinner or catalog error shows, and nothing about the catalog is asked for (in the browser Network tab no catalog request goes out).',
+    'The typed name and the filter combine; with no match the line reads "No match. Clear a filter, or create a new exercise."',
   ],
 };
 

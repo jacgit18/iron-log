@@ -8,11 +8,13 @@ import { cardioDefaultMixed } from '../../lib/cardioBoard.js';
 import { catalogSnapshot } from '../../lib/catalogExercise.js';
 import { defaultStep } from '../../lib/logic.js';
 import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
+import { MAX_ERR, maxText, parseMax } from '../../lib/machineMax.js';
 import { loadCatalog } from '../../sync/catalogCache.js';
 import { signIn as devHeaders } from '../../sync/devUser.js';
 import MuscleChips from '../muscles/MuscleChips.jsx';
 import EquipmentField from '../EquipmentField.jsx';
 import StepField from '../StepField.jsx';
+import MaxField from '../MaxField.jsx';
 import { ProgressionBlock, type ProgressionValue } from '../StepRows.jsx';
 import Sheet from '../Sheet.jsx';
 import ArmedButton from '../ArmedButton.jsx';
@@ -35,6 +37,7 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const [err, setErr] = useState('');
   const [prog, setProg] = useState<ProgressionValue>(() => ({ prog: isNew ? [] : info.prog ?? [], ...(!isNew && info.progAt ? { progAt: info.progAt } : {}), error: null, touched: false })); // the progression steps block, as it reports itself (starts as the saved steps, so a save never clears them)
   const [stepTxt, setStepTxt] = useState(() => (isNew ? '' : stepText(info.step)));
+  const [maxTxt, setMaxTxt] = useState(() => (isNew ? '' : maxText(info.max)));
   const up = (patch: Partial<typeof d>) => setD(x => ({ ...x, ...patch }));
   const hasOwnTags = !isNew && !!(cfg.muscleMap && cfg.muscleMap[exId]) && !!MUSCLE_MAP[exId];
   // A catalog exercise has no built-in default (MUSCLE_MAP), so Use default muscles stays hidden for it; syncing, its catalog tags can be
@@ -48,9 +51,10 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const stepIn = parseStep(stepTxt); if (!stepIn.ok) { setErr(STEP_ERR); return; }
+    const maxIn = parseMax(maxTxt); if (!maxIn.ok) { setErr(MAX_ERR); return; }
     if (prog.error) { setErr(prog.error); return; }
     const showAt = d.ph === 'cardio' || !!info.cardioAt;
-    const out = { ...d, ...(showAt ? {} : { cardioAt: undefined }), prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
+    const out = { ...d, ...(showAt ? {} : { cardioAt: undefined }), prog: prog.prog, progAt: prog.progAt ?? null, ...(isNew ? {} : { step: stepIn.step, ...(showAt ? {} : { max: maxIn.max }) }), ...(tagsTouched ? { tags: tagsOfDraft(tags) } : {}) };
     const msg = isNew ? st.createLibraryExercise(out) : st.saveExerciseDetails(exId!, out);
     if (msg) setErr(msg);
   };
@@ -83,6 +87,9 @@ export default function ExerciseSheet({ exId }: { exId: string | null | undefine
       {!isNew && <StepField value={stepTxt} onChange={setStepTxt} placeholder={`Default: ${defaultStep(0)} lb under 50 lb, else ${defaultStep(50)}`}>
         <span className="note">How much the suggested weight goes up by, on every card, day and week.</span>
       </StepField>}
+      {!isNew && d.ph !== 'cardio' && !info.cardioAt && <MaxField value={maxTxt} onChange={setMaxTxt}>
+        <span className="note">The heaviest weight this machine goes to. Weight suggestions stop here. Leave empty if there is no limit.</span>
+      </MaxField>}
         <label className="field">Phase for this exercise on cards with no phase of their own
           <select value={d.ph ?? ''} onChange={e => up({ ph: e.target.value as PhaseChoice })}>
             <option value="">Use each card's own</option>

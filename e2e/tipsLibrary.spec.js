@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
-// Brief tips-library: Program → Exercises → Tips (a side of Exercises since ADR 192). The rules (order, search, tag, clean-up, cap, Undo) are unit tests (src/lib/tips.test.ts,
+// Brief tips-library: Program > Tips button (its own page since ADR 199; a side of Exercises under ADR 192). The rules (order, search, tag, clean-up, cap, Undo) are unit tests (src/lib/tips.test.ts,
 // src/store/tipListSlice.test.ts, src/shared/config.test.ts); this checks the wiring: the Exercises side switch and address, New and Edit, reload,
 // two-tap Delete with Undo, Pinned, search with the count, the Tag filter, links, the phone's two Program views, and that Programs is unchanged. A Library search survives a visit to Tips.
 const panel = page => page.locator('.tips');
@@ -16,21 +16,17 @@ const add = async (page, t, body, extra = {}) => {
 };
 const titles = page => panel(page).locator('.tip-row .tip-title');
 
-const tipsSide = page => page.getByRole('group', { name: 'Exercises side' }).getByRole('button', { name: /^Tips/ });
-test('the Tips side of Exercises is #/program/tips, Library swaps back, a reload reopens it, Programs leaves it', async ({ page }) => {
-  await page.goto('/#/program/exercises');
-  await tipsSide(page).click();
+const tipsButton = page => page.getByRole('button', { name: /^Tips · \d+$/ });
+test('Tips is its own page at #/program/tips, opened by the Tips button, Back goes up one screen, a reload reopens it', async ({ page }) => {
+  await page.goto('/#/program');
+  await tipsButton(page).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/program/tips');
   await expect(panel(page)).toBeVisible();
   await page.reload();
-  await expect(tipsSide(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(panel(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/program/exercises');
+  await page.getByRole('button', { name: 'Program', exact: true }).click();
   await expect(panel(page)).toHaveCount(0);
-  await tipsSide(page).click();
-  await page.getByRole('button', { name: 'Programs', exact: true }).click();
-  await expect(panel(page)).toHaveCount(0);
+  await expect(tipsButton(page)).toBeVisible();
 });
 
 test('empty state, then New tip needs a title and text; the tip survives a reload and Edit changes it', async ({ page }) => {
@@ -114,29 +110,23 @@ test('a Tag choice is dropped when the filter goes away, so no tip stays hidden'
   await expect(titles(page)).toHaveCount(6);
 });
 
-test('the Library search is kept while Tips is open', async ({ page }) => {
+test('the old #/program/exercises address opens Settings > Your exercises', async ({ page }) => {
   await page.goto('/#/program/exercises');
-  await page.getByRole('searchbox', { name: 'Search' }).fill('squat');
-  await tipsSide(page).click();
-  await panel(page).waitFor();
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
-  await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('squat');
+  await expect(page.getByRole('heading', { name: 'Your exercises' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/settings/exercises');
 });
 
-test('on a phone the Program tab has two views, Tips is a side of Exercises and nothing overflows', async ({ page }) => {
+test('on a phone the Tips button is easy to hit, opens the Tips page and nothing overflows', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/#/program');
-  const views = page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b');
-  await expect(views).toHaveText(['Programs', 'Exercises']);
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  const tips = tipsSide(page);
+  await expect(page.getByRole('group', { name: 'Program tab view' }).getByRole('button').locator('b')).toHaveText(['Programs']);
+  const tips = tipsButton(page);
   await expect(tips).toBeVisible();
   const box = await tips.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(box.height).toBeGreaterThanOrEqual(44);
   await tips.click();
   await expect(panel(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Exercises', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
