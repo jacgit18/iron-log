@@ -2,6 +2,8 @@ import { applySplits } from './boardSplit.js';
 import { SKIPPED_NOTE, isSkipMark } from './skipMark.js';
 import { isCardio, isCardioEntry, cardioPlanEntry } from './cardio.js';
 import { onBoard } from './turnOff.js';
+import { maxAdviceOf, maxOf, repGoalOf } from './machineMax.js';
+import { exerciseStepInfo } from './exerciseStep.js';
 import { PHASES, PH_KEYS, exInfo, DAY_COUNT, slotsFor } from './data.js';
 import { nowStamp, validStep } from '../shared/validate.js';
 import { currentStepName } from '../shared/stretchSteps.js';
@@ -98,6 +100,7 @@ export function stallOf(cfg: Cfg, logs: Logs, exId: string, ph: PhaseKey | null 
   const w0 = Number(L[0].w); if (L.some(e => Number(e.w) > w0)) return null;
   if (Number(L[2].w) === w0 && workOf(L[2]) > workOf(L[0])) return null; // same weight but more reps: still progressing
   if (progressionOf(cfg, logs, { ex: exId }, ph)) return null;
+  const cap = maxOf(cfg, exId); if (cap != null && Number(L[2].w) >= cap) return null; // at the machine max no gain is possible: the card's At max line says what to do (brief machine-max-weight)
   return { w: Number(L[2].w), since: L[0].d, n: 3 };
 }
 
@@ -130,12 +133,27 @@ export function progressionOf(cfg: Cfg, logs: Logs, item: Pick<CardItem, 'ex'> &
   const sets = Number(m[1]), reps = Number(m[2]);
   const full = (e: LogEntry) => setsOfEntry(e).filter(x => Number(x.w) >= w && (isTimed(ph) ? Number(x.sec) >= 30 : Number(x.r) >= reps)).length >= sets;
   if (!full(a) || !full(b)) return null;
-  return { w: w + stepOf(cfg, item.ex, w), from: w };
+  const cap = maxOf(cfg, item.ex); // the machine's max: never suggest past it, and nothing once the weight is there (brief machine-max-weight)
+  if (cap != null && w >= cap) return null;
+  const next = w + stepOf(cfg, item.ex, w);
+  return cap != null && next > cap ? { w: cap, from: w, capped: true as const } : { w: next, from: w };
 }
 export function targetOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey | null | undefined): { w: number | null; src: string; up?: true } {
   const base = baseTargetOf(cfg, logs, item, ph); const up = progressionOf(cfg, logs, item, ph);
-  if (up && (base.w == null || up.w > base.w)) return { w: up.w, src: `suggested, from ${up.from} lb`, up: true };
+  if (up && (base.w == null || up.w > base.w)) return { w: up.w, src: 'capped' in up ? 'suggested, up to your max' : `suggested, from ${up.from} lb`, up: true };
   return base;
+}
+/** The At max state of a card (brief machine-max-weight): the exercise has a max and the weight to lift (last logged in this phase, else the program's) is at it
+ *  or past it. `advice` is the one line under the weight ('' for Explosive and Mobility). Null for no max, below it, and cardio. */
+export function maxLineOf(cfg: Cfg, logs: Logs, item: CardItem, ph: PhaseKey | null | undefined): { max: number; advice: string } | null {
+  const max = maxOf(cfg, item.ex); if (max == null || isCardio(ph)) return null;
+  const base = baseTargetOf(cfg, logs, item, ph); if (base.w == null || base.w < max) return null;
+  const repGoal = isTimed(ph) ? null : repGoalOf(rxOf(cfg, item, ph));
+  const last = lastSession(logs, item.ex, ph);
+  const atMax = last ? setsOfEntry(last).filter(x => Number(x.w ?? last.w) >= max) : [];
+  const repsReached = repGoal != null && atMax.length > 0 && atMax.every(x => Number(x.r) >= repGoal);
+  const si = exerciseStepInfo(cfg, item.ex); const nextStep = si && !si.last ? si.steps[si.step]?.n || null : null;
+  return { max, advice: maxAdviceOf({ max, ph, repGoal, repsReached, nextStep }) };
 }
 // The starting weight: the weight last logged for this exercise in this phase (on any card), else the program's weight.
 // A 1RM is kept for reference but does not set targets.

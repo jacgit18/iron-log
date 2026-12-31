@@ -20,7 +20,7 @@ import { useSwipeCard } from './useSwipeCard.js';
 import type { CardState, SwipeAction } from '../../lib/swipe.js';
 import './Card.css';
 import {
-  DAYS, isTimed, colOf, isDone, isSkipped, isPaired, isItemDone, isItemSkipped, phaseOf, targetOf, lastSession, rxOf, stallOf, backoffOf, describe, holdPlan,
+  DAYS, isTimed, colOf, isDone, isSkipped, isPaired, isItemDone, isItemSkipped, phaseOf, targetOf, lastSession, rxOf, stallOf, backoffOf, maxLineOf, describe, holdPlan,
   restsOf,
 } from '../../lib/logic.js';
 
@@ -150,6 +150,7 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
         const rx = rxOf(cfg, it, ph);
         const si = exerciseStepInfo(cfg, it.ex); // the exercise's progression step, when it has steps (brief board-exercise-step-line)
         const bo = backoffOf(cfg, logs, it, ph); const st = !bo && stallOf(cfg, logs, it.ex, ph);
+        const mx = maxLineOf(cfg, logs, it, ph); // the exercise's machine max is reached: a badge and one line (brief machine-max-weight)
         const hp = isTimed(ph) ? holdPlan(cfg, week, logs, s, idx) : null;
         return (
           <Fragment key={idx}>
@@ -185,14 +186,16 @@ function Card({ s, onDragStart, onDragEnd, dragging }: CardProps) {
                 </select>
                 {rx && <span className="rx">{rx}</span>}
                 {t.w != null
-                  ? <span className={`tw${t.up ? ' up' : ''}`}>{t.up ? '↑ ' : ''}{t.w} lb <small>{t.src}</small></span>
+                  ? <span className={`tw${t.up ? ' up' : ''}`}>{t.up ? '↑ ' : ''}{t.w} lb <small>{mx && Number(t.w) === mx.max ? 'your machine max' : t.src}</small></span>
                   : t.src && <span className="rx">{t.src}</span>}
+                {mx && <span className="atmax">At max</span>}
                 {hp && !isk && !sk && <button type="button" className="btn sm" id={`hold-${s.id}-${idx}`} aria-label={`Hold ${hp.sets}×${hp.hold}s: ${ex.n}`} onClick={() => startHold(ex.n, hp.sets, hp.hold)}>Hold {hp.sets}×{hp.hold}s</button>}
                 {last && !isk && !sk && <button type="button" className="btn sm" id={`rep-${s.id}-${idx}`} aria-label={`Same as last: log ${ex.n} again, ${describe(last)}`} onClick={() => quickLog(s.id, idx)}>Same as last</button>}
                 <button type="button" className={`btn sm logbtn${editing ? ' editbtn' : ''}`} id={`log-${s.id}-${idx}`} aria-label={`${editing ? 'Edit' : 'Log'} ${ex.n}`} onClick={() => openModal({ type: 'log', slotId: s.id, idx })}>{editing && <Icon name="edit" />}{editing ? 'Edit' : 'Log'}</button>
               </div>
               {shownNote(cfg, it.ex, it.note) && <div className="note">{shownNote(cfg, it.ex, it.note)}</div>}
               {last && <div className="lastlog">Last: {describe(last)} · {fmtShort(parseDate(last.d))}</div>}
+              {mx && mx.advice && !bo && <div className="atmaxline">{mx.advice}</div>}
               {bo && <div className="stall">Back off · {ph === 'iso' ? 'holds fell short' : 'reps fell short'} 2 sessions in a row. Try {bo.lo === bo.hi ? bo.lo : `${bo.lo}–${bo.hi}`} lb and rebuild</div>}
               {st && <div className="stall">Stalled since {fmtShort(parseDate(st.since))} · no gain in 3 weeks. Check sleep and recovery before pushing harder</div>}
             </ItemBox>
