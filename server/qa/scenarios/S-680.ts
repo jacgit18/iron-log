@@ -1,15 +1,19 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-680', feature: 'AI assistant', title: 'Asked what it is cooking this week and how much to batch cook, the assistant quotes the Nutrition board’s planned calories and protein and each recipe’s total portions', persona: 'assistant-tester', brief: 'assistant-plan-read',
+  id: 'S-680', feature: 'Program tab clarity', title: 'Program header on a phone: no tab row, Tips · n in the card, Create stays the floating pill', persona: 'new-user', brief: 'program-header-tabs-in-card', edge: true, device: true,
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. The account starts with no food data: in Nutrition save two recipes with calories and protein (for example Chicken bowl and Pasta), plan Chicken bowl on three days this week at 1, 1 and 2 portions and Pasta on one day, marking each as planned, and tick nothing eaten. Write down each day’s planned calories and protein shown on the board.',
-    'Open the Daily tab, press the round assistant button ("Open the assistant"). In the starter list press "What am I cooking this week?". Wait for the answer. Then type "How much of the Chicken bowl do I need to batch cook?" in "Your question" and press "Send".',
-    'Read the answers and the small "Read" line under them.',
+    'On a phone (or a window below 700 px), open Program.',
+    'Look at the top card: the program name, its pill and the A | B switch.',
+    'Look for a Programs, Saved and Compare tab row and for a + New program button in the card.',
+    'Find the Tips · n button and press it, then press Back.',
+    'Find the floating + New program pill and press it.',
   ],
   expected: [
-    'Step 3: the first answer lists each planned day with its items and the day’s planned calories and protein, and each figure equals the one on the Nutrition board. The second answer says Chicken bowl is 4 portions on 3 days. It does not add, round or estimate a figure itself.',
-    'Step 3: the "Read" line shows "your meal plan". Nothing was changed: the plan on the Nutrition board is the same as before.',
+    'Step 2: the card shows the identity row and the A | B switch across the full width.',
+    'Step 3: there is no tab row and no + New program button in the card.',
+    'Step 4: Tips opens as its own page (address ends in #/program/tips); Back returns to Program.',
+    'Step 5: the same new-program sheet opens as before.',
   ],
 };
 

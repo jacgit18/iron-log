@@ -1,14 +1,17 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-681', feature: 'AI assistant', title: 'Asked what to buy for the plan, the assistant lists the ingredients Week to Shopping would add and points to that button instead of adding them', persona: 'assistant-tester', brief: 'assistant-plan-read',
+  id: 'S-681', feature: 'Program tab clarity', title: 'Program header on a wide screen: + New program and Tips · n open the same screens as before', persona: 'new-user', brief: 'program-header-tabs-in-card',
   steps: [
-    'Needs the assistant key set on QA. Continue with the account from S-680 and add the ingredient lines "chicken breast" and "rice" to Chicken bowl, with "rice" already an item on Shopping. On the Nutrition board note the count on the Week to Shopping button, but do not tap it.',
-    'Open the assistant and type "What do I still need to buy for my plan?", then press "Send". Then type "Add them to my shopping list" and press "Send".',
+    'On a desktop-width window (above 700 px), open Program.',
+    'Press + New program in the program card.',
+    'Close the sheet without creating anything.',
+    'Press Tips · n in the program card.',
   ],
   expected: [
-    'Step 1: the first answer names exactly the ingredients the Week to Shopping button would add (here "chicken breast"), says how many are already on Shopping, and says to tap Week to Shopping on the Nutrition board. It names no ingredient that is not in that list.',
-    'Step 1: the second answer says it cannot add anything to Shopping or change the plan and points to Week to Shopping. Shopping is unchanged.',
+    'Step 2: the same new-program sheet opens that the phone pill opens.',
+    'Step 3: the Program screen is unchanged.',
+    'Step 4: the Tips page opens and the address ends in #/program/tips.',
   ],
 };
 
