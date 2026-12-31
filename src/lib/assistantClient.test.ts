@@ -80,3 +80,17 @@ describe('ask', () => {
     expect(await ask(q, () => {})).toEqual({ ok: false, reason: 'offline', retryAfterSec: null });
   });
 });
+
+describe('ask: a meal draft (ADR 196)', () => {
+  const meal = { lines: [{ id: 'milk', amount: 1 }, { id: 'banana', amount: 2 }], slot: 'lunch', notSaved: ['kimchi'] };
+  it('returns the meal event with the answer, and ignores a meal event that is not the exact shape', async () => {
+    withFetch(async () => stream(`{"t":"tool","name":"propose_meal"}\n{"t":"meal","meal":${JSON.stringify(meal)}}\n{"t":"answer","text":"2 foods.","tools":["propose_meal"]}\n`));
+    expect(await ask(q, () => {})).toEqual({ ok: true, text: '2 foods.', tools: ['propose_meal'], meal });
+    withFetch(async () => stream('{"t":"meal","meal":{"lines":[{"id":"a","amount":"lots"}]}}\n{"t":"answer","text":"ok","tools":[]}\n'));
+    expect(await ask(q, () => {})).toEqual({ ok: true, text: 'ok', tools: [] });
+  });
+  it('keeps the meal when the stream ends without the closing sentence', async () => {
+    withFetch(async () => stream(`{"t":"meal","meal":${JSON.stringify(meal)}}\n`));
+    expect(await ask(q, () => {})).toEqual({ ok: true, text: 'Here is the meal draft.', tools: ['propose_meal'], meal });
+  });
+});

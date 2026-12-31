@@ -165,3 +165,20 @@ describe('the list', () => {
     expect(timeLabel(at(5), NOW, 'en-US')).toBe('Dec 23');
   });
 });
+
+describe('a meal draft card is kept with its turn (ADR 196)', () => {
+  const meal = { lines: [{ id: 'milk', amount: 1 }], notSaved: [] as string[] };
+  const withMeal = (m: unknown) => ({ v: 1, items: [{ id: 'a', at: 1, title: 'q', turns: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', meal: m }] }] });
+  it('keeps the event and whether it was discarded through a save and a read', () => {
+    const c = toConversation('a', 1, [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', meal: { event: meal, gone: true } }])!;
+    expect(c.turns[1]!.meal).toEqual({ event: meal, gone: true });
+    expect(cleanStore(toStored([c], null), null).items[0]!.turns[1]!.meal).toEqual({ event: meal, gone: true });
+  });
+  it('drops a card whose event is not the exact shape, and the turn\'s text stays; a user turn never carries one', () => {
+    const bad = cleanStore(withMeal({ event: { lines: [{ id: 'x', amount: 0 }], notSaved: [] } }), null).items[0]!.turns[1]!;
+    expect(bad.meal).toBeUndefined();
+    expect(bad.content).toBe('a');
+    const user = cleanStore({ v: 1, items: [{ id: 'a', at: 1, title: 'q', turns: [{ role: 'user', content: 'q', meal: { event: meal } }, { role: 'assistant', content: 'a' }] }] }, null).items[0]!.turns[0]!;
+    expect(user.meal).toBeUndefined();
+  });
+});

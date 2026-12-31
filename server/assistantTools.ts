@@ -3,16 +3,18 @@ import { inUserTransaction } from './auth.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, compareFacts, exerciseHistory, exerciseList, knownIds, programDetail, programList, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
 import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
+import { MAX_DRAFT_LINES, MAX_FIND_WORDS, MAX_MATCHES, MAX_NOT_SAVED, MEAL_SLOTS } from '../src/shared/mealDraft.ts';
+import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
-import type { LogEntry, LogSet, Program } from '../src/types.ts';
+import type { LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
 
 // The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
 // own database transaction (row-level security) and with an explicit user_id filter besides. The model never chooses whose data: no tool takes a user id.
-// Phase 1 is workouts only, so the only tables read are the ones below; nothing here reads recipes, the food log or the nutrition board.
+// The tables read are the ones below. `list_items` is read only for the signed-in person's saved foods (rows with `list = 'recipe'`, `loadSavedFoods`, ADR 196) and only to look foods up by name; nothing here reads the food log, the nutrition board or any number about a food.
 
 /** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). `catalog_items` is the shared public exercise list (ADR 176): no personal data, read only by the three
  *  functions in `server/catalog.ts` (`searchExercises`, `readCatalogExercises`, `findCatalogExercisesByKey`), which a test checks. */
-export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items'] as const;
+export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items'] as const;
 
 /** How far back the log is loaded (days); the tools answer from this window. */
 export const LOG_WINDOW_DAYS = 400;
@@ -62,6 +64,35 @@ export const DRAFT_TOOL: ToolDef = {
     base: { type: 'string', enum: ['A', 'B'], description: 'Only to change the person\'s own Program A or B: then goal is what should change (for example swap barbell bench for dumbbell press, drop the third set of curls) and daysPerWeek is ignored. The result is a changed copy; their program is not touched. Leave out for a new program.' },
   } },
 };
+
+/** The tool that looks up the person's own saved foods by name (ADR 196). It has no run function here: assistant.ts runs it on `findSavedFoods` (src/shared/mealDraft.ts), which returns names, units and usual amounts and never a calorie or other number, and remembers the ids it showed. */
+export const FIND_FOODS_TOOL: ToolDef = {
+  name: 'find_saved_foods',
+  description: `Look up the person's own saved foods by name words. Give up to ${MAX_FIND_WORDS} words (a food from the sentence, singular, for example milk, oat, toast). For each word you get up to ${MAX_MATCHES} saved foods whose name contains it: id, name, unit (what one amount counts, for example slice or cup; "none (servings)" means servings) and usual amount. The result has no calories or other numbers. Search again with another spelling or a shorter word when a word finds nothing.`,
+  input_schema: { type: 'object', additionalProperties: false, required: ['words'], properties: { words: { type: 'array', maxItems: MAX_FIND_WORDS, items: { type: 'string' } } } },
+};
+
+/** The tool that makes a meal draft (ADR 196): it only asks the server for a card to show; nothing is written and nothing is logged. It has no run function here: assistant.ts checks it with `cleanMealDraft` (an id find_saved_foods did not show is dropped) and sends the page a `meal` event of ids and amounts. */
+export const PROPOSE_MEAL_TOOL: ToolDef = {
+  name: 'propose_meal',
+  description: `Show the person a draft meal to review in Combine foods. It writes nothing. Use only ids that find_saved_foods returned. Each amount is in that food's own unit, 0.5 to 100 in steps of 0.5. At most ${MAX_DRAFT_LINES} foods. List foods you could not match in notSaved. Call it once per question. You never see or give calories: the app adds them up.`,
+  input_schema: { type: 'object', additionalProperties: false, required: ['items'], properties: {
+    items: { type: 'array', maxItems: MAX_DRAFT_LINES, items: { type: 'object', additionalProperties: false, required: ['food_id', 'amount'], properties: { food_id: { type: 'string' }, amount: { type: 'number' } } } },
+    name: { type: 'string', description: 'A short name for the meal, optional.' },
+    slot: { type: 'string', enum: [...MEAL_SLOTS], description: 'Only when the person said which meal.' },
+    day: { type: 'string', description: 'YYYY-MM-DD, only when the person named a day (today or up to 7 days back).' },
+    notSaved: { type: 'array', maxItems: MAX_NOT_SAVED, items: { type: 'string' } },
+  } },
+};
+
+/** The signed-in person's saved foods, read once for a question that looks one up. Own rows only: `list_items` rows with `list = 'recipe'`, an explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. No food log, no number is sent on from here (`findSavedFoods` keeps only id, name, unit and usual amount). */
+export async function loadSavedFoods(db: Kysely<DB>, userId: string): Promise<Recipe[]> {
+  return inUserTransaction(db, userId, async trx => {
+    const rows = await trx.selectFrom('list_items').select(['data']).where('user_id', '=', userId).where('list', '=', 'recipe').where('deleted_at', 'is', null).limit(MAX_FOOD_ROWS).execute();
+    return rows.map(r => normRecipe(r.data)).filter((r): r is Recipe => r !== null);
+  });
+}
+const MAX_FOOD_ROWS = 2000;
 
 /** The person's data for one message, read once. `userId` is the session's, never a request field. */
 export async function loadAssistantData(db: Kysely<DB>, userId: string, today: string, since = ymdBack(today, LOG_WINDOW_DAYS)): Promise<AssistantData> {

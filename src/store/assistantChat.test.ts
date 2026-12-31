@@ -148,3 +148,16 @@ describe('the change line on a revised card', () => {
     expect(restoreTurns(JSON.parse(JSON.stringify(c)))[3]!.draft!.change).toMatchObject({ removed: 1, kept: 1 });
   });
 });
+
+describe('a meal draft turn (ADR 196)', () => {
+  const meal = { lines: [{ id: 'milk', amount: 1 }], notSaved: ['kimchi'] };
+  it('puts the card on the answer turn, does not count it as a program draft, and Discard hides it', async () => {
+    reply = { ok: true, text: '1 food.', tools: ['propose_meal'], meal };
+    await st().send('milk');
+    expect(st().turns[1]!.meal).toEqual({ event: meal });
+    expect(st().draftsMade).toBe(0); // the three-program-drafts limit is not used by a meal
+    st().discardMeal(1);
+    expect(st().turns[1]!.meal).toEqual({ event: meal, gone: true });
+    expect(st().turns[1]!.content).toBe('1 food.');
+  });
+});

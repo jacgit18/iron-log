@@ -6,6 +6,7 @@ import { useDictation } from '../../hooks/useDictation.js';
 import { DRAFT_LIMITS } from '../../shared/programDraft.js';
 import Icon from '../Icon.jsx';
 import DraftCard from './DraftCard.js';
+import MealDraftCard from './MealDraftCard.js';
 import { useOnline } from '../settings/useOnline.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import { chatBlocked, useAssistantChat } from '../../store/assistantChat.js';
@@ -38,7 +39,7 @@ function fitField(el: HTMLTextAreaElement) {
 
 export default function Assistant({ onClose }: { onClose: () => void }) {
   const { status, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
-  const { send, restart, setText, setRevising, saveDraft, discardDraft, setDraftOpen } = useAssistantChat.getState();
+  const { send, restart, setText, setRevising, saveDraft, discardDraft, discardMeal, setDraftOpen } = useAssistantChat.getState();
   const online = useOnline();
   const [view, setView] = useState<'chat' | 'history'>('chat'); // History is a view inside this sheet, not a screen: closing the sheet resets it, so opening always shows the chat
   const head = useRef<HTMLHeadingElement>(null);
@@ -120,7 +121,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           <div className="asst-empty">
             <span className="asst-avatar asst-avatar-lg" aria-hidden="true"><Icon name="spark" /></span>
             <h3>What do you want to know about your training?</h3>
-            <p>It reads your program, training log and exercise library when a question is about you, and answers general fitness and food questions too. It can also draft a new program for you to check.</p>
+            <p>It reads your program, training log and exercise library when a question is about you, and answers general fitness and food questions too. It can also draft a new program, or a meal from the foods you saved, for you to check.</p>
             <div className="asst-sugg">
               <span className="asst-sugg-h">Try one of these</span>
               {ctx.suggestions.map(s => <button type="button" key={s} className="asst-sugg-btn" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}
@@ -138,6 +139,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
                     {who('Assistant: ')}
                     <Reply text={t.content} />
                     {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} revision={t.draft.change} openDays={t.draft.open} onOpenDays={days => setDraftOpen(i, days)} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
+                    {t.meal && !t.meal.gone && <MealDraftCard event={t.meal.event} onDiscard={() => { discardMeal(i); focusChat(); }} />}
                     {t.read && t.read.length > 0 && <div className="asst-read"><span>Read</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
                   </div>
                 </>
@@ -151,7 +153,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
             </>
           )}
         </div>
-        {on && <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. It is not medical advice.</p>}
+        {on && <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. To draft a meal it looks up the foods you saved that match your words and sends their names, units and usual amounts, never their calories; it logs nothing, you review the meal in Combine foods and tap Log yourself. It is not medical advice.</p>}
       </section>
       <div className="asst-foot">
         {problem && <p className="notice" role="alert">{problem}</p>}
