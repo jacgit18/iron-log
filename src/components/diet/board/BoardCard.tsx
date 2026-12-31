@@ -1,6 +1,6 @@
 import { canAddOn } from '../../../lib/addOn.js';
 import { canBePlanned, isEaten } from '../../../lib/dietPlan.js';
-import { eatenMax, isComposed, loggedEntry, plannedEntryStep, plannedStep, tickLabel, tickWord } from '../../../lib/eatenStep.js';
+import { composedNote, eatenMax, isComposed, loggedEntry, plannedEntryStep, plannedStep, tickLabel, tickWord } from '../../../lib/eatenStep.js';
 import { amountText } from '../../../lib/foodUnit.js';
 import { macroLine } from '../../../lib/macroLine.js';
 import { cardVitamins } from '../../../lib/microLine.js';
@@ -31,6 +31,7 @@ export default function BoardCard({ item, day, today, open, stock, variant = 'pl
   const lessT = entry && !isComposed(entry) ? plannedEntryStep(entry, -1, eatenMax(r.recipe)) : null, moreT = entry && !isComposed(entry) ? plannedEntryStep(entry, 1, eatenMax(r.recipe)) : null; // an entry that keeps its parts has no stepper (setDietPortion refuses it): both buttons stay disabled; // a ticked card steps its entry's own count (an edit to the entry is kept) and the plan follows
   const less = entry ? lessT?.count ?? null : plannedStep(r.portion, -1), more = entry ? moreT?.count ?? null : plannedStep(r.portion, 1);
   const addable = useAppStore(s => !!entry && canAddOn(entry, s.recipes)); // a ticked card's one logged entry can take another food (brief meal-addon)
+  const composed = !!entry && isComposed(entry); // an add-on made the logged entry a combined one: the card shows its own totals, not the recipe's (brief meal-addon)
   const vit = cardVitamins(r.item.k, entry, r.recipe, r.portion); // a saved meal card and a food with no vitamins draw nothing (lib/microLine.ts)
   const checkable = day === today && !r.gone;
   const name = r.item.k === 'm' ? `${r.name} (meal)` : r.name;
@@ -92,7 +93,7 @@ export default function BoardCard({ item, day, today, open, stock, variant = 'pl
       <button type="button" className={`wb-card${open ? ' open' : ''}`} draggable={!item.virtual} aria-expanded={open} data-from={`${day}:${index}`} onClick={onOpen}
         onDragStart={e => { e.dataTransfer.setData('text/plain', JSON.stringify({ day, index })); e.dataTransfer.effectAllowed = 'move'; }}>
         <span className="wb-ct">{name}{plannedAmount(r.portion, r.recipe)}{planned && <span className="wb-planned">Planned{everyDay ? ' · every day' : ''}</span>}{stock && <span className={`wb-stock ${stock.kind}`}>{needFood ? NEED_TO_BUY : stock.text}</span>}</span>
-        <span className="wb-cm">{r.gone ? 'Removed' : macroLine({ ...(r.kcal !== undefined ? { kcal: r.kcal } : {}), ...(r.p !== undefined ? { p: r.p } : {}) }) || 'Needs numbers'}</span>
+        <span className="wb-cm">{composed ? `${macroLine({ kcal: entry.kcal, p: entry.p })} · ${composedNote(entry)}` : r.gone ? 'Removed' : macroLine({ ...(r.kcal !== undefined ? { kcal: r.kcal } : {}), ...(r.p !== undefined ? { p: r.p } : {}) }) || 'Needs numbers'}</span>
         {vit && !r.gone && <MicroLine micro={vit.micro} factor={vit.factor} est={vit.est} />}
       </button>
       </div>
@@ -104,7 +105,7 @@ export default function BoardCard({ item, day, today, open, stock, variant = 'pl
       )}
       {asking && <PlanAsk name={r.name} onOne={() => planWith(false)} onForward={() => planWith(true)} onCancel={() => setAsking(false)} />}
       {needFood && r.recipe && !eaten && <NeedFlag recipe={r.recipe} today={today} />}
-      {entry && r.recipe && ( // a ticked recipe card: the same stepper line as an eaten row (brief nutrition-log-first-portion-row); it steps the plan's portion and the logged entry together
+      {entry && r.recipe && !composed && ( // a ticked recipe card: the same stepper line as an eaten row (brief nutrition-log-first-portion-row); it steps the plan's portion and the logged entry together
         <PortionStepper name={r.name} text={amountText(entry.x ?? 1, r.recipe)} less={less} more={more} onLess={() => tickedStep(lessT)} onMore={() => tickedStep(moreT)} />
       )}
       {open && vit && !r.gone && <MicroList micro={vit.micro} factor={vit.factor} est={vit.est} />}

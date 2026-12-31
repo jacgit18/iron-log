@@ -90,6 +90,8 @@ test('a ticked planned card gets Add a food and stays ticked; an unticked one ha
   await dlg(page).getByRole('button', { name: 'Save changes' }).click();
   await expect(col.getByRole('checkbox', { name: 'Uncheck Cereal as eaten' })).toBeVisible();
   expect((await stored(page))[0].parts).toHaveLength(2);
+  await expect(col.locator('.wb-card', { hasText: 'Cereal' })).toContainText('250 kcal'); // the card follows its entry, not the recipe
+  await expect(col.locator('.wb-card', { hasText: 'Cereal' })).toContainText('2 foods');
   await col.getByRole('checkbox', { name: 'Uncheck Cereal as eaten' }).click();
   expect(await stored(page)).toHaveLength(0); // unticking still removes the combined entry
 });

@@ -85,6 +85,8 @@ describe('changedSince', () => {
   it('is false for the same entry and true for a changed or deleted one', () => {
     expect(changedSince(single, { ...single })).toBe(false);
     expect(changedSince(single, { ...single, kcal: 450, x: 3 })).toBe(true);
+    expect(changedSince(single, { ...single, d: '2026-10-28' })).toBe(true);
+    expect(changedSince({ ...single, micro: { calcium: 1 } }, { ...single, micro: { calcium: 1 }, est: true })).toBe(true);
     expect(changedSince(single, undefined)).toBe(true);
     expect(entrySig(single)).toBe(entrySig({ ...single, t: 9 } as DietEntry)); // the hour is not content
   });

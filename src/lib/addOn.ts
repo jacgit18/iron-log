@@ -8,7 +8,7 @@ import { MAX_PLATE_PARTS, linesFromParts, partOf, type PlateLine } from './plate
    a combined entry opens as it is. Save writes the same entry in place (same id), so a ticked card stays ticked. Pure: nothing here knows what a food is. ---------- */
 
 /** What identifies an entry's stored content: the fields Combine foods writes. Two reads of an unchanged entry give the same text. */
-export const entrySig = (e: Pick<DietEntry, 'n' | 'kcal' | 'p' | 'c' | 'f' | 's' | 'micro' | 'parts' | 'x' | 'from'>): string => JSON.stringify([e.n, e.kcal, e.p, e.c, e.f, e.s, e.micro, e.parts, e.x, e.from]);
+export const entrySig = (e: Pick<DietEntry, 'd' | 'n' | 'kcal' | 'p' | 'c' | 'f' | 's' | 'micro' | 'est' | 'parts' | 'x' | 'from'>): string => JSON.stringify([e.d, e.n, e.kcal, e.p, e.c, e.f, e.s, e.micro, e.est, e.parts, e.x, e.from]);
 
 /** Whether the entry changed since the sheet opened on `opened` (another tab or device, Less or More), or was deleted. */
 export const changedSince = (opened: DietEntry, now: DietEntry | undefined): boolean => !now || entrySig(opened) !== entrySig(now);
