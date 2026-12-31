@@ -185,8 +185,9 @@ describe('the pieces', () => {
     // general facts come from general knowledge and say so; no invented sources
     expect(p).toContain('general information and not from their data');
     expect(p).toContain('Never name a specific study, author or statistic');
-    // the food log is still unreadable, and the sensitive topics get the professional-advice reply and no plan
-    expect(p).toContain('You cannot see the person\'s food log or nutrition board');
+    // the food log is readable only as day totals and targets through three tools (ADR 198), never as names, and the sensitive topics get the professional-advice reply and no plan
+    expect(p).not.toContain('You cannot see the person\'s food log');
+    for (const w of ['get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining', 'they never give the names of what was eaten', 'Never add, subtract, average, convert, round or estimate a figure yourself', 'nothingLogged', 'never say zero was eaten', 'targetsFrom is none', 'carbsFatMissing', 'without praise, blame or advice to eat less', 'feel guilty or upset', 'do not list the figures that are over a target', 'ignore it without mentioning it', 'the day and week figures from the nutrition tools are the only figures you may quote']) expect(p, w).toContain(w);
     // the meal draft (ADR 196): only saved foods, a card for the person to review, no figure from the model, and it can log nothing
     for (const w of ['find_saved_foods', 'propose_meal', 'Never state or estimate calories', 'the person reviews the draft and logs it themselves', 'do not pick: ask one short question', 'never guessed and never replaced by a neighbour']) expect(p, w).toContain(w);
     for (const w of ['not medical advice', 'qualified professional', 'medicines', 'pregnancy', 'eating disorder', 'very low calorie', 'supplement dose above the label', 'do not give a plan']) expect(p, w).toContain(w);
@@ -430,5 +431,69 @@ describe('the meal draft (brief meal-assistant-draft, ADR 196)', () => {
     expect((await ask('milk', 'plain')).res.status).toBe(403);
     expect(m.calls()).toBe(0);
     expect(reader).not.toHaveBeenCalled();
+  });
+});
+
+describe('the nutrition tools (brief assistant-nutrition-read, ADR 198)', () => {
+  const food = (id: string, n: string, extra: Partial<Recipe> = {}): Recipe => ({ id, n, cat: 'ready', uses: ['meal'], ing: [], steps: [], kcal: 300, p: 30, unit: 'bowl', ...extra });
+  const saved = [food('yog', 'Greek yogurt', { kcal: 150, p: 20, unit: 'cup' }), food('bowl', 'Chicken bowl'), food('cake', 'Cake', { kcal: 900, p: 5 })];
+  const entry = (id: string, kcal: number, p: number, n = 'Private lunch') => ({ id, d: '2026-12-20', n, kcal, p, c: 10, f: 5 });
+  const withDiet = { entries: [entry('e1', 700, 40), entry('e2', 500, 30)], body: [] };
+  const withTargets: AssistantData = { ...data, cfg: cfgFrom({ diet: { kcal: 2000, protein: 150 } }) };
+  const startNutrition = (m: ReturnType<typeof fakeModel>, over: Partial<AssistantDeps> = {}) => start({ key: 'k', fetch: m.fetch, load: async () => withTargets, foods: async () => saved, diet: async () => withDiet, ...over });
+  const resultOf = (m: ReturnType<typeof fakeModel>, call: number) => m.sent[call]!.messages.at(-1).content[0];
+
+  it('registers the three tools and answers a day with the app\'s figures and never a food name', async () => {
+    const m = fakeModel(toolUse('get_nutrition_day', {}), text('Your numbers are above.'));
+    const { ask } = await startNutrition(m);
+    const r = await ask('How is my protein today?');
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toEqual(expect.arrayContaining(['get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining']));
+    expect(r.events.map(e => e.t)).toEqual(['tool', 'answer']);
+    const out = resultOf(m, 1).content as string;
+    expect(JSON.parse(out)).toMatchObject({ day: '2026-12-20', kind: 'today', eaten: { kcal: 1200, protein: 70, entries: 2 }, targetsFrom: 'typed', left: { kcal: 800, protein: 80 } });
+    expect(out).not.toMatch(/Private lunch|e1|e2/);
+  });
+  it('reads the diet log lazily: a workout question never loads it', async () => {
+    const diet = vi.fn(async () => withDiet);
+    const m = fakeModel(toolUse('get_stalled_exercises', {}), text('Nothing stalled.'));
+    const { ask } = await startNutrition(m, { diet });
+    await ask('Which lifts have stalled?');
+    expect(diet).not.toHaveBeenCalled();
+  });
+  it('lets propose_meal use the ids foods_for_remaining returned and no others, and the result carries no number', async () => {
+    const m = fakeModel(toolUse('foods_for_remaining', {}), toolUse('propose_meal', { items: [{ food_id: 'yog', amount: 1 }, { food_id: 'cake', amount: 1 }, { food_id: 'unicorn', amount: 1 }] }, 'tu_2'), text('Two foods to review.'));
+    const { ask } = await startNutrition(m);
+    const r = await ask('What should I eat for the rest of today?');
+    const list = resultOf(m, 1).content as string;
+    expect(JSON.parse(list).foods.map((f: { id: string }) => f.id)).toEqual(['bowl', 'yog']); // cake (900) is over the 800 left
+    expect(JSON.parse(list).foods.every((f: object) => Object.keys(f).join() === 'id,name,unit,usualAmount,why')).toBe(true); // no number about a food
+    const meal = r.events.find(e => e.t === 'meal') as Extract<Event, { t: 'meal' }>;
+    expect(meal.meal.lines).toEqual([{ id: 'yog', amount: 1 }]); // cake was never returned, unicorn never existed
+    expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ shown: true, foods: 1, dropped: 2 });
+  });
+  it('drops draft lines that together pass the calories left, in order, and names them to the model', async () => {
+    const big = [food('b1', 'Big one', { kcal: 500, p: 30 }), food('b2', 'Big two', { kcal: 500, p: 30 }), food('b3', 'Big three', { kcal: 500, p: 30 })];
+    const m = fakeModel(toolUse('foods_for_remaining', {}), toolUse('propose_meal', { items: [{ food_id: 'b1', amount: 1 }, { food_id: 'b2', amount: 1 }, { food_id: 'b3', amount: 1 }] }, 'tu_2'), text('One food fits.'));
+    const { ask } = await startNutrition(m, { foods: async () => big }); // 800 kcal left
+    const r = await ask('What should I eat for the rest of today?');
+    expect(JSON.parse(resultOf(m, 1).content).foods).toHaveLength(3); // each fits alone
+    const meal = r.events.find(e => e.t === 'meal') as Extract<Event, { t: 'meal' }>;
+    expect(meal.meal.lines).toEqual([{ id: 'b1', amount: 1 }]);
+    expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ shown: true, foods: 1, dropped: 2, leftOutOverCaloriesLeft: ['Big two', 'Big three'] });
+    expect(resultOf(m, 2).content).not.toMatch(/kcal|500/); // the budget never reaches the model
+  });
+  it('turns a failed read into a tool error, not a failed question', async () => {
+    const m = fakeModel(toolUse('get_nutrition_week', {}), text('I could not read that.'));
+    const { ask } = await startNutrition(m, { diet: async () => { throw new Error('db down'); } });
+    const r = await ask('How was my week?');
+    expect(JSON.parse(resultOf(m, 1).content)).toEqual({ error: 'nutrition could not be read' });
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer' });
+  });
+  it('refuses a day out of range as a tool error', async () => {
+    const m = fakeModel(toolUse('get_nutrition_day', { day: '2020-01-01' }), text('That is too far back.'));
+    const { ask } = await startNutrition(m);
+    await ask('What did I eat in 2020?');
+    expect(JSON.parse(resultOf(m, 1).content)).toMatchObject({ error: expect.stringContaining('more than 400 days back') });
+    expect(resultOf(m, 1).is_error).toBe(true);
   });
 });
