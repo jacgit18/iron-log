@@ -10,7 +10,7 @@ import type { AssistantData } from '../src/shared/assistantFacts.ts';
 import { capDraftKcal, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { normDietCfg } from '../src/shared/diet.ts';
 import { cleanMealDraft, findSavedFoods, type MealDraftEvent } from '../src/shared/mealDraft.ts';
-import { cleanWeekDraft, type PlanSeen, type WeekDraftEvent } from '../src/shared/weekDraft.ts';
+import { cleanWeekDraft, drinkIdsOf, type PlanSeen, type WeekDraftEvent } from '../src/shared/weekDraft.ts';
 import type { BodyEntry, DietEntry, Grocery, GroceryMonth, Recipe } from '../src/types.ts';
 import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, removedByEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
@@ -375,7 +375,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     try {
       const base = data ? await data : s.config ? await s.config(today) : await (data ??= load(today));
       const d = normDietCfg(base.cfg.diet, today);
-      seen = { plan: d?.plan ?? {}, snacks: d?.snacks };
+      seen = { plan: d?.plan ?? {}, snacks: d?.snacks, drinks: foods ? drinkIdsOf(await foods) : undefined }; // the foods the lookup already read: a drink never counts towards a day's 8
     } catch { seen = undefined; }
     const { event, dropped } = cleanWeekDraft(input, shownFoods, today, seen);
     if (!event) return { ok: true, text: JSON.stringify({ shown: false, items: 0, dropped, note: 'nothing was drafted: no usable item (an id find_saved_foods did not return, a day outside the next 14 days, or every meal already held)' }) };

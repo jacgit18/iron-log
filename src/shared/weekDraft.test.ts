@@ -36,6 +36,15 @@ describe('cleanWeekDraft', () => {
     expect(event?.items).toHaveLength(1);
     expect(event?.skipped).toEqual([{ day: TODAY, slot: 'dinner', why: 'full' }]);
   });
+  it('never counts a drink towards a day\'s 8, as Add to plan does', () => {
+    const eight = Array.from({ length: 8 }, (_, i) => planned(`p${i}`, 'snack'));
+    const { event } = cleanWeekDraft({ items: [L(TODAY, 'lunch', 'a'), L(TODAY, 'dinner', 'b')] }, shown, TODAY, { plan: { [TODAY]: eight }, drinks: new Set(['a']) });
+    expect(event?.items.map(i => i.id)).toEqual(['a']); // a full day still takes the drink, which counts for nothing; b is full
+    expect(event?.skipped).toEqual([{ day: TODAY, slot: 'dinner', why: 'full' }]);
+    const two = cleanWeekDraft({ items: [L(TODAY, 'lunch', 'a'), L(TODAY, 'dinner', 'b')] }, shown, TODAY, { plan: { [TODAY]: eight.slice(0, 6) }, drinks: new Set(['a']) });
+    expect(two.event?.items).toHaveLength(2); // 6 + a drink + 1 food is 7
+    expect(two.event?.skipped).toEqual([]);
+  });
   it('lets one recipe be on 4 days and skips a fifth, but not a second meal on a day it is already on', () => {
     const days = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
     const { event } = cleanWeekDraft({ items: [...days.map(d => L(d, 'dinner', 'a')), L(days[0]!, 'lunch', 'a')] }, shown, TODAY);
