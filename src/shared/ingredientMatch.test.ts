@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bracketGrams, cleanAnswer, cleanLineMatch, cleanLines, cleanPicks, cleanPlan, cleanTerm, confidenceOf, hasAmount, isSaltOnly, leadingGrams, MAX_LINE, MAX_LINES, normalizeLine, rankForTerm, termMatchesLine, termScore, textGrams } from './ingredientMatch.js';
+import { bracketGrams, cleanAnswer, cleanLineMatch, cleanLines, cleanPicks, cleanPlan, cleanTerm, confidenceOf, hasAmount, isSaltOnly, leadingGrams, MAX_LINE, MAX_LINES, normalizeLine, rankForTerm, termMatchesLine, termScore, statesOwnAmount, textGrams, textVolumeMl } from './ingredientMatch.js';
 
 const hit = { id: 7, name: 'Flour, wheat', kcal: 360, p: 10, c: 76, f: 1, micro: { iron: 4.6 } };
 const ok = { status: 'matched', fdcId: 7, food: 'Flour, wheat', grams: 100, gramsFrom: 'text', confidence: 'high', per100: hit };
@@ -41,6 +41,10 @@ describe('grams from the text', () => {
     ['200 g flour', 200], ['½ lb butter', 226.8], ['1 1/2 kg potatoes', 1500], ['8 oz cream cheese', 226.8], ['1.5 lb beef', 680.4],
     ['2-3 oz ham', null], ['2 cups flour', null], ['100 grams', 100], ['6000 g water', null], ['0 g salt', null], ['1 lb 4 oz beef', 567], ['1 kg 200 g flour', 1200], ['1 lb 2 cups', 453.6], ['1 lb 4 g beef', null],
   ])('leading: %s', (line, g) => expect(leadingGrams(line)).toBe(g));
+  it('reads a leading metric volume and says when a line states its own amount (ADR 204 gap)', () => {
+    expect(['5 L stock', '2.5 litres cream', '750 ml milk', '1,5 l water', 'stock, 5 L', '3 cups stock', '5 Lemons', '5,000 ml stock', '6,000 ml stock', '1,000 ml milk', '5000 ml stock', '5.1 L stock', '1.2.3 L x'].map(textVolumeMl)).toEqual([5000, 2500, 750, 1500, null, null, null, 5000, 6000, 1000, 5000, 5100, null]);
+    expect(['5 L stock', '5 kg flour', '6 L stock', '80 pound pig', 'a vat of stock', '5,000 ml stock', '6,000 ml stock', '5000 ml stock', '5.1 L stock'].map(statesOwnAmount)).toEqual([true, true, false, false, false, true, false, true, false]);
+  });
   it('leading weight wins over brackets', () => expect(textGrams('200 g flour (1 lb)')).toBe(200));
 });
 

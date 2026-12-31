@@ -127,6 +127,15 @@ describe('resolveLines', () => {
     expect(out.ok && out.lines.map(l => [l.status, l.grams, l.retry])).toEqual([['matched', 0.6, undefined]]);
   });
 
+  it('a line that states up to 5 L is matched at 5000 g, while 6 L and a line with no amount at the cap are not counted (ADR 204 gap)', async () => {
+    const plan = { lines: ['5 L flour', '6 L flour', 'a vat of flour'].map(() => ({ term: 'flour', grams: 5000, gramsFrom: 'converted', skip: false })) };
+    const { fn } = fakeFetch({ plan, picks: { picks: [{ i: 0, id: 11, approximate: false }] } });
+    const cache = memCache();
+    const out = await resolveLines(['5 L flour', '6 L flour', 'a vat of flour'], deps(fn, cache));
+    expect(out.ok && out.lines.map(l => [l.status, l.grams])).toEqual([['matched', 5000], ['none', undefined], ['none', undefined]]);
+    expect([...cache.map.keys()]).toEqual([cacheKey('5 L flour')]);
+  });
+
   it('logs only counts of why lines ended as try again, never a line or a term', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const plan = { lines: [{ term: 'eggs', grams: null, gramsFrom: 'guess', skip: false }, { term: 'butter', grams: 20, gramsFrom: 'converted', skip: false }, { term: '', grams: 5, gramsFrom: 'guess', skip: false }, { term: 'unobtainium', grams: 5, gramsFrom: 'guess', skip: false }] };
