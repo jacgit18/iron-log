@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { loadDietData, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import type { Recipe } from '../src/types.ts';
 
@@ -19,8 +19,8 @@ describe('the tool list', () => {
       expect(JSON.stringify(t.input_schema)).not.toMatch(/user|email|account/i);
     }
   });
-  it('reads only the program, the settings, the log, the public exercise catalog, the saved foods and (for a nutrition question) the diet log and the weights: no grocery or supplement table', () => {
-    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items', 'body_entries']);
+  it('reads only the program, the settings, the log, the public exercise catalog, the saved foods, (for a nutrition question) the diet log and the weights and (for a plan question) the Shopping list: no supplement table', () => {
+    expect([...TABLES_READ]).toEqual(['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items', 'body_entries', 'grocery_months']);
     for (const t of TOOLS) expect(`${t.name} ${t.description}`).not.toMatch(/recipe|food|meal|nutrition|grocery|supplement/i);
   });
 });
@@ -35,7 +35,7 @@ describe('the two meal tools (brief meal-assistant-draft, ADR 196)', () => {
   });
   it('are named and read in one place: the foods come only through loadSavedFoods, from list_items rows of one list, and no write or food-log table appears', () => {
     expect(source('./assistantTools.ts')).toMatch(/selectFrom\('list_items'\)\.select\(\['data'\]\)\.where\('user_id', '=', userId\)\.where\('list', '=', 'recipe'\)/);
-    for (const f of ['./assistant.ts', './assistantTools.ts']) expect(source(f), f).not.toMatch(/insertInto|updateTable|deleteFrom|from diet|selectFrom\('(?!config|programs|library_items|log_entries|list_items|body_entries)/);
+    for (const f of ['./assistant.ts', './assistantTools.ts']) expect(source(f), f).not.toMatch(/insertInto|updateTable|deleteFrom|from diet|selectFrom\('(?!config|programs|library_items|log_entries|list_items|body_entries|grocery_months)/);
     expect(source('./assistant.ts')).not.toContain('diet_entry'); // the diet log is read in one place only (loadDietData)
   });
 });
@@ -151,6 +151,37 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect((await loadSavedFoods(app, b)).map(r => r.n)).toEqual(['B only food']);
     expect(await loadSavedFoods(app, '999999')).toEqual([]);
   });
+  it('loadShopping returns this person\'s grocery items and the asked month only, in order: not a deleted item, another list, another month or another person\'s; and says when the read was cut off', async () => {
+    const g = (id: string, n: string) => JSON.stringify({ id, n, store: 's', qty: 1, cents: null, every: false, out: false });
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 50, client_id: 'gi1', list: 'grocery_item', position: 1, data: g('gi1', 'Rice') },
+      { user_id: a, seq: 51, client_id: 'gi2', list: 'grocery_item', position: 0, data: g('gi2', 'Chicken') },
+      { user_id: a, seq: 52, client_id: 'gi3', list: 'grocery_item', position: 2, data: g('gi3', 'Deleted item'), deleted_at: new Date() },
+      { user_id: a, seq: 53, client_id: 'gi4', list: 'recipe', position: 3, data: JSON.stringify({ id: 'gi4', n: 'Not grocery' }) },
+      { user_id: a, seq: 54, client_id: 'gi5', list: 'grocery_item', position: 4, data: JSON.stringify({ nonsense: true }) },
+      { user_id: b, seq: 55, client_id: 'bgi', list: 'grocery_item', position: 0, data: g('bgi', 'B only item') },
+    ]).execute();
+    const line = JSON.stringify({ lines: { gi1: { have: true } }, pulled: [] });
+    await owner.insertInto('grocery_months').values([
+      { user_id: a, seq: 56, month: '2026-12', data: line },
+      { user_id: a, seq: 57, month: '2026-11', data: JSON.stringify({ lines: { gi2: { have: true } }, pulled: [] }) },
+      { user_id: b, seq: 58, month: '2026-12', data: JSON.stringify({ lines: { bgi: { have: true } }, pulled: [] }) },
+    ]).execute();
+    const mine = await loadShopping(app, a, '2026-12');
+    const names = mine.grocery.items.map(i => i.n); // earlier tests also left a valid grocery row or two for this person
+    expect(names).toEqual(expect.arrayContaining(['Chicken', 'Rice']));
+    expect(names.indexOf('Chicken')).toBeLessThan(names.indexOf('Rice')); // ordered by position
+    for (const x of ['Deleted item', 'Not grocery', 'B only item']) expect(names).not.toContain(x);
+    expect(Object.keys(mine.month.lines)).toEqual(['gi1']);
+    expect(mine.capped).toBe(false);
+    expect((await loadShopping(app, b, '2026-12')).grocery.items.map(i => i.n)).toEqual(['B only item']);
+    expect(Object.keys((await loadShopping(app, a, '2027-01')).month.lines)).toEqual([]); // no row for that month
+    await owner.insertInto('list_items').values(Array.from({ length: 500 }, (_, k) => ({ user_id: b, seq: 1000 + k, client_id: `cap${k}`, list: 'grocery_item', position: 10 + k, data: g(`cap${k}`, `Item ${k}`) }))).execute(); // b now has 501
+    const big = await loadShopping(app, b, '2026-12');
+    expect(big.capped).toBe(true);
+    expect(big.grocery.items).toHaveLength(500);
+    expect(big.grocery.items[0]!.n).toBe('B only item'); // the lowest position is kept, the cut is at the end
+  });
   it('loadAssistantConfig reads the settings alone: the same settings as the full read, and no program, library or log', async () => {
     const cfgOnly = await loadAssistantConfig(app, a, '2026-12-20');
     const full = await loadAssistantData(app, a, '2026-12-20');
@@ -217,5 +248,32 @@ describe('the three nutrition tools (brief assistant-nutrition-read, ADR 198)', 
     expect(JSON.parse(rest.text).foods[0]).toEqual({ id: 'y', name: 'Yogurt', unit: 'none (servings)', usualAmount: 1, why: 'a light fit for the calories left' });
     expect(runNutritionTool('get_nutrition_day', { day: 'nope' }, d, [])).toMatchObject({ ok: false });
     expect(runNutritionTool('delete_everything', {}, d, [])).toMatchObject({ ok: false });
+  });
+});
+
+describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
+  const source = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  it('is a read-only get_ tool that takes only a day count and no user id', () => {
+    expect(PLAN_TOOL.name).toMatch(/^get_/);
+    expect(Object.keys((PLAN_TOOL.input_schema as { properties: object }).properties)).toEqual(['days']);
+    expect(JSON.stringify(PLAN_TOOL.input_schema)).not.toMatch(/user|email|account/i);
+    expect(TOOL_NAMES).not.toContain('get_week_plan'); // runs inside assistant.ts like the nutrition tools
+  });
+  it('reads the Shopping list in one place, own rows only, and writes nothing', () => {
+    const src = source('./assistantTools.ts');
+    expect(src).toMatch(/selectFrom\('list_items'\)\.select\(\['data'\]\)\.where\('user_id', '=', userId\)\.where\('list', '=', 'grocery_item'\)/);
+    expect(src).toMatch(/selectFrom\('grocery_months'\)\.select\(\['data'\]\)\.where\('user_id', '=', userId\)/);
+    expect(src).not.toMatch(/insertInto|updateTable|deleteFrom/);
+  });
+  it('answers from planFacts and sends no id or ingredient amount', () => {
+    const d = { cfg: { diet: { plan: { '2026-12-23': [{ k: 'r', id: 'r1', p: true }] } } }, programs: {}, logs: {}, today: '2026-12-23' } as never;
+    const r1 = { id: 'r1', n: 'Chicken bowl', cat: 'protein', ing: [{ n: 'chicken breast', amt: '500 g' }], steps: [], kcal: 500, p: 40 } as never;
+    const out = runPlanTool({ days: 3 }, d, [r1], { entries: [] }, { grocery: { stores: [], items: [] }, month: { lines: {}, pulled: [] } });
+    expect(out.ok).toBe(true);
+    const f = JSON.parse(out.text);
+    expect(f.days[0]).toMatchObject({ day: '2026-12-23', plannedKcal: 500, plannedProtein: 40 });
+    expect(f.toBuy.names).toEqual(['chicken breast']);
+    expect(out.text).not.toMatch(/500 g|"id"/);
+    expect(typeof loadShopping).toBe('function');
   });
 });

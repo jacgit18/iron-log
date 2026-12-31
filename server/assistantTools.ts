@@ -6,9 +6,11 @@ import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
 import { MAX_DRAFT_LINES, MAX_FIND_WORDS, MAX_MATCHES, MAX_NOT_SAVED, MEAL_SLOTS } from '../src/shared/mealDraft.ts';
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
+import { normGroceryItem, normGroceryMonth } from '../src/shared/grocery.ts';
+import { planFacts, type PlanInput } from '../src/shared/assistantPlan.ts';
 import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
-import type { BodyEntry, DietEntry, LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
+import type { BodyEntry, DietEntry, Grocery, GroceryItem, GroceryMonth, LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
 
 // The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
 // own database transaction (row-level security) and with an explicit user_id filter besides. The model never chooses whose data: no tool takes a user id.
@@ -16,7 +18,7 @@ import type { BodyEntry, DietEntry, LogEntry, LogSet, Program, Recipe } from '..
 
 /** The tables the tools read. A test fails if a tool reads another (the privacy line is this list). `catalog_items` is the shared public exercise list (ADR 176): no personal data, read only by the three
  *  functions in `server/catalog.ts` (`searchExercises`, `readCatalogExercises`, `findCatalogExercisesByKey`), which a test checks. */
-export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items', 'body_entries'] as const;
+export const TABLES_READ = ['config', 'programs', 'library_items', 'log_entries', 'catalog_items', 'list_items', 'body_entries', 'grocery_months'] as const;
 
 /** How far back the log is loaded (days); the tools answer from this window. */
 export const LOG_WINDOW_DAYS = 400;
@@ -124,6 +126,31 @@ export function runNutritionTool(name: string, input: unknown, d: AssistantData,
     }
     default: return { ok: false, text: JSON.stringify({ error: 'no such tool' }) };
   }
+}
+
+/** The tool that reads the meal plan (brief assistant-plan-read, ADR 202): planned items, a batch-cooking view and the ingredients Week to Shopping would add. It runs in assistant.ts through `runPlanTool`; read-only, no user id, no ingredient amounts, prices or eaten food names. */
+export const PLAN_TOOL: ToolDef = {
+  name: 'get_week_plan',
+  description: 'The person\'s Nutrition meal plan for the next days, worked out by the app from the Nutrition board: per day the items the board shows (name, meal, amount, eaten or not, planned or not, via snack or repeat; an eaten item\'s name is hidden as (eaten)) and the day\'s planned calories and protein not yet eaten (only items with planned true count; an item with planned false adds no calories: with no via it is on their available list, with via snack it is one of their daily snacks and with via repeat a repeat the board shows that day); prep, each planned recipe once with its total portions and its days (for batch cooking); and toBuy, the names of ingredients Week to Shopping would add, which also covers items with planned false and daily snacks and repeats, so it can name an ingredient for an item that prep leaves out (names only, with how many were cut off and how many are already on Shopping). days is how many days from today (default 7); past days are never included. Quote the figures and names exactly and never add, round or estimate. nothingShown means nothing at all is shown in the window (no planned, available, snack or repeat item). You cannot add anything to Shopping or change the plan: for buying, tell them to tap Week to Shopping on the Nutrition board.',
+  input_schema: { type: 'object', additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 14, description: 'How many days from today (default 7).' } } },
+};
+
+/** The signed-in person's Shopping list for one month, read once for a question that calls the plan tool: their `grocery_item` rows and that month's `grocery_months` row. Own rows only, explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. Used only to work out which plan ingredients are missing; no price, store or quantity is sent on. */
+export async function loadShopping(db: Kysely<DB>, userId: string, month: string): Promise<{ grocery: Grocery; month: GroceryMonth; capped: boolean }> {
+  return inUserTransaction(db, userId, async trx => {
+    const rows = await trx.selectFrom('list_items').select(['data']).where('user_id', '=', userId).where('list', '=', 'grocery_item').where('deleted_at', 'is', null).orderBy('position').orderBy('id').limit(MAX_GROCERY_ROWS + 1).execute();
+    const m = await trx.selectFrom('grocery_months').select(['data']).where('user_id', '=', userId).where('month', '=', month).where('deleted_at', 'is', null).executeTakeFirst();
+    const items = rows.slice(0, MAX_GROCERY_ROWS).map(r => normGroceryItem(r.data)).filter((x): x is GroceryItem => x !== null);
+    return { grocery: { stores: [], items }, month: normGroceryMonth(m?.data), capped: rows.length > MAX_GROCERY_ROWS };
+  });
+}
+const MAX_GROCERY_ROWS = 500;
+
+/** What `get_week_plan` answers, from the person's settings, saved foods, diet log and Shopping list. */
+export function runPlanTool(input: unknown, d: AssistantData, recipes: readonly Recipe[], diet: { entries: DietEntry[] }, shopping: { grocery: Grocery; month: GroceryMonth; capped?: boolean }): ToolResult {
+  const args = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  const i: PlanInput = { diet: normDietCfg(d.cfg.diet, d.today), entries: diet.entries, recipes, grocery: shopping.grocery, month: shopping.month, today: d.today, shoppingCapped: !!shopping.capped };
+  return { ok: true, text: capResult(planFacts(i, args.days)) };
 }
 
 /** The signed-in person's saved foods, read once for a question that looks one up. Own rows only: `list_items` rows with `list = 'recipe'`, an explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. No food log, no number is sent on from here (`findSavedFoods` keeps only id, name, unit and usual amount). */

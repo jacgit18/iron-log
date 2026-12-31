@@ -49,7 +49,7 @@ describe('the search tool', () => {
   it('is offered to the chat model beside the read tools and the draft tool, and is not one of the read tools', async () => {
     const m = fakeModel(chat('hi'));
     await run(m, { catalog: fakeCatalog().reader });
-    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toEqual([...TOOL_NAMES, 'get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining', 'search_exercise_catalog', 'find_saved_foods', 'propose_meal', 'draft_program']);
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toEqual([...TOOL_NAMES, 'get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining', 'get_week_plan', 'search_exercise_catalog', 'find_saved_foods', 'propose_meal', 'draft_program']);
     expect(TOOL_NAMES).not.toContain(SEARCH_TOOL.name);
     expect(JSON.stringify(SEARCH_TOOL.input_schema)).not.toMatch(/user|email|account/i);
   });

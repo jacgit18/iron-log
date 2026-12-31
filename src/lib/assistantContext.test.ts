@@ -16,6 +16,8 @@ describe('assistantContext', () => {
   it('offers the nutrition question from Daily, where the Nutrition board lives (ADR 198)', () => {
     expect(assistantContext('daily').suggestions).toContain('What is left for me to eat today?');
     expect(assistantContext('board').suggestions).not.toContain('What is left for me to eat today?');
+    expect(assistantContext('daily').suggestions).toContain('What am I cooking this week?');
+    expect(assistantContext('board').suggestions).not.toContain('What am I cooking this week?');
   });
   it('keeps every suggestion a sendable question', () => {
     for (const t of ['board', 'daily', 'progress', 'program', 'plans', 'x']) for (const s of assistantContext(t).suggestions) { expect(s.trim()).toBe(s); expect(s.length).toBeGreaterThan(5); expect(s.length).toBeLessThanOrEqual(200); }

@@ -29,15 +29,21 @@ export const idsAdded = (before: readonly { id: string }[], after: readonly { id
   return after.filter(x => !had.has(x.id)).map(x => x.id);
 };
 
-/** How many new Shopping items a tap would add for these recipes, each name once; 0 turns the button off. A recipe is checked against the list as it is now, so two recipes needing the same thing count it once. */
-export function shoppingNeed(ids: readonly string[], recipes: readonly Recipe[], g: Grocery, month: GroceryMonth): number {
-  const names = new Set<string>();
+/** The new Shopping items one tap would add for these recipes, each name once (the first spelling seen), and how many items already on Shopping those recipes need (each once). A recipe is checked against the list as it is now, so two recipes needing the same thing name it once. The button's count (`shoppingNeed`) and the assistant's buy list both read this, so they cannot disagree. */
+export function shoppingNames(ids: readonly string[], recipes: readonly Recipe[], g: Grocery, month: GroceryMonth): { names: string[]; already: number } {
+  const seen = new Set<string>(), names: string[] = [], onList = new Set<string>();
   for (const id of ids) {
     const r = recipes.find(x => x.id === id);
-    if (r) for (const n of missingParts(pantryStatus(r, g, month, recipes)).add) names.add(n.trim().toLowerCase());
+    if (!r) continue;
+    const parts = missingParts(pantryStatus(r, g, month, recipes));
+    for (const n of parts.add) { const key = n.trim().toLowerCase(); if (!seen.has(key)) { seen.add(key); names.push(n.trim()); } }
+    for (const it of parts.already) onList.add(it.id);
   }
-  return names.size;
+  return { names, already: onList.size };
 }
+
+/** How many new Shopping items a tap would add for these recipes, each name once; 0 turns the button off. */
+export const shoppingNeed = (ids: readonly string[], recipes: readonly Recipe[], g: Grocery, month: GroceryMonth): number => shoppingNames(ids, recipes, g, month).names.length;
 
 /** The line on the phone's Shopping bar above the day: how many new Shopping items one tap would add (`shoppingNeed`). Null at 0, so the bar is not drawn when there is nothing to add. */
 export const shoppingBarText = (need: number): string | null => (need > 0 ? `${need} ingredient${need === 1 ? '' : 's'} to add for this week's plan` : null);

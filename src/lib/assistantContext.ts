@@ -5,7 +5,7 @@ export interface AssistantContext { screen: string; line: string; suggestions: r
 
 const SCREENS: Readonly<Record<string, { name: string; suggestions: readonly string[] }>> = {
   board: { name: 'the Board', suggestions: ['What is on my program this week?', 'Which exercises have stalled?', 'What did I lift last session for my first exercise today?'] },
-  daily: { name: 'Daily', suggestions: ['How has my training gone this week?', 'Is my weekly volume balanced?', 'When did I last train each muscle group?', 'What is left for me to eat today?'] },
+  daily: { name: 'Daily', suggestions: ['How has my training gone this week?', 'Is my weekly volume balanced?', 'When did I last train each muscle group?', 'What is left for me to eat today?', 'What am I cooking this week?'] },
   progress: { name: 'Progress', suggestions: ['Which exercises have stalled?', 'What are my recent personal bests?', 'How often have I trained this month?'] },
   program: { name: 'Program', suggestions: ['Is my program balanced across muscle groups?', 'How many sets per week do I do for each muscle?', 'Which exercises in my program have I not logged lately?'] },
   plans: { name: 'Plans', suggestions: ['What does my current program ask of me each week?', 'Is my weekly volume balanced?', 'Which exercises have stalled?'] },
