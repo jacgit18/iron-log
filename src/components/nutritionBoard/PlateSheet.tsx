@@ -3,6 +3,7 @@ import { ateDayError, fmtNum, roomOn } from '../../lib/dietLog.js';
 import type { Say } from '../../lib/eatenStep.js';
 import { amountText } from '../../lib/foodUnit.js';
 import { leaveSheet } from '../../lib/backNav.js';
+import { entryChanged, replacesText, withMealOf } from '../../lib/goesWithCombine.js';
 import { MAX_PLATE_NAME, MAX_PLATE_PARTS, defaultName, hasLine, isMeal, lineFromFood, linesFromParts, loggedPlate, macroText, partOf, plateChoices, plateEntry, platePatch, plateProblem, plateToRecipe, plateTotal, sameParts, stepLine, type PlateChoice, type PlateLine } from '../../lib/plateTotals.js';
 import { shortDay } from '../../lib/nutritionBoard.js';
 import { stampMeal } from '../../lib/stampMeal.js';
@@ -28,21 +29,26 @@ export default function PlateSheet() {
   const today = ymd(useToday(s => s.today));
   const editId = typeof modal?.id === 'string' ? modal.id : undefined;
   const entry = editId ? diet.find(e => e.id === editId) : undefined;
-  const day = entry ? entry.d : typeof modal?.day === 'string' ? modal.day : today;
-  const slot = entry ? entry.s : PLAN_SLOTS.find(s => s === modal?.meal);
+  // Goes with (brief goes-with-combine): opened from the suggestion after a log with `seed` (the two lines) and `replaceId` (the single entry that was logged, which Log replaces).
+  const replaceId = typeof modal?.replaceId === 'string' ? modal.replaceId : undefined;
+  const original = replaceId ? diet.find(e => e.id === replaceId) : undefined;
+  const base = entry ?? original;
+  const day = base ? base.d : typeof modal?.day === 'string' ? modal.day : today;
+  const slot = base ? base.s : PLAN_SLOTS.find(s => s === modal?.meal);
   const onMsg = modal?.onMsg as Say | undefined;
-  const [lines, setLines] = useState<PlateLine[]>(() => (entry?.parts ? linesFromParts(entry.parts, recipes) : []));
+  const [lines, setLines] = useState<PlateLine[]>(() => (entry?.parts ? linesFromParts(entry.parts, recipes) : Array.isArray(modal?.seed) && replaceId ? (modal.seed as PlateLine[]) : []));
   const [name, setName] = useState(entry ? entry.n : '');
   const [named, setNamed] = useState(!!entry); // the name was typed (or came with the entry): until then it follows the foods
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
   const [savedKey, setSavedKey] = useState('');
+  const [done, setDone] = useState<{ text: string; undo: (() => boolean) | null } | null>(null);
   useEffect(() => { if (editId && !entry) closeModal(); }, [editId, entry, closeModal]);
   const choices = useMemo(() => plateChoices(recipes), [recipes]);
   const total = plateTotal(lines);
   const shownName = named ? name : defaultName(lines.map(l => l.n));
   const problem = lines.length ? plateProblem(lines) : null;
-  const full = !editId && !roomOn(diet, day);
+  const full = !editId && !replaceId && !roomOn(diet, day);
   const key = JSON.stringify([shownName, lines.map(l => [l.from, l.n, l.q])]);
   const any = choices.foods.length + choices.meals.length + choices.sauces.length > 0;
   const setLine = (i: number, patch: Partial<PlateLine>) => { setMsg(''); setLines(ls => ls.map((l, k) => (k === i ? { ...l, ...patch } : l))); };
@@ -55,6 +61,14 @@ export default function PlateSheet() {
     if (bad) { setMsg(bad); return; }
     const made = plateEntry(day, named ? name : '', lines);
     if ('error' in made) { setMsg(made.error); return; }
+    if (replaceId) {
+      // The single entry was changed since the chip was tapped (Less or More, Edit, another tab): do not throw that change away without saying so.
+      if (original && Array.isArray(modal?.seed) && entryChanged(original, modal.seed as PlateLine[])) { setMsg(`${original.n} changed since you logged it, so nothing was replaced. Close this and log the foods again.`); return; }
+      const r = st().replaceDietEntry(replaceId, original ? withMealOf(made.entry, original) : slot ? { ...made.entry, s: slot } : made.entry);
+      if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
+      setDone({ text: `${loggedPlate(made.entry.n, lines.length)}${r.replaced ? '' : ` ${modal?.replaceName ?? 'The first entry'} was already gone.`}`, undo: r.replaced ? r.undo : null });
+      return;
+    }
     const r = stampMeal(st(), slot).addDietEntry(made.entry);
     if (r.error || !r.id) { setMsg(r.error ?? 'Couldn’t log that.'); return; }
     const id = r.id;
@@ -104,10 +118,24 @@ export default function PlateSheet() {
     );
   };
 
+  if (done) {
+    const back = () => { if (done.undo?.()) setDone({ text: 'Put back the single entry.', undo: null }); else setDone({ ...done, text: 'That entry was changed since, so it was left as it is.', undo: null }); };
+    return (
+      <Sheet className="nbsheet plate" aria-label="Combine foods">
+        <h2 className="cond">Combine foods</h2>
+        <p className="note" role="status">{done.text}</p>
+        <div className="actions">
+          {done.undo && <button type="button" className="btn" onClick={back}>Undo</button>}
+          <button type="button" key={done.undo ? 'undoable' : 'settled'} className="btn primary" autoFocus onClick={closeModal}>Done</button>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet className="nbsheet sheet-wide plate" aria-label={entry ? `Edit ${entry.n}` : 'Combine foods'}>
       <h2 className="cond">{entry ? `Edit ${entry.n}` : 'Combine foods'}</h2>
-      <p className="note">{where}</p>
+      <p className="note">{where}{original && !entry ? ` · ${replacesText(original)}` : ''}</p>
       <label className="field" htmlFor="pl-name">Name
         <input id="pl-name" value={shownName} maxLength={MAX_PLATE_NAME} autoComplete="off" placeholder="Named from its foods" onChange={e => { setNamed(true); setName(e.target.value); setMsg(''); }} />
       </label>
