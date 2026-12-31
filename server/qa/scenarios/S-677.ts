@@ -1,17 +1,15 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-677', feature: 'Program tab clarity', title: 'Program header on a wide screen: + New program and Tips · n open the same screens as before', persona: 'new-user', brief: 'program-header-tabs-in-card',
+  id: 'S-677', feature: 'Board tip of the day', title: 'With no pinned tip the Board shows no strip and leaves no gap', persona: 'new-user', brief: 'board-tip-of-the-day', edge: true,
   steps: [
-    'On a desktop-width window (above 700 px), open Program.',
-    'Press + New program in the program card.',
-    'Close the sheet without creating anything.',
-    'Press Tips · n in the program card.',
+    'Open the Board with this account, which has no tips. Look under the week card.',
+    'On the Program tips list (address program/tips), add one tip and leave it unpinned. Open the Board again.',
+    'Pin the tip, open the Board (the strip shows), then unpin it and open the Board once more.',
   ],
   expected: [
-    'Step 2: the same new-program sheet opens that the phone pill opens.',
-    'Step 3: the Program screen is unchanged.',
-    'Step 4: the Tips page opens and the address ends in #/program/tips.',
+    'With no tips, and with a tip that is not pinned, no "Pinned tip" strip shows and there is no empty space where it would be: the notices area under the week card looks as it did before.',
+    'Pinned, the strip shows that tip; unpinned again, it is gone at once on the next Board visit.',
   ],
 };
 

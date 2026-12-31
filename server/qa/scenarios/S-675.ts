@@ -1,19 +1,18 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-675', feature: 'Program tab clarity', title: 'Program header on a wide screen: Programs, Saved and Compare tabs sit inside the program card', persona: 'new-user', brief: 'program-header-tabs-in-card',
+  id: 'S-675', feature: 'Board tip of the day', title: 'The Board shows one pinned tip, and the next day shows the next one', persona: 'new-user', brief: 'board-tip-of-the-day',
   steps: [
-    'On a desktop-width window (above 700 px), open Program.',
-    'Look at the top card: find the tab row with Programs, Saved and Compare, and Tips · n and + New program at its right end.',
-    'Look under the tab row for the program name, its pill and the A | B switch.',
-    'Press Saved, then Compare, then Programs; after each, look at the card and the address bar.',
-    'On Compare, reload the page, then press the browser Back button.',
+    'On the Program tips list (address program/tips), add three tips with different titles and text, and pin all three. Note their order in the list.',
+    'Open the Board and look under the week card (on a phone, under the day tabs).',
+    'Read the strip: its label, the title and the line of text.',
+    'Reload the page and read the strip again.',
+    'Another day, open the Board again and read the strip.',
   ],
   expected: [
-    'Step 2: one card holds the tab row; Programs is the selected tab (raised chip with a gold dot, not solid gold); Tips · n and + New program are at the right.',
-    'Step 3: the identity row (eyebrow, name, pill, facts) and the A | B switch are in the same card.',
-    'Step 4: each tab opens its own screen, the same card stays at the top, and the address changes per tab.',
-    'Step 5: after the reload Compare is still open; Back goes up one screen.',
+    'One strip under the week card is labelled "Pinned tip" and shows one pinned tip: its title in bold and one line of its text. Only one tip shows, not the three.',
+    'After a reload, and any time the same day, the strip shows the same tip.',
+    'The next calendar day it shows the next pinned tip in list order, and after the last one it goes back to the first.',
   ],
 };
 
