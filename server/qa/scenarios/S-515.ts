@@ -6,7 +6,7 @@ const scenario: Scenario = {
     'Needs the assistant key set on QA; this scenario spends real model money (about $0.10). Open the Assistant page and press "Draft a program".',
     'Type the goal "leg day: Leg extension, Leg Extension and a hip thrust" (Leg extension is already in this account\'s library), choose Days a week 3 and press "Draft it". If nothing shows a name like Leg extension, press "Discard" and try again with "legs, include leg extension".',
     'Wait for the card. Find the Leg extension row in each day it appears and read the "Save adds" line.',
-    'Press "Save as a new program", then open Program > Exercises and look for Leg extension.'
+    'Press "Save as a new program", then open Settings > Your exercises and look for Leg extension.'
   ],
   expected: [
     'Step 2: your request appears as a message and "Drafting your program…" shows.',

@@ -15,10 +15,10 @@ import BackupCopies from './BackupCopies.js';
 import { BACKUP_DAYS } from '../../lib/autoBackup.js';
 import SyncSection, { SyncVersion } from './SyncPanel.js';
 import type { ProgKey } from '../../types.ts';
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFeature } from '../../features.js';
 import { pageOf } from '../../lib/route.js';
-import { goUp, useRoutePath } from '../useRoute.js';
+import { goUp, navigate, tidyRenamed, useRoutePath } from '../useRoute.js';
 import { getSyncApi, useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { PHASES, LIFT_PH_KEYS } from '../../lib/data.js';
@@ -30,7 +30,7 @@ import ArmedButton from '../ArmedButton.jsx';
 import { motionOK } from '../../lib/motion.js';
 import { takeSettingsJump } from '../../lib/settingsJump.js';
 import { GROUPS, findVisible, jumpToGroup } from '../../lib/settingsGroups.js';
-import { closeSettingsScreen, maxesSummary, modeSummary, onCloseSettingsScreen, phasesSummary, type Screen } from '../../lib/settingsScreens.js';
+import { closeSettingsScreen, exercisesSummary, maxesSummary, modeSummary, onCloseSettingsScreen, phasesSummary, type Screen } from '../../lib/settingsScreens.js';
 import Icon from '../Icon.js';
 import { getAppearance, setAppearance } from '../../lib/appearance.js';
 import WaterReminderControls from './WaterReminderControls.js';
@@ -42,6 +42,7 @@ import { IMPORT_ACCEPT } from '../../lib/importFile.js';
 import { SavedTicks, Tick, useSaving } from './SavedTicks.js';
 import MaxesScreen from './MaxesScreen.js';
 import { weightedExIds } from '../../lib/oneRepMax.js';
+import { libraryRows } from '../../lib/exerciseLibrary.js';
 import './Settings.css';
 
 
@@ -395,6 +396,8 @@ function Group({ id, title, children }: { id: string; title: string; children: R
 function TrainingRows({ open }: { open: (s: Screen) => void }) {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs);
   const weighted = weightedExIds(cfg, programs);
+  const library = useAppStore(s => s.library); const experiments = useAppStore(s => s.experiments); const logs = useAppStore(s => s.logs);
+  const exCount = useMemo(() => libraryRows(cfg, { programs, library, experiments, logs }).length, [cfg, programs, library, experiments, logs]);
   const rows: [Screen, string, string][] = [
     ['mode', 'Program mode', modeSummary(cfg.mode, progName(cfg, 'A'))],
     ['phases', 'Phases', phasesSummary(cfg)],
@@ -408,7 +411,23 @@ function TrainingRows({ open }: { open: (s: Screen) => void }) {
           <Icon name="chevron-right" />
         </button>
       ))}
+      <button type="button" className="sdrill" id="drill-exercises" onClick={() => navigate('settings/exercises', 'push')}>
+        <span className="sdt"><b>Your exercises</b><span>{exercisesSummary(exCount)}</span></span>
+        <Icon name="chevron-right" />
+      </button>
     </section>
+  );
+}
+
+// Your exercises (brief exercises-to-settings, #/settings/exercises): every exercise with its filters, Edit, + New exercise and Your equipment. Back goes up to Settings.
+const ExercisesScreen = lazy(() => import('./ExercisesScreen.js'));
+function ExercisesPage() {
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  return (
+    <div className="sscreen sscreen-wide">
+      <button type="button" className="sback" onClick={() => goUp('settings')}><Icon name="chevron-left" /> Settings</button>
+      <Suspense fallback={<p role="status">Loading exercises…</p>}><ExercisesScreen /></Suspense>
+    </div>
   );
 }
 
@@ -446,7 +465,10 @@ export default function Settings() {
   const cur = useCurrentGroup();
   const [screen, setScreen] = useState<Screen | null>(null);
   const canSeeAccounts = useFeature('adminAccounts');
-  const accountsOpen = pageOf(useRoutePath(), 'settings') === 'accounts' && canSeeAccounts; // a non-admin who types the address just sees Settings
+  const sPage = pageOf(useRoutePath(), 'settings');
+  const accountsOpen = sPage === 'accounts' && canSeeAccounts; // a non-admin who types the address just sees Settings
+  const exercisesOpen = sPage === 'exercises';
+  useEffect(() => { tidyRenamed(); window.addEventListener('hashchange', tidyRenamed); return () => window.removeEventListener('hashchange', tidyRenamed); }, []); // #/program/exercises is an old address of Your exercises (ADR 199): swap it in the bar
   const [sub, setSub] = useState<string | null>(null); // an exercise's screen inside 1-rep maxes
   const was = useRef<{ screen: Screen; y: number } | null>(null); // where the screen was opened from, to go back to
   const open = (s: Screen) => { was.current = { screen: s, y: window.scrollY }; history.pushState({ nav: history.state?.nav, settingsScreen: s }, ''); setScreen(s); };
@@ -479,7 +501,7 @@ export default function Settings() {
   }, [screen]);
   return (
     <SavedTicks><div className="settings">
-      <div className="smain" hidden={screen !== null || accountsOpen}>
+      <div className="smain" hidden={screen !== null || accountsOpen || exercisesOpen}>
         {/* The SubNav pill row across the top at every width (no rail since brief subnav-pill-row-and-wording-table), sticky, so a group is one tap away. The group being read is marked. */}
         <SubNav as="nav" className="sjump" state="current" label="Jump to a settings group" items={GROUPS.map(([id, label]) => ({ key: id, label }))} value={cur} onChange={jump} />
         <div className="sgroups">
@@ -520,6 +542,7 @@ export default function Settings() {
         </div>
       </div>
       {accountsOpen && <AccountsPage />}
+      {exercisesOpen && <ExercisesPage />}
       {screen && <SettingsScreen screen={screen} sub={sub} openSub={openSub} onBack={back} />}
     </div></SavedTicks>
   );

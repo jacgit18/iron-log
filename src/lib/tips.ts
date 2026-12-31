@@ -44,3 +44,6 @@ export const tagsPresent = (list: readonly Tip[]) => TIP_TAG_OPTIONS.filter(o =>
 
 /** The text of a tip on one line for the closed row: whitespace collapsed. */
 export const tipPreview = (body: string) => body.replace(/\s+/g, ' ').trim();
+
+/** The Program header's Tips button: "Tips · 3". */
+export const tipsButtonLabel = (count: number): string => `Tips · ${count}`;

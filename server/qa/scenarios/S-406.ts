@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-406', feature: 'To-do goals', title: 'A goal whose exercise has progression steps shows its current step; an exercise without steps shows none', persona: 'new-user', brief: 'todo-goals',
   steps: [
-    'In the Program tab open Exercises and press + New exercise. Name it "QA pistol squat", open Progression steps (optional), type "Box pistol" in Step 1 name and "Assisted pistol" in Step 2 name, and press Save.',
+    'Open Settings, then Your exercises, and press + New exercise. Name it "QA pistol squat", open Progression steps (optional), type "Box pistol" in Step 1 name and "Assisted pistol" in Step 2 name, and press Save.',
     'Press + New exercise again, name it "QA jump rope", leave the steps closed and press Save.',
     'Open Progress, then To-do goals (below 1280 px: the tile near the bottom of Progress; from 1280 px: the rail). Add "Learn the pistol squat" and "Learn jump rope" (type the title, press Enter).',
     'Press Edit on "Learn the pistol squat", type "QA pistol" in the Exercise (optional) field, pick "QA pistol squat" from the list and press Save.',
