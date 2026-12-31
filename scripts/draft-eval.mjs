@@ -3,6 +3,7 @@
 // costs about $1.2 to $2.3 on Sonnet (15 drafts), so the owner approves each run. It uses the same prompt, schema and checks as the server (server/assistantDraft.ts,
 // src/shared/programDraft.ts), so what it prints is what the app would show.
 //
+//   node scripts/draft-eval-run.mjs [--dry] [args]   reads the key from Secret Manager for you (default: the revision shrink check, cases 3 and 11)
 //   ASSISTANT_API_KEY=... npx tsx scripts/draft-eval.mjs [--model=claude-sonnet-5-5] [--effort=medium] [--library=<cfg.json>] [--only=1,2,7] [--print=2,7,12]
 //
 // --library is a settings document (the `data` of your config row: `{ "ex": { "<id>": { "n": "...", "eq": "..." } } }`); without it a built-in 32-exercise library is used.
