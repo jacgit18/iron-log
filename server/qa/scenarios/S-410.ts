@@ -13,7 +13,7 @@ const scenario: Scenario = {
     'The first Delete tap does not remove the tip; the button changes to "Tap again to delete".',
     'The second tap closes the sheet, the row is gone, and a notice offers Undo (and Dismiss).',
     'Undo puts "Breathe out on the way up" back with its text unchanged.',
-    'After the second delete and a change of view, the Undo notice is gone and the tip stays deleted.',
+    'After the second delete and pressing Library and then Tips · n again, the Undo notice is gone and the tip stays deleted.',
   ],
 };
 
