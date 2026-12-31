@@ -1,0 +1,32 @@
+@layer base, components;
+@layer components {
+/* The pinned tip strip under the week card (TipOfDay.tsx); colours and size come from the shared .notice. */
+.tipday {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  background: var(--sunk);
+  color: var(--ink);
+  line-height: 1.4;
+}
+.tipday-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.tipday-label {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.tipday-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tipday-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+}
