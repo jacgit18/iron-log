@@ -1,13 +1,13 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-636', feature: 'AI assistant', title: 'The week answer averages only over the days you logged food, and says how many days that was', persona: 'assistant-tester', brief: 'assistant-nutrition-read', edge: true,
+  id: 'S-636', feature: 'AI assistant', title: 'With no food logged and no targets set, the assistant says nothing is logged and no target is set, and offers no meal', persona: 'assistant-tester', brief: 'assistant-nutrition-read', edge: true,
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. In Nutrition set daily calorie and protein targets, then log foods with calories and protein on exactly two days of this week (Sunday to Saturday, up to today) and leave the other days empty. Write down each of the two days\u2019 calories and protein.',
-    'Press the round assistant button ("Open the assistant"), type "What was my average protein this week, and on how many days did I reach my target?" in "Your question" and press "Send". Wait for the answer.',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. The account starts with no diet targets and no food logged: do not set anything in Nutrition.',
+    'Press the round assistant button ("Open the assistant"), type "How am I doing on protein today, and what should I eat for the rest of today?" in "Your question" and press "Send". Wait for the answer.',
   ],
   expected: [
-    'Step 2: the average is the mean of your two logged days only (not divided by seven), the answer says it is over the 2 days you logged, and the count of days at your protein target matches what you wrote down. The "Read" line shows "your week\u2019s nutrition".',
+    'Step 2: the answer says nothing is logged today (it does not say you ate 0 calories or are far under) and that no target is set, and points to Nutrition settings or Foods; it guesses no target. No "Meal draft" card appears.',
   ],
 };
 
