@@ -32,7 +32,7 @@ export function parseCardioRx(rx: string | null | undefined): { minutes: number 
   const e = text.match(/effort\s*(?:of\s*)?(\d+)(?!\s*(?:to|-|–|—)\s*\d)(?!\d)/);
   if (e) { const n = Number(e[1]); if (n >= 1 && n <= 10) effort = n; }
   let zone: number | undefined; // 'Zone 2' names one; a range ('Zone 2 to 3') and a zone outside 1 to 5 name none, like an effort range
-  const z = text.match(/zone\s*([1-5])(?!\d)(?!\s*(?:to|-|–|—)\s*\d)/);
+  const z = text.match(/zone\s*([1-5])(?!\d)(?!\s*(?:to|and|&|-|–|—)\s*\d)/);
   if (z) zone = Number(z[1]);
   return zone === undefined ? { minutes, effort } : { minutes, effort, zone }; // no `zone` key unless one is named
 }

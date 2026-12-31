@@ -1,6 +1,6 @@
 /* The Max heart rate field in Settings (brief cardio-zones): the typed text in, what to save and what to say out. Pure; the row only wires it. */
 import type { HrZones } from '../shared/hrZones.js';
-import { MAX_HR_MAX, MAX_HR_MIN, validMaxHr } from '../shared/hrZones.js';
+import { MAX_HR_MAX, MAX_HR_MIN, loggedMaxHr, validMaxHr } from '../shared/hrZones.js';
 
 /** The text typed so far: a whole number (digits only) is saved when it is 100 to 230; blank clears it; anything else is an error and nothing is saved. */
 export function maxHrFromText(text: string): { kind: 'clear' } | { kind: 'save'; value: number } | { kind: 'error'; error: string } {
@@ -21,6 +21,6 @@ export function withMaxHr(cur: HrZones | undefined, value: number | null): HrZon
 /** The line under the field: the error, else which number is in use (and a note when a logged max is higher than the typed one). */
 export function maxHrNote(typed: number | undefined, highestLogged: number | null): string {
   if (typed != null) return highestLogged != null && highestLogged > typed ? `Using ${typed}. You logged ${Math.round(highestLogged)}, above this.` : `Using ${typed}.`;
-  if (highestLogged != null) return `Using ${Math.round(highestLogged)}, the highest max heart rate you logged. Type your own to replace it.`;
+  if (loggedMaxHr(highestLogged)) return `Using ${Math.round(highestLogged)}, the highest max heart rate you logged. Type your own to replace it.`;
   return 'Not set. Add it to see the bpm band of a Zone target.';
 }

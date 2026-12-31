@@ -53,6 +53,8 @@ describe('maxHrInUse', () => {
     expect(maxHrInUse(190, 205)).toEqual({ max: 190, source: 'typed' });
     expect(maxHrInUse(undefined, 188)).toEqual({ max: 188, source: 'logged' });
     expect(maxHrInUse(undefined, null)).toEqual({ max: null, source: null });
+    expect(maxHrInUse(undefined, 110)).toEqual({ max: null, source: null }); // a session peak of 110 is not a max
+    expect(maxHrInUse(undefined, 240)).toEqual({ max: null, source: null });
     expect(maxHrInUse(99, 150)).toEqual({ max: 150, source: 'logged' }); // a typed value outside 100 to 230 is not used
   });
 });

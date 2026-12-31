@@ -17,7 +17,7 @@ describe('parseCardioRx reads a zone', () => {
     expect(parseCardioRx('Zone 2').zone).toBe(2);
     expect(parseCardioRx('30 min, Zone 2')).toEqual({ minutes: 30, effort: null, zone: 2 });
     expect(parseCardioRx('zone2 for 40 min').zone).toBe(2);
-    for (const t of ['Zone 2 to 3', 'zone 2-3', 'Zone 6', 'Zone 12', 'Zone 0', '30 min', '', null]) expect(parseCardioRx(t as string).zone).toBeUndefined();
+    for (const t of ['Zone 2 to 3', 'Zone 2 and 3', 'zone 2-3', 'Zone 6', 'Zone 12', 'Zone 0', '30 min', '', null]) expect(parseCardioRx(t as string).zone).toBeUndefined();
   });
 });
 
@@ -36,6 +36,7 @@ describe('the max in use', () => {
     expect(highestLoggedHrMax(logs)).toBe(188);
     expect(maxHrOf(cfg({ hrZones: { maxHr: 190 } }), logs)).toEqual({ max: 190, source: 'typed' });
     expect(maxHrOf(cfg(), logs)).toEqual({ max: 188, source: 'logged' });
+    expect(maxHrOf(cfg(), { bike: [entry('2026-12-21', 100, { sets: [{ sec: 1800, hr: 100, hrMax: 110 }] })] })).toEqual({ max: null, source: null });
     expect(maxHrOf(cfg(), {})).toEqual({ max: null, source: null });
   });
 });
@@ -117,5 +118,6 @@ describe('the Max heart rate field', () => {
     expect(maxHrNote(190, 205)).toBe('Using 190. You logged 205, above this.');
     expect(maxHrNote(undefined, 188)).toMatch(/Using 188, the highest/);
     expect(maxHrNote(undefined, null)).toMatch(/Not set/);
+    expect(maxHrNote(undefined, 110)).toMatch(/Not set/);
   });
 });

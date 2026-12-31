@@ -7,9 +7,11 @@ export interface HrZones { maxHr?: number }
 
 export const MAX_HR_MIN = 100;
 export const MAX_HR_MAX = 230;
+/** The lowest logged max heart rate taken as a real max when none is typed: a session's peak on an easy day (110) is not your max. Typing your own can go down to MAX_HR_MIN. */
+export const LOGGED_MAX_FLOOR = 140;
+export const loggedMaxHr = (n: number | null | undefined): n is number => n != null && Math.round(n) >= LOGGED_MAX_FLOOR && Math.round(n) <= MAX_HR_MAX;
 /** The lower edge of zones 1 to 5, then the top (percent of max): 50, 60, 70, 80, 90, 100. */
 export const ZONE_PCT = [50, 60, 70, 80, 90, 100] as const;
-export const ZONE_NAMES = ['Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5'] as const;
 
 export const validMaxHr = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= MAX_HR_MIN && n <= MAX_HR_MAX;
 
@@ -22,10 +24,10 @@ export function cleanHrZones(v: unknown): HrZones | undefined {
   return Object.keys(out).length ? (out as HrZones) : undefined;
 }
 
-/** The max heart rate in use: the typed one, else the highest logged, else none. `source` says which, so Settings can name it. */
+/** The max heart rate in use: the typed one, else the highest logged (only when it is 140 to 230: a session's peak on an easy day is not your max), else none. `source` says which, so Settings can name it. */
 export function maxHrInUse(typed: number | undefined, highestLogged: number | null): { max: number | null; source: 'typed' | 'logged' | null } {
   if (validMaxHr(typed)) return { max: typed, source: 'typed' };
-  if (highestLogged != null && highestLogged > 0) return { max: Math.round(highestLogged), source: 'logged' };
+  if (loggedMaxHr(highestLogged)) return { max: Math.round(highestLogged), source: 'logged' };
   return { max: null, source: null };
 }
 
