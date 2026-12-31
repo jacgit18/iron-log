@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-653', feature: 'Tips library', title: 'Open the Tips page from the Tips · n button on Program; Back and a reload keep you there', persona: 'new-user', brief: 'exercises-to-settings',
+  id: 'S-674', feature: 'Tips library', title: 'Open the Tips page from the Tips · n button on Program; Back and a reload keep you there', persona: 'new-user', brief: 'exercises-to-settings',
   steps: [
     'Open Program and find the Tips · n button in the program header (n is how many tips you have).',
     'Press it and look at the address bar.',

@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-649', feature: 'Your exercises', title: 'Open Your exercises from Settings; the Program tab has no Exercises view', persona: 'superset-builder', brief: 'exercises-to-settings',
+  id: 'S-670', feature: 'Your exercises', title: 'Open Your exercises from Settings; the Program tab has no Exercises view', persona: 'superset-builder', brief: 'exercises-to-settings',
   steps: [
     'Open Program and read the buttons that switch the view.',
     'Open Settings and press the Your exercises row.',

@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-652', feature: 'Your exercises', title: 'The old #/program/exercises address opens Your exercises', persona: 'new-user', brief: 'exercises-to-settings', edge: true,
+  id: 'S-673', feature: 'Your exercises', title: 'The old #/program/exercises address opens Your exercises', persona: 'new-user', brief: 'exercises-to-settings', edge: true,
   steps: [
     'Type #/program/exercises at the end of the app\'s web address and press Enter.',
     'Reload the page.',

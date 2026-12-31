@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-651', feature: 'Your exercises', title: 'Remove a piece of equipment under Your equipment and bring it back with Undo', persona: 'superset-builder', brief: 'exercises-to-settings',
+  id: 'S-672', feature: 'Your exercises', title: 'Remove a piece of equipment under Your equipment and bring it back with Undo', persona: 'superset-builder', brief: 'exercises-to-settings',
   steps: [
     'Open Settings, then Your exercises, and scroll to Your equipment.',
     'Press Remove on a piece of equipment that no exercise uses. If every one is in use, try Remove on one anyway and read the answer.',

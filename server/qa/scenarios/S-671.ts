@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-650', feature: 'Your exercises', title: 'Edit an exercise from its row in Your exercises and tag its muscles; the Not tagged yet filter finds it', persona: 'superset-builder', brief: 'exercises-to-settings',
+  id: 'S-671', feature: 'Your exercises', title: 'Edit an exercise from its row in Your exercises and tag its muscles; the Not tagged yet filter finds it', persona: 'superset-builder', brief: 'exercises-to-settings',
   steps: [
     'Open Settings, then Your exercises.',
     'Open the Muscle filter and choose Not tagged yet. If the list is empty, clear the filter and pick any exercise instead.',
