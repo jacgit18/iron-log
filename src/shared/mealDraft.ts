@@ -44,7 +44,7 @@ export function foodFact(r: Pick<Recipe, 'id' | 'n' | 'unit' | 'usual' | 'kcal' 
 
 /** The lookup tool: for each of up to 6 words, up to 8 saved foods whose name contains it (singular, case ignored). `shown` is every id returned, so a draft can be checked against it. */
 export function findSavedFoods(recipes: readonly Recipe[], rawWords: unknown): { results: FoodMatches[]; shown: string[] } {
-  const words = (Array.isArray(rawWords) ? rawWords : []).filter((w): w is string => typeof w === 'string').map(w => w.slice(0, MAX_WORD)).filter(w => stem(w)).slice(0, MAX_FIND_WORDS);
+  const words = (Array.isArray(rawWords) ? rawWords : []).filter((w): w is string => typeof w === 'string').map(w => w.slice(0, MAX_WORD)).filter(w => stem(w).length >= 2).slice(0, MAX_FIND_WORDS);
   const shown: string[] = [];
   const results = words.map(word => {
     const k = stem(word);

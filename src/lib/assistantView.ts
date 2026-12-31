@@ -38,6 +38,8 @@ const TOOL_WORDS: Record<string, string> = {
   get_recent_personal_bests: 'your recent bests',
   get_training_frequency: 'how often you train',
   search_exercise_catalog: 'the exercise catalog',
+  find_saved_foods: 'your saved foods',
+  propose_meal: 'a meal draft',
   draft_program: 'a draft program',
 };
 export const toolWords = (name: string): string => TOOL_WORDS[name] ?? 'your data';

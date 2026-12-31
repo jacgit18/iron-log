@@ -64,3 +64,9 @@ describe('readMealEvent', () => {
     for (const bad of [null, 'x', [], {}, { lines: [] }, { lines: [{ id: 'a', amount: 0.2 }] }, { lines: [{ id: 'a', amount: 'x' }] }, { lines: Array.from({ length: 11 }, () => ({ id: 'a', amount: 1 })) }]) expect(readMealEvent(bad)).toBeNull();
   });
 });
+
+describe('findSavedFoods: one-letter words', () => {
+  it('ignores a word shorter than two characters', () => {
+    expect(findSavedFoods([food('m1', 'Whole milk')], ['a', ' ']).results).toEqual([]);
+  });
+});

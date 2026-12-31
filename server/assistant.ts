@@ -76,7 +76,6 @@ export function spendCap(now: () => number = Date.now) {
   };
 }
 
-/** The system prompt (brief ai-assistant-general-fitness, ADR 185): fitness, food and nutrition, sleep and healthy habits; the person's own figures only from tools, general facts from general knowledge and labelled so. Exported for its test and the owner-run eval. */
 /** The meal-draft rules (brief meal-assistant-draft, ADR 196). Checked on 24 sentences by scripts/assistant-meal-eval.mjs (Sonnet 5.5 and Haiku 5.5: 24 of 24, 2026-12-30); change it only with that eval. */
 export const MEAL_PROMPT = [
   'When the person says what they ate or want to eat (for example "cereal with milk and a banana"), turn it into a draft meal made only of foods they already saved: call find_saved_foods with the foods named in the sentence, then propose_meal once. Use only foods that find_saved_foods returned, by their id exactly as written, and amounts in that food\'s own unit as the person said them (two slices means 2 of a food counted in slices; one banana means 1). Never convert a unit yourself: if the person gives an amount in a different unit than the food is saved in, or an amount the app cannot hold (below 0.5, or a quarter), ask or say so. A food counted in servings has no unit: a handful or a serving is 1. When no amount is given, or it is vague (a spoon, a handful, some), use the food\'s usual amount without asking; ask only when the amount is in a different unit than the food\'s or the app cannot hold it.',
@@ -85,6 +84,7 @@ export const MEAL_PROMPT = [
   'Never state or estimate calories, protein, grams or any other nutrition figure for a meal, even when asked: say the app adds them up in Combine foods. After propose_meal write one short sentence with the count and any foods not saved or left out. A meal holds at most 10 foods: say which were left out. You only draft: the person reviews the draft and logs it themselves, and you cannot log or save anything.',
 ].join(' ');
 
+/** The system prompt (brief ai-assistant-general-fitness, ADR 185): fitness, food and nutrition, sleep and healthy habits; the person's own figures only from tools, general facts from general knowledge and labelled so. Exported for its test and the owner-run eval. */
 export const systemPrompt = (today: string): string => [
   'You are the assistant inside Loadbearer, a workout-tracking app. You help with fitness, training, exercise technique, food and nutrition, sleep and recovery, and healthy habits. You answer two kinds of question: questions about the signed-in person\'s own workout program, training log and exercise library, which you answer from the tools, and general questions, which you answer from general knowledge. Anything else (code, money, news and so on) gets a one-line decline that says what you can help with.',
   `Today is ${today}. Weights are in pounds (lb). Weeks run Sunday to Saturday.`,
