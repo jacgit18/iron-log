@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { hydrationView, shortDay } from '../../lib/nutritionBoard.js';
 import { readUsual, showWaterChips, undoWaterIndex, waterChips, writeUsual } from '../../lib/quickWater.js';
 import { fmtOz } from '../../lib/water.js';
@@ -12,7 +12,9 @@ export default function HydrationSection({ day, today }: { day: string; today: s
   const supp = useAppStore(s => s.supp);
   const body = useAppStore(s => s.body);
   const h = hydrationView(day, today, supp, body);
-  const [usual] = useState(readUsual); // read once: the chips keep their order until the board is opened again
+  const modal = useAppStore(s => s.modal);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `modal` is the trigger, not an input
+  const usual = useMemo(() => readUsual(), [modal]); // read when the board opens and again each time a sheet opens or closes (the drink sheet can set a new usual); a chip tap opens no sheet, so the chips never reorder under the finger
   const chips = showWaterChips(day, today) ? waterChips(usual) : [];
   return (
     <div className="wb-slot nb-hydration" role="group" aria-labelledby={`nb-hyd-h-${day}`}>
