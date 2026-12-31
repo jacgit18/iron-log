@@ -6,6 +6,7 @@ import type { DraftEvent } from './assistantClient.js';
 import { cleanChange, type DraftChange } from './draftChange.js';
 import type { CardDay } from './draftProgram.js';
 import { readMealEvent, type MealDraftEvent } from '../shared/mealDraft.js';
+import { readRecipeEvent, type RecipeDraftEvent } from '../shared/recipeDraft.js';
 import { readWeekEvent, type WeekDraftEvent } from '../shared/weekDraft.js';
 import { DRAFT_PHASES, noneLeft } from '../shared/programDraft.js';
 
@@ -24,7 +25,9 @@ export interface StoredDraft { event: DraftEvent; names: Record<string, string>;
 export interface StoredMeal { event: MealDraftEvent; gone?: boolean }
 /** A week draft card kept with its turn (ADR 203): the event, whether it was discarded and whether it was added. */
 export interface StoredWeek { event: WeekDraftEvent; gone?: boolean; done?: boolean }
-export interface StoredTurn { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft; meal?: StoredMeal; week?: StoredWeek }
+/** A recipe draft card kept with its turn (ADR 205): the event (name, servings, ingredient lines, steps; no number), whether it was discarded, saved to Recipes, and whether its numbers were already asked for (a restored card never asks again by itself). */
+export interface StoredRecipe { event: RecipeDraftEvent; gone?: boolean; saved?: boolean; tried?: boolean }
+export interface StoredTurn { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft; meal?: StoredMeal; week?: StoredWeek; recipe?: StoredRecipe }
 export interface Conversation { id: string; at: number; title: string; turns: StoredTurn[] }
 export interface HistoryStore { items: Conversation[]; /** False when the stored value is from a version this code does not know: it is never written over. */ writable: boolean }
 
@@ -38,7 +41,7 @@ export function titleOf(turns: readonly { role: string; content: string }[]): st
 }
 
 /** What a record keeps of a turn: its role and text, the chips, and for a draft card its event, names and state (not the days left open). */
-function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft & { open?: number[] }; meal?: StoredMeal; week?: StoredWeek }): StoredTurn {
+function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft & { open?: number[] }; meal?: StoredMeal; week?: StoredWeek; recipe?: StoredRecipe }): StoredTurn {
   const out: StoredTurn = { role: t.role, content: t.content };
   if (t.read && t.read.length) out.read = [...t.read];
   if (t.draft) {
@@ -47,6 +50,7 @@ function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: strin
   }
   if (t.meal) out.meal = { event: t.meal.event, ...(t.meal.gone ? { gone: true } : {}) };
   if (t.week) out.week = { event: t.week.event, ...(t.week.gone ? { gone: true } : {}), ...(t.week.done ? { done: true } : {}) };
+  if (t.recipe) out.recipe = { event: t.recipe.event, ...(t.recipe.gone ? { gone: true } : {}), ...(t.recipe.saved ? { saved: true } : {}), ...(t.recipe.tried ? { tried: true } : {}) };
   return out;
 }
 
@@ -103,7 +107,10 @@ function cleanTurn(v: unknown): StoredTurn | null {
   const meal = mealEvent && isObj(v.meal) ? { event: mealEvent, ...(v.meal.gone === true ? { gone: true as const } : {}) } : null;
   const weekEvent = v.role === 'assistant' && isObj(v.week) ? readWeekEvent(v.week.event) : null;
   const week = weekEvent && isObj(v.week) ? { event: weekEvent, ...(v.week.gone === true ? { gone: true as const } : {}), ...(v.week.done === true ? { done: true as const } : {}) } : null;
-  return { role: v.role, content, ...(read ? { read } : {}), ...(draft ? { draft } : {}), ...(meal ? { meal } : {}), ...(week ? { week } : {}) };
+  const recipeEvent = v.role === 'assistant' && isObj(v.recipe) ? readRecipeEvent(v.recipe.event) : null;
+  // A stored recipe card has been asked about its numbers already (`tried`): opening History never spends a fill by itself.
+  const recipe = recipeEvent && isObj(v.recipe) ? { event: recipeEvent, ...(v.recipe.gone === true ? { gone: true as const } : {}), ...(v.recipe.saved === true ? { saved: true as const } : {}), tried: true as const } : null;
+  return { role: v.role, content, ...(read ? { read } : {}), ...(draft ? { draft } : {}), ...(meal ? { meal } : {}), ...(week ? { week } : {}), ...(recipe ? { recipe } : {}) };
 }
 /** One record, or null when it is damaged (a bad id, no usable turn, or no question). */
 export function cleanConversation(v: unknown): Conversation | null {

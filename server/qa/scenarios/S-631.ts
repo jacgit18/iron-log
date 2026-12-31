@@ -8,7 +8,7 @@ const scenario: Scenario = {
   ],
   expected: [
     'Step 1: the line reads "It reads your program, training log and exercise library when a question is about you, and answers general fitness and food questions too. It can also draft a new program, or a meal from the foods you saved, for you to check." The note ends "To draft a meal it looks up the foods you saved that match your words and sends their names, units and usual amounts, never their calories; it logs nothing, you review the meal in Combine foods and tap Log yourself. It is not medical advice."',
-    'Step 2: the line under the title reads "Last updated: 31 December 2026 · Version 1.20". The section says that when you ask the assistant to put a meal together, the server sends only the saved foods that match your words, each one\u2019s name, unit and usual amount, never its calories or other nutrition numbers; the meal is a list for you to review in Combine foods and is not logged or saved unless you tap Log there, and the app adds up the calories.',
+    'Step 2: the line under the title reads "Last updated: 31 December 2026 · Version 1.21". The section says that when you ask the assistant to put a meal together, the server sends only the saved foods that match your words, each one\u2019s name, unit and usual amount, never its calories or other nutrition numbers; the meal is a list for you to review in Combine foods and is not logged or saved unless you tap Log there, and the app adds up the calories.',
   ],
 };
 

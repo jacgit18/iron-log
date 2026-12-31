@@ -1,5 +1,6 @@
 import { newRecipeId, recipeError, recipeFromCatalog, withEditedMark } from '../lib/recipeDraft.js';
 import { linkError, settleMeals } from '../lib/mealRollup.js';
+import { recipeFromDraft } from '../lib/recipeDraftState.js';
 import { fieldsOf, sameFields, withFields } from '../lib/recipeFill.js';
 import { addPair, dropPairsTo, existingPairMeal, mealFromPair, mealPairError, pairError, removePair } from '../lib/recipePairs.js';
 import { removeTag, renameTag, restoreTag, tagLimitError } from '../lib/recipeTags.js';
@@ -83,6 +84,8 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     if (item.meal && kept?.meal !== item.meal) get().followFoodMeal(item.id, item.meal); // a new usual meal reaches every day the food is planned on (owner, 2026-11-18)
     return null;
   },
+
+  addRecipeDraft(draft, price) { return get().saveRecipe(recipeFromDraft(draft, price)); },
 
   toggleRecipeFav(id) {
     const list = get().recipes;
