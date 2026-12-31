@@ -18,7 +18,7 @@ import type { ProgKey } from '../../types.ts';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFeature } from '../../features.js';
 import { pageOf } from '../../lib/route.js';
-import { goUp, navigate, useRoutePath } from '../useRoute.js';
+import { goUp, navigate, tidyRenamed, useRoutePath } from '../useRoute.js';
 import { getSyncApi, useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { PHASES, LIFT_PH_KEYS } from '../../lib/data.js';
@@ -424,7 +424,7 @@ const ExercisesScreen = lazy(() => import('./ExercisesScreen.js'));
 function ExercisesPage() {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   return (
-    <div className="sscreen">
+    <div className="sscreen sscreen-wide">
       <button type="button" className="sback" onClick={() => goUp('settings')}><Icon name="chevron-left" /> Settings</button>
       <Suspense fallback={<p role="status">Loading exercises…</p>}><ExercisesScreen /></Suspense>
     </div>
@@ -468,6 +468,7 @@ export default function Settings() {
   const sPage = pageOf(useRoutePath(), 'settings');
   const accountsOpen = sPage === 'accounts' && canSeeAccounts; // a non-admin who types the address just sees Settings
   const exercisesOpen = sPage === 'exercises';
+  useEffect(() => { tidyRenamed(); window.addEventListener('hashchange', tidyRenamed); return () => window.removeEventListener('hashchange', tidyRenamed); }, []); // #/program/exercises is an old address of Your exercises (ADR 199): swap it in the bar
   const [sub, setSub] = useState<string | null>(null); // an exercise's screen inside 1-rep maxes
   const was = useRef<{ screen: Screen; y: number } | null>(null); // where the screen was opened from, to go back to
   const open = (s: Screen) => { was.current = { screen: s, y: window.scrollY }; history.pushState({ nav: history.state?.nav, settingsScreen: s }, ''); setScreen(s); };

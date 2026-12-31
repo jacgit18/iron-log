@@ -1,6 +1,8 @@
 import type { Program } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { progName } from '../../lib/logic.js';
+import { tipsButtonLabel } from '../../lib/tips.js';
+import { navigate } from '../useRoute.js';
 import { programHeadline } from '../../lib/programRowFacts.js';
 import './ProgramHeader.css';
 
@@ -9,6 +11,7 @@ import './ProgramHeader.css';
 export default function ProgramHeader({ k, name, prog, lib }: { k: string; name: string; prog: Pick<Program, 'days'>; lib: boolean }) {
   const cfg = useAppStore(s => s.cfg);
   const st = useAppStore.getState();
+  const tipCount = useAppStore(s => (s.cfg.tipList || []).length);
   return (
     <section className="panel proghead" aria-label="Program you are editing">
       <div className="ph-main">
@@ -22,7 +25,10 @@ export default function ProgramHeader({ k, name, prog, lib }: { k: string; name:
       <div className="seg" role="group" aria-label="Program to edit">
         {['A', 'B'].map(p => <button type="button" key={p} className={p === k ? 'on' : ''} aria-pressed={p === k} onClick={() => st.setEdProg(p)}>{progName(cfg, p)}</button>)}
       </div>
-      <button type="button" className="btn createprog" onClick={() => { if (!st.blocked()) st.openModal({ type: 'newprog' }); }}>Create a program</button>
+      <div className="ph-actions">
+        <button type="button" className="btn tipsbtn" onClick={() => navigate('program/tips', 'push')}>{tipsButtonLabel(tipCount)}</button>
+        <button type="button" className="btn createprog" onClick={() => { if (!st.blocked()) st.openModal({ type: 'newprog' }); }}>Create a program</button>
+      </div>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // The Exercise and Stretch libraries: a search box, filter chips, collapsible stretch groups and an Edit order mode.
-const openLib = async (page, name) => { await page.click('#tab-program'); await page.getByRole('button', { name, exact: true }).click(); };
+const openLib = async (page, name) => { await page.goto('/#/settings/exercises'); await expect(page.locator('.exlib')).toBeVisible(); };
 const lib = page => page.locator('.exlib');
 
 test.use({ viewport: { width: 375, height: 800 } });

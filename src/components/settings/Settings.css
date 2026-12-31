@@ -133,6 +133,9 @@ html:has(.sjump) {
   gap: var(--sp-12);
   max-inline-size: 46rem;
 }
+.sscreen.sscreen-wide {
+  max-inline-size: none;
+}
 .sback {
   align-self: flex-start;
   display: inline-flex;

@@ -1,17 +1,14 @@
 import { useState } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
-import { EQUIPMENT } from '../../lib/data.js';
 import { eqName, eqOptions } from '../../lib/equipment.js';
 import { MUSCLES, M_KEYS } from '../../lib/muscles.js';
-import { libraryRows, filterRows, muscleList, hasTwoSources, keepCatalogItems, rowSummary } from '../../lib/exerciseLibrary.js';
+import { libraryRows, filterRows, hasTwoSources, rowSummary } from '../../lib/exerciseLibrary.js';
 import { DEFAULT_EXERCISE_SORT, EXERCISE_SORTS, sortExerciseRows } from '../../lib/exerciseSort.js';
 import { isFiltering, resultText } from '../../lib/libraryFilter.js';
 import { useSortChoice } from '../useSortChoice.js';
-import { useExIdsInUse } from '../../hooks/useExIdsInUse.js';
-import { isCatalogId, exInfo } from '../../lib/data.js';
+import { isCatalogId } from '../../lib/data.js';
 import RemovedNotice from '../RemovedNotice.jsx';
 import SortControl from '../SortControl.jsx';
-import CatalogMatches from '../program/CatalogMatches.jsx';
 import FilterSelect from '../FilterSelect.jsx';
 import YourEquipment from './YourEquipment.jsx';
 import '../program/Library.css';
@@ -21,8 +18,6 @@ export default function ExercisesScreen() {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs); const library = useAppStore(s => s.library);
   const experiments = useAppStore(s => s.experiments); const logs = useAppStore(s => s.logs);
   const { openModal } = useAppStore.getState();
-  const syncing = useAppStore(s => s.sync !== null); // the catalog section below is there only when syncing (ADR 025)
-  const inUse = useExIdsInUse(cfg);
   const [f, setF] = useState({ q: '', eq: '', muscle: '', src: '' });
   const rows = libraryRows(cfg, { programs, library, experiments, logs });
   const sources = hasTwoSources(rows); // synced, every exercise is your own until catalog items arrive (ADR 024, 027)
@@ -32,7 +27,7 @@ export default function ExercisesScreen() {
   return (
     <section className="panel edpanel exlib exlibwide">
       <div className="inline spread">
-        <h2 id="exlib-h" tabIndex={-1}>Exercises</h2>
+        <h2 id="exlib-h" tabIndex={-1}>Your exercises</h2>
         <div className="inline">
           <button type="button" className="btn primary" onClick={() => openModal({ type: 'exercise', exId: null })}>+ New exercise</button>
         </div>
@@ -77,16 +72,8 @@ export default function ExercisesScreen() {
             </div>
           );
         })}
-        {!shown.length && <p className="note">{syncing && f.q.trim() && f.src !== 'custom' ? 'None of yours match. Add one from the catalog below, or with + New exercise.' : 'No exercise matches. Clear the search, or add it with + New exercise.'}</p>}
+        {!shown.length && <p className="note">No exercise matches. Clear the search, or add it with + New exercise.</p>}
       </div>
-      {f.src !== 'custom' && (
-        <CatalogMatches kind="exercise" q={f.q} unit="exercises" source="Exercises from free-exercise-db (public domain)."
-          mine={[...rows.map(r => ({ id: r.id, name: r.name, ...(isCatalogId(r.id) ? { catalogId: r.id } : {}) })),
-            ...inUse.filter(id => !rows.some(r => r.id === id)).map(id => ({ id, name: exInfo(cfg, id).n }))]}
-          meta={c => [c.data.eq ? EQUIPMENT[c.data.eq] : '', c.data.muscles?.p?.length ? `Primary: ${muscleList(c.data.muscles.p)}` : ''].filter(Boolean).join(' · ')}
-          narrow={items => keepCatalogItems(items, f)}
-          onAdd={c => useAppStore.getState().addCatalogExercise(c)} />
-      )}
     </section>
   );
 }
