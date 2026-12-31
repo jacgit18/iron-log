@@ -16,11 +16,13 @@ import { cardioLine, isCardioEntry } from '../../lib/cardio.js';
 import { cardioRxOf, maxHrOf, sessionVerdict, zoneOfRx } from '../../lib/cardioZones.js';
 import EquipmentField from '../EquipmentField.jsx';
 import StepField from '../StepField.jsx';
+import MaxField, { AboveMax } from '../MaxField.jsx';
 import Kg, { KgAfter } from '../Kg.jsx';
 import Sheet from '../Sheet.jsx';
 import { liftGoalsStatus, liftGoalNote } from '../../lib/liftGoal.js';
 import { otherPhaseHint } from '../../lib/phaseHint.js';
 import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
+import { MAX_ERR, aboveMax, maxText, parseMax, raisedMax } from '../../lib/machineMax.js';
 import { editModeText, sheetEntryFor } from '../../lib/loggedEntry.js';
 import { setError } from '../../shared/validate.js';
 import { selectOnFocus, advanceOnEnter, cellHint } from '../../lib/setCells.js';
@@ -49,6 +51,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
   const [eq, setEq] = useState<EquipmentId | ''>(ex.eq || '');
   const [url, setUrl] = useState(ex.url || '');
   const [stepTxt, setStepTxt] = useState(() => stepText(ex.step));
+  const [maxTxt, setMaxTxt] = useState(() => maxText(ex.max));
   const [makeDefault, setMakeDefault] = useState(false);
   const [makeExDefault, setMakeExDefault] = useState(false);
   const [done, setDone] = useState(true);
@@ -64,6 +67,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
   const hist = (logs[it.ex] || []).slice(-6).reverse();
   const goals = liftGoalsStatus(cfg, it.ex, logs[it.ex], today, phv, body);
 
+  const maxIn = parseMax(maxTxt); const over = aboveMax(rows.map(r => r.w), maxIn.ok ? maxIn.max : null); // a weight typed above the machine max: a note, never a block
   const changePhase = (v: PhaseKey | '') => { setPh(v); const p = v || null; setRows(planRows(cfg, logs, it, p).map(x => toRow(x, isTimed(p)))); };
   // Editing a set fills the same field in later sets, until those are edited themselves.
   const editCell = (i: number, k: string, v: string | boolean) => setRows(rs => rs.map((r, j) => {
@@ -81,10 +85,11 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
     const bad = setError(sets, iso); if (bad) { setErr(bad); return; }
     if (!isVideoUrl(url)) { setErr(VIDEO_ERR); return; }
     const stepIn = parseStep(stepTxt); if (!stepIn.ok) { setErr(STEP_ERR); return; }
+    if (!maxIn.ok) { setErr(MAX_ERR); return; }
     const entry: LogEntry = { d: date || ymd(today), ph: phv, ...summarizeSets(sets, iso), slot: slotId, wk: st.weekKey() };
     if (note.trim()) entry.n = note.trim();
     const rmVal = rm === '' ? null : Number(rm);
-    if (st.submitLog(slotId, idx, { entry, ph: phv, makeDefault, makeExDefault, rm: rmVal, done, eq, url, step: stepIn.step })) st.closeModal();
+    if (st.submitLog(slotId, idx, { entry, ph: phv, makeDefault, makeExDefault, rm: rmVal, done, eq, url, step: stepIn.step, max: maxIn.max })) st.closeModal();
   };
 
   return (
@@ -133,6 +138,7 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
           <button type="button" className="btn sm ghost" onClick={() => setRows(rs => (rs.length > 1 ? rs.slice(0, -1) : rs))}>− Set</button>
           <span className="note">Change set 1 and the sets below follow, until you edit them.</span>
         </div>
+        {maxIn.ok && maxIn.max != null && over != null && <AboveMax max={maxIn.max} weight={raisedMax(over)} onRaise={() => setMaxTxt(String(raisedMax(over)))} />}
         {err && <p className="note err" role="alert" id="log-err">{err}</p>}
       </div>
       <label className="field">Note
@@ -148,6 +154,9 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
       <StepField value={stepTxt} onChange={setStepTxt} placeholder={`Default: ${defaultStep(t.w ?? 0)} lb`}>
         <span className="note">How much the suggested weight goes up by. Saved for {ex.n} on every day and every week.</span>
       </StepField>
+      <MaxField value={maxTxt} onChange={setMaxTxt}>
+        <span className="note">Weight suggestions stop here. Leave empty if there is no limit. Saved for {ex.n} on every day and every week.</span>
+      </MaxField>
       {!s.experiment && <label className="inline"><input type="checkbox" checked={makeDefault} onChange={e => setMakeDefault(e.target.checked)} /> Make this phase the default for this slot</label>}
       <label className="inline"><input type="checkbox" checked={makeExDefault} onChange={e => setMakeExDefault(e.target.checked)} /> Make this phase the default for {ex.n} on cards with no phase of their own</label>
       <label className="inline"><input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} /> {isPaired(s) ? 'Check off this exercise' : 'Check off the card'}</label>

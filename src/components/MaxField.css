@@ -1,0 +1,18 @@
+@layer base, components;
+@layer components {
+.abovemax {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-8) var(--sp-12);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.abovemax .btn {
+  min-height: 44px;
+}
+}
