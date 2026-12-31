@@ -85,12 +85,18 @@ test('the Program view is in the address and swaps in place', async ({ page }) =
   await expect.poll(() => hash(page)).toMatch(/^#\/program\/[ab]$/); // the program shown has its own address (e2e/boardUrls.spec.js)
 });
 
-test('the Program Tips view is in the address and goes back to Program', async ({ page }) => {
+test('Exercises has Library and Tips sides in the address and goes back to Program', async ({ page }) => {
   await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Tips', exact: true }).click();
+  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.getByRole('group', { name: 'Exercises side' }).getByRole('button', { name: /^Tips/ }).click();
   await expect.poll(() => hash(page)).toBe('#/program/tips');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Tips', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Exercises', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Exercises side' }).getByRole('button', { name: /^Tips/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('group', { name: 'Exercises side' }).getByRole('button', { name: 'Library' }).click();
+  await expect.poll(() => hash(page)).toBe('#/program/exercises');
+  await page.goto('/#/program/tips'); // the saved address of Tips opens Exercises on the Tips side
+  await expect(page.getByRole('button', { name: 'Exercises', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Programs' }).click();
   await expect.poll(() => hash(page)).toMatch(/^#\/program\/[ab]$/);
 });
