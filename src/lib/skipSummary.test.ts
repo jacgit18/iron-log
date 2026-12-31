@@ -28,6 +28,11 @@ describe('skipSummary', () => {
     const a = { id: 'a', d: '2026-12-23', auto: true, n: 'Skipped' } as LogEntry; // a Wednesday, week of 12-20
     expect(skipSummary([real(W[0]), a, skip(W[7])], NOW)).toEqual({ skipped: 2, of: 8 });
   });
+  it('does not count a week that also has a real session (or a check-off) of the exercise', () => {
+    expect(skipSummary([real(W[0]), skip(W[3]), real(W[3]), skip(W[5])], NOW)).toBeNull(); // one skipped week left
+    expect(skipSummary([real(W[0]), skip(W[3]), { ...real(W[3]), auto: true }, skip(W[5]), skip(W[6])], NOW)).toEqual({ skipped: 2, of: 8 });
+    expect(skipSummary([real(W[0]), skip(W[3]), skip(W[5]), real(W[7])], NOW)).toEqual({ skipped: 2, of: 8 }); // a session in another week changes nothing
+  });
   it('does not count an ordinary auto check-off', () => expect(skipSummary([real(W[0]), { ...real(W[3]), auto: true }, skip(W[5])], NOW)).toBeNull());
 });
 
