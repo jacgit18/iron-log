@@ -155,12 +155,12 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   recipeSaved: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.recipe ? { ...t, recipe: { ...t.recipe, saved: true } } : t)) })); keepLive(); },
   priceRecipe: async turn => {
     const held = get().turns[turn]?.recipe;
-    if (!held || held.gone || held.price?.s === 'pricing' || held.price?.s === 'done') return;
+    if (!held || held.gone || held.price?.s === 'pricing' || held.price?.s === 'done' || held.price?.s === 'none') return; // one fill per draft: never again after an answer, even one that counted nothing
     const event = held.event;
     const put = (patch: { tried?: true; price: Price }) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.recipe?.event === event ? { ...t, recipe: { ...t.recipe, ...patch } } : t)) })); // only the card this call began with: a new conversation replaced the turns
     put({ tried: true, price: { s: 'pricing' } });
     keepLive();
-    put({ price: priceFromResolve(await resolveLines(event.lines), event) });
+    put({ price: priceFromResolve(await resolveLines(event.lines, AbortSignal.timeout(60_000)), event) }); // a request that never answers settles as unavailable, so the card's Save is never held for good
   },
   discardMeal: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.meal ? { ...t, meal: { ...t.meal, gone: true } } : t)) })); keepLive(); },
   discardDraft: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },

@@ -43,8 +43,8 @@ export function priceLine(price: Price | undefined, tried: boolean): string {
   return tried ? 'The numbers are not worked out yet.' : '';
 }
 
-/** Whether the card offers to work the numbers out: a draft that was tried before (a restored conversation, or an answer that never arrived) or that failed, and is not being worked out now. A cap or an offline answer is offered again too: the person decides when to spend another fill. A `none` answer is not: the lines were just judged uncountable, so another fill would spend one of the 5 a day on the same answer. */
-export const canPrice = (price: Price | undefined, tried: boolean): boolean => price?.s !== 'pricing' && price?.s !== 'done' && price?.s !== 'none' && (tried || price?.s === 'failed');
+/** Whether the card offers to work the numbers out: a draft that was tried before and has no answer here (a restored conversation, or an answer that never arrived), or whose fill failed (offline, over the limit, down: no fill was spent). Never after an answer, even one that counted nothing: one fill per draft. */
+export const canPrice = (price: Price | undefined, tried: boolean): boolean => (price === undefined && tried) || price?.s === 'failed';
 
 /** The line after Save to Recipes. `withNumbers` is what the Save tap saw (null when this card was not on screen then, for example after a reload); the live `price` is the fallback, and with neither known the line says nothing about numbers. */
 export function savedLine(withNumbers: boolean | null, price: Price | undefined): string {

@@ -24,23 +24,24 @@ export interface RecipeDraftEvent {
   extra: number;
 }
 
-const nutrient = '(?:k?cal(?:ories?)?|kj|kilojoules?|protein|carbs?|carbohydrates?|fats?|macros?)';
-// "(about 450 kcal per serving)", "[40 g protein]": a bracketed part that holds a number and a nutrient word is a claim, not an ingredient.
-const BRACKETED = new RegExp(`\\s*[(\\[][^)\\]]*\\d[^)\\]]*(?<!-)\\b${nutrient}\\b(?!-)[^)\\]]*[)\\]]`, 'gi');
-const BRACKETED_REV = new RegExp(`\\s*[(\\[][^)\\]]*(?<!-)\\b${nutrient}\\b(?!-)[^)\\]]*\\d[^)\\]]*[)\\]]`, 'gi');
-// An energy figure: "450 kcal", "450 calories", "2,000 kJ", "~450 cal".
+const nutrient = '(?:protein|carbs?|carbohydrates?|fats?)';
+// A claim is a number directly in front of an energy unit ("450 kcal", "2,000 kJ") or of grams of a nutrient ("40 g protein", "30g of carbs"), or "protein: 40 g". Nothing else is touched: "(14 oz, full fat)" and
+// "quinoa (150 g, high in protein)" are food, not claims.
 const ENERGY = /[~≈]?\s*\b\d[\d,.]*\s*(?:k?cals?\b|calories?\b|kj\b|kilojoules?\b)/gi;
-// A nutrient figure: "40 g protein", "30g of carbs", "protein: 40 g" (not "30 g protein powder": a food, not a claim).
-const GRAMS_OF = new RegExp(`[~≈]?\\s*\\b\\d[\\d,.]*\\s*g\\s+(?:of\\s+)?(?:protein|carbs?|carbohydrates?|fats?)\\b(?!\\s+(?:powder|shake|bar|bars|isolate|supplement|scoop))`, 'gi');
+// Not "30 g protein powder", "20 g fat free yogurt" or "20 g fat-free yogurt": a food, not a claim.
+const GRAMS_OF = new RegExp(`[~≈]?\\s*\\b\\d[\\d,.]*\\s*g\\s+(?:of\\s+)?${nutrient}\\b(?![-\\s]*(?:powder|shake|bar|bars|isolate|supplement|scoop|free)\\b)`, 'gi');
 const GRAMS_AFTER = /\b(?:protein|carbs?|carbohydrates?|fats?)\s*[:=-]\s*[~≈]?\s*\d[\d,.]*\s*g\b/gi;
+// What is left of a bracket once its claim is gone: nothing, or only a filler such as "about" or "per serving".
+const FILLER = /^[\s~≈,;.\-–—]*(?:(?:about|approx\.?|approximately|roughly|around|only|total|per serving|a serving|per portion|each)[\s,;.\-–—]*)*$/i;
 
 const squeeze = (s: string): string => s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** The text without any calorie or nutrient claim, whitespace squeezed and dangling punctuation trimmed. A line that is only a claim comes back empty. `grams` also removes "40 g protein" style figures (names and steps; an ingredient line keeps them since "30 g protein powder" is a food). */
+/** The text without any calorie or nutrient claim, whitespace squeezed and dangling punctuation trimmed. A line that is only a claim comes back empty. Inside brackets a claim is always removed; outside, `grams` also removes "40 g protein" style figures (names and steps; an ingredient line keeps them outside brackets since "30 g protein powder" is a food). */
 export function withoutClaims(text: string, grams = true): string {
-  let t = text.replace(BRACKETED, '').replace(BRACKETED_REV, '').replace(ENERGY, '');
-  if (grams) t = t.replace(GRAMS_OF, '').replace(GRAMS_AFTER, '');
-  return squeeze(t).replace(/\s+([,.;:])/g, '$1').replace(/^[\s,.;:–—-]+|[\s,;:–—-]+$/g, '').replace(/\(\s*\)|\[\s*\]/g, '').trim();
+  const strip = (t: string, g: boolean): string => { const e = t.replace(ENERGY, ''); return g ? e.replace(GRAMS_OF, '').replace(GRAMS_AFTER, '') : e; };
+  const bracketed = text.replace(/[(\[]([^)\]]*)[)\]]/g, (whole, inner: string) => { const out = strip(inner, true).replace(/[\s,;.\-–—]*(?:about|approx\.?|approximately|roughly|around)\s*$/i, ''); return out === inner ? whole : FILLER.test(out) ? '' : whole.replace(inner, out); });
+  const t = strip(bracketed, grams);
+  return squeeze(t).replace(/\s+([,.;:])/g, '$1').replace(/^[\s,.;:–—-]+|[\s,;:–—-]+$/g, '').replace(/\(\s*\)|\[\s*\]/g, '').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** What the model's `propose_recipe` input becomes: a name (cut at 80), servings a whole number from 1 to 24, 1 to 20 ingredient lines (each cut at 140, claims removed, blanks dropped), up to 8 short steps and minutes from 1 to 1440.

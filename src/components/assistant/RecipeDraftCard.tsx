@@ -47,7 +47,7 @@ export default function RecipeDraftCard({ turn, onSaved, onDiscard, onPrice }: {
         ? <p className="note" role="status">{savedLine(withNumbers, price)}</p>
         : (
           <div className="actions">
-            <button type="button" className="btn primary" onClick={save}>Save to Recipes</button>
+            <button type="button" className="btn primary" onClick={save} disabled={price?.s === 'pricing'}>Save to Recipes</button>
             <button type="button" className="btn" onClick={onDiscard}>Discard</button>
           </div>
         )}

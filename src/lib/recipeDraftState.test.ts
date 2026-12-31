@@ -52,7 +52,7 @@ describe('priceLine and canPrice', () => {
     expect(priceLine(undefined, false)).toBe('');
     expect(priceLine(undefined, true)).toMatch(/not worked out yet/);
   });
-  it('offers the numbers again only when they are not there and nothing is running', () => {
+  it('offers the numbers again only when there is no answer here (tried) or the fill failed; never after an answer, even one that counted nothing (one fill per draft)', () => {
     const cases: [Price | undefined, boolean, boolean][] = [[undefined, false, false], [undefined, true, true], [{ s: 'pricing' }, true, false], [done, true, false], [{ s: 'none' }, true, false], [{ s: 'failed', reason: 'offline', retryAfterSec: null }, true, true]];
     for (const [p, tried, want] of cases) expect(canPrice(p, tried), JSON.stringify([p?.s, tried])).toBe(want);
   });

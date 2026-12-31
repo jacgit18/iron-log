@@ -49,6 +49,15 @@ describe('cleanRecipeDraft (brief recipe-draft, ADR 205)', () => {
 });
 
 describe('withoutClaims', () => {
+  it('removes only a number directly in front of an energy unit or grams of a nutrient, and leaves real food in brackets and steps (review of PR 1243)', () => {
+    expect(withoutClaims('1 can coconut milk (14 oz, full fat)', false)).toBe('1 can coconut milk (14 oz, full fat)');
+    expect(withoutClaims('quinoa (150 g, high in protein)', false)).toBe('quinoa (150 g, high in protein)');
+    expect(withoutClaims('Stir in 20 g fat free yogurt')).toBe('Stir in 20 g fat free yogurt');
+    expect(withoutClaims('Stir in 20 g fat-free yogurt')).toBe('Stir in 20 g fat-free yogurt');
+    expect(withoutClaims('200 g chicken breast (about 450 kcal)', false)).toBe('200 g chicken breast');
+    expect(withoutClaims('200 g chicken breast (40 g protein, 450 kcal per serving)', false)).toBe('200 g chicken breast');
+    expect(withoutClaims('rice (150 g, about 200 kcal)', false)).toBe('rice (150 g)');
+  });
   it('keeps food words that look like claims and removes dangling punctuation', () => {
     expect(withoutClaims('30 g protein powder', true)).toBe('30 g protein powder');
     expect(withoutClaims('Serves 2 - 600 kcal each.')).toBe('Serves 2 - each.');
