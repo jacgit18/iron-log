@@ -17,7 +17,7 @@ import type { FoodHit } from '../src/shared/foods.ts';
 // version and the normalised line, with no user id and no text. Line text is data in the user turn and is never logged.
 
 /** Bump to retire every cached result (a better prompt or rule): the version is part of every cache key. */
-export const RESOLVER_VERSION = 3; // 3 (2026-12-31): a salt line is skipped, a line at the 5000 g cap is not counted, a compound term ("baking powder") ranks its own food first. 2 (2026-11-16): everyday-form terms, a guess for a line with no amount, foods ordered by `rankForTerm`
+export const RESOLVER_VERSION = 3; // 3 (2026-12-31): a salt line is skipped and a line at the 5000 g cap with no stated weight is not counted. 2 (2026-11-16): everyday-form terms, a guess for a line with no amount, foods ordered by `rankForTerm`
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_DAILY_MAX = 200;
 export const DEFAULT_USER_DAILY_MAX = 5; // one person's model-backed fills a day
@@ -133,7 +133,8 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
     }
     if (!plan) throw new Error('plan has the wrong length');
     // A line whose term is only salt is not counted whatever the model said: USDA's plain foods have no salt row, so searching only ends in a "none" (owner eval 2026-12-31: "¾ tsp salt" four times).
-    plan = plan.map(p => (!p.skip && isSaltOnly(p.term) ? { ...p, skip: true } : p));
+    // A line that states its own weight is never over the cap: "5 kg flour" is 5000 g and the model's 5000 is right (review of PR 1241, finding 1); only a line with no readable weight ("80 pound pig") is not counted.
+    plan = plan.map((p, i) => (!p.skip && isSaltOnly(p.term) ? { ...p, skip: true } : p.over && textGrams(todo[i]!.line) !== null ? { ...p, over: false } : p));
     // USDA: one plain-food search per distinct term. A failed search leaves its line `none` for this answer and is not cached; every search failing is a failed request.
     const terms = [...new Set(plan.flatMap(p => (!p.skip && !p.over && p.term ? [p.term.toLowerCase()] : [])))];
     const found = new Map<string, FoodHit[]>();
@@ -159,7 +160,7 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
       // Cached for everyone under this line's own key only when the row is this line's own answer: its term shares a word with the line, so a crafted line cannot steer another row into the shared cache. A row that is not worked out (a failed search, no usable term or grams, no pick for a shown food) is answered `none` with retry and never cached.
       let keep = termMatchesLine(p.term, t.line);
       if (p.skip) m = { status: 'skip' };
-      else if (p.over) m = { status: 'none' }; // the model's amount hit the cap: not counted, and asking again would give the same answer
+      else if (p.over) { m = { status: 'none' }; keep = false; } // the model's amount hit the cap: not counted, and not cached for everyone on the model's word alone
       else if (!p.term) { m = { status: 'none', retry: true }; keep = false; why.noTerm++; }
       else if (failed.has(p.term.toLowerCase())) { m = { status: 'none', retry: true }; keep = false; why.searchFailed++; }
       else {

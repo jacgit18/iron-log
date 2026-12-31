@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 KEY="$(gcloud secrets versions access latest --secret=iron-log-anthropic-api-key --project=iron-log-jacgit18)"
 [ -n "$KEY" ] || { echo 'The anthropic key secret is empty or unreadable.' >&2; exit 1; }
-USDA="$(grep -E '^[[:space:]]*(export[[:space:]]+)?USDA_API_KEY=' .env | tail -1 | cut -d= -f2- | tr -d "\"'")"
+USDA="$(grep -E '^[[:space:]]*(export[[:space:]]+)?USDA_API_KEY=' .env | tail -1 | cut -d= -f2- | tr -d "\"'" || true)"
 [ -n "$USDA" ] || { echo 'USDA_API_KEY is not set in .env.' >&2; exit 1; }
 echo "keys read (claude ${#KEY} characters, usda ${#USDA}), running the eval"
 ANTHROPIC_API_KEY="$KEY" USDA_API_KEY="$USDA" exec node_modules/.bin/tsx scripts/ingredients-eval.mjs "$@"

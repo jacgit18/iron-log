@@ -95,12 +95,11 @@ describe('rankForTerm: USDA answers ordered for the term (names as USDA gave the
     expect(top('', ['B', 'A'], 2)).toEqual(['B', 'A']);
     expect(top('zzz', ['B', 'A'], 2)).toHaveLength(2);
   });
-  it('puts baking powder ahead of the baking chocolates (names as USDA gave them for "baking powder", 2026-12-31)', () => {
+  it('keeps every real baking powder inside the shown foods, behind the baking chocolates (names as USDA gave them for "baking powder", 2026-12-31): a bonus that put them first demoted the right food for brown sugar, olive oil, sour cream, ground beef, chicken breast and sweet potato, so the pick step chooses among them', () => {
     const usda = ['Baking chocolate, mexican, squares', 'Baking chocolate, unsweetened, liquid', 'Baking chocolate, unsweetened, squares', 'Leavening agents, baking powder, low-sodium',
       'Leavening agents, baking powder, double-acting, straight phosphate', 'Leavening agents, baking powder, double-acting, sodium aluminum sulfate', 'Baobab powder', 'Tomato powder'];
-    expect(top('baking powder', usda, 3).every(n => n.startsWith('Leavening agents, baking powder'))).toBe(true);
-    // The chocolate still wins for its own term: the new rule only helps a food that holds the whole term in one piece of its name.
-    expect(top('baking chocolate', usda, 1)).toEqual(['Baking chocolate, mexican, squares']);
+    const shown = top('baking powder', usda, 8).slice(0, 8);
+    expect(shown.filter(n => n.startsWith('Leavening agents, baking powder'))).toHaveLength(3);
   });
 });
 

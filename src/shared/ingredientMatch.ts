@@ -122,8 +122,6 @@ export function termMatchesLine(term: string | null, line: string): boolean {
 }
 
 const stemList = (t: string): string[] => (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(w => w.replace(/(?:es|s)$/, '').replace(/e$/, '')); // plural and a final e both go, so apple, apples and olive, olives meet
-/** Whether `run` appears in `words` as consecutive words. */
-const holdsRun = (words: string[], run: string[]): boolean => words.some((_, i) => run.every((w, j) => words[i + j] === w));
 
 const SALT_WORDS = new Set(['salt', 'salts', 'table', 'sea', 'kosher', 'iodized', 'fine', 'coarse', 'flaky', 'flake', 'flakes', 'pink', 'himalayan', 'rock', 'plain', 'regular']);
 /** A search term that is only salt ("salt", "salt, table", "sea salt"): USDA's Foundation and SR Legacy foods hold no salt row (searched for four spellings, 2026-12-31, none of 47 to 50 answers began with "Salt"), so a salt line is not counted, like "salt to taste". "Salt pork" and "butter, salted" are other foods and stay. */
@@ -148,9 +146,6 @@ export function termScore(term: string, name: string): number {
   const asked = new Set(t);
   let s = 20 * hits + (hits === t.length ? 30 : 0);
   if (lead[0] === t[0]) s += 100; else if (lead.includes(t[0]!)) s += 40;
-  // A food whose own name holds the whole term as one piece ("Leavening agents, baking powder, low-sodium" for "baking powder") beats one that only leads with the term's first word
-  // ("Baking chocolate"; owner eval 2026-12-31: three chocolates ranked ahead of every baking powder). One-word terms and terms with a comma are left to the lead rule above.
-  if (t.length >= 2 && !term.includes(',') && lead[0] !== t[0] && name.split(',').some(p => holdsRun(stemList(p), t))) s += 100;
   // A part or form counts only when it stands as its own piece of the name ("Potatoes, raw, skin", "Milk, dry, whole"), not inside one ("Potatoes, flesh and skin, raw").
   const pieces = name.split(',').slice(1).map(stemList).filter(p => p.length > 0);
   if (pieces.some(p => p.every(w => w === 'only' || PART_OR_FORM.has(w)) && p.some(w => PART_OR_FORM.has(w) && !asked.has(w)))) s -= 25;

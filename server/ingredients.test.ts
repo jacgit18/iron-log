@@ -110,6 +110,16 @@ describe('resolveLines', () => {
     expect(cache.map.size).toBe(2); // salt and eggs; the pig line's term shares no word with its line, so it is answered but not cached (the crafted-line rule)
   });
 
+  it('a line that states its own weight is never over the cap: "5 kg flour" is 5000 g and is matched, while a capped line with no stated weight is not cached (review of PR 1241, finding 1)', async () => {
+    const plan = { lines: [{ term: 'flour', grams: 5000, gramsFrom: 'text', skip: false }, { term: 'flour', grams: 5000, gramsFrom: 'converted', skip: false }] };
+    const { fn, calls } = fakeFetch({ plan, picks: { picks: [{ i: 0, id: 11, approximate: false }] } });
+    const cache = memCache();
+    const out = await resolveLines(['5 kg flour', 'a whole sack of flour'], deps(fn, cache));
+    expect(out.ok && out.lines.map(l => [l.status, l.grams, l.gramsFrom])).toEqual([['matched', 5000, 'text'], ['none', undefined, undefined]]);
+    expect([...cache.map.keys()]).toEqual([cacheKey('5 kg flour')]);
+    expect(calls.urls).toHaveLength(1);
+  });
+
   it('logs only counts of why lines ended as try again, never a line or a term', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const plan = { lines: [{ term: 'eggs', grams: null, gramsFrom: 'guess', skip: false }, { term: 'butter', grams: 20, gramsFrom: 'converted', skip: false }, { term: '', grams: 5, gramsFrom: 'guess', skip: false }, { term: 'unobtainium', grams: 5, gramsFrom: 'guess', skip: false }] };
