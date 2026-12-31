@@ -11,7 +11,7 @@ export const SKIP_MIN_WEEKS = 2;
 export type SkipSummary = { skipped: number; of: number };
 
 /** Weeks skipped in the last `window` weeks (this one included) for one exercise, from its unfiltered entries; null under the threshold.
- *  `of` is clamped so a newer exercise is not judged against weeks before its first entry. Several marks in one week count once, and a week with a real session of the exercise is not a skipped week (doing it undid the skip). */
+ *  `of` is clamped so a newer exercise is not judged against weeks before its first entry. Several marks in one week count once, and a week with any other entry of the exercise (a session or a check-off) is not a skipped week (doing it undid the skip). `week.skipped` keeps the flag, so Trends' "This week" tile can still count that skip; the two are allowed to differ. */
 export function skipSummary(entries: readonly LogEntry[], currentWeek: string, window = SKIP_WINDOW_WEEKS, min = SKIP_MIN_WEEKS): SkipSummary | null {
   if (!entries.length) return null;
   const oldest = ymd(addDays(parseDate(currentWeek), -7 * (window - 1)));

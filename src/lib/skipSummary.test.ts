@@ -33,6 +33,10 @@ describe('skipSummary', () => {
     expect(skipSummary([real(W[0]), skip(W[3]), { ...real(W[3]), auto: true }, skip(W[5]), skip(W[6])], NOW)).toEqual({ skipped: 2, of: 8 });
     expect(skipSummary([real(W[0]), skip(W[3]), skip(W[5]), real(W[7])], NOW)).toEqual({ skipped: 2, of: 8 }); // a session in another week changes nothing
   });
+  it('ignores a session older than the window or after the current week', () => {
+    expect(skipSummary([real('2026-10-01'), skip(W[3]), skip(W[5])], NOW)).toEqual({ skipped: 2, of: 8 }); // older than the window
+    expect(skipSummary([real(W[0]), skip(W[3]), skip(W[5]), real('2027-01-03')], NOW)).toEqual({ skipped: 2, of: 8 }); // a week ahead
+  });
   it('does not count an ordinary auto check-off', () => expect(skipSummary([real(W[0]), { ...real(W[3]), auto: true }, skip(W[5])], NOW)).toBeNull());
 });
 
