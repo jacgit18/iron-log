@@ -32,7 +32,7 @@ const ENERGY = /[~≈]?\s*\b\d[\d,.]*\s*(?:k?cals?\b|calories?\b|kj\b|kilojoules
 const GRAMS_OF = new RegExp(`[~≈]?\\s*\\b\\d[\\d,.]*\\s*g\\s+(?:of\\s+)?${nutrient}\\b(?![-\\s]*(?:powder|shake|bar|bars|isolate|supplement|scoop|free)\\b)`, 'gi');
 const GRAMS_AFTER = /\b(?:protein|carbs?|carbohydrates?|fats?)\s*[:=-]\s*[~≈]?\s*\d[\d,.]*\s*g\b/gi;
 // What is left of a bracket once its claim is gone: nothing, or only a filler such as "about" or "per serving".
-const FILLER = /^[\s~≈,;.\-–—]*(?:(?:about|approx\.?|approximately|roughly|around|only|total|per serving|a serving|per portion|each)[\s,;.\-–—]*)*$/i;
+const FILLER = /^[\s~≈,;.\-–—]*(?:(?:about|approx|approximately|roughly|around|only|total|per serving|a serving|per portion|each)[\s,;.\-–—]*)*$/i;
 
 const squeeze = (s: string): string => s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 
