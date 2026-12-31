@@ -10,7 +10,6 @@ const seed = page => page.addInitScript(() => {
   localStorage.setItem('ironlog:logs/zottman', JSON.stringify({ entries: mk(1, '2026-09-22') }));   // most recent
 });
 const open = async page => {
-  await page.click('#tab-program');
   await page.goto('/#/settings/exercises');
   return page.locator('.exlib');
 };

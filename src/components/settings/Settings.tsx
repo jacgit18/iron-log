@@ -15,7 +15,7 @@ import BackupCopies from './BackupCopies.js';
 import { BACKUP_DAYS } from '../../lib/autoBackup.js';
 import SyncSection, { SyncVersion } from './SyncPanel.js';
 import type { ProgKey } from '../../types.ts';
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFeature } from '../../features.js';
 import { pageOf } from '../../lib/route.js';
 import { goUp, navigate, tidyRenamed, useRoutePath } from '../useRoute.js';
@@ -397,7 +397,7 @@ function TrainingRows({ open }: { open: (s: Screen) => void }) {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs);
   const weighted = weightedExIds(cfg, programs);
   const library = useAppStore(s => s.library); const experiments = useAppStore(s => s.experiments); const logs = useAppStore(s => s.logs);
-  const exCount = libraryRows(cfg, { programs, library, experiments, logs }).length;
+  const exCount = useMemo(() => libraryRows(cfg, { programs, library, experiments, logs }).length, [cfg, programs, library, experiments, logs]);
   const rows: [Screen, string, string][] = [
     ['mode', 'Program mode', modeSummary(cfg.mode, progName(cfg, 'A'))],
     ['phases', 'Phases', phasesSummary(cfg)],

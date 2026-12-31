@@ -2,13 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // The Exercise and Stretch libraries: a search box, filter chips, collapsible stretch groups and an Edit order mode.
-const openLib = async (page, name) => { await page.goto('/#/settings/exercises'); await expect(page.locator('.exlib')).toBeVisible(); };
+const openLib = async page => { await page.goto('/#/settings/exercises'); await expect(page.locator('.exlib')).toBeVisible(); };
 const lib = page => page.locator('.exlib');
 
 test.use({ viewport: { width: 375, height: 800 } });
 
 test('Exercise library: the search box and chips fit two lines, a chip filters and shows ×, Clear resets', async ({ page }) => {
-  await openLib(page, 'Exercises');
+  await openLib(page);
   const bar = lib(page).locator('.libbar');
   await expect(bar.getByRole('searchbox')).toBeVisible();
   expect((await bar.boundingBox()).height).toBeLessThan(220); // search, one line of chips and the count
@@ -28,7 +28,7 @@ test('Exercise library: the search box and chips fit two lines, a chip filters a
 
 for (const name of ['Exercises']) {
   test(`${name}: 44px targets, no sideways scroll, no accessibility violations`, async ({ page }) => {
-    await openLib(page, name);
+    await openLib(page);
     for (const b of await lib(page).locator('.libbar, .libgroup').getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
     for (const b of await lib(page).locator('.fsel select').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

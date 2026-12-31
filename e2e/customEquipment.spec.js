@@ -4,7 +4,6 @@ import { test, expect } from './fixtures.js';
 test('add equipment in a menu, use it on an exercise, then remove it', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await page.click('#tab-program');
   await page.goto('/#/settings/exercises');
   const lib = page.locator('.exlib');
   await lib.getByRole('button', { name: '+ New exercise' }).click();

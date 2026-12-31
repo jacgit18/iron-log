@@ -6,7 +6,7 @@ const scenario: Scenario = {
     'Sign in as Heavy logger, open the Board on Day 2 and press Log on Kneeling Cable Ab Crunch.',
     'Type 90 in "Machine max (lb)". Set 1: type 100 as the weight and 8 as the reps.',
     'Press "Raise max to 100 lb".',
-    'Untick "Check off the card" and press Save set. Then open Program, Exercises and Edit on the same exercise.',
+    'Untick "Check off the card" and press Save set. Then open Settings, Your exercises and Edit on the same exercise.',
   ],
   expected: [
     'Step 2: a note under the sets reads "Above your machine max (90 lb). It still saves." with a "Raise max to 100 lb" button.',

@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-417', feature: 'Tips library', title: 'A web address in a tip is a link that opens in a new tab; a long tip shows one line closed and all of it open', persona: 'new-user', brief: 'tips-library',
   edge: true,
   steps: [
-    'Open Program, then Exercises, then press Tips · n in the Library | Tips switch, and press New tip.',
+    'Open Program, then press Tips · n, and press New tip.',
     'Type the Title "Rest times" and, in Tip, a long text of several lines that ends with https://example.com/rest, then press Save.',
     'Look at the row, then press the row\'s title to open it.',
     'Press the web address in the opened tip.',

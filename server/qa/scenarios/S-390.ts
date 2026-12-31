@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-390', feature: 'Board exercise step line', title: 'Next and Back in the card\u2019s more panel move the step, and stop at the first and last', persona: 'superset-builder', brief: 'board-exercise-step-line',
   steps: [
-    'Program tab > Exercises. Press Edit Grip Trainer, tap "Progression steps (optional)", type "Towel hold" and "Trainer, light" as steps 1 and 2, press Add step, type "Trainer, heavy" as step 3 and press Save.',
+    'Settings > Your exercises. Press Edit Grip Trainer, tap "Progression steps (optional)", type "Towel hold" and "Trainer, light" as steps 1 and 2, press Add step, type "Trainer, heavy" as step 3 and press Save.',
     'On the Board, Day 1, open the Grip Trainer card\u2019s ⋯ button (More actions: Grip Trainer). Look at the row "Step 1 of 3" with its two round buttons.',
     'Press "Back one step, Grip Trainer". Look at the line under the name.',
     'Press "Next step, Grip Trainer" twice. Look at the line and at the two buttons.',

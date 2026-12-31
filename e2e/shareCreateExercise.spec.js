@@ -17,7 +17,6 @@ test('New exercise: the title fills the name, the link is saved, and it is in th
   await expect(page.getByText('It is also on your Ideas to try list.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.explist .expcard').first()).toContainText('Cable Lateral Raise'); // a shared video's exercise lands first on Ideas to try
-  await page.click('#tab-program');
   await page.goto('/#/settings/exercises');
   await expect(page.locator('.exlib .exrow .exmain b', { hasText: 'Cable Lateral Raise' })).toBeVisible();
 });
@@ -61,7 +60,6 @@ test('a catalog exercise found by the share sheet joins the library with the lin
   await page.getByRole('group', { name: 'Catalog' }).getByRole('option', { name: /^Cable Fly/ }).click();
   await expect(page.getByText('Saved as the video link for Cable Fly.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.click('#tab-program');
   await page.goto('/#/settings/exercises');
   await expect(page.locator('.exlib .exrow .exmain b', { hasText: 'Cable Fly' })).toBeVisible();
 });

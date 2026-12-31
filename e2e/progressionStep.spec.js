@@ -21,7 +21,6 @@ test('a step set in the Log sheet is kept for the exercise and shows in the Exer
   await expect(sheet).toHaveCount(0);
 
   await page.reload();
-  await page.click('#tab-program');
   await page.goto('/#/settings/exercises');
   await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const lib = page.getByRole('dialog').getByRole('group', { name: 'Weight step (lb)' });
@@ -33,7 +32,6 @@ test('tapping the lit chip again clears the step; a bad number is refused and no
   await page.click(`#log-${CARD}-0`);
   const name = (await page.getByRole('dialog').getByRole('heading').first().textContent()).trim();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await page.click('#tab-program');
   await page.goto('/#/settings/exercises');
   await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const dlg = page.getByRole('dialog');
