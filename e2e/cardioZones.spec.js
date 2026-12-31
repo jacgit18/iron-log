@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // Brief cardio-zones (ADR 198): a "Zone 2" target shows its band on the Board cardio row, the Log sheet and the Progress section, once a max heart rate is typed in Settings.
@@ -85,3 +86,36 @@ test('a range names no zone', async ({ page }) => {
   await addCardio(page, { target: '30 min, Zone 2 to 3' }); await setMax(page, '190');
   await expect(line(page)).toHaveText('30 min'); // the plan reads the minutes only; the range is not a zone
 });
+
+// Review nit 4 of PR 1225: the Settings box follows a max heart rate changed from outside (another tab or a synced device) while nobody is typing in it.
+test('the Max heart rate box follows a changed saved max (and clears when it is removed)', async ({ page }) => {
+  await page.click('#tab-settings');
+  await page.locator('#mh-max').fill('190');
+  const remote = v => page.evaluate(val => {
+    const cfg = JSON.parse(localStorage.getItem('ironlog:config/main') || '{}');
+    if (val == null) delete cfg.hrZones; else cfg.hrZones = { ...(cfg.hrZones || {}), maxHr: val };
+    const raw = JSON.stringify(cfg); localStorage.setItem('ironlog:config/main', raw);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ironlog:config/main', newValue: raw }));
+  }, v);
+  await remote(177);
+  await expect(page.locator('#mh-max')).toHaveValue('177');
+  await expect(page.locator('#mh-msg')).toHaveText('Using 177.');
+  await remote(null);
+  await expect(page.locator('#mh-max')).toHaveValue('');
+  await expect(page.locator('#mh-msg')).toContainText('Not set');
+});
+
+// Review nit 6 of PR 1225: the In zone / Above / Below chip text in the Log sheet keeps 4.5:1 on the sheet, light and dark (measured with the tokens: lowest 6.66:1).
+for (const scheme of ['light', 'dark']) {
+  test(`the Log sheet chip text passes the colour contrast check for every verdict (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await addCardio(page); await setMax(page, '190');
+    await page.locator('.cardiorow-main').first().click();
+    for (const hr of ['100', '125', '145']) {
+      await dlg(page).getByLabel('Average heart rate (bpm)').fill(hr);
+      await expect(dlg(page).locator('.zchip')).toBeVisible();
+      const r = await new AxeBuilder({ page }).include('[role="dialog"]').withRules(['color-contrast']).analyze();
+      expect(r.violations, `color-contrast at ${hr} bpm`).toEqual([]);
+    }
+  });
+}

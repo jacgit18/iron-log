@@ -59,6 +59,16 @@ describe('the Board row line', () => {
   });
 });
 
+describe('the logged max is read once per logs object', () => {
+  it('keeps the first answer for the same logs object and rescans a new one (the store replaces logs on every change)', () => {
+    const logs: Logs = { bike: [entry('2026-12-20', 150, { sets: [{ sec: 1800, hr: 150, hrMax: 180 }] })] };
+    expect(maxHrOf(cfg(), logs).max).toBe(180);
+    logs.bike![0]!.sets![0]!.hrMax = 200; // an in-place edit the store never makes: only a memoised read keeps 180
+    expect(maxHrOf(cfg(), logs).max).toBe(180);
+    expect(maxHrOf(cfg(), { ...logs }).max).toBe(200); // a new object is read again
+  });
+});
+
 describe('texts and the target lookup', () => {
   it('zoneTargetText, zoneHint and sessionVerdict', () => {
     expect(zoneTargetText(2, 190)).toBe('Zone 2 · 114 to 132 bpm');
