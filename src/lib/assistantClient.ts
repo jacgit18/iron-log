@@ -1,5 +1,6 @@
 import { signIn } from '../sync/devUser.js';
 import { readMealEvent, type MealDraftEvent } from '../shared/mealDraft.js';
+import { readWeekEvent, type WeekDraftEvent } from '../shared/weekDraft.js';
 import type { DraftLeft, DraftRequest, ProgramDraft } from '../shared/programDraft.js';
 
 // The page's calls to /api/assistant (brief ai-assistant, ADR 162). The answer is a stream of JSON lines: a line for each tool being read, then the answer.
@@ -8,7 +9,7 @@ export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export type Status = { ok: true; on: boolean; why?: 'off' | 'no-key'; capped: boolean; retryAfterSec: number | null; maxQuestion: number; maxMessages: number } | { ok: false; reason: 'offline' | 'unavailable' };
 export interface DraftEvent { draft: ProgramDraft; left: DraftLeft; note: string; /** The request the draft was made from: sent back with the draft so a revision keeps its days, equipment and avoid note. */ request?: DraftRequest }
 export type Reply =
-  | { ok: true; text: string; tools: string[]; draft?: DraftEvent; /** A meal draft (ADR 196): saved-food ids and amounts only. */ meal?: MealDraftEvent }
+  | { ok: true; text: string; tools: string[]; draft?: DraftEvent; /** A meal draft (ADR 196): saved-food ids and amounts only. */ meal?: MealDraftEvent; /** A week draft (ADR 203): saved-food ids, days, meals and portions only. */ week?: WeekDraftEvent }
   | { ok: false; reason: 'offline' | 'unavailable' | 'off' | 'cap' | 'long'; retryAfterSec: number | null; counted?: boolean };
 
 const headers = () => ({ 'content-type': 'application/json', 'x-client-version': __APP_VERSION__, ...signIn() });
@@ -40,11 +41,12 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
   let reply: Reply | null = null;
   let draft: DraftEvent | undefined;
   let meal: MealDraftEvent | undefined;
+  let week: WeekDraftEvent | undefined;
   // A draft or a meal draft that arrived is kept even when the stream then ends without its closing sentence.
   const withDraft = (r: Reply | null): Reply | null => {
-    const extra = { ...(draft ? { draft } : {}), ...(meal ? { meal } : {}) };
-    if (r?.ok) return draft || meal ? { ...r, ...extra } : r;
-    if (!r && (draft || meal)) return { ok: true, text: draft ? 'Here is the draft.' : 'Here is the meal draft.', tools: [draft ? 'draft_program' : 'propose_meal'], ...extra };
+    const extra = { ...(draft ? { draft } : {}), ...(meal ? { meal } : {}), ...(week ? { week } : {}) };
+    if (r?.ok) return draft || meal || week ? { ...r, ...extra } : r;
+    if (!r && (draft || meal || week)) return { ok: true, text: draft ? 'Here is the draft.' : week && !meal ? 'Here is the week draft.' : 'Here is the meal draft.', tools: [draft ? 'draft_program' : week && !meal ? 'propose_week' : 'propose_meal'], ...extra };
     return r;
   };
   const take = (line: string) => {
@@ -54,6 +56,7 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
     else if (e.t === 'found' && Array.isArray(e.ids)) extra.onFound?.(e.ids.filter((x): x is string => typeof x === 'string'));
     else if (e.t === 'draft' && e.draft && typeof e.draft === 'object') draft = { draft: e.draft as ProgramDraft, left: (e.left ?? {}) as DraftLeft, note: typeof e.note === 'string' ? e.note : '', ...(e.request && typeof e.request === 'object' ? { request: e.request as DraftRequest } : {}) };
     else if (e.t === 'meal') { const m = readMealEvent(e.meal); if (m) meal = m; }
+    else if (e.t === 'week') { const w = readWeekEvent(e.week); if (w) week = w; }
     else if (e.t === 'answer' && typeof e.text === 'string') reply = { ok: true, text: e.text, tools: Array.isArray(e.tools) ? e.tools.filter((x): x is string => typeof x === 'string') : [] };
     else if (e.t === 'error') reply = { ok: false, reason: e.why === 'cap' ? 'cap' : 'unavailable', retryAfterSec: num(e.retryAfterSec), ...(e.counted === true ? { counted: true } : {}) };
   };

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import type { Recipe } from '../src/types.ts';
 
@@ -275,5 +275,14 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     expect(f.toBuy.names).toEqual(['chicken breast']);
     expect(out.text).not.toMatch(/500 g|"id"/);
     expect(typeof loadShopping).toBe('function');
+  });
+});
+
+describe('the week draft tool (brief assistant-week-draft, ADR 203)', () => {
+  it('takes only items of day, meal, id and portion, a name and names not saved; no user id and no number about a food', () => {
+    expect(Object.keys((PROPOSE_WEEK_TOOL.input_schema as { properties: object }).properties)).toEqual(['items', 'name', 'notSaved']);
+    expect(JSON.stringify(PROPOSE_WEEK_TOOL.input_schema)).not.toMatch(/user|email|account|kcal|calorie|protein/i);
+    expect(PROPOSE_WEEK_TOOL.description).toMatch(/writes nothing/);
+    expect(TOOL_NAMES).not.toContain('propose_week'); // like the meal tools, it runs inside assistant.ts
   });
 });
