@@ -1,7 +1,6 @@
 import type { PhaseKey } from '../../types.ts';
 import { useEffect, useMemo } from 'react';
 import { withoutSkipMarks } from '../../lib/skipMark.js';
-import { skipSummary, skipSummaryLine } from '../../lib/skipSummary.js';
 import { withoutCardio } from '../../lib/cardio.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import EmptyState from '../EmptyState.jsx';
@@ -25,6 +24,7 @@ import LineChart from '../LineChart.js';
 import { liftGoalsStatus, liftGoalNote } from '../../lib/liftGoal.js';
 import { ExerciseRows, GoalRows, MuscleChip } from './MuscleLists.jsx';
 import { pageOf } from '../../lib/route.js';
+import { skipSummary, skipSummaryLine } from '../../lib/skipSummary.js';
 import { goUp, navigate, useRoutePath } from '../useRoute.js';
 import { useFiltered } from './useFiltered.js';
 import { goalCounts } from '../../lib/todoGoals.js';
