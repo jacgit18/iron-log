@@ -1,13 +1,14 @@
 import type { PhaseKey } from '../../types.ts';
 import { useEffect, useMemo } from 'react';
 import { withoutSkipMarks } from '../../lib/skipMark.js';
+import { skipSummary, skipSummaryLine } from '../../lib/skipSummary.js';
 import { withoutCardio } from '../../lib/cardio.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import EmptyState from '../EmptyState.jsx';
 import Icon from '../Icon.jsx';
 import { useToday } from '../../store/useToday.js';
 import { PHASES, exInfo } from '../../lib/data.js';
-import { fmtShort } from '../../shared/dates.js';
+import { fmtShort, weekStartOf, ymd } from '../../shared/dates.js';
 import { newestFirst } from '../../lib/exerciseOrder.js';
 import { DEFAULT_LIFT_SORT, LIFT_SORTS, sortLiftIds } from '../../lib/liftSort.js';
 import { useSortChoice } from '../useSortChoice.js';
@@ -98,6 +99,7 @@ export function LiftList({ byMuscle = false }: { byMuscle?: boolean }) {
           const best = ws.length ? Math.max(...ws) : null;
           const phName = last.ph ? PHASES[last.ph].label : 'No phase';
           const phs = [...new Set(L.map(e => e.ph || null))]; const multi = phs.length > 1;
+          const skipLine = skipSummaryLine(skipSummary(allLogs[id] || [], ymd(weekStartOf(today)))); // one muted line, only when skipped in 2 or more of the last 8 weeks
           const goals = liftGoalsStatus(cfg, id, L, today, undefined, body);
           const label = (p: PhaseKey | null) => (p ? PHASES[p as PhaseKey].label : 'No phase');
           const backoff = phs.filter(p => backoffOf(cfg, logs, { ex: id }, p));
@@ -110,6 +112,7 @@ export function LiftList({ byMuscle = false }: { byMuscle?: boolean }) {
                 {best != null && <span>Best{multi ? ` ${phName.toLowerCase()}` : ''} <b>{best} lb</b></span>}
                 <span>Sessions <b>{L.length}</b></span>
               </div>
+              {skipLine && <span className="note">{skipLine}</span>}
               {goals.map(g => <span key={g.key} className={`note${g.reached ? ' goalmet' : ''}`}>{liftGoalNote(g)}</span>)}
               {backoff.length > 0 && <span className="stall">Back off{multi ? ` (${backoff.map(label).join(', ')})` : ''} · fell short 2 sessions in a row</span>}
               {stalled.length > 0 && <span className="stall">Stalled{multi ? ` (${stalled.join(', ')})` : ''} · no gain in 3 weeks</span>}
