@@ -45,7 +45,7 @@ export default function ExerciseField({ cfg, id, name, url, eq = '', onName, onU
   const onText = (v: string) => { onName(v); if (cat && pickerKey(v) !== pickerKey(cat.name)) onCat?.(null); };
   return (
     <>
-      <ItemPicker id={id} label="Exercise" kind="exercise" value={name} mine={mine} catalogMeta={catalogMeta}
+      <ItemPicker id={id} label="Exercise" kind="exercise" filters={{ equipment: cfg.equipment }} value={name} mine={mine} catalogMeta={catalogMeta}
         placeholder="Type to search or add, e.g. Cable Lateral Raise" createLabel={n => `Create “${n}” as a new exercise`}
         onText={onText} onPick={c => onCat?.(c.kind === 'catalog' ? c.item : null)} />
       {onUrl && name.trim() !== '' && <label className="field">Video link (optional)<input type="url" value={url ?? ''} placeholder="https://" onChange={e => onUrl(e.target.value)} /></label>}

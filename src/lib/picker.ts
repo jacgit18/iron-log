@@ -2,9 +2,10 @@
    yet, then a row to create a new one. Pure, so the order and the duplicate rules are tested without a browser. */
 import type { CatalogItem } from '../types.ts';
 import { byName } from './sort.js';
+import { filterOn, keepCatalog, keepMine, type PickerFilter } from './pickerFilter.js';
 
 /** One of your own items as the picker shows it. `badge` is Custom or Library (ADR 027); `meta` is the grey line under the name. */
-export interface MineOption { id: string; name: string; brand?: string; catalogId?: string; badge?: string; meta?: string }
+export interface MineOption { id: string; name: string; brand?: string; catalogId?: string; badge?: string; meta?: string; eq?: string; primary?: string[] }
 
 /** What the catalog part of the picker has to show. `off`: not syncing, so there is no catalog (ADR 025) and the group is left out. */
 export type CatalogState =
@@ -20,6 +21,7 @@ export type PickerChoice = { kind: 'mine'; id: string } | { kind: 'catalog'; ite
 export interface PickerGroup<T> { shown: T[]; hidden: number }
 export interface PickerOptions { mine: PickerGroup<MineOption>; catalog: PickerGroup<CatalogItem>; create: string | null }
 
+export const BROWSE_MAX = 30;
 export const pickerKey = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const sameItem = (a: { name: string; brand?: string }, b: { name: string; brand?: string }, byBrand: boolean) =>
   pickerKey(a.name) === pickerKey(b.name) && (!byBrand || pickerKey(a.brand) === pickerKey(b.brand));
@@ -39,13 +41,14 @@ const cap = <T>(list: T[], max: number): PickerGroup<T> => ({ shown: list.slice(
  * not filtered again. `also`: more of your items, not listed but still counted as yours when leaving catalog duplicates out (the
  * supplements already in the slot being added to). With nothing typed, your items are listed and the catalog is not.
  */
-export function pickerOptions(q: string, mine: MineOption[], catalog: CatalogItem[], opts: { max?: number; byBrand?: boolean; serverFiltered?: boolean; also?: MineOption[] } = {}): PickerOptions {
-  const max = opts.max ?? 8; const byBrand = !!opts.byBrand;
+export function pickerOptions(q: string, mine: MineOption[], catalog: CatalogItem[], opts: { max?: number; byBrand?: boolean; serverFiltered?: boolean; also?: MineOption[]; filter?: PickerFilter } = {}): PickerOptions {
+  const browse = filterOn(opts.filter) && !pickerKey(q); // a filter with nothing typed lists matches, up to BROWSE_MAX
+  const max = opts.max ?? (browse ? BROWSE_MAX : 8); const byBrand = !!opts.byBrand;
   const k = pickerKey(q); const words = plainText(q).split(' ').filter(Boolean);
-  const mineShown = rank(mine.filter(m => matches(words, m.name, byBrand ? m.brand : undefined)), k, m => m.name);
+  const mineShown = rank(keepMine(mine, opts.filter).filter(m => matches(words, m.name, byBrand ? m.brand : undefined)), k, m => m.name);
   const yours = [...mine, ...(opts.also || [])];
   const have = new Set(yours.map(m => m.catalogId).filter(Boolean));
-  const fromCatalog = !k ? [] : catalog.filter(c => !have.has(c.id) && !yours.some(m => sameItem(m, c, byBrand))
+  const fromCatalog = !k && !browse ? [] : keepCatalog(catalog, opts.filter).filter(c => !have.has(c.id) && !yours.some(m => sameItem(m, c, byBrand))
     && (opts.serverFiltered || matches(words, c.name, byBrand ? c.brand : undefined)));
   const exact = !!k && yours.some(m => pickerKey(m.name) === k);
   return { mine: cap(mineShown, max), catalog: cap(rank(fromCatalog, k, c => c.name), max), create: k && !exact ? String(q).trim().replace(/\s+/g, ' ') : null };

@@ -1,6 +1,7 @@
 import type { Cfg } from '../types.ts';
 import { allExIds, exInfo, isCatalogId, isOwnExercise } from './data.js';
 import { eqName } from './equipment.js';
+import { tagsOf } from './muscles.js';
 import { pickerKey, type MineOption } from './picker.js';
 
 /* The exercises an item picker lists as yours (ADR 036): your library, plus exercises your programs, versions, experiments or logs still
@@ -15,8 +16,9 @@ export function exerciseOptions(cfg: Cfg, inUse: string[]): MineOption[] {
     const info = exInfo(cfg, x); const k = pickerKey(info.n);
     if (!k || seen.has(k)) continue;
     seen.add(k);
+    const tg = tagsOf(cfg, x); const primary = tg && !tg.mob ? tg.p : undefined;
     const badge = isCatalogId(x) ? 'Library' : isOwnExercise(x) && !builtin.has(info.n) ? 'Custom' : undefined;
-    mine.push({ id: x, name: info.n, ...(isCatalogId(x) ? { catalogId: x } : {}), ...(badge ? { badge } : {}), ...(info.eq ? { meta: eqName(cfg, info.eq) } : {}) });
+    mine.push({ id: x, name: info.n, ...(isCatalogId(x) ? { catalogId: x } : {}), ...(badge ? { badge } : {}), ...(info.eq ? { meta: eqName(cfg, info.eq), eq: info.eq } : {}), ...(primary?.length ? { primary } : {}) });
   }
   return mine;
 }
