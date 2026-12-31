@@ -4,7 +4,7 @@ import { progName } from '../../lib/logic.js';
 import { tipsButtonLabel } from '../../lib/tips.js';
 import { navigate } from '../useRoute.js';
 import { programHeadline } from '../../lib/programRowFacts.js';
-import { showTabRow, tipsInIdentityRow, type ProgramTab } from '../../lib/programTabs.js';
+import { showTabRow, showTopBand, tipsInIdentityRow, type ProgramTab } from '../../lib/programTabs.js';
 import { useWide } from './useWide.js';
 import './ProgramHeader.css';
 
@@ -21,7 +21,7 @@ export default function ProgramHeader({ k, name, prog, lib, tabs, view, onView }
   const tips = <button type="button" className="btn tipsbtn" onClick={() => navigate('program/tips', 'push')}>{tipsButtonLabel(tipCount)}</button>;
   return (
     <section className="panel proghead" aria-label="Program header">
-      {!inIdRow && <div className="ph-top">
+      {showTopBand(wide, tabRow) && <div className="ph-top">
         {tabRow && (
           <div className="ph-tabs" role="group" aria-label="Program tab view">
             {tabs.map(([v, label, text]) => (

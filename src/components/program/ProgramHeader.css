@@ -88,6 +88,12 @@
   justify-content: space-between;
   gap: var(--sp-8);
 }
+.ph-eyerow .ph-eyebrow {
+  min-width: 0;
+}
+.ph-eyerow .tipsbtn {
+  flex-shrink: 0;
+}
 .ph-eyebrow {
   font-size: var(--h-label);
   font-weight: 600;

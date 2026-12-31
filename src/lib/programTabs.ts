@@ -12,3 +12,6 @@ export const showTabRow = (tabs: readonly ProgramTab[]): boolean => tabs.length 
 
 /** On a phone with no tab row the top band would hold only the Tips button, so Tips moves into the "You are editing" row and the band is not drawn. A wide screen, or a phone that shows a tab row, keeps Tips in the top band. */
 export const tipsInIdentityRow = (wide: boolean, tabRow: boolean): boolean => !wide && !tabRow;
+
+/** The top band (tab row, Tips, + New program) is drawn exactly when Tips is not in the identity row, so the two can never drift apart. */
+export const showTopBand = (wide: boolean, tabRow: boolean): boolean => !tipsInIdentityRow(wide, tabRow);

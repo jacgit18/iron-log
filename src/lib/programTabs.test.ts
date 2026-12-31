@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { programTabs, showTabRow, tipsInIdentityRow } from './programTabs.js';
+import { programTabs, showTabRow, showTopBand, tipsInIdentityRow } from './programTabs.js';
 import { programView } from './programView.js';
 
 describe('programTabs', () => {
@@ -26,5 +26,8 @@ describe('programTabs', () => {
     expect(tipsInIdentityRow(true, true)).toBe(false);
     expect(tipsInIdentityRow(true, false)).toBe(false);
     expect(tipsInIdentityRow(false, true)).toBe(false);
+  });
+  it('the top band is drawn exactly when Tips is not in the identity row', () => {
+    for (const wide of [true, false]) for (const tabRow of [true, false]) expect(showTopBand(wide, tabRow)).toBe(!tipsInIdentityRow(wide, tabRow));
   });
 });
