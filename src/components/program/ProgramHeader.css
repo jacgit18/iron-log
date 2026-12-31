@@ -7,7 +7,7 @@
   margin-bottom: var(--sp-12);
   max-width: none;
 }
-/* The top row: the tab row (Programs, Saved, Compare) at the left, Tips and + New program at the right, a hairline under. A phone has no tab row, so Tips sits at the right alone. */
+/* The top row: the tab row (Programs, Saved, Compare) at the left, Tips and + New program at the right, a hairline under. A phone with no tab row draws no top band: Tips sits in the eyebrow row (.ph-eyerow) instead. */
 .ph-top {
   display: flex;
   flex-wrap: wrap;
@@ -81,6 +81,18 @@
   gap: var(--sp-4);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.ph-eyerow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.ph-eyerow .ph-eyebrow {
+  min-width: 0;
+}
+.ph-eyerow .tipsbtn {
+  flex-shrink: 0;
 }
 .ph-eyebrow {
   font-size: var(--h-label);
