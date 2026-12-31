@@ -46,7 +46,7 @@ describe('cleanWeekDraft', () => {
     const many = Array.from({ length: 40 }, (_, i) => L(`2027-01-${String(1 + (i % 12)).padStart(2, '0')}`, ['breakfast', 'lunch', 'dinner', 'snack'][i % 4]!, ['a', 'b', 'c', 'd', 'e', 'f'][i % 6]!));
     const { event, dropped } = cleanWeekDraft({ items: many }, shown, TODAY);
     expect((event?.items.length ?? 0) + (event?.skipped.length ?? 0)).toBeLessThanOrEqual(MAX_WEEK_ITEMS);
-    expect(dropped).toBeGreaterThanOrEqual(12);
+    expect(dropped).toBe(40 - (event?.items.length ?? 0) - (event?.skipped.length ?? 0));
   });
   it('cleans the name and the not-saved list', () => {
     const { event } = cleanWeekDraft({ items: [L(TODAY, 'lunch', 'a')], name: '  Batch\nweek  ', notSaved: ['miso', 3, ' tofu  stir ', '', 'a', 'b', 'c', 'd', 'e'] }, shown, TODAY);

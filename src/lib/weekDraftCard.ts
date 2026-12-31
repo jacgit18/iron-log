@@ -31,5 +31,6 @@ export function weekCardDays(event: WeekDraftEvent, recipes: readonly Recipe[], 
 /** One plain line for a skipped line. */
 export function skipText(s: WeekSkip): string {
   const what = `${dayLabel(s.day)} ${s.slot}`;
+  if (s.why === 'gone') return `${what}: its day has passed or its recipe is gone`;
   return s.why === 'filled' ? `${what}: already planned` : s.why === 'full' ? `${what}: that day holds 8 planned things` : `${what}: a recipe repeats on at most 4 days`;
 }

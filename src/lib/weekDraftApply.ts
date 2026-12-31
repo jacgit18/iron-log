@@ -27,7 +27,7 @@ export function applyWeekDraft(plan: Plan, items: readonly WeekDraftItem[], ctx:
   let work = plan;
   const planned = new Map<string, number>();
   for (const it of items) {
-    if (it.day < ctx.today || it.day > last || !ctx.recipeIds.has(it.id)) { skipped.push({ day: it.day, slot: it.slot, why: 'filled' }); continue; }
+    if (it.day < ctx.today || it.day > last || !ctx.recipeIds.has(it.id)) { skipped.push({ day: it.day, slot: it.slot, why: 'gone' }); continue; }
     if (slotHeld(work[it.day], it.slot) || added.some(a => a.day === it.day && a.item.s === it.slot)) { skipped.push({ day: it.day, slot: it.slot, why: 'filled' }); continue; }
     if (!daysOf.get(it.id)?.has(it.day) && (daysOf.get(it.id)?.size ?? 0) >= MAX_REPEAT_DAYS) { skipped.push({ day: it.day, slot: it.slot, why: 'repeat' }); continue; }
     const x = portionOf(it.x);

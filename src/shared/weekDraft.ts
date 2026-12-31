@@ -17,8 +17,8 @@ export const MAX_PORTION = 10;
 const MAX_NOT_SAVED_NAME = 60;
 
 export interface WeekDraftItem { day: string; slot: MealSlot; id: string; x: number }
-/** Why an item was left out: its meal already holds something (or an earlier line of the draft), its day already holds 8 planned things, or its recipe is already on 4 days. */
-export type WeekSkipWhy = 'filled' | 'full' | 'repeat';
+/** Why an item was left out (`gone`: its day is past or out of reach, or its recipe was deleted, found only when Add to plan runs): its meal already holds something (or an earlier line of the draft), its day already holds 8 planned things, or its recipe is already on 4 days. */
+export type WeekSkipWhy = 'filled' | 'full' | 'repeat' | 'gone';
 export interface WeekSkip { day: string; slot: MealSlot; why: WeekSkipWhy }
 export interface WeekDraftEvent {
   items: WeekDraftItem[];
@@ -68,7 +68,6 @@ export function cleanWeekDraft(raw: unknown, shown: ReadonlySet<string>, today: 
     (daysOf.get(id) ?? daysOf.set(id, new Set()).get(id)!).add(day);
     planned.set(day, (planned.get(day) ?? (stored ? plannedCount(stored, seen?.snacks, seen?.drinks) : 0)) + 1);
   }
-  dropped += Math.max(0, input.length - MAX_WEEK_ITEMS); // lines past the cap were never read above
   if (!items.length) return { event: null, dropped: dropped + skipped.length };
   const name = typeof o.name === 'string' ? o.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_DIET_NAME) : '';
   const notSaved = (Array.isArray(o.notSaved) ? o.notSaved : []).filter((s): s is string => typeof s === 'string').map(s => s.replace(/\s+/g, ' ').trim().slice(0, MAX_NOT_SAVED_NAME)).filter(Boolean).slice(0, MAX_NOT_SAVED);
@@ -90,7 +89,7 @@ export function readWeekEvent(raw: unknown): WeekDraftEvent | null {
   const skipped: WeekSkip[] = [];
   for (const l of (Array.isArray(o.skipped) ? o.skipped : []).slice(0, MAX_WEEK_ITEMS)) {
     const r = l && typeof l === 'object' ? (l as Record<string, unknown>) : null;
-    const slot = MEAL_SLOTS.find(s => s === r?.slot), why = (['filled', 'full', 'repeat'] as const).find(w => w === r?.why);
+    const slot = MEAL_SLOTS.find(s => s === r?.slot), why = (['filled', 'full', 'repeat', 'gone'] as const).find(w => w === r?.why);
     if (r && isDay(r.day) && slot && why) skipped.push({ day: r.day, slot, why });
   }
   const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, MAX_DIET_NAME) : undefined;

@@ -31,7 +31,7 @@ describe('applyWeekDraft', () => {
     const days = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
     const r = applyWeekDraft({}, [w('2026-12-29', 'lunch', 'a'), w(TODAY, 'lunch', 'gone'), ...days.map(d => w(d, 'dinner', 'a'))], ctx);
     expect(r.ok && r.added).toHaveLength(4);
-    expect(r.ok && r.skipped.map(s => s.why)).toEqual(['filled', 'filled', 'repeat']);
+    expect(r.ok && r.skipped.map(s => s.why)).toEqual(['gone', 'gone', 'repeat']);
   });
   it('fails when nothing could be added, and for an empty or oversize draft', () => {
     expect(applyWeekDraft({}, [], ctx).ok).toBe(false);
