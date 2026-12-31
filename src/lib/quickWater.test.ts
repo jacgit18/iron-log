@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_USUAL_OZ, showWaterChips, undoWaterIndex, waterChips } from './quickWater.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_USUAL_OZ, readUsual, rememberTypedUsual, showWaterChips, undoWaterIndex, usualFromTyped, waterChips } from './quickWater.js';
 
 describe('waterChips', () => {
   it('puts the usual size first, then 8 and 24 oz', () => {
@@ -33,5 +33,37 @@ describe('undoWaterIndex', () => {
   it('does nothing when the day changed since, or is empty', () => {
     expect(undoWaterIndex([8, 16, 8], '8,16')).toBeNull();
     expect(undoWaterIndex(undefined, '')).toBeNull();
+  });
+});
+
+describe('usualFromTyped', () => {
+  it('remembers a typed amount as the usual size', () => {
+    expect(usualFromTyped('22')).toBe(22);
+    expect(usualFromTyped('22.25')).toBe(22.3);
+    expect(waterChips(usualFromTyped('22'))[0]).toMatchObject({ oz: 22, usual: true });
+  });
+  it('ignores an empty or invalid amount', () => {
+    expect(usualFromTyped('')).toBeNull();
+    expect(usualFromTyped('0')).toBeNull();
+    expect(usualFromTyped('abc')).toBeNull();
+    expect(usualFromTyped('500')).toBeNull();
+  });
+});
+
+describe('rememberTypedUsual', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const stubStorage = () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) });
+  };
+  it('saves a valid typed amount where readUsual finds it', () => {
+    stubStorage();
+    expect(rememberTypedUsual('22')).toBe(22);
+    expect(readUsual()).toBe(22);
+  });
+  it('saves nothing for an invalid amount', () => {
+    stubStorage();
+    expect(rememberTypedUsual('abc')).toBeNull();
+    expect(readUsual()).toBeNull();
   });
 });
