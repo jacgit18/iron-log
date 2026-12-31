@@ -105,7 +105,7 @@ test('the Max heart rate box follows a changed saved max (and clears when it is 
   await expect(page.locator('#mh-msg')).toContainText('Not set');
 });
 
-// Review nit 6 of PR 1225: the In zone / Above / Below chip text in the Log sheet keeps 4.5:1 on the sheet, light and dark (measured with the tokens: lowest 6.66:1).
+// Review nit 6 of PR 1225: the In zone / Above / Below chip text in the Log sheet keeps 4.5:1 on the sheet, light and dark (measured with the tokens: lowest 6.65:1).
 for (const scheme of ['light', 'dark']) {
   test(`the Log sheet chip text passes the colour contrast check for every verdict (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
