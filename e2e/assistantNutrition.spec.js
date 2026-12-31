@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.js';
 
-// Brief assistant-nutrition-read (ADR 197): the assistant answers from the app's day totals and, for "what should I eat", shows the existing Meal draft card. The figures, the ranking and the
+// Brief assistant-nutrition-read (ADR 198): the assistant answers from the app's day totals and, for "what should I eat", shows the existing Meal draft card. The figures, the ranking and the
 // tools are node tests (src/shared/assistantNutrition.test.ts, server/assistantTools.test.ts, server/assistant.test.ts); this covers what they cannot: the example prompt, the answer in the real
 // chat, the card's hand-off to Combine foods and an untouched diet until Log. /api is scripted (no real model); the fixed clock is Thursday 2026-09-24.
 const RECIPES = [
@@ -13,7 +13,7 @@ const lines = (...events) => events.map(e => JSON.stringify(e)).join('\n') + '\n
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('ironlog:diet/main') || '{}').items || []);
 const ASKS = [];
 
-async function open(page, reply) {
+async function open(page, reply, tab = '') {
   ASKS.length = 0;
   await page.addInitScript(r => {
     localStorage.setItem('ironlog:session/admin', 'true');
@@ -27,11 +27,12 @@ async function open(page, reply) {
   await page.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
   await page.route('**/api/assistant/chat', route => { ASKS.push(route.request().postDataJSON()); return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply }); });
   await page.goto('/');
+  if (tab) await page.getByRole('tab', { name: tab, exact: true }).click();
   await page.getByRole('button', { name: 'Open the assistant' }).click();
 }
 
-test('the example prompt asks what is left, and the answer shows in the chat with the diet unchanged', async ({ page }) => {
-  await open(page, lines({ t: 'tool', name: 'get_nutrition_day' }, { t: 'answer', text: 'You have 800 calories and 80 g of protein left today, counting what is planned.', tools: ['get_nutrition_day'] }));
+test('the example prompt on Daily asks what is left, and the answer shows in the chat with the diet unchanged', async ({ page }) => {
+  await open(page, lines({ t: 'tool', name: 'get_nutrition_day' }, { t: 'answer', text: 'You have 800 calories and 80 g of protein left today, counting what is planned.', tools: ['get_nutrition_day'] }), 'Daily');
   await page.getByRole('button', { name: 'What is left for me to eat today?' }).click();
   await expect(page.getByText('You have 800 calories and 80 g of protein left today, counting what is planned.')).toBeVisible();
   expect(JSON.stringify(ASKS[0])).toContain('What is left for me to eat today?');

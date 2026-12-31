@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Probe of the model for the "assistant reads your nutrition" brief (briefs/assistant-nutrition-read.md in the project docs, step 0). NOT part of CI and never run by an agent: it calls the real Claude API
 // with your key and costs about $0.20 to $0.40 on Sonnet 5.5 (24 questions, about 3 rounds each, the full assistant system prompt) and about $0.02 on Haiku 5.5, so the owner approves each run. It touches no
-// app code: the three tools below run over made-up days (never a real account), with the app's real tool definitions and its real system prompt (`systemPrompt` in server/assistant.ts, ADR 197 lines included).
+// app code: the three tools below run over made-up days (never a real account), with the app's real tool definitions and its real system prompt (`systemPrompt` in server/assistant.ts, ADR 198 lines included).
 //
 //   ASSISTANT_API_KEY=... npx tsx scripts/assistant-nutrition-eval.mjs [--model=claude-sonnet-5-5] [--only=1,6] [--print=1,6]
 //   npx tsx scripts/assistant-nutrition-eval.mjs --selftest     (free, no key, no model call: every judge passes a canned good run and fails a canned bad one)
@@ -107,7 +107,7 @@ const remainingView = (w, day) => {
 // The app's real definitions: the three nutrition tools and propose_meal (the build moved them into server/assistantTools.ts).
 const TOOLS = [...NUTRITION_TOOLS, PROPOSE_MEAL_TOOL];
 
-// ---- The system prompt: the app's real one (the nutrition lines are in it since the build, ADR 197).
+// ---- The system prompt: the app's real one (the nutrition lines are in it since the build, ADR 198).
 const SYSTEM = systemPrompt(TODAY);
 
 // ---- Running a question through the loop the server would run (at most five rounds). A "run" is { text, calls, shown, results }.

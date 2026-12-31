@@ -60,7 +60,7 @@ export function resetText(sec: number | null | undefined): string {
   return `in about ${Math.round(sec / 3600)} hours`;
 }
 
-export const SUGGESTIONS = ['Which exercises have stalled?', 'Is my weekly volume balanced?', 'How many sets did I do for back last month?', 'What did I lift for my last three sessions of leg extension?', 'What is left for me to eat today?'] as const;
+export const SUGGESTIONS = ['Which exercises have stalled?', 'Is my weekly volume balanced?', 'How many sets did I do for back last month?', 'What did I lift for my last three sessions of leg extension?'] as const;
 
 /** The request form's limits and words (brief ai-assistant-phase-2). */
 export const DRAFT_FORM = { startFrom: [{ id: '', label: 'New program' }, { id: 'A', label: 'Program A' }, { id: 'B', label: 'Program B' }], avoidMax: 200, goalMax: 120, changeMax: 300, days: [2, 3, 4, 5, 6], minutes: [30, 45, 60, 75, 90], cost: 'about $0.10', sent: 'Sent to Anthropic with this request: the names of the exercises in your library, your answers here and the note below. Nothing is stored.' } as const;

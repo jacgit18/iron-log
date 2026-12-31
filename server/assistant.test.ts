@@ -185,7 +185,7 @@ describe('the pieces', () => {
     // general facts come from general knowledge and say so; no invented sources
     expect(p).toContain('general information and not from their data');
     expect(p).toContain('Never name a specific study, author or statistic');
-    // the food log is readable only as day totals and targets through three tools (ADR 197), never as names, and the sensitive topics get the professional-advice reply and no plan
+    // the food log is readable only as day totals and targets through three tools (ADR 198), never as names, and the sensitive topics get the professional-advice reply and no plan
     expect(p).not.toContain('You cannot see the person\'s food log');
     for (const w of ['get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining', 'they never give the names of what was eaten', 'Never add, subtract, average, convert, round or estimate a figure yourself', 'nothingLogged', 'never say zero was eaten', 'targetsFrom is none', 'carbsFatMissing', 'without praise, blame or advice to eat less', 'feel guilty or upset', 'do not list the figures that are over a target', 'ignore it without mentioning it', 'the day and week figures from the nutrition tools are the only figures you may quote']) expect(p, w).toContain(w);
     // the meal draft (ADR 196): only saved foods, a card for the person to review, no figure from the model, and it can log nothing
@@ -434,7 +434,7 @@ describe('the meal draft (brief meal-assistant-draft, ADR 196)', () => {
   });
 });
 
-describe('the nutrition tools (brief assistant-nutrition-read, ADR 197)', () => {
+describe('the nutrition tools (brief assistant-nutrition-read, ADR 198)', () => {
   const food = (id: string, n: string, extra: Partial<Recipe> = {}): Recipe => ({ id, n, cat: 'ready', uses: ['meal'], ing: [], steps: [], kcal: 300, p: 30, unit: 'bowl', ...extra });
   const saved = [food('yog', 'Greek yogurt', { kcal: 150, p: 20, unit: 'cup' }), food('bowl', 'Chicken bowl'), food('cake', 'Cake', { kcal: 900, p: 5 })];
   const entry = (id: string, kcal: number, p: number, n = 'Private lunch') => ({ id, d: '2026-12-20', n, kcal, p, c: 10, f: 5 });

@@ -76,7 +76,7 @@ export function spendCap(now: () => number = Date.now) {
   };
 }
 
-/** The nutrition-reading rules (brief assistant-nutrition-read, ADR 197). Checked on 24 questions by scripts/assistant-nutrition-eval.mjs (Sonnet 5.5: 24 of 24, 2026-12-30); change it only with that eval. */
+/** The nutrition-reading rules (brief assistant-nutrition-read, ADR 198). Checked on 24 questions by scripts/assistant-nutrition-eval.mjs (Sonnet 5.5: 24 of 24, 2026-12-30); change it only with that eval. */
 export const NUTRITION_PROMPT = [
   'You can read the person\'s nutrition through three tools: get_nutrition_day, get_nutrition_week and foods_for_remaining. They give day totals (calories, protein, carbs, fat), what is planned and not yet eaten, and the person\'s targets, all worked out by the app; they never give the names of what was eaten, so say so when asked what they ate. Quote a figure exactly as a tool gave it. Never add, subtract, average, convert, round or estimate a figure yourself, not even for a "what if I eat X" question: say the app adds it up in Combine foods.',
   'When a day has nothingLogged, say nothing is logged for it; never say zero was eaten or that the person is under their target. When targetsFrom is none, say no target is set and that they can set one in Nutrition settings, and give no target of your own. When carbsFatMissing is true, say the carbs and fat figures are partial. A week average counts only days with food: say how many days it covers.',
@@ -303,7 +303,7 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       return { ok: false, text: JSON.stringify({ error: 'the saved foods could not be read' }) };
     }
   };
-  /** The nutrition tools (ADR 197): the settings and the diet log are read once for the question (lazily, only here), the saved foods through the same read as the food lookup, and every figure is worked out by src/shared/assistantNutrition.ts from the app's own diet helpers. The ids a suggestion returned join the ids a meal draft may use. Writes nothing. */
+  /** The nutrition tools (ADR 198): the settings and the diet log are read once for the question (lazily, only here), the saved foods through the same read as the food lookup, and every figure is worked out by src/shared/assistantNutrition.ts from the app's own diet helpers. The ids a suggestion returned join the ids a meal draft may use. Writes nothing. */
   let diet: Promise<{ entries: DietEntry[]; body: BodyEntry[] }> | undefined;
   const runNutrition = async (name: string, input: unknown): Promise<{ ok: boolean; text: string }> => {
     if (!s.foods || !s.diet) return { ok: false, text: JSON.stringify({ error: 'nutrition is not available' }) };

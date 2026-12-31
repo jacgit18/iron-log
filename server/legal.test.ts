@@ -203,7 +203,7 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('never its calories or any other nutrition numbers');
     expect(text).toContain('it is not logged or saved unless you tap Log there');
     expect(text).toContain('it reads your workout data when a question needs it (or answers from general knowledge)');
-    // brief assistant-nutrition-read, ADR 197 (privacy 1.18): day totals and targets are sent, never the names of what was eaten, vitamins or minerals or the body weight; the assistant cannot log or plan.
+    // brief assistant-nutrition-read, ADR 198 (privacy 1.18): day totals and targets are sent, never the names of what was eaten, vitamins or minerals or the body weight; the assistant cannot log or plan.
     expect(text).toContain('our server works out your totals itself');
     expect(text).toContain('It never sends the names of what you ate or planned, your vitamins and minerals, or your body weight');
     expect(text).toContain('The assistant cannot log or plan anything');

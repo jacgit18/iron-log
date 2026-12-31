@@ -9,7 +9,7 @@ import { weekStartOf, parseDate, ymd } from './dates.js';
 import { MAX_PLAN_AHEAD, RETAIN_DAYS } from './diet.js';
 import { foodFact } from './mealDraft.js';
 
-// What the assistant may know about nutrition (brief assistant-nutrition-read, ADR 197): day totals and targets, worked out by the app's own diet helpers, never the names of what was eaten and never a
+// What the assistant may know about nutrition (brief assistant-nutrition-read, ADR 198): day totals and targets, worked out by the app's own diet helpers, never the names of what was eaten and never a
 // vitamin or mineral. Pure: the server loads the rows, these functions answer. Every figure is rounded as the Nutrition board rounds it (calories whole, grams one decimal), so a quoted figure equals the board's.
 
 /** What the functions read: the person's settings document (targets, plan, goal weight), the diet log, the saved foods, the body weights (only to work out the recommended target, as the board does) and today. */
@@ -169,7 +169,7 @@ export function foodsForRemaining(i: NutritionInput, rawDay?: unknown, rawSlot?:
     return [{ r, proteinShare, fit: slot !== undefined && r.meal === slot }];
   });
   if (!scored.length) return none('no saved foods with numbers');
-  scored.sort((a, b) => Number(b.fit) - Number(a.fit) || b.proteinShare - a.proteinShare || a.r.n.localeCompare(b.r.n) || a.r.id.localeCompare(b.r.id));
+  scored.sort((a, b) => Number(b.fit) - Number(a.fit) || b.proteinShare - a.proteinShare || a.r.n.localeCompare(b.r.n) || a.r.id.localeCompare(b.r.id)); // sort-ok: protein fit first, then A to Z by name and id so the order is stable
   const foods = scored.slice(0, MAX_REMAINING).map(({ r, proteinShare, fit }) => {
     const f = foodFact(r);
     return { id: f.id, name: f.name, unit: f.unit, usualAmount: f.usual, why: fit ? WHY_USUAL : proteinShare >= 0.5 ? WHY_PROTEIN : WHY_LIGHT };

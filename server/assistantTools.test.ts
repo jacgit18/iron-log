@@ -179,7 +179,7 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
   });
 });
 
-describe('the three nutrition tools (brief assistant-nutrition-read, ADR 197)', () => {
+describe('the three nutrition tools (brief assistant-nutrition-read, ADR 198)', () => {
   const source = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
   it('are read-only, take no user id, and are not in the workout tool list', () => {
     expect(NUTRITION_TOOLS.map(t => t.name)).toEqual(['get_nutrition_day', 'get_nutrition_week', 'foods_for_remaining']);
