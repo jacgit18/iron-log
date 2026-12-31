@@ -6,6 +6,7 @@ import type { DraftEvent } from './assistantClient.js';
 import { cleanChange, type DraftChange } from './draftChange.js';
 import type { CardDay } from './draftProgram.js';
 import { readMealEvent, type MealDraftEvent } from '../shared/mealDraft.js';
+import { readWeekEvent, type WeekDraftEvent } from '../shared/weekDraft.js';
 import { DRAFT_PHASES, noneLeft } from '../shared/programDraft.js';
 
 export const HISTORY_KEY = 'assistant-history';
@@ -21,7 +22,9 @@ export interface StoredSaved { id: string; name: string; added: number }
 export interface StoredDraft { event: DraftEvent; names: Record<string, string>; change?: DraftChange; gone?: boolean; saved?: StoredSaved; frozen?: CardDay[] }
 /** A meal draft card kept with its turn (ADR 196): the event (ids and amounts) and whether it was discarded. */
 export interface StoredMeal { event: MealDraftEvent; gone?: boolean }
-export interface StoredTurn { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft; meal?: StoredMeal }
+/** A week draft card kept with its turn (ADR 203): the event, whether it was discarded and whether it was added. */
+export interface StoredWeek { event: WeekDraftEvent; gone?: boolean; done?: boolean }
+export interface StoredTurn { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft; meal?: StoredMeal; week?: StoredWeek }
 export interface Conversation { id: string; at: number; title: string; turns: StoredTurn[] }
 export interface HistoryStore { items: Conversation[]; /** False when the stored value is from a version this code does not know: it is never written over. */ writable: boolean }
 
@@ -35,7 +38,7 @@ export function titleOf(turns: readonly { role: string; content: string }[]): st
 }
 
 /** What a record keeps of a turn: its role and text, the chips, and for a draft card its event, names and state (not the days left open). */
-function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft & { open?: number[] }; meal?: StoredMeal }): StoredTurn {
+function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: string[]; draft?: StoredDraft & { open?: number[] }; meal?: StoredMeal; week?: StoredWeek }): StoredTurn {
   const out: StoredTurn = { role: t.role, content: t.content };
   if (t.read && t.read.length) out.read = [...t.read];
   if (t.draft) {
@@ -43,6 +46,7 @@ function keepTurn(t: { role: 'user' | 'assistant'; content: string; read?: strin
     out.draft = { event, names, ...(change ? { change } : {}), ...(gone ? { gone: true } : {}), ...(saved ? { saved } : {}), ...(frozen ? { frozen } : {}) };
   }
   if (t.meal) out.meal = { event: t.meal.event, ...(t.meal.gone ? { gone: true } : {}) };
+  if (t.week) out.week = { event: t.week.event, ...(t.week.gone ? { gone: true } : {}), ...(t.week.done ? { done: true } : {}) };
   return out;
 }
 
@@ -97,7 +101,9 @@ function cleanTurn(v: unknown): StoredTurn | null {
   const draft = v.role === 'assistant' && v.draft !== undefined ? cleanDraft(v.draft) : null;
   const mealEvent = v.role === 'assistant' && isObj(v.meal) ? readMealEvent(v.meal.event) : null;
   const meal = mealEvent && isObj(v.meal) ? { event: mealEvent, ...(v.meal.gone === true ? { gone: true as const } : {}) } : null;
-  return { role: v.role, content, ...(read ? { read } : {}), ...(draft ? { draft } : {}), ...(meal ? { meal } : {}) };
+  const weekEvent = v.role === 'assistant' && isObj(v.week) ? readWeekEvent(v.week.event) : null;
+  const week = weekEvent && isObj(v.week) ? { event: weekEvent, ...(v.week.gone === true ? { gone: true as const } : {}), ...(v.week.done === true ? { done: true as const } : {}) } : null;
+  return { role: v.role, content, ...(read ? { read } : {}), ...(draft ? { draft } : {}), ...(meal ? { meal } : {}), ...(week ? { week } : {}) };
 }
 /** One record, or null when it is damaged (a bad id, no usable turn, or no question). */
 export function cleanConversation(v: unknown): Conversation | null {

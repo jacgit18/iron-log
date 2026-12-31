@@ -44,6 +44,7 @@ const TOOL_WORDS: Record<string, string> = {
   get_week_plan: 'your meal plan',
   foods_for_remaining: 'foods that fit what is left',
   propose_meal: 'a meal draft',
+  propose_week: 'a week draft',
   draft_program: 'a draft program',
 };
 export const toolWords = (name: string): string => TOOL_WORDS[name] ?? 'your data';

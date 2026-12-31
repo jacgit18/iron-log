@@ -1223,3 +1223,41 @@ describe('restoreDietEntry (brief meal-addon)', () => {
     expect(st().diet).toHaveLength(MAX_DIET_PER_DAY);
   });
 });
+
+describe('addWeekDraft and undoWeekDraft (brief assistant-week-draft)', () => {
+  const today = ymd(new Date()), at = (n: number) => shiftDay(today, n);
+  const recipes = [{ id: 'rc', n: 'Rice', cat: 'carbs' as const, ing: [], steps: [], kcal: 200, p: 4 }, { id: 'rd', n: 'Beans', cat: 'carbs' as const, ing: [], steps: [], kcal: 300, p: 12 }];
+  beforeEach(() => { useAppStore.setState({ recipes }); });
+  const line = (n: number, slot: 'lunch' | 'dinner', id: string, x = 1) => ({ day: at(n), slot, id, x });
+
+  it('writes nothing until it is called, then every usable line in one plan write', () => {
+    expect(st().cfg.diet?.plan).toBeUndefined();
+    const r = st().addWeekDraft([line(1, 'lunch', 'rc'), line(1, 'dinner', 'rd', 2), line(2, 'lunch', 'rc')]);
+    expect(r.error).toBeNull();
+    expect(r.added).toHaveLength(3);
+    expect(st().cfg.diet!.plan![at(1)]).toEqual([{ k: 'r', id: 'rc', s: 'lunch', p: true }, { k: 'r', id: 'rd', x: 2, s: 'dinner', p: true }]);
+  });
+  it('keeps what the person planned and skips a meal that holds it', () => {
+    expect(st().addPlanItem(at(1), 'r', 'rd', 'lunch')).toBeNull();
+    const r = st().addWeekDraft([line(1, 'lunch', 'rc'), line(1, 'dinner', 'rc')]);
+    expect(r.skipped).toEqual([{ day: at(1), slot: 'lunch', why: 'filled' }]);
+    expect(st().cfg.diet!.plan![at(1)]).toEqual([{ k: 'r', id: 'rd', s: 'lunch', p: true }, { k: 'r', id: 'rc', s: 'dinner', p: true }]);
+  });
+  it('is all or none: a day that now holds 8 planned things gives an error and an unchanged plan', () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ id: `m${i}`, n: `M${i}`, cat: 'carbs' as const, ing: [], steps: [], kcal: 100, p: 1 }));
+    useAppStore.setState({ recipes: [...recipes, ...many] });
+    many.forEach(m => expect(st().addPlanItem(at(2), 'r', m.id, 'snack')).toBeNull());
+    const before = JSON.stringify(st().cfg.diet?.plan);
+    expect(Object.values(st().cfg.diet!.plan!).flat()).toHaveLength(8);
+    const r = st().addWeekDraft([line(1, 'lunch', 'rc'), line(2, 'lunch', 'rc')]);
+    expect(r.error).toMatch(/now holds 8 planned things/);
+    expect(JSON.stringify(st().cfg.diet?.plan)).toBe(before);
+  });
+  it('undoes exactly the items it added and no more, after another edit', () => {
+    expect(st().addPlanItem(at(1), 'r', 'rd', 'lunch')).toBeNull();
+    const r = st().addWeekDraft([line(1, 'dinner', 'rc'), line(3, 'lunch', 'rc')]);
+    expect(st().addPlanItem(at(4), 'r', 'rd', 'dinner')).toBeNull();
+    expect(st().undoWeekDraft(r.added)).toBe(2);
+    expect(st().cfg.diet!.plan).toEqual({ [at(1)]: [{ k: 'r', id: 'rd', s: 'lunch', p: true }], [at(4)]: [{ k: 'r', id: 'rd', s: 'dinner', p: true }] });
+  });
+});

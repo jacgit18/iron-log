@@ -4,6 +4,7 @@ import type { DB } from './db/types.ts';
 import { cfgFrom, compareFacts, exerciseHistory, exerciseList, knownIds, programDetail, programList, recentPersonalBests, stalledExercises, trainingFrequency, weeklySetsByMuscle, type AssistantData } from '../src/shared/assistantFacts.ts';
 import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
 import { MAX_DRAFT_LINES, MAX_FIND_WORDS, MAX_MATCHES, MAX_NOT_SAVED, MEAL_SLOTS } from '../src/shared/mealDraft.ts';
+import { MAX_PORTION, MAX_REPEAT_DAYS, MAX_WEEK_AHEAD, MAX_WEEK_ITEMS, MIN_PORTION } from '../src/shared/weekDraft.ts';
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
 import { normGroceryItem, normGroceryMonth } from '../src/shared/grocery.ts';
@@ -85,6 +86,17 @@ export const PROPOSE_MEAL_TOOL: ToolDef = {
     name: { type: 'string', description: 'A short name for the meal, optional.' },
     slot: { type: 'string', enum: [...MEAL_SLOTS], description: 'Only when the person said which meal.' },
     day: { type: 'string', description: 'YYYY-MM-DD, only when the person named a day (today or up to 7 days back).' },
+    notSaved: { type: 'array', maxItems: MAX_NOT_SAVED, items: { type: 'string' } },
+  } },
+};
+
+/** The tool that makes a week draft (brief assistant-week-draft, ADR 203): it only asks the server for a card to show; nothing is written. It has no run function here: assistant.ts checks it with `cleanWeekDraft` (an id find_saved_foods did not show is dropped; a meal that already holds something, a full day and a fifth day of one recipe are skipped) and sends the page a `week` event of ids, days, meals and portions. The person's tap on Add to plan is the only write. */
+export const PROPOSE_WEEK_TOOL: ToolDef = {
+  name: 'propose_week',
+  description: `Show the person a draft of meals for several days to review as a card in the chat. It writes nothing: only their tap on Add to plan writes. Use only ids that find_saved_foods or foods_for_remaining returned. Each item is one saved food on one day in one meal (breakfast, lunch, dinner or snack), one item for a meal; portion is ${MIN_PORTION} to ${MAX_PORTION} in steps of 0.5 (the food's usual amount unless they said otherwise). Days run from today to ${MAX_WEEK_AHEAD} days ahead. At most ${MAX_WEEK_ITEMS} items in all, one recipe on at most ${MAX_REPEAT_DAYS} different days, and a day never holds more than 8 planned things. Fill only meals that get_week_plan shows empty: never a meal that already holds a planned or eaten item, never replace, move or remove anything. List foods you could not match in notSaved. Call it once per question. You never see or give calories: the card shows them. The result says how many items were kept and how many were left out.`,
+  input_schema: { type: 'object', additionalProperties: false, required: ['items'], properties: {
+    items: { type: 'array', maxItems: MAX_WEEK_ITEMS, items: { type: 'object', additionalProperties: false, required: ['day', 'slot', 'food_id', 'portion'], properties: { day: { type: 'string', description: 'YYYY-MM-DD' }, slot: { type: 'string', enum: [...MEAL_SLOTS] }, food_id: { type: 'string' }, portion: { type: 'number' } } } },
+    name: { type: 'string', description: 'A short name for the draft, optional.' },
     notSaved: { type: 'array', maxItems: MAX_NOT_SAVED, items: { type: 'string' } },
   } },
 };
