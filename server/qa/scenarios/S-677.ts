@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-677', feature: 'Tips library', title: 'Program header on a wide screen: + New program and Tips · n open the same screens as before', persona: 'new-user', brief: 'program-header-tabs-in-card',
+  id: 'S-677', feature: 'Program tab clarity', title: 'Program header on a wide screen: + New program and Tips · n open the same screens as before', persona: 'new-user', brief: 'program-header-tabs-in-card',
   steps: [
     'On a desktop-width window (above 700 px), open Program.',
     'Press + New program in the program card.',

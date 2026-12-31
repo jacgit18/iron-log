@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-675', feature: 'Tips library', title: 'Program header on a wide screen: Programs, Saved and Compare tabs sit inside the program card', persona: 'new-user', brief: 'program-header-tabs-in-card',
+  id: 'S-675', feature: 'Program tab clarity', title: 'Program header on a wide screen: Programs, Saved and Compare tabs sit inside the program card', persona: 'new-user', brief: 'program-header-tabs-in-card',
   steps: [
     'On a desktop-width window (above 700 px), open Program.',
     'Look at the top card: find the tab row with Programs, Saved and Compare, and Tips · n and + New program at its right end.',
