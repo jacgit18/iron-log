@@ -6,7 +6,6 @@ const hash = page => page.evaluate(() => location.hash);
 const title = page => page.locator('#ed-title');
 const openPrograms = async page => {
   await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Programs', exact: true }).click();
   await expect.poll(() => hash(page)).toMatch(/^#\/program\/[ab]$/);
 };
 
@@ -25,7 +24,7 @@ test('Edit on a library program leaves #/program/a, and picking A again brings i
 test('Not yet on a new program opens it in the editor and leaves the A or B address, with no Back step into the old one', async ({ page }) => {
   await openPrograms(page);
   const before = await page.evaluate(() => history.length);
-  await page.getByRole('button', { name: 'Create a program' }).click();
+  await page.getByRole('button', { name: '+ New program' }).click();
   await page.getByLabel('Name').fill('Fresh start');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: /^Not yet/ }).click();

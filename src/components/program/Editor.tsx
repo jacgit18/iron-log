@@ -23,6 +23,7 @@ import ProgramHeader from './ProgramHeader.jsx';
 import { shiftOf, useDragReorder } from './useDragReorder.js';
 import { pageOf, programKey, programPath } from '../../lib/route.js';
 import { programView } from '../../lib/programView.js';
+import { programTabs, type ProgramTab } from '../../lib/programTabs.js';
 import { goUp, navigate, useRoutePath } from '../useRoute.js';
 import { useWide } from './useWide.js';
 import './Editor.css';
@@ -48,7 +49,9 @@ function LibItemPanel({ it }: { it: LibraryItem }) {
   );
 }
 
-function ProgramEditor() {
+type TabProps = { tabs: readonly ProgramTab[]; view: string; onView: (v: string) => void };
+
+function ProgramEditor({ tabs, view, onView }: TabProps) {
   const cfg = useAppStore(s => s.cfg);
   const edDay = useAppStore(s => s.edDay); const edProg = useAppStore(s => s.edProg);
   const k = useAppStore(s => s.edKey()); const item = useAppStore(s => s.edItem());
@@ -114,7 +117,7 @@ function ProgramEditor() {
   return (
     <>
       <ProgramGuide />
-      <ProgramHeader k={k} name={edName} prog={prog} lib={lib} />
+      <ProgramHeader k={k} name={edName} prog={prog} lib={lib} tabs={tabs} view={view} onView={onView} />
       <div className="edtop">
         {wide ? (
           <div className="dtabs" role="group" aria-label="Jump to day">
@@ -287,16 +290,12 @@ function ProgramEditor() {
   );
 }
 
-// A desktop has room for three views (Programs, Saved, Compare); a phone has Programs alone. The exercise list moved to Settings > Your exercises and Tips is its own page (ADR 199) (Saved programs and Compare programs stay on Programs there, brief program-tab-desktop-layout).
-const SECTIONS_WIDE = [['program', 'Programs', 'Your weekly program, day by day'], ['saved', 'Saved', 'Programs you keep'], ['compare', 'Compare', 'Two programs side by side']] as const;
-const SECTIONS_PHONE = [['program', 'Programs', 'Your weekly program, day by day']] as const;
-
 // The program a view that is not the editor still shows in its header: the one being edited, with the A | B switch and Create a program.
-function ProgramViewHeader() {
+function ProgramViewHeader({ tabs, view, onView }: TabProps) {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs);
   const k = useAppStore(s => s.edKey()); const item = useAppStore(s => s.edItem());
   const prog = item ? item.prog : programs[k];
-  return <ProgramHeader k={k} name={item ? item.name : progName(cfg, k)} prog={prog} lib={!!item} />;
+  return <ProgramHeader k={k} name={item ? item.name : progName(cfg, k)} prog={prog} lib={!!item} tabs={tabs} view={view} onView={onView} />;
 }
 
 // The Tips page (#/program/tips): a back link to the Program tab, then the tips list. Back goes up one screen; a reload reopens it.
@@ -311,12 +310,12 @@ function TipsPage() {
 }
 
 // The Saved view: the Save a copy form, a search and the list of saved programs (desktop).
-function SavedView() {
+function SavedView(p: TabProps) {
   const edKey = useAppStore(s => s.edKey()); const programs = useAppStore(s => s.programs);
   const k = edKey === 'A' || edKey === 'B' ? edKey : 'A'; // a saved program open in the editor is not a slot: Save a copy and Put on Board work on a Board program
   useEffect(() => { if (edKey !== 'A' && edKey !== 'B') useAppStore.getState().setEdProg('A'); }, [edKey]); // the store's Save a copy reads the open program, so this view opens on A, not on the saved program that was being edited
   const custom = !useAppStore.getState().isOriginal(programs[k] as Program, k as ProgKey);
-  return <><ProgramViewHeader /><SavedPrograms k={k} custom={custom} tab /></>;
+  return <><ProgramViewHeader {...p} /><SavedPrograms k={k} custom={custom} tab /></>;
 }
 
 // The Program tab: the programs. Tips is a page of its own, opened by the Tips button in the header (ADR 199).
@@ -324,18 +323,10 @@ export default function Editor() {
   // The view is in the address (#/program/saved); the segmented control swaps it instead of adding a Back step.
   const page = pageOf(useRoutePath(), 'program');
   const wide = useWide();
-  const SECTIONS = wide ? SECTIONS_WIDE : SECTIONS_PHONE;
-  const view = programView(page, SECTIONS.map(([v]) => v)); // a phone has no Saved or Compare view, so those addresses show Programs
+  const tabs = programTabs(wide);
+  const view = programView(page, tabs.map(([v]) => v)); // a phone has no Saved or Compare view, so those addresses show Programs
   const setView = (v: string) => navigate(v === 'program' ? 'program' : `program/${v}`, 'replace');
   if (view === 'tips') return <TipsPage />;
-  return (
-    <>
-      <div className="sectabs" role="group" aria-label="Program tab view">
-        {SECTIONS.map(([v, label, text]) => (
-          <button type="button" key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} aria-describedby={`sectab-${v}`} onClick={() => setView(v)}><b>{label}</b><span id={`sectab-${v}`} aria-hidden="true">{text}</span></button>
-        ))}
-      </div>
-      {view === 'program' ? <ProgramEditor /> : view === 'saved' ? <SavedView /> : view === 'compare' ? <><ProgramViewHeader /><ProgramCompare page /></> : null}
-    </>
-  );
+  const tp = { tabs, view, onView: setView };
+  return view === 'program' ? <ProgramEditor {...tp} /> : view === 'saved' ? <SavedView {...tp} /> : view === 'compare' ? <><ProgramViewHeader {...tp} /><ProgramCompare page /></> : null;
 }

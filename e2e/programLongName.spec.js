@@ -9,7 +9,6 @@ for (const [w, zoom] of [[320, true], [390, true], [320, false]]) {
     await page.setViewportSize({ width: w, height: 700 });
     if (zoom) await page.addStyleTag({ content: 'html{font-size:200%!important}' });
     await page.click('#tab-program');
-    await page.getByRole('button', { name: 'Programs', exact: true }).click();
     await page.getByRole('button', { name: /^(Create a program|\+ New program)$/ }).click(); // a phone has the floating pill instead of the header button
     await page.getByLabel('Name').fill(NAME);
     await page.keyboard.press('Enter');
@@ -40,7 +39,6 @@ for (const [w, zoom] of [[320, false], [320, true]]) {
     await page.setViewportSize({ width: w, height: 800 });
     if (zoom) await page.addStyleTag({ content: 'html{font-size:200%!important}' });
     await page.click('#tab-program');
-    await page.getByRole('button', { name: 'Programs', exact: true }).click();
     await page.getByRole('button', { name: /^(Create a program|\+ New program)$/ }).click(); // a phone has the floating pill instead of the header button
     await page.getByLabel('Name').fill(NAME);
     await page.keyboard.press('Enter');
