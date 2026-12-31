@@ -1,10 +1,10 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-414', feature: 'Tips library', title: 'First run: the empty Tips view says what tips are for and that an exercise cue belongs in the exercise note', persona: 'new-user', brief: 'tips-library',
+  id: 'S-414', feature: 'Tips library', title: 'First run: the empty Tips side says what tips are for and that an exercise cue belongs in the exercise note', persona: 'new-user', brief: 'tips-library',
   edge: true,
   steps: [
-    'Open Program, then Tips on an account that has never added a tip.',
+    'Open Program, then Exercises, then press Tips · n in the Library | Tips switch on an account that has never added a tip.',
     'Read the empty state.',
     'Press New tip, add a tip with a Title and Text, and save.',
   ],

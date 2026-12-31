@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-399', feature: 'To-do goals', title: 'Edit a goal, get refused on an empty title, then delete it with two taps and Undo', persona: 'new-user', brief: 'todo-goals',
   steps: [
-    'Open Progress, then Goals. Add "Kettlebell swings" to To-do goals.',
+    'Open Progress, then To-do goals (below 1280 px: the tile near the bottom of Progress; from 1280 px: the rail). Add "Kettlebell swings".',
     'Press Edit on the goal. Add the note "Build to 24 kg, see https://example.com/swings", set a target date next month and save.',
     'Press Edit again, clear the title and try to save.',
     'Type the title "Kettlebell swings, 24 kg" and save.',

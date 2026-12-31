@@ -3,11 +3,11 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-400', feature: 'To-do goals', title: 'A goal with an exercise sends it to Ideas to try, and the chip follows the Ideas list', persona: 'paid-monthly', brief: 'todo-goals',
   steps: [
-    'Open Progress, then Goals. Add the to-do goal "Learn the box pistol".',
+    'Open Progress, then To-do goals (below 1280 px: the tile near the bottom of Progress; from 1280 px: the rail). Add the to-do goal "Learn the box pistol".',
     'Press Edit, pick an exercise from the library in the exercise field (one not already in Ideas to try) and save.',
     'On the goal press Add to Ideas to try.',
     'Open the Board tab, Workout, and look in the Ideas to try panel for that exercise.',
-    'Go back to Goals and look at the goal.',
+    'Go back to To-do goals and look at the goal.',
   ],
   expected: [
     'The goal shows an Add to Ideas to try button once it has an exercise.',
