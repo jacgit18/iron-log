@@ -24,7 +24,7 @@ function ItemFields({ it, k, type, cfg, onChange }: { it: ItemState; k: number; 
   return (
     <fieldset className="edit-item">
       <legend>{legend}</legend>
-      <ExerciseField cfg={cfg} id={`slot-ex-${k}`} name={it.nm} url={it.nu || ''} eq={it.ne || ''} onName={nm => up({ nm, ...(it.nt ? {} : { note: noteFor(nm) }), ...(() => { const id = findExId(cfg, nm); return id ? { cardioAt: exInfo(cfg, id).cardioAt === 'pre' ? 'pre' as const : 'post' as const } : {}; })() })} onUrl={nu => up({ nu })} onEq={ne => up({ ne: ne as EquipmentId | '' })} cat={it.cat} onCat={cat => up({ cat })} />
+      <ExerciseField cfg={cfg} id={`slot-ex-${k}`} filters name={it.nm} url={it.nu || ''} eq={it.ne || ''} onName={nm => up({ nm, ...(it.nt ? {} : { note: noteFor(nm) }), ...(() => { const id = findExId(cfg, nm); return id ? { cardioAt: exInfo(cfg, id).cardioAt === 'pre' ? 'pre' as const : 'post' as const } : {}; })() })} onUrl={nu => up({ nu })} onEq={ne => up({ ne: ne as EquipmentId | '' })} cat={it.cat} onCat={cat => up({ cat })} />
       <div className="fields">
         <label className="field">Program phase
           <select value={it.ph || ''} onChange={e => up({ ph: (e.target.value || null) as PhaseChoice })}>
