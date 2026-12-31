@@ -1,5 +1,6 @@
 import type { LogEntry, LogSet, Logs, PhaseKey } from '../types.ts';
 import { weekStartOf, ymd, parseDate } from '../shared/dates.js';
+import { VERDICT_TEXT, type ZoneVerdict } from '../shared/hrZones.js';
 import { isSkipMark } from './skipMark.js';
 
 /* ---------- Cardio (brief cardio-logging, ADR 182) ----------
@@ -20,8 +21,8 @@ export function withoutCardio(logs: Logs): Logs {
 /* ---------- The target text (`rx`) ---------- */
 export const MAX_CARDIO_MIN = 1440; // a day: the same 24 h cap as a hold
 
-/** What a target such as "30 min" or "30 min, effort 5 to 6" says: the planned minutes, and the effort only when it names one (a range names none). */
-export function parseCardioRx(rx: string | null | undefined): { minutes: number | null; effort: number | null } {
+/** What a target such as "30 min", "30 min, effort 5 to 6" or "30 min, Zone 2" says: the planned minutes, and the effort or zone only when it names one (a range names none). */
+export function parseCardioRx(rx: string | null | undefined): { minutes: number | null; effort: number | null; zone?: number } {
   const text = (rx || '').toLowerCase();
   let minutes: number | null = null;
   const min = text.match(/(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)\b/); const hr = text.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/);
@@ -30,7 +31,10 @@ export function parseCardioRx(rx: string | null | undefined): { minutes: number 
   let effort: number | null = null;
   const e = text.match(/effort\s*(?:of\s*)?(\d+)(?!\s*(?:to|-|–|—)\s*\d)(?!\d)/);
   if (e) { const n = Number(e[1]); if (n >= 1 && n <= 10) effort = n; }
-  return { minutes, effort };
+  let zone: number | undefined; // 'Zone 2' names one; a range ('Zone 2 to 3') and a zone outside 1 to 5 name none, like an effort range
+  const z = text.match(/zone\s*([1-5])(?!\d)(?!\s*(?:to|and|&|-|–|—)\s*\d)/);
+  if (z) zone = Number(z[1]);
+  return zone === undefined ? { minutes, effort } : { minutes, effort, zone }; // no `zone` key unless one is named
 }
 
 /** The one set of a cardio session. A blank field is left out, so a set never holds a null it did not get. */
@@ -59,8 +63,8 @@ const pos = (n: unknown): number | null => (typeof n === 'number' && Number.isFi
 export const cardioSeconds = (e: LogEntry): number => pos(cardioSetOf(e).sec) ?? pos(e.sec) ?? 0;
 const trim = (n: number, places: number) => String(Math.round(n * 10 ** places) / 10 ** places);
 
-/** `30 min · effort 6 · 8.2 km · 142 bpm`: a field is there only when it was logged. The session's time comes first; with no time the line starts at the next field. */
-export function cardioLine(e: LogEntry): string {
+/** `30 min · effort 6 · 8.2 km · 142 bpm · In zone`: a field is there only when it was logged (the zone chip only with a target zone, a max and an average). The session's time comes first; with no time the line starts at the next field. */
+export function cardioLine(e: LogEntry, verdict?: ZoneVerdict | null): string {
   const s = cardioSetOf(e); const parts: string[] = [];
   const sec = cardioSeconds(e); if (sec > 0) parts.push(`${trim(sec / 60, 1)} min`);
   const eff = pos(s.eff); if (eff != null) parts.push(`effort ${eff}`);
@@ -68,6 +72,7 @@ export function cardioLine(e: LogEntry): string {
   const hr = pos(s.hr); const hrMax = pos(s.hrMax);
   if (hr != null) parts.push(`${trim(hr, 0)} bpm`);
   if (hrMax != null) parts.push(`max ${trim(hrMax, 0)} bpm`);
+  if (verdict && hr != null) parts.push(VERDICT_TEXT[verdict]); // brief cardio-zones: the session's average against the target zone
   return parts.join(' · ');
 }
 
@@ -109,4 +114,11 @@ export function cardioEfforts(entries: readonly LogEntry[]): { effort: number; n
   const n = new Map<number, number>();
   entries.forEach(e => { if (!isCardioEntry(e)) return; const s = cardioSetOf(e); if (pos(s.hr) != null && typeof s.eff === 'number') n.set(s.eff, (n.get(s.eff) || 0) + 1); });
   return [...n].map(([effort, count]) => ({ effort, n: count })).sort((a, b) => b.n - a.n || a.effort - b.effort);
+}
+
+/** The highest `hrMax` ever logged on a cardio session, or null: the max heart rate used when none is typed (brief cardio-zones). */
+export function highestLoggedHrMax(logs: Logs): number | null {
+  let best: number | null = null;
+  cardioEntries(logs).forEach(e => { const m = pos(cardioSetOf(e).hrMax); if (m != null && (best == null || m > best)) best = m; });
+  return best;
 }
