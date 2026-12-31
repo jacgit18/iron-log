@@ -15,7 +15,8 @@ import { foodFact } from './mealDraft.js';
 /** What the functions read: the person's settings document (targets, plan, goal weight), the diet log, the saved foods, the body weights (only to work out the recommended target, as the board does) and today. */
 export interface NutritionInput { cfg: Pick<Cfg, 'diet' | 'bwGoal'>; entries: readonly DietEntry[]; recipes: readonly Recipe[]; body: readonly BodyEntry[]; today: string }
 
-export type TargetsFrom = 'typed' | 'recommended' | 'none';
+/** `typed`: every calorie and protein target in force was typed; `recommended`: none was (the app worked them out from the goal and latest weight, so they can reveal those numbers); `mixed`: some were typed and some worked out; `none`: no target. */
+export type TargetsFrom = 'typed' | 'recommended' | 'mixed' | 'none';
 export interface NutritionTargets { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null }
 export interface NutritionDayFacts {
   day: string;
@@ -35,10 +36,13 @@ export interface NutritionWeekDay { day: string; kind: 'past' | 'today' | 'futur
 export interface NutritionWeekFacts {
   weeks: number;
   days: NutritionWeekDay[];
-  /** Days through today. */
+  /** Completed days only (before today). */
   daysCounted: number;
+  /** Completed days that have food. Today's unfinished day is never in it, nor in the average or the protein count. */
   daysWithFood: number;
-  /** Over days with food only; null when none has food. */
+  /** What today has so far, shown on its own; null when nothing is logged today. */
+  todaySoFar: { kcal: number; protein: number } | null;
+  /** Over completed days with food only; null when none has food. */
   averageEaten: { kcal: number; protein: number } | null;
   /** Days whose eaten protein reached the target; null with no protein target. */
   daysAtProtein: number | null;
@@ -46,6 +50,8 @@ export interface NutritionWeekFacts {
   targetsFrom: TargetsFrom;
 }
 export interface RemainingFood { id: string; name: string; unit: string; usualAmount: number; why: string }
+/** What a suggestion may add up to: the calories left that day and each returned food's calories for one unit. Kept on the server only, never sent to the model; `capDraftKcal` enforces it on a draft. */
+export interface RemainingBudget { leftKcal: number | null; foods: Record<string, { name: string; perUnitKcal: number }> }
 export type RemainingResult = { day: string; foods: RemainingFood[]; reason?: string } | { error: string };
 
 export const WHY_PROTEIN = 'covers most of the protein left';
@@ -72,7 +78,8 @@ export function nutritionTargets(i: Pick<NutritionInput, 'cfg' | 'body' | 'today
   const { latest, goalLb, weeksLeft } = recommendInputs(i.cfg.bwGoal, [...i.body], parseDate(i.today));
   const t = targetsFor(i.cfg.diet, recommend(goalLb, latest, weeksLeft, i.cfg.diet));
   const targets = { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat };
-  const from: TargetsFrom = Object.values(t.typed).some(Boolean) ? 'typed' : t.kcal !== null || t.protein !== null ? 'recommended' : 'none';
+  const inForce = ([['kcal', t.kcal], ['protein', t.protein]] as const).filter(([, v]) => v !== null).map(([k]) => t.typed[k]);
+  const from: TargetsFrom = !inForce.length ? 'none' : inForce.every(Boolean) ? 'typed' : inForce.some(Boolean) ? 'mixed' : 'recommended';
   return { targets, from };
 }
 
@@ -121,7 +128,7 @@ function dayFacts(i: NutritionInput, day: string): NutritionDayFacts {
   return out;
 }
 
-/** The week containing today (Sunday to Saturday) and, with `weeks`, the weeks before it. The average and the protein count cover days with food through today; a planned future day never enters either. */
+/** The week containing today (Sunday to Saturday) and, with `weeks`, the weeks before it. The average, `daysWithFood` and the protein count cover completed days (before today) that have food, so today's half-eaten day never drags them down; today is shown on its own as `todaySoFar`. A planned future day never enters either. */
 export function nutritionWeek(i: NutritionInput, rawWeeks?: unknown): NutritionWeekFacts {
   const weeks = typeof rawWeeks === 'number' && Number.isFinite(rawWeeks) ? Math.min(MAX_WEEKS, Math.max(1, Math.trunc(rawWeeks))) : 1;
   const sunday = ymd(weekStartOf(parseDate(i.today)));
@@ -134,11 +141,13 @@ export function nutritionWeek(i: NutritionInput, rawWeeks?: unknown): NutritionW
       days.push({ day, kind: f.kind, eaten: { kcal: f.eaten.kcal, protein: f.eaten.protein }, ...(f.planned ? { planned: { kcal: f.planned.kcal, protein: f.planned.protein } } : {}), ...(f.nothingLogged ? { nothingLogged: true as const } : {}) });
     }
   }
-  const counted = days.filter(d => d.kind !== 'future');
+  const counted = days.filter(d => d.kind === 'past');
   const withFood = counted.filter(d => !d.nothingLogged);
+  const todayRow = days.find(d => d.kind === 'today');
   const avg = (pick: (d: NutritionWeekDay) => number) => withFood.reduce((a, d) => a + pick(d), 0) / withFood.length;
   return {
     weeks, days, daysCounted: counted.length, daysWithFood: withFood.length,
+    todaySoFar: todayRow && !todayRow.nothingLogged ? { kcal: todayRow.eaten.kcal, protein: todayRow.eaten.protein } : null,
     averageEaten: withFood.length ? { kcal: Math.round(avg(d => d.eaten.kcal)), protein: r1(avg(d => d.eaten.protein)) } : null,
     daysAtProtein: targets.protein === null ? null : withFood.filter(d => d.eaten.protein >= targets.protein!).length,
     targets: { kcal: targets.kcal, protein: targets.protein }, targetsFrom: from,
@@ -148,12 +157,15 @@ export function nutritionWeek(i: NutritionInput, rawWeeks?: unknown): NutritionW
 const SLOTS: readonly PlanSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 /** The saved foods that best fit what is left of a day (today or ahead), best first, at most 8: id, name, unit, usual amount and a fixed reason, never a number. A food with no numbers, or whose usual amount would take the day past its calorie target, is left out. */
-export function foodsForRemaining(i: NutritionInput, rawDay?: unknown, rawSlot?: unknown): RemainingResult {
+export const foodsForRemaining = (i: NutritionInput, rawDay?: unknown, rawSlot?: unknown): RemainingResult => foodsWithBudget(i, rawDay, rawSlot).result;
+
+/** `foodsForRemaining` and the budget behind it (see `RemainingBudget`). */
+export function foodsWithBudget(i: NutritionInput, rawDay?: unknown, rawSlot?: unknown): { result: RemainingResult; budget: RemainingBudget | null } {
   const day = rawDay === undefined || rawDay === null || rawDay === '' ? i.today : rawDay;
   const bad = dayRefusal(day, i.today);
-  if (bad) return { error: bad };
+  if (bad) return { result: { error: bad }, budget: null };
   const d = day as string;
-  const none = (reason: string): RemainingResult => ({ day: d, foods: [], reason });
+  const none = (reason: string) => ({ result: { day: d, foods: [], reason } as RemainingResult, budget: null });
   if (d < i.today) return none('that day is over');
   const facts = dayFacts(i, d);
   const left = facts.left;
@@ -166,13 +178,28 @@ export function foodsForRemaining(i: NutritionInput, rawDay?: unknown, rawSlot?:
     if (!nums) return [];
     if (left.kcal !== null && nums.kcal > left.kcal) return []; // never an amount that takes the day over the calorie target
     const proteinShare = left.protein !== null && left.protein > 0 ? Math.min(nums.p, left.protein) / left.protein : 0;
-    return [{ r, proteinShare, fit: slot !== undefined && r.meal === slot }];
+    return [{ r, proteinShare, perUnitKcal: nums.kcal / usual, fit: slot !== undefined && r.meal === slot }];
   });
   if (!scored.length) return none('no saved foods with numbers');
   scored.sort((a, b) => Number(b.fit) - Number(a.fit) || b.proteinShare - a.proteinShare || a.r.n.localeCompare(b.r.n) || a.r.id.localeCompare(b.r.id)); // sort-ok: protein fit first, then A to Z by name and id so the order is stable
-  const foods = scored.slice(0, MAX_REMAINING).map(({ r, proteinShare, fit }) => {
+  const top = scored.slice(0, MAX_REMAINING);
+  const foods = top.map(({ r, proteinShare, fit }) => {
     const f = foodFact(r);
     return { id: f.id, name: f.name, unit: f.unit, usualAmount: f.usual, why: fit ? WHY_USUAL : proteinShare >= 0.5 ? WHY_PROTEIN : WHY_LIGHT };
   });
-  return { day: d, foods };
+  return { result: { day: d, foods }, budget: { leftKcal: left.kcal, foods: Object.fromEntries(top.map(t => [t.r.id, { name: t.r.n, perUnitKcal: t.perUnitKcal }])) } };
+}
+
+/** The draft lines that fit what is left, in order: a line is dropped once the running calories (its amount times the food's calories for one unit) would pass the day's calories left, whatever the model drafted. Foods the budget does not know (found by name, not suggested) and a day with no calorie target are never dropped. */
+export function capDraftKcal<T extends { id: string; amount: number }>(lines: readonly T[], budget: RemainingBudget | null): { kept: T[]; leftOut: string[] } {
+  if (!budget || budget.leftKcal === null) return { kept: [...lines], leftOut: [] };
+  let used = 0;
+  const kept: T[] = [], leftOut: string[] = [];
+  for (const l of lines) {
+    const f = budget.foods[l.id];
+    const cost = f ? f.perUnitKcal * l.amount : 0;
+    if (f && used + cost > budget.leftKcal) leftOut.push(f.name);
+    else { used += cost; kept.push(l); }
+  }
+  return { kept, leftOut };
 }

@@ -3,7 +3,7 @@ import type { BodyEntry, DietEntry, Recipe } from '../types.ts';
 import { totalsFor } from '../lib/dietLog.js';
 import { dayTotals } from '../lib/dietPlan.js';
 import { recommend, targetsFor } from '../lib/dietTarget.js';
-import { dayRefusal, foodsForRemaining, nutritionDay, nutritionTargets, nutritionWeek, WHY_LIGHT, WHY_PROTEIN, WHY_USUAL, type NutritionInput } from './assistantNutrition.js';
+import { capDraftKcal, dayRefusal, foodsForRemaining, foodsWithBudget, nutritionDay, nutritionTargets, nutritionWeek, WHY_LIGHT, WHY_PROTEIN, WHY_USUAL, type NutritionInput } from './assistantNutrition.js';
 
 // Today is Wednesday 2026-12-23, so this week is Sunday 20 to Saturday 26.
 const today = '2026-12-23';
@@ -49,6 +49,15 @@ describe('nutritionDay', () => {
     expect(f.targetsFrom).toBe('none');
     expect(f.left).toBeUndefined();
   });
+  it('says mixed when only some of the calorie and protein targets in force are typed', () => {
+    const body: BodyEntry[] = [{ wk: '2026-12-21', d: '2026-12-22', w: 190 }];
+    const goal = { bwGoal: { w: 180, start: { w: 200, d: '2026-12-01' } } };
+    expect(nutritionTargets({ cfg: { ...goal, diet: { protein: 140 } }, body, today }).from).toBe('mixed'); // calories worked out
+    expect(nutritionTargets({ cfg: { ...goal, diet: { kcal: 2100 } }, body, today }).from).toBe('mixed');
+    expect(nutritionTargets({ cfg: { ...goal, diet: { kcal: 2100, protein: 140 } }, body, today }).from).toBe('typed');
+    expect(nutritionTargets({ cfg: { diet: { protein: 140 } }, body: [], today }).from).toBe('typed'); // only one target exists and it is typed
+    expect(nutritionTargets({ cfg: goal, body, today }).from).toBe('recommended');
+  });
   it('uses the goal weight and the latest logged weight for the recommended target, exactly as the board does', () => {
     const body: BodyEntry[] = [{ wk: '2026-12-14', d: '2026-12-15', w: 200 }, { wk: '2026-12-21', d: '2026-12-22', w: 190 }];
     const cfg = { bwGoal: { w: 180, start: { w: 200, d: '2026-12-01' } } };
@@ -87,24 +96,34 @@ describe('nutritionWeek', () => {
     entry('c', '2026-12-20', 2200, 160), entry('d', '2026-12-22', 1800, 100), entry('d2', '2026-12-22', 200, 20), entry('e', '2026-12-23', 1000, 150),
   ];
   const input = base({ entries, cfg: { diet: { kcal: 2000, protein: 150, plan: { '2026-12-24': [{ k: 'r', id: 'r2', p: true }], '2026-12-25': [{ k: 'r', id: 'r2', p: true }] } } } });
-  it('returns Sunday to Saturday of the current week, today included, and averages over days with food only', () => {
+  it('returns Sunday to Saturday of the current week, today included, and averages over completed days with food only', () => {
     const w = nutritionWeek(input);
     expect(w.days.map(d => d.day)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26']);
-    expect(w.daysCounted).toBe(4); // Sun to Wed
-    expect(w.daysWithFood).toBe(3); // Sun, Tue, Wed (Mon has nothing)
+    expect(w.daysCounted).toBe(3); // Sun to Tue: today (Wed) is not complete
+    expect(w.daysWithFood).toBe(2); // Sun and Tue (Mon has nothing)
     expect(w.days[1]).toMatchObject({ nothingLogged: true });
-    expect(w.averageEaten).toEqual({ kcal: Math.round((2200 + 2000 + 1000) / 3), protein: Math.round(((160 + 120 + 150) / 3) * 10) / 10 });
-    expect(w.daysAtProtein).toBe(2); // 160 and 150 reach 150; 120 does not
+    expect(w.averageEaten).toEqual({ kcal: 2100, protein: 140 }); // today's 1,000 kcal is not in it
+    expect(w.daysAtProtein).toBe(1); // Sunday's 160 reaches 150; Tuesday's 120 does not
+    expect(w.todaySoFar).toEqual({ kcal: 1000, protein: 150 });
+    expect(w.days[3]).toMatchObject({ kind: 'today', eaten: { kcal: 1000, protein: 150 } }); // still in days
+  });
+  it('has no todaySoFar when nothing is logged today, and no average when no completed day has food', () => {
+    const none = nutritionWeek(base({ entries: [entry('t', today, 500, 30)] }));
+    expect(none.averageEaten).toBeNull();
+    expect(none.daysWithFood).toBe(0);
+    expect(none.daysAtProtein).toBe(0);
+    expect(none.todaySoFar).toEqual({ kcal: 500, protein: 30 });
+    expect(nutritionWeek(base({ entries: [entry('s', '2026-12-20', 900, 50)] })).todaySoFar).toBeNull();
   });
   it('never lets a planned future day into an average, and shows its planned totals only', () => {
     const w = nutritionWeek(input);
     expect(w.days[4]).toMatchObject({ kind: 'future', eaten: { kcal: 0, protein: 0 }, planned: { kcal: 600, protein: 50 } });
     expect(w.days[4]).not.toHaveProperty('nothingLogged');
-    expect(w.averageEaten!.kcal).toBe(Math.round(5200 / 3));
+    expect(w.averageEaten!.kcal).toBe(2100);
   });
   it('reaches back by weeks (1 to 8), clamps the count, and a week with no food has a null average and a null protein count with no target', () => {
     expect(nutritionWeek(input, 2).days).toHaveLength(14);
-    expect(nutritionWeek(input, 2).daysWithFood).toBe(5);
+    expect(nutritionWeek(input, 2).daysWithFood).toBe(4);
     expect(nutritionWeek(input, 99).days).toHaveLength(56);
     expect(nutritionWeek(input, 0).days).toHaveLength(7);
     const empty = nutritionWeek(base({ cfg: {} }));
@@ -146,5 +165,30 @@ describe('foodsForRemaining', () => {
   it('counts planned food not yet eaten against what is left', () => {
     const planned = base({ cfg: { diet: { kcal: 2000, protein: 150, plan: { [today]: [{ k: 'r', id: 'r5', p: true }] } } } }); // 1,500 planned: 500 left
     expect(ids(foodsForRemaining(planned))).toEqual(['r1', 'r3', 'r4']);
+  });
+});
+
+describe('capDraftKcal', () => {
+  const three = [food('x1', 'Big one', { kcal: 500, p: 30 }), food('x2', 'Big two', { kcal: 500, p: 30 }), food('x3', 'Big three', { kcal: 500, p: 30 })];
+  const input = base({ recipes: three, entries: [entry('a', today, 1200, 80)] }); // 800 kcal left
+  it('suggests three 500 kcal foods one by one but a draft of all three keeps only one', () => {
+    const { result, budget } = foodsWithBudget(input);
+    expect('foods' in result ? result.foods.map(f => f.id).sort() : []).toEqual(['x1', 'x2', 'x3']);
+    expect(budget?.leftKcal).toBe(800);
+    const lines = [{ id: 'x1', amount: 1 }, { id: 'x2', amount: 1 }, { id: 'x3', amount: 1 }];
+    expect(capDraftKcal(lines, budget)).toEqual({ kept: [{ id: 'x1', amount: 1 }], leftOut: ['Big two', 'Big three'] });
+  });
+  it('counts the amount: half of each of two fits, and a later small food can still fit after a big one is dropped', () => {
+    const { budget } = foodsWithBudget(input);
+    expect(capDraftKcal([{ id: 'x1', amount: 0.5 }, { id: 'x2', amount: 0.5 }], budget).kept).toHaveLength(2); // 500 total
+    expect(capDraftKcal([{ id: 'x1', amount: 1 }, { id: 'x2', amount: 1 }, { id: 'x3', amount: 0.5 }], budget).kept.map(l => l.id)).toEqual(['x1', 'x3']); // 500 + 250
+  });
+  it('never drops a food it does not know, and does nothing without a calorie budget', () => {
+    const { budget } = foodsWithBudget(input);
+    expect(capDraftKcal([{ id: 'x1', amount: 1 }, { id: 'other', amount: 9 }], budget).kept).toHaveLength(2);
+    expect(capDraftKcal([{ id: 'x1', amount: 99 }], null).kept).toHaveLength(1);
+    const protein = foodsWithBudget(base({ recipes: three, cfg: { diet: { protein: 150 } } })).budget; // protein target only: no calorie cap
+    expect(protein?.leftKcal).toBeNull();
+    expect(capDraftKcal([{ id: 'x1', amount: 9 }], protein).kept).toHaveLength(1);
   });
 });

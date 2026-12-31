@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { loadDietData, capResult, FIND_FOODS_TOOL, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import type { Recipe } from '../src/types.ts';
 
@@ -150,6 +150,14 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect((await loadSavedFoods(app, a)).map(r => r.n)).toEqual(['Whole milk']);
     expect((await loadSavedFoods(app, b)).map(r => r.n)).toEqual(['B only food']);
     expect(await loadSavedFoods(app, '999999')).toEqual([]);
+  });
+  it('loadAssistantConfig reads the settings alone: the same settings as the full read, and no program, library or log', async () => {
+    const cfgOnly = await loadAssistantConfig(app, a, '2026-12-20');
+    const full = await loadAssistantData(app, a, '2026-12-20');
+    expect(cfgOnly.cfg).toEqual(full.cfg);
+    expect(cfgOnly).toMatchObject({ programs: {}, logs: {}, today: '2026-12-20' });
+    expect(cfgOnly.library).toBeUndefined();
+    expect(Object.keys(full.logs).length).toBeGreaterThan(0); // the full read does carry the log
   });
   it('loadDietData returns this person\'s diet entries and latest weights only: not a deleted row, another list or another person\'s', async () => {
     const e = (id: string, d: string, n: string) => JSON.stringify({ id, d, n, kcal: 300, p: 20 });

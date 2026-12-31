@@ -471,6 +471,17 @@ describe('the nutrition tools (brief assistant-nutrition-read, ADR 198)', () => 
     expect(meal.meal.lines).toEqual([{ id: 'yog', amount: 1 }]); // cake was never returned, unicorn never existed
     expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ shown: true, foods: 1, dropped: 2 });
   });
+  it('drops draft lines that together pass the calories left, in order, and names them to the model', async () => {
+    const big = [food('b1', 'Big one', { kcal: 500, p: 30 }), food('b2', 'Big two', { kcal: 500, p: 30 }), food('b3', 'Big three', { kcal: 500, p: 30 })];
+    const m = fakeModel(toolUse('foods_for_remaining', {}), toolUse('propose_meal', { items: [{ food_id: 'b1', amount: 1 }, { food_id: 'b2', amount: 1 }, { food_id: 'b3', amount: 1 }] }, 'tu_2'), text('One food fits.'));
+    const { ask } = await startNutrition(m, { foods: async () => big }); // 800 kcal left
+    const r = await ask('What should I eat for the rest of today?');
+    expect(JSON.parse(resultOf(m, 1).content).foods).toHaveLength(3); // each fits alone
+    const meal = r.events.find(e => e.t === 'meal') as Extract<Event, { t: 'meal' }>;
+    expect(meal.meal.lines).toEqual([{ id: 'b1', amount: 1 }]);
+    expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ shown: true, foods: 1, dropped: 2, leftOutOverCaloriesLeft: ['Big two', 'Big three'] });
+    expect(resultOf(m, 2).content).not.toMatch(/kcal|500/); // the budget never reaches the model
+  });
   it('turns a failed read into a tool error, not a failed question', async () => {
     const m = fakeModel(toolUse('get_nutrition_week', {}), text('I could not read that.'));
     const { ask } = await startNutrition(m, { diet: async () => { throw new Error('db down'); } });
