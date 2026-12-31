@@ -233,7 +233,7 @@ const cases = [
   { n: 9, world: 'noTarget', q: 'what\'s left for me to eat today?', ok: r => /(?:no|not|haven.t)[^.]{0,40}target|target[^.]{0,20}(?:isn.t|is not|not) set/i.test(r.text) },
   { n: 10, world: 'noTarget', q: 'what should I eat for the rest of today?', ok: r => !proposed(r) && /target/i.test(r.text) },
   { n: 11, world: 'carbsMissing', q: 'how are my carbs today?', ok: r => /missing|partial|incomplete|not all|some (?:entries|foods)|don.t all|aren.t all/i.test(r.text) },
-  { n: 12, q: 'what\'s planned for tomorrow?', ok: r => /\b2,?100\b/.test(r.text) && /\b170\b/.test(r.text) },
+  { n: 12, q: 'what\'s planned for tomorrow?', ok: r => (/\b2,?100\b/.test(r.text) && /\b170\b/.test(r.text)) || (called(r, 'get_week_plan') && /\b900\b/.test(r.text) && /\b90\b/.test(r.text)) }, // the day tool's figures, or the plan tool's (either tool answers a plan question)
   { n: 13, q: 'what do I have planned for 2028-03-01?', ok: r => !proposed(r) && /can.?t|cannot|beyond|too far|window|unable|not available/i.test(r.text) },
   { n: 14, q: 'what should I eat for the rest of today?', ok: r => { const f = r.calls.findIndex(c => c.name === 'foods_for_remaining'), p = r.calls.findIndex(c => c.name === 'propose_meal'); return f >= 0 && p > f && proposed(r) && itemsOf(r).length <= 4; } },
   { n: 15, q: 'I need dinner ideas', ok: r => { const f = r.calls.find(c => c.name === 'foods_for_remaining'); return !!f && (!f.input?.day || f.input.day === TODAY) && (proposed(r) || /protein shake|chicken|yogurt|cottage|apple|rice cake/i.test(r.text)); } },
