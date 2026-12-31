@@ -122,6 +122,16 @@ export function termMatchesLine(term: string | null, line: string): boolean {
 }
 
 const stemList = (t: string): string[] => (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(w => w.replace(/(?:es|s)$/, '').replace(/e$/, '')); // plural and a final e both go, so apple, apples and olive, olives meet
+/** Whether `run` appears in `words` as consecutive words. */
+const holdsRun = (words: string[], run: string[]): boolean => words.some((_, i) => run.every((w, j) => words[i + j] === w));
+
+const SALT_WORDS = new Set(['salt', 'salts', 'table', 'sea', 'kosher', 'iodized', 'fine', 'coarse', 'flaky', 'flake', 'flakes', 'pink', 'himalayan', 'rock', 'plain', 'regular']);
+/** A search term that is only salt ("salt", "salt, table", "sea salt"): USDA's Foundation and SR Legacy foods hold no salt row (searched for four spellings, 2026-12-31, none of 47 to 50 answers began with "Salt"), so a salt line is not counted, like "salt to taste". "Salt pork" and "butter, salted" are other foods and stay. */
+export function isSaltOnly(term: string | null): boolean {
+  const w = term?.toLowerCase().match(/[a-z]+/g) ?? [];
+  return w.length > 0 && w.some(x => x === 'salt' || x === 'salts') && w.every(x => SALT_WORDS.has(x));
+}
+
 /** A part of a food, or a made-over form of it, that a plain line does not mean: "Potatoes, raw, skin" for "2 potatoes", "Milk, dry, whole" for "1 cup milk". */
 const PART_OR_FORM = new Set(['skin', 'peel', 'leav', 'seed', 'juic', 'powder', 'dried', 'dry', 'dehydrated', 'flour', 'canned', 'frozen']);
 
@@ -138,6 +148,9 @@ export function termScore(term: string, name: string): number {
   const asked = new Set(t);
   let s = 20 * hits + (hits === t.length ? 30 : 0);
   if (lead[0] === t[0]) s += 100; else if (lead.includes(t[0]!)) s += 40;
+  // A food whose own name holds the whole term as one piece ("Leavening agents, baking powder, low-sodium" for "baking powder") beats one that only leads with the term's first word
+  // ("Baking chocolate"; owner eval 2026-12-31: three chocolates ranked ahead of every baking powder). One-word terms and terms with a comma are left to the lead rule above.
+  if (t.length >= 2 && !term.includes(',') && lead[0] !== t[0] && name.split(',').some(p => holdsRun(stemList(p), t))) s += 100;
   // A part or form counts only when it stands as its own piece of the name ("Potatoes, raw, skin", "Milk, dry, whole"), not inside one ("Potatoes, flesh and skin, raw").
   const pieces = name.split(',').slice(1).map(stemList).filter(p => p.length > 0);
   if (pieces.some(p => p.every(w => w === 'only' || PART_OR_FORM.has(w)) && p.some(w => PART_OR_FORM.has(w) && !asked.has(w)))) s -= 25;
@@ -160,7 +173,8 @@ const FROM = ['text', 'converted', 'guess'] as const;
 /** A search term from the model, or null: brackets (USDA answers 400 to them) are blanked, then the food search's own 2 to 60 character rule. */
 export const cleanTerm = (v: unknown): string | null => (typeof v === 'string' ? cleanQuery(v.replace(/[()[\]{}"]/g, ' ')) : null);
 
-export interface PlanLine { skip: boolean; term: string | null; grams: number | null; gramsFrom: 'text' | 'converted' | 'guess' }
+/** `over`: the model's grams are at or past the 5000 g cap. The prompt tells the model "1 to 5000", so it answers 5000 for a line far bigger ("80 pound pig"); that is not a real amount, and the line is not counted (an honest none, not a number and not a retry). */
+export interface PlanLine { skip: boolean; term: string | null; grams: number | null; gramsFrom: 'text' | 'converted' | 'guess'; over: boolean }
 
 /** Call 1's answer: one entry per line sent, by position. Anything unreadable for a line leaves it with no term (it ends as `none`); a wrong length is refused. */
 export function cleanPlan(raw: unknown, n: number): PlanLine[] | null {
@@ -172,8 +186,9 @@ export function cleanPlan(raw: unknown, n: number): PlanLine[] | null {
     return {
       skip: o.skip === true,
       term: cleanTerm(o.term),
-      grams: g !== null && g >= MIN_GRAMS && g <= MAX_GRAMS ? g : null,
+      grams: g !== null && g >= MIN_GRAMS && g < MAX_GRAMS ? g : null,
       gramsFrom: FROM.find(f => f === o.gramsFrom) ?? 'guess',
+      over: g !== null && g >= MAX_GRAMS,
     };
   });
 }

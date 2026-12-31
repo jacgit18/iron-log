@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bracketGrams, cleanAnswer, cleanLineMatch, cleanLines, cleanPicks, cleanPlan, cleanTerm, confidenceOf, hasAmount, leadingGrams, MAX_LINE, MAX_LINES, normalizeLine, rankForTerm, termMatchesLine, termScore, textGrams } from './ingredientMatch.js';
+import { bracketGrams, cleanAnswer, cleanLineMatch, cleanLines, cleanPicks, cleanPlan, cleanTerm, confidenceOf, hasAmount, isSaltOnly, leadingGrams, MAX_LINE, MAX_LINES, normalizeLine, rankForTerm, termMatchesLine, termScore, textGrams } from './ingredientMatch.js';
 
 const hit = { id: 7, name: 'Flour, wheat', kcal: 360, p: 10, c: 76, f: 1, micro: { iron: 4.6 } };
 const ok = { status: 'matched', fdcId: 7, food: 'Flour, wheat', grams: 100, gramsFrom: 'text', confidence: 'high', per100: hit };
@@ -95,6 +95,20 @@ describe('rankForTerm: USDA answers ordered for the term (names as USDA gave the
     expect(top('', ['B', 'A'], 2)).toEqual(['B', 'A']);
     expect(top('zzz', ['B', 'A'], 2)).toHaveLength(2);
   });
+  it('puts baking powder ahead of the baking chocolates (names as USDA gave them for "baking powder", 2026-12-31)', () => {
+    const usda = ['Baking chocolate, mexican, squares', 'Baking chocolate, unsweetened, liquid', 'Baking chocolate, unsweetened, squares', 'Leavening agents, baking powder, low-sodium',
+      'Leavening agents, baking powder, double-acting, straight phosphate', 'Leavening agents, baking powder, double-acting, sodium aluminum sulfate', 'Baobab powder', 'Tomato powder'];
+    expect(top('baking powder', usda, 3).every(n => n.startsWith('Leavening agents, baking powder'))).toBe(true);
+    // The chocolate still wins for its own term: the new rule only helps a food that holds the whole term in one piece of its name.
+    expect(top('baking chocolate', usda, 1)).toEqual(['Baking chocolate, mexican, squares']);
+  });
+});
+
+describe('isSaltOnly', () => {
+  it.each([['salt', true], ['Salt, table', true], ['sea salt', true], ['salt, kosher', true], ['iodized table salt', true], [null, false], ['', false],
+    ['salt pork', false], ['butter, salted', false], ['salmon, raw', false], ['cod, salted, dried', false], ['pretzels, hard, plain, salted', false]])('%s is %s', (term, want) => {
+    expect(isSaltOnly(term)).toBe(want);
+  });
 });
 
 describe('confidenceOf', () => {
@@ -115,10 +129,16 @@ describe('model answers are checked', () => {
   it('cleanPlan needs one entry per line and drops grams out of range', () => {
     expect(cleanPlan({ lines: [] }, 1)).toBeNull();
     expect(cleanPlan({ lines: [{ term: 'eggs', grams: 6000, gramsFrom: 'text' }, { skip: true }, 'junk'] }, 3)).toEqual([
-      { skip: false, term: 'eggs', grams: null, gramsFrom: 'text' },
-      { skip: true, term: null, grams: null, gramsFrom: 'guess' },
-      { skip: false, term: null, grams: null, gramsFrom: 'guess' },
+      { skip: false, term: 'eggs', grams: null, gramsFrom: 'text', over: true },
+      { skip: true, term: null, grams: null, gramsFrom: 'guess', over: false },
+      { skip: false, term: null, grams: null, gramsFrom: 'guess', over: false },
     ]);
+  });
+  it('cleanPlan marks an amount at the 5000 g cap as over (the model clamps to the range the prompt gives it), and 4999.9 is still an amount', () => {
+    const [capped, under, zero] = cleanPlan({ lines: [{ term: 'pork', grams: 5000, gramsFrom: 'converted' }, { term: 'pork', grams: 4999.9, gramsFrom: 'converted' }, { term: 'pork', grams: 0, gramsFrom: 'guess' }] }, 3)!;
+    expect([capped!.grams, capped!.over]).toEqual([null, true]);
+    expect([under!.grams, under!.over]).toEqual([4999.9, false]);
+    expect([zero!.grams, zero!.over]).toEqual([null, false]); // too small is a poor answer to retry, not a huge line
   });
   it('cleanPicks keeps only ids that were shown for that line', () => {
     const shown = new Map([[0, new Set([7, 8])], [1, new Set([9])]]);

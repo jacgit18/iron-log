@@ -100,6 +100,26 @@ describe('resolveLines', () => {
     expect(out.ok && out.lines.map(l => l.status)).toEqual(['none', 'none', 'none']);
   });
 
+  it('skips a line whose term is only salt and does not count a line at the 5000 g cap, and asks USDA for neither (owner eval 2026-12-31: "¾ tsp salt" none four times, "80 pound pig" 5000 g of pork loin)', async () => {
+    const plan = { lines: [{ term: 'salt, table', grams: 4, gramsFrom: 'converted', skip: false }, { term: 'pork, fresh, loin', grams: 5000, gramsFrom: 'converted', skip: false }, { term: 'eggs', grams: 100, gramsFrom: 'converted', skip: false }] };
+    const { fn, calls } = fakeFetch({ plan, picks: { picks: [{ i: 2, id: 21, approximate: false }] } });
+    const cache = memCache();
+    const out = await resolveLines(['¾ tsp salt', '80 pound pig', '2 eggs'], deps(fn, cache));
+    expect(out.ok && out.lines.map(l => [l.status, l.retry, l.grams])).toEqual([['skip', undefined, undefined], ['none', undefined, undefined], ['matched', undefined, 100]]);
+    expect(calls.urls.map(u => new URL(u).searchParams.get('query'))).toEqual(['eggs']);
+    expect(cache.map.size).toBe(2); // salt and eggs; the pig line's term shares no word with its line, so it is answered but not cached (the crafted-line rule)
+  });
+
+  it('logs only counts of why lines ended as try again, never a line or a term', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const plan = { lines: [{ term: 'eggs', grams: null, gramsFrom: 'guess', skip: false }, { term: 'butter', grams: 20, gramsFrom: 'converted', skip: false }, { term: '', grams: 5, gramsFrom: 'guess', skip: false }, { term: 'unobtainium', grams: 5, gramsFrom: 'guess', skip: false }] };
+    const { fn } = fakeFetch({ plan, picks: { picks: [{ i: 0, id: 21, approximate: false }] } });
+    await resolveLines(['Eggs', '1 tbsp butter', 'mystery', 'Unobtainium'], deps(fn, memCache()));
+    const line = warn.mock.calls.map(c => String(c[0])).find(s => s.includes('ingredient lines to retry'))!;
+    expect(JSON.parse(line)).toEqual({ msg: 'ingredient lines to retry', of: 4, noTerm: 1, searchFailed: 0, noPick: 1, noGrams: 1 });
+    expect(line).not.toMatch(/eggs|butter|mystery|unobtainium/i);
+  });
+
   it('does not take the model\'s word that grams came from the text', async () => {
     const plan = { lines: [{ term: 'eggs', grams: 300, gramsFrom: 'text', skip: false }, { term: 'flour', grams: 90, gramsFrom: 'text', skip: false }] };
     const { fn } = fakeFetch({ plan, picks: { picks: [{ i: 0, id: 21, approximate: false }, { i: 1, id: 11, approximate: false }] } });

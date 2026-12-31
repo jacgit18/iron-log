@@ -7,7 +7,7 @@ import { dayCap } from './dayCap.ts';
 import type { DB } from './db/types.ts';
 import { askPlainFoods } from './foodSearch.ts';
 import { jsonFromReply } from '../src/shared/scan.ts';
-import { cleanLineMatch, cleanLines, cleanPicks, cleanPlan, confidenceOf, normalizeLine, hasAmount, rankForTerm, termMatchesLine, textGrams, MAX_LINE, MAX_LINES, type LineMatch } from '../src/shared/ingredientMatch.ts';
+import { cleanLineMatch, cleanLines, cleanPicks, cleanPlan, confidenceOf, isSaltOnly, normalizeLine, hasAmount, rankForTerm, termMatchesLine, textGrams, MAX_LINE, MAX_LINES, type LineMatch } from '../src/shared/ingredientMatch.ts';
 import type { FoodHit } from '../src/shared/foods.ts';
 
 // Fill nutrition's resolver (brief recipe-auto-nutrition, ADR 133): ingredient lines in, one `LineMatch` per line out, mounted at /api/ingredients behind sign-in and a
@@ -17,7 +17,7 @@ import type { FoodHit } from '../src/shared/foods.ts';
 // version and the normalised line, with no user id and no text. Line text is data in the user turn and is never logged.
 
 /** Bump to retire every cached result (a better prompt or rule): the version is part of every cache key. */
-export const RESOLVER_VERSION = 2; // 2 (2026-11-16): everyday-form terms, a guess for a line with no amount, foods ordered by `rankForTerm`
+export const RESOLVER_VERSION = 3; // 3 (2026-12-31): a salt line is skipped, a line at the 5000 g cap is not counted, a compound term ("baking powder") ranks its own food first. 2 (2026-11-16): everyday-form terms, a guess for a line with no amount, foods ordered by `rankForTerm`
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_DAILY_MAX = 200;
 export const DEFAULT_USER_DAILY_MAX = 5; // one person's model-backed fills a day
@@ -132,8 +132,10 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
       plan = await askPlan(`${SYSTEM_PLAN} ${planCountHint(todo.length)}`);
     }
     if (!plan) throw new Error('plan has the wrong length');
+    // A line whose term is only salt is not counted whatever the model said: USDA's plain foods have no salt row, so searching only ends in a "none" (owner eval 2026-12-31: "¾ tsp salt" four times).
+    plan = plan.map(p => (!p.skip && isSaltOnly(p.term) ? { ...p, skip: true } : p));
     // USDA: one plain-food search per distinct term. A failed search leaves its line `none` for this answer and is not cached; every search failing is a failed request.
-    const terms = [...new Set(plan.flatMap(p => (!p.skip && p.term ? [p.term.toLowerCase()] : [])))];
+    const terms = [...new Set(plan.flatMap(p => (!p.skip && !p.over && p.term ? [p.term.toLowerCase()] : [])))];
     const found = new Map<string, FoodHit[]>();
     const failed = new Set<string>();
     const settled = await Promise.allSettled(terms.map(t => askPlainFoods(deps.ask, deps.usdaKey, t)));
@@ -146,17 +148,20 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
     }
     if (terms.length > 0 && failed.size === terms.length) throw new Error('every food search failed');
     const shown = new Map<number, Map<number, FoodHit>>();
-    plan.forEach((p, i) => { const h = p.skip || !p.term ? undefined : found.get(p.term.toLowerCase()); if (h && h.length > 0) shown.set(i, new Map(h.map(f => [f.id, f]))); });
+    plan.forEach((p, i) => { const h = p.skip || p.over || !p.term ? undefined : found.get(p.term.toLowerCase()); if (h && h.length > 0) shown.set(i, new Map(h.map(f => [f.id, f]))); });
     const picks = shown.size === 0 ? new Map() : cleanPicks(await call(deps, SYSTEM_PICK, JSON.stringify([...shown.keys()].map(i => ({ i, line: todo[i]!.line, options: [...shown.get(i)!.values()].map(f => ({ id: f.id, name: f.name, kcal: f.kcal })) }))), PICK_SCHEMA, pickTokens(shown.size), usage), new Map([...shown].map(([i, m]) => [i, new Set(m.keys())])));
     const write: { key: string; result: Stored }[] = [];
+    // Why lines ended as "try again", counted only (never a line or a term), so a repeat offender like "baking powder" (owner eval 2026-12-31: three of three) shows its reason in the logs.
+    const why = { noTerm: 0, searchFailed: 0, noPick: 0, noGrams: 0 };
     todo.forEach((t, i) => {
       const p = plan[i]!;
       let m: Stored = { status: 'none' };
       // Cached for everyone under this line's own key only when the row is this line's own answer: its term shares a word with the line, so a crafted line cannot steer another row into the shared cache. A row that is not worked out (a failed search, no usable term or grams, no pick for a shown food) is answered `none` with retry and never cached.
       let keep = termMatchesLine(p.term, t.line);
       if (p.skip) m = { status: 'skip' };
-      else if (!p.term) { m = { status: 'none', retry: true }; keep = false; }
-      else if (failed.has(p.term.toLowerCase())) { m = { status: 'none', retry: true }; keep = false; }
+      else if (p.over) m = { status: 'none' }; // the model's amount hit the cap: not counted, and asking again would give the same answer
+      else if (!p.term) { m = { status: 'none', retry: true }; keep = false; why.noTerm++; }
+      else if (failed.has(p.term.toLowerCase())) { m = { status: 'none', retry: true }; keep = false; why.searchFailed++; }
       else {
         const pick = picks.get(i);
         const food = pick?.id != null ? shown.get(i)?.get(pick.id) : undefined;
@@ -165,13 +170,14 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
         const grams = fromText ?? p.grams;
         // A line with no amount at all can only be a guess, whatever the model says: confidence must not rest on its word.
         const gramsFrom = fromText !== null ? 'text' : !hasAmount(t.line) ? 'guess' : p.gramsFrom === 'text' ? 'converted' : p.gramsFrom;
-        if (shown.has(i) && !pick) { m = { status: 'none', retry: true }; keep = false; }
-        else if (pick && food && grams === null) { m = { status: 'none', retry: true }; keep = false; }
+        if (shown.has(i) && !pick) { m = { status: 'none', retry: true }; keep = false; why.noPick++; }
+        else if (pick && food && grams === null) { m = { status: 'none', retry: true }; keep = false; why.noGrams++; }
         else if (pick && food && grams !== null) m = { status: 'matched', fdcId: food.id, food: food.name, grams, gramsFrom, confidence: confidenceOf(gramsFrom, pick.approximate), per100: food };
       }
       results.set(t.key, m);
       if (keep) write.push({ key: t.key, result: m });
     });
+    if (why.noTerm + why.searchFailed + why.noPick + why.noGrams > 0) console.warn(JSON.stringify({ msg: 'ingredient lines to retry', of: todo.length, ...why }));
     await deps.cache.put(write).catch(err => console.warn(JSON.stringify({ msg: 'ingredient cache write failed', reason: err instanceof Error ? err.name : 'unknown' })));
   }
   return { ok: true, lines: lines.map((line, i) => cleanLineMatch({ ...results.get(keys[i]!) }, line)), usage, cached };
