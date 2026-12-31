@@ -9,14 +9,12 @@ const NAME = 'Pull-up Progression';
 const dlgOf = page => page.getByRole('dialog');
 const size = async (page, width) => { await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 }); };
 const openLibraryNew = async page => {
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.goto('/#/settings/exercises');
   await page.locator('.exlib').getByRole('button', { name: '+ New exercise' }).click();
   const dlg = dlgOf(page); await dlg.waitFor(); return dlg;
 };
 const openLibraryEdit = async page => {
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.goto('/#/settings/exercises');
   await page.getByRole('button', { name: `Edit ${NAME}` }).click();
   const dlg = dlgOf(page); await dlg.waitFor(); return dlg;
 };
@@ -69,7 +67,7 @@ test('a link without a name and a bad link are refused naming the step; Cancel k
   await dlg.getByRole('button', { name: /^Save/ }).click();
   await expect(dlg.getByRole('alert')).toContainText('Step 2');
   await dlg.getByRole('button', { name: 'Cancel' }).click();
-  await page.getByRole('button', { name: 'Exercises', exact: true }).waitFor();
+  await page.goto('/#/settings/exercises');
   await expect(page.locator('.exlib').getByText('Dip Progression')).toHaveCount(0);
 });
 
@@ -94,8 +92,7 @@ test('the Add exercise form: steps typed for a new exercise are saved onto it, a
   expect(await again.locator('.steprow .stepname').evaluateAll(els => els.map(e => e.value))).toEqual(STEPS);
   await again.getByRole('button', { name: 'Cancel' }).click();
   await page.reload();
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.goto('/#/settings/exercises');
   await page.getByRole('button', { name: `Edit ${NAME}` }).click();
   await expect(bar(dlgOf(page))).toContainText('3 steps');
 });

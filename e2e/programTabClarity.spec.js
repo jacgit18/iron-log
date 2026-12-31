@@ -44,7 +44,7 @@ test.describe('on a computer', () => {
     await openPrograms(page);
     const tabs = page.getByRole('group', { name: 'Program tab view' });
     await expect(tabs.getByRole('button', { name: 'Programs', exact: true })).toHaveAccessibleDescription(/weekly program/);
-    await expect(tabs.getByRole('button', { name: 'Exercises', exact: true })).toHaveAccessibleDescription(/Every exercise/);
+    await expect(tabs.getByRole('button', { name: 'Exercises', exact: true })).toHaveCount(0); // moved to Settings > Your exercises (ADR 199)
     await expect(tabs.getByRole('button', { name: 'Saved', exact: true })).toHaveAccessibleDescription(/Programs you keep/);
     await expect(tabs.getByRole('button', { name: 'Compare', exact: true })).toHaveAccessibleDescription(/side by side/);
     await expect(tabs.getByRole('button', { name: 'Stretches', exact: true })).toHaveCount(0); // Stretches moved to the Board (brief stretch-board-add-no-library)

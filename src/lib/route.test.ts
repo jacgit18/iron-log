@@ -18,7 +18,7 @@ describe('parseRoute', () => {
   it('gives null for nothing known, an empty hash, or an anchor that is not ours', () => {
     for (const h of ['', '#', '#/', '#view', '#/nope', '#/nope/progress']) expect(parseRoute(h)).toBeNull();
   });
-  it('has a screen for the Program Tips view', () => {
+  it('has a screen for the Tips page', () => {
     expect(parseRoute('#/program/tips')).toEqual({ tab: 'program', path: 'program/tips' });
   });
   it('has a screen for the food type review, opened from the Recipes banner', () => {
@@ -37,7 +37,7 @@ describe('pageOf', () => {
   it('returns the part under a base, and null otherwise', () => {
     expect(pageOf('progress/trends', 'progress')).toBe('trends');
     expect(pageOf('progress', 'progress')).toBeNull();
-    expect(pageOf('program/exercises', 'progress')).toBeNull();
+    expect(pageOf('program/saved', 'progress')).toBeNull();
     expect(pageOf('progress/zzz', 'progress')).toBeNull(); // not a screen
     expect(pageOf('daily/grocery/bought/history', 'daily/grocery')).toBe('bought/history');
     expect(pageOf('daily/grocery/receipts', 'daily/grocery')).toBe('receipts');
@@ -72,6 +72,12 @@ describe('dailySection and dailyFix', () => {
 });
 
 describe('the retired Program, Stretches address', () => {
+  it('opens Settings > Your exercises, so an old Exercises bookmark still works (ADR 199)', () => {
+    expect(parseRoute('#/program/exercises')).toEqual({ tab: 'settings', path: 'settings/exercises' });
+    expect(parseRoute('#/settings/exercises')).toEqual({ tab: 'settings', path: 'settings/exercises' });
+    expect(PATHS).not.toContain('program/exercises');
+    expect(renamedTo('#/program/exercises')).toBe('settings/exercises');
+  });
   it('opens the Board, so an old stretches bookmark still works', () => {
     expect(parseRoute('#/program/stretches')).toEqual({ tab: 'board', path: 'board/workout' });
     expect(parseRoute('#/board/stretches')).toEqual({ tab: 'board', path: 'board/workout' });
@@ -99,7 +105,7 @@ describe('Nutrition and Program addresses', () => {
   });
   it('maps A and B to program addresses and back, and leaves a library program out', () => {
     expect(programKey('program/b')).toBe('B');
-    expect(programKey('program/exercises')).toBeNull();
+    expect(programKey('program/tips')).toBeNull();
     expect(programPath('A')).toBe('program/a');
     expect(programPath('L:123')).toBeNull();
   });

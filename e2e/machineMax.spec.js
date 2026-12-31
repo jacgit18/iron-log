@@ -29,8 +29,7 @@ test('logging above the max warns, Raise max sets it, and the log still saves; t
   await expect(sheet).toHaveCount(0);
 
   await page.reload();
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.goto('/#/settings/exercises');
   await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Machine max (lb)' })).toHaveValue('100');
 });
@@ -59,8 +58,7 @@ test('at the max the card shows At max and one advice line, and clearing the max
   await expect(card.locator('.tw.up')).toHaveCount(0); // no "↑ suggested" at the max
   await expect(card.locator('.atmaxline, .stall').first()).toContainText(/machine max \(100 lb\)|Back off/);
 
-  await page.click('#tab-program');
-  await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await page.goto('/#/settings/exercises');
   await page.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByRole('textbox', { name: 'Machine max (lb)' }).fill('');

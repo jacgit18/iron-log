@@ -36,3 +36,8 @@ export function maxesSummary(total: number, withRm: number): string {
 const CLOSE = 'settings:close-screen';
 export const closeSettingsScreen = () => window.dispatchEvent(new Event(CLOSE));
 export const onCloseSettingsScreen = (fn: () => void) => { window.addEventListener(CLOSE, fn); return () => window.removeEventListener(CLOSE, fn); };
+
+/** "46 exercises · muscles, equipment, remove": the Your exercises row's second line. */
+export function exercisesSummary(count: number): string {
+  return `${count} ${count === 1 ? 'exercise' : 'exercises'} · edit, tag muscles, equipment, remove`;
+}
