@@ -105,6 +105,20 @@ test('the Max heart rate box follows a changed saved max (and clears when it is 
   await expect(page.locator('#mh-msg')).toContainText('Not set');
 });
 
+// The equality guard in MaxHrRow: a remote value equal to what the box already says leaves the typed text alone (a padded " 190" would become "190" if the box were reset).
+test('the Max heart rate box keeps its text when a remote change says the same number', async ({ page }) => {
+  await page.click('#tab-settings');
+  await page.locator('#mh-max').evaluate(el => el.removeAttribute('maxlength')); // so the padded text fits the box
+  await page.locator('#mh-max').fill(' 190');
+  await page.evaluate(() => {
+    const cfg = JSON.parse(localStorage.getItem('ironlog:config/main') || '{}'); cfg.hrZones = { maxHr: 190 };
+    const raw = JSON.stringify(cfg); localStorage.setItem('ironlog:config/main', raw);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ironlog:config/main', newValue: raw }));
+  });
+  await expect(page.locator('#mh-msg')).toHaveText('Using 190.');
+  await expect(page.locator('#mh-max')).toHaveValue(' 190');
+});
+
 // Review nit 6 of PR 1225: the In zone / Above / Below chip text in the Log sheet keeps 4.5:1 on the sheet, light and dark (measured with the tokens: lowest 6.65:1).
 for (const scheme of ['light', 'dark']) {
   test(`the Log sheet chip text passes the colour contrast check for every verdict (${scheme})`, async ({ page }) => {
@@ -116,6 +130,15 @@ for (const scheme of ['light', 'dark']) {
       await expect(dlg(page).locator('.zchip')).toBeVisible();
       const r = await new AxeBuilder({ page }).include('[role="dialog"]').withRules(['color-contrast']).analyze();
       expect(r.violations, `color-contrast at ${hr} bpm`).toEqual([]);
+      expect(JSON.stringify(r.incomplete), `axe could not resolve the chip at ${hr} bpm`).not.toContain('zchip'); // an unresolved pair is not a pass
     }
+    // the history line: the same session reopened reads its chip in the line's own colour
+    await dlg(page).getByLabel('Average heart rate (bpm)').fill('125');
+    await dlg(page).getByRole('button', { name: 'Save session' }).click();
+    await page.locator('.cardiorow-main').first().click();
+    await expect(dlg(page).locator('.loggedsum')).toContainText('In zone');
+    const h = await new AxeBuilder({ page }).include('.loggedsum').withRules(['color-contrast']).analyze();
+    expect(h.violations, 'color-contrast of the history line').toEqual([]);
+    expect(h.incomplete, 'axe could not resolve the history line').toEqual([]);
   });
 }
