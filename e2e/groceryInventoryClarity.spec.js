@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.js';
 
-// Inventory says what it is for and what each row means (brief groceries-inventory-vs-shopping): the note and subtitle, a Have or On Shopping pill, Need / Have / All
+// Inventory says what it is for and what each row means (brief groceries-inventory-vs-shopping): the subtitle (and no header note outside Edit), a Have or On Shopping pill, Need / Have / All
 // chips (shown with one store too), and an Open Inventory button on an empty Shopping month that Back undoes. A unit test cannot catch the wording on the page or Back.
 // The fixed date is in September 2026.
 const item = (id, n, cents = 300) => ({ id, n, store: 'Aldi', qty: 1, cents, every: true, out: false });
@@ -17,10 +17,11 @@ const open = async (page, view, { catalogue = CATALOGUE, month = MONTH } = {}) =
 const show = (page, name) => page.getByRole('group', { name: 'Show' }).getByRole('button', { name });
 const row = (page, name) => page.locator('li.ghome', { has: page.getByLabel(`Have ${name}`, { exact: true }) });
 
-test('Inventory says ticks carry into next month, and each row says Have or On Shopping', async ({ page }) => {
+test('Inventory has its subtitle and no header note outside Edit, and each row says Have or On Shopping', async ({ page }) => {
   await open(page, 'inventory');
   await expect(page.locator('#groc-sub')).toHaveText('Everything you usually buy. Tick what you have; the rest is on Shopping.');
-  await expect(page.locator('.gathome .note').first()).toContainText('Ticks carry into next month');
+  await expect(page.locator('.ghomehead .note')).toHaveCount(0); // the carry-over note is in Help now
+  await expect(page.locator('.gathome')).not.toContainText('Ticks carry');
   await expect(page.locator('.gathome')).not.toContainText('every tick clears');
   await expect(row(page, 'Eggs').locator('.ghomestate')).toHaveText('Have');
   await expect(row(page, 'Eggs').locator('.ghomebought')).toHaveText(/^bought [A-Z][a-z]{2}$/);
@@ -30,6 +31,8 @@ test('Inventory says ticks carry into next month, and each row says Have or On S
   await page.getByLabel('Have Milk').check();
   await expect(row(page, 'Milk').locator('.ghomestate')).toHaveText('Have');
   await expect(page.locator('section.gstore')).toContainText('0 to buy · 3 you have');
+  await page.click('#groc-edit');
+  await expect(page.locator('.ghomehead .note')).toHaveText('Add, rename, move or remove what you buy.');
 });
 
 test('Need, Have and All filter the rows with one store, start at All, and add no address', async ({ page }) => {

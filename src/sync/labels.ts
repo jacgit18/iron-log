@@ -74,6 +74,7 @@ export function pathLabel(path: string, nameOf: (id: string) => string = id => i
     case 'stretches': return 'Stretch list';
     case 'supplements': return 'Supplements and water';
     case 'config': return 'Settings';
+    case 'chats': return 'Assistant chat';
     case 'grocery': return rest === 'main' ? 'Grocery list' : `Groceries, ${monthName(rest)}`;
     default: return path;
   }
