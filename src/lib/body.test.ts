@@ -11,10 +11,12 @@ describe('body weight goal', () => {
   it('works out what is left, progress and recent pace', () => {
     const g = goalStatus({ w: 180, start: { w: 200, d: '2026-09-06' } }, body, today);
     expect(g).toMatchObject({ dir: 'lose', now: 195, left: -15, reached: false, pct: 25 });
+    if (!g || !('pace' in g)) throw new Error('no pace');
     expect(g.pace).toBeCloseTo(-5 / 3);
   });
   it('gives the weekly change needed to hit a date', () => {
     const g = goalStatus({ w: 185, start: { w: 200, d: '2026-09-06' }, by: '2026-11-01' }, body, today);
+    if (!g || !('need' in g)) throw new Error('no dated goal');
     expect(g.weeksLeft).toBeCloseTo(30 / 7, 1);
     expect(g.need).toBeCloseTo(-10 / (30 / 7), 1);
   });

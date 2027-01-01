@@ -28,3 +28,6 @@ export function goalStatus(goal: BodyGoal | null | undefined, body: BodyEntry[],
 }
 const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const ymdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** The week still holds the weigh-in a note saved (updatedAt is not compared: rows pulled from the server have none). */
+export const stillSaved = (body: readonly BodyEntry[], n: { week: string; d: string; w: number }): boolean => body.some(e => e.wk === n.week && e.d === n.d && e.w === n.w);

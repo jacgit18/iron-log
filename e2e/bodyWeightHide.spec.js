@@ -17,6 +17,8 @@ for (const size of Object.keys(sizes)) {
     await expect(row(page)).toHaveCount(0);
     await expect(page.locator('.wdc-under')).toHaveCount(0); // no empty slot, so no hairline, in the phone card
     await expect(note(page)).toBeVisible();
+    await expect(page.locator('#live-status')).toHaveText('Body weight saved'); // what a screen reader is told
+    await expect(page.locator('#live-status .notice')).toHaveCount(0); // and it is not drawn twice
     await expect(undo(page)).toBeFocused();
     expect(await stored(page)).toHaveLength(1);
   });

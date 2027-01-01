@@ -88,9 +88,12 @@ export interface SkipNote {
 export interface BodyWeightNote {
   week: string;
   typed: string;
-  at: string; // the saved entry's updatedAt: a later change to the week makes the Undo stale
+  at: string; // this save: a new one takes focus again
+  d: string; // with w, the saved entry: if the week no longer reads like this, the Undo is stale. Not updatedAt, which a pull from the server drops
+  w: number;
   prev?: BodyEntry; // an entry this save replaced (another device logged the week meanwhile)
   goalStart?: { w: number; d: string }; // set when this save started the goal
+  goalWas: string; // the goal as this save left it, as JSON: one set since may have taken the saved entry as its start
 }
 
 /** An open sheet: its `type` plus whatever that sheet needs. */

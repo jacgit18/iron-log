@@ -59,6 +59,38 @@ describe('saving a weigh-in from the Board, and undoing it', () => {
     expect(st().bwNote).toBeNull();
   });
 
+  it('still undoes after a pull has rewritten the entry without its updatedAt', () => {
+    st().saveBodyWeight(180);
+    const { updatedAt: _at, ...pulled } = st().body[0]!;
+    useAppStore.setState({ body: [pulled] });
+    st().undoBodyWeight();
+    expect(st().body).toEqual([]);
+  });
+
+  it('keeps a number typed on the week now shown', () => {
+    st().gotoWeek('prev');
+    st().saveBodyWeight(180);
+    st().gotoWeek('next');
+    st().setBwDraft('17');
+    const here = wk();
+    st().undoBodyWeight();
+    expect(st().body).toEqual([]);
+    expect(st().bwDraft).toEqual({ wk: here, value: '17' });
+  });
+
+  it('a goal set between Save and Undo does not keep the undone weigh-in as its start', () => {
+    st().saveBodyWeight(180);
+    st().setBodyGoal(170);
+    st().undoBodyWeight();
+    expect(st().cfg.bwGoal).toEqual({ w: 170 });
+
+    useAppStore.setState({ cfg: structuredClone(DEFAULT_CFG), body: [{ wk: '2026-09-06', d: '2026-09-06', w: 190 }] });
+    st().saveBodyWeight(180);
+    st().setBodyGoal(170);
+    st().undoBodyWeight();
+    expect(st().cfg.bwGoal).toEqual({ w: 170, start: { w: 190, d: '2026-09-06' } });
+  });
+
   it('a refused number saves nothing and keeps what was typed', () => {
     st().setBwDraft('5000');
     expect(st().saveBodyWeight('5000')).toBe(false);
