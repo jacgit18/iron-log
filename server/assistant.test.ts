@@ -215,6 +215,13 @@ describe('the pieces', () => {
     expect(cleanMessages('nope')).toBeNull();
     expect(cleanMessages([{ role: 'user', content: 5 }])).toBeNull();
   });
+  // A 4,000-token answer can pass 8,000 characters: the chat must still take the next question.
+  it('cuts a long earlier answer instead of refusing the conversation', () => {
+    const history = (answer: string) => [{ role: 'user', content: 'a' }, { role: 'assistant', content: answer }, { role: 'user', content: 'b' }];
+    const kept = (answer: string) => (cleanMessages(history(answer)) as { content: string }[])[1]!.content;
+    expect(kept('x'.repeat(12_000))).toBe('x'.repeat(8000));
+    expect(kept(`${'x'.repeat(7999)}\u{1F357}tail`)).toBe('x'.repeat(7999));
+  });
 });
 
 describe('a revision through the route keeps the original request', () => {

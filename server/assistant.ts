@@ -183,8 +183,10 @@ export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
     if (!m || typeof m !== 'object') return null;
     const { role, content } = m as Record<string, unknown>;
     if (role !== (i % 2 === 0 ? 'user' : 'assistant') || typeof content !== 'string') return null;
-    const text = content.trim();
-    if (!text || text.length > (role === 'user' ? MAX_QUESTION : MAX_ANSWER_KEPT)) return null;
+    let text = content.trim();
+    // A long answer of our own is cut, never refused: refusing it would fail every later question in that chat. The cut never splits an emoji.
+    if (role === 'assistant' && text.length > MAX_ANSWER_KEPT) text = text.slice(0, MAX_ANSWER_KEPT).replace(/[\ud800-\udbff]$/, '');
+    if (!text || (role === 'user' && text.length > MAX_QUESTION)) return null;
     out.push({ role: role as Msg['role'], content: text });
   }
   if (out.reduce((n, m) => n + m.content.length, 0) > MAX_HISTORY_CHARS) return null;
