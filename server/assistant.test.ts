@@ -16,6 +16,11 @@ let server: Server | undefined;
 beforeAll(async () => { ({ db, stop } = await startTestDatabase()); }, 120_000);
 afterAll(async () => { await stop?.(); });
 afterEach(() => new Promise<void>(done => (server ? server.close(() => done()) : done())));
+// The caps are saved in the database (ADR 207), so each test starts with nothing spent.
+afterEach(async () => {
+  await db.deleteFrom('assistant_spend').execute();
+  await db.deleteFrom('assistant_spend_total').execute();
+});
 
 const usage = { input_tokens: 1000, output_tokens: 200 };
 const text = (t: string, u: Record<string, number> = usage) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: t }], usage: u });

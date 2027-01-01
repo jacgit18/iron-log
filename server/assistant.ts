@@ -4,6 +4,7 @@ import { askModelJson, askModelWithTools, takesEffort, type ContentBlock, type M
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, makeDraft, type AskDraft } from './assistantDraft.ts';
 import { findCatalogExercisesByKey, readCatalogExercises, searchExercises, searchWords, type ExerciseSearch } from './catalog.ts';
 import { DRAFT_TOOL, FIND_FOODS_TOOL, GROCERY_TOOL, loadAssistantConfig, loadAssistantData, loadDietData, loadGroceryHistory, loadSavedFoods, loadShopping, MAX_RESULT_CHARS, NUTRITION_TOOL_NAMES, NUTRITION_TOOLS, PLAN_TOOL, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runGroceryTool, runNutritionTool, runPlanTool, runTool, SEARCH_TOOL, TOOLS } from './assistantTools.ts';
+import { dbLedger, type Ledger, type SpendState } from './assistantSpend.ts';
 import type { DB } from './db/types.ts';
 import { withShownPrograms } from '../src/shared/shownPrograms.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
@@ -16,7 +17,7 @@ import type { BodyEntry, DietEntry, Grocery, GroceryMonth, Recipe } from '../src
 import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, removedByEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
 // The assistant (brief ai-assistant, ADR 162): a chat, for everyone signed in, over the signed-in person's own workout program, log and exercise library. The model asks for
-// read-only tools (assistantTools.ts); this file runs the loop, keeps a spend cap in dollars and answers as a stream of JSON lines. Nothing is stored: the
+// read-only tools (assistantTools.ts); this file runs the loop, keeps a spend cap in dollars (saved by assistantSpend.ts, ADR 207) and answers as a stream of JSON lines. Of a question nothing is stored: the
 // conversation lives in the browser tab. Numbers come from the tools (code), never from the model (ADR 133). No message text, tool result or key is ever logged.
 
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -30,7 +31,7 @@ export const MAX_MESSAGES = 20;
 export const MAX_ROUNDS = 5;
 export const MAX_TOKENS = 1500;
 const REQUEST_MS = 90_000; // under the 120 s Cloud Run limit (scripts/deploy-cloud-run.sh)
-/** The spend map drops its expired days once it holds this many keys. */
+/** The in-memory spend map drops its expired days once it holds this many keys. */
 const PRUNE_AT = 500;
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -65,7 +66,7 @@ export const costUsd = (model: string, u: ModelUsage): number => {
   return (u.inputTokens * p.in + u.cacheWriteTokens * p.in * 1.25 + u.cacheReadTokens * p.in * 0.1 + u.outputTokens * p.out) / 1_000_000;
 };
 
-/** A rolling 24-hour dollar total per key, in this instance's memory (like dayCap.ts: a restart or a second instance starts at 0, so the separate key's monthly spend limit is the real ceiling). */
+/** A rolling 24-hour dollar total per key, in memory: for tests that call `answerQuestion` without a database. The route uses the saved `dbLedger` (assistantSpend.ts). */
 export function spendCap(now: () => number = Date.now) {
   const days = new Map<string, { start: number; usd: number }>();
   const day = (key: string) => { const d = days.get(key); return d && now() - d.start < DAY_MS ? d : undefined; };
@@ -79,6 +80,32 @@ export function spendCap(now: () => number = Date.now) {
     resetsInSec: (key: string): number => { const d = day(key); return d ? Math.max(1, Math.ceil((d.start + DAY_MS - now()) / 1000)) : 0; },
   };
 }
+
+const serverKey = 'assistant';
+/** The in-memory totals seen as one account's `Ledger`. */
+function memoryLedger(cap: ReturnType<typeof spendCap>, userId: string, userMax: number, serverMax: number): Ledger {
+  const person = `assistant:${userId}`;
+  const state = (): SpendState => ({ personUsd: userMax - cap.left(person, userMax), personResetSec: cap.resetsInSec(person), serverUsd: serverMax - cap.left(serverKey, serverMax), serverResetSec: cap.resetsInSec(serverKey) });
+  const add = (usd: number) => { cap.add(person, usd); cap.add(serverKey, usd); };
+  return {
+    state: async () => state(),
+    hold: async (amount, need) => {
+      const held = [cap.left(person, userMax), cap.left(serverKey, serverMax)].every(left => left > 0 && left >= need);
+      const before = state();
+      if (held) add(amount);
+      return { held, state: before };
+    },
+    add: async usd => add(usd),
+  };
+}
+
+/** Seconds until the window(s) with less than `need` left (or nothing left) end: the person's, the server's, or the later of the two. 0 when neither is short. */
+const waitSec = (st: SpendState, userMax: number, serverMax: number, need = 0): number => {
+  const short = (usd: number, max: number) => usd >= max || max - usd < need;
+  return Math.max(short(st.personUsd, userMax) ? st.personResetSec : 0, short(st.serverUsd, serverMax) ? st.serverResetSec : 0);
+};
+const hasRoom = (st: SpendState, userMax: number, serverMax: number, need = 0): boolean =>
+  [userMax - st.personUsd, serverMax - st.serverUsd].every(left => left > 0 && left >= need);
 
 /** The nutrition-reading rules (brief assistant-nutrition-read, ADR 198). The probe's draft wording of these rules was checked on 24 questions by scripts/assistant-nutrition-eval.mjs (Sonnet 5.5: 24 of 24, 2026-12-30); this shipped text is different and still needs the owner's re-run of that eval; change it only with that eval. */
 export const NUTRITION_PROMPT = [
@@ -226,7 +253,7 @@ export const dbCatalog = (db: Kysely<DB>): CatalogReader => ({
   byKeys: (userId, keys) => findCatalogExercisesByKey(db, userId, keys),
 });
 
-interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number; draftEffort?: string; requestMs?: number; catalog?: CatalogReader; foods?: () => Promise<Recipe[]>; diet?: () => Promise<{ entries: DietEntry[]; body: BodyEntry[] }>; shopping?: (month: string) => Promise<{ grocery: Grocery; month: GroceryMonth; capped?: boolean }>; groceries?: () => ReturnType<typeof loadGroceryHistory>; config?: (today: string) => Promise<AssistantData> }
+interface Settings { key: string; model: string; userDailyUsd: number; dailyUsd: number; ask: typeof fetch; now: () => number; draftEffort?: string; requestMs?: number; catalog?: CatalogReader; foods?: () => Promise<Recipe[]>; diet?: () => Promise<{ entries: DietEntry[]; body: BodyEntry[] }>; shopping?: (month: string) => Promise<{ grocery: Grocery; month: GroceryMonth; capped?: boolean }>; groceries?: () => ReturnType<typeof loadGroceryHistory>; config?: (today: string) => Promise<AssistantData>; /** The route already holds RESERVE_USD for this question. */ held?: boolean }
 
 /** What the browser sends along for a draft (ADR 163): the draft on screen (re-checked here, never trusted) and how many it has made in this conversation. */
 /** `revise` is true only when the page sends the card on screen for a free-text follow-up; the request form never sets it, so a second form answer is always a fresh draft. */
@@ -256,11 +283,15 @@ const newNameKeys = (raw: unknown): string[] => {
   return [...new Set(names.filter((n): n is string => typeof n === 'string').map(exerciseKey).filter(Boolean))].slice(0, 40);
 };
 
+/** The error's class and database code only, never its text: a missing migration shows as 42883. */
+const logSpend = (msg: string, err: unknown) => {
+  const code = (err as { code?: unknown } | null)?.code;
+  console.error(JSON.stringify({ msg, reason: err instanceof Error ? err.name : 'unknown', ...(typeof code === 'string' && /^[A-Za-z0-9_]{1,20}$/.test(code) ? { code } : {}) }));
+};
+
 /** Runs one question to an answer. `emit` hears each tool as it is read and then the answer or the error; spend is counted into `cap` as each model reply arrives. Never throws. */
-export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string, body: DraftBody = {}): Promise<void> {
-  const person = `assistant:${userId}`;
-  const room = () => cap.left(person, s.userDailyUsd) > 0 && cap.left('assistant', s.dailyUsd) > 0;
-  const whenReset = () => Math.max(cap.resetsInSec(person) && cap.left(person, s.userDailyUsd) <= 0 ? cap.resetsInSec(person) : 0, cap.left('assistant', s.dailyUsd) <= 0 ? cap.resetsInSec('assistant') : 0);
+export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string, body: DraftBody = {}): Promise<void> {
+  const ledger = 'hold' in cap ? cap : memoryLedger(cap, userId, s.userDailyUsd, s.dailyUsd);
   const today = pickToday(localToday, s.now());
   let data: Promise<AssistantData> | undefined;
   const requestMs = s.requestMs ?? REQUEST_MS;
@@ -273,6 +304,8 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   const used: string[] = [];
   const total: ModelUsage = { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 };
   let usd = 0;
+  let unsaved = 0; // cost the ledger could not take yet: settled with the hold at the end
+  let giveBack = 0; // a draft hold left standing while a cost is unsaved: given back in the same write as that cost
   let budget = MAX_RESULT_CHARS;
   let rounds = 0;
   let keep = false; // the hold stands as the cost of a call that was cut off
@@ -286,33 +319,35 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
   let foods: Promise<Recipe[]> | undefined;
   const drafted = () => draftsDone > 0 || mealsDone > 0 || weeksDone > 0 || recipesDone > 0;
   const madeBefore = Math.min(DRAFT_LIMITS.perConversation, Math.max(0, Math.trunc(Number(body.draftsMade)) || 0));
-  cap.add(person, RESERVE_USD); cap.add('assistant', RESERVE_USD);
-  const count = (u: ModelUsage) => {
+  /** A failed spend write never fails an answer that was paid for. */
+  const spendFailed = (err: unknown) => logSpend('assistant spend not saved', err);
+  const count = async (u: ModelUsage) => {
     const c = costUsd(s.model, u);
-    usd += c; cap.add(person, c); cap.add('assistant', c);
+    usd += c;
     total.inputTokens += u.inputTokens; total.outputTokens += u.outputTokens; total.cacheWriteTokens += u.cacheWriteTokens; total.cacheReadTokens += u.cacheReadTokens;
+    try { await ledger.add(c); } catch (err) { unsaved += c; spendFailed(err); }
   };
   const finish = (e: Event) => {
     // Tokens and dollars only, never text.
     console.log(JSON.stringify({ msg: 'assistant message', model: s.model, rounds, ...total, usd: Math.round(usd * 10_000) / 10_000, tools: used, outcome: e.t === 'error' ? e.why : 'answer', drafts: draftsDone, meals: mealsDone, weeks: weeksDone, recipes: recipesDone }));
     emit(e.t === 'error' && e.why === 'upstream' ? { ...e, counted: usd > 0 || keep } : e);
   };
-  /** When a draft can be asked again: the reset of the window(s) that lack the hold (the person's, the server's, or the later of the two), 60 s if neither has one. */
-  const retryForHold = () => {
-    const lackP = cap.left(person, s.userDailyUsd) < DRAFT_RESERVE_USD, lackS = cap.left('assistant', s.dailyUsd) < DRAFT_RESERVE_USD;
-    return Math.max(lackP ? cap.resetsInSec(person) : 0, lackS ? cap.resetsInSec('assistant') : 0) || 60;
+  /** No repair when a cost could not be saved or the totals cannot be read: the first draft stands. */
+  const roomForRepair = async () => {
+    if (unsaved > 0) return false;
+    try { return hasRoom(await ledger.state(), s.userDailyUsd, s.dailyUsd, REPAIR_RESERVE_USD); } catch { return false; }
   };
-  const roomFor = (usdNeeded: number) => cap.left(person, s.userDailyUsd) >= usdNeeded && cap.left('assistant', s.dailyUsd) >= usdNeeded;
   const askDraft: AskDraft = async (system, user) => {
+    signal.throwIfAborted(); // gone during a database wait: nothing is sent, so no hold is kept for it
     inFlight = true;
     try {
       const r = await askModelJson(s.ask, s.key, s.model, { system, user, schema: DRAFT_SCHEMA, maxTokens: DRAFT_MAX_TOKENS, timeoutMs: Math.max(1000, msLeft() + 500), signal, ...(takesEffort(s.model) ? { effort: s.draftEffort ?? DEFAULT_DRAFT_EFFORT } : {}) });
       inFlight = false;
-      count({ inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 });
+      await count({ inputTokens: r.inputTokens, outputTokens: r.outputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 });
       return r;
     } catch (err) {
       const spent = (err as { spent?: { inputTokens: number; outputTokens: number } } | null)?.spent;
-      if (spent) { inFlight = false; count({ ...spent, cacheWriteTokens: 0, cacheReadTokens: 0 }); }
+      if (spent) { inFlight = false; await count({ ...spent, cacheWriteTokens: 0, cacheReadTokens: 0 }); }
       else if (!signal.aborted) inFlight = false; // a failed call that was not cut off (a status error before the repair, say) no longer holds the hold
       throw err;
     }
@@ -484,14 +519,16 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
         if (!byName.has(exerciseKey(r.name))) byName.set(exerciseKey(r.name), r.id);
       }
     };
-    if (!roomFor(DRAFT_RESERVE_USD)) return { final: { t: 'error', why: 'cap', retryAfterSec: retryForHold() } };
     // The draft on screen comes back from the browser: it is checked like a new one and only used for a revision.
     const current = baseDraft ?? (revising ? validateDraft(body.draft, new Set([...lib, ...rows.map(r => r.id)]), DRAFT_LIMITS.maxDays, ctx).draft ?? undefined : undefined); // read against the whole library, not the equipment filter: a change that removes equipment must still reach the draft step
     for (const [id, a] of Object.entries(current?.added ?? {})) if (a.source === 'new') known.set(id, a); // the model may keep a new exercise by its id
     if (revising && !current) return { final: { t: 'answer', text: DRAFT_STALE, tools: used } }; // a change to a draft that cannot be read is never a fresh paid draft
-    cap.add(person, DRAFT_RESERVE_USD); cap.add('assistant', DRAFT_RESERVE_USD);
+    if (unsaved > 0) throw new Error('assistant spend not saved'); // no further call is paid for unchecked
+    const draftHold = await ledger.hold(DRAFT_RESERVE_USD, DRAFT_RESERVE_USD);
+    // When a draft can be asked again: the reset of the window(s) that lack the hold, 60 s if neither has one.
+    if (!draftHold.held) return { final: { t: 'error', why: 'cap', retryAfterSec: waitSec(draftHold.state, s.userDailyUsd, s.dailyUsd, DRAFT_RESERVE_USD) || 60 } };
     try {
-      const out = await makeDraft(askDraft, req, allowed, current, msLeft, () => roomFor(REPAIR_RESERVE_USD), { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, fromBase: !!baseDraft, said: history.at(-1)?.content, fewerBy: revising && current ? removedByEquipment(current, original.equipment, req.equipment, ex => current.added?.[ex]?.equipment ?? (d.cfg.ex?.[ex] as { eq?: string } | undefined)?.eq ?? 'other') : 0 });
+      const out = await makeDraft(askDraft, req, allowed, current, msLeft, roomForRepair, { ids, ctx: { ...ctx, equipment: req.equipment }, resolve, fromBase: !!baseDraft, said: history.at(-1)?.content, fewerBy: revising && current ? removedByEquipment(current, original.equipment, req.equipment, ex => current.added?.[ex]?.equipment ?? (d.cfg.ex?.[ex] as { eq?: string } | undefined)?.eq ?? 'other') : 0 });
       if (!out.ok) return { final: { t: 'answer', text: DRAFT_UNTRUSTED, tools: used } };
       draftsDone++;
       const total = countExercises(out.draft);
@@ -503,21 +540,39 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
       if (err instanceof Error && err.message === 'stopped: max_tokens') return { final: { t: 'answer', text: DRAFT_TOO_LONG, tools: used } };
       throw err;
     } finally {
-      // Given back, except for a call cut off with no reply to measure: that hold stands as its cost.
-      if (!(inFlight && signal.aborted)) { cap.add(person, -DRAFT_RESERVE_USD); cap.add('assistant', -DRAFT_RESERVE_USD); }
+      // Given back, except for a call cut off with no reply to measure: that hold stands as its cost. While a cost is unsaved it is not
+      // given back on its own, or a database that stays down would lose the draft from both totals.
+      if (!(inFlight && signal.aborted)) {
+        if (unsaved > 0) giveBack += DRAFT_RESERVE_USD;
+        else await ledger.add(-DRAFT_RESERVE_USD).catch(spendFailed);
+      }
     }
   };
+  if (!s.held) {
+    try {
+      const h = await ledger.hold(RESERVE_USD, 0);
+      if (!h.held) return finish({ t: 'error', why: 'cap', retryAfterSec: waitSec(h.state, s.userDailyUsd, s.dailyUsd) });
+    } catch (err) {
+      spendFailed(err);
+      return finish({ t: 'error', why: 'upstream' }); // the totals cannot be read: nothing is asked
+    }
+  }
   try {
     for (; rounds < MAX_ROUNDS;) {
-      if (rounds > 0 && !room()) return finish({ t: 'error', why: 'cap', retryAfterSec: whenReset() });
+      if (rounds > 0) {
+        const st = await ledger.state(); // a failed read ends the question: no further call is paid for unchecked
+        if (unsaved > 0) throw new Error('assistant spend not saved');
+        if (!hasRoom(st, s.userDailyUsd, s.dailyUsd)) return finish({ t: 'error', why: 'cap', retryAfterSec: waitSec(st, s.userDailyUsd, s.dailyUsd) });
+      }
+      signal.throwIfAborted(); // gone during a database wait: nothing is sent, so no hold is kept for it
       rounds++; inFlight = true;
-      const reply = await askModelWithTools(s.ask, s.key, s.model, { system: systemPrompt(today), messages, tools, maxTokens: MAX_TOKENS, signal }).catch((err: unknown) => {
+      const reply = await askModelWithTools(s.ask, s.key, s.model, { system: systemPrompt(today), messages, tools, maxTokens: MAX_TOKENS, signal }).catch(async (err: unknown) => {
         const spent = (err as { spent?: ModelUsage } | null)?.spent;
-        if (spent) { inFlight = false; count(spent); } // a reply that came back was paid for, usable or not
+        if (spent) { inFlight = false; await count(spent); } // a reply that came back was paid for, usable or not
         throw err;
       });
       inFlight = false;
-      count(reply.usage);
+      await count(reply.usage);
       if (reply.stopReason === 'end_turn' || reply.stopReason === 'max_tokens') {
         const text = reply.content.filter(b => b.type === 'text' && typeof b.text === 'string').map(b => String(b.text)).join('\n').trim();
         if (!text) throw new Error(reply.stopReason === 'max_tokens' ? 'stopped: max_tokens' : 'no text in reply');
@@ -601,27 +656,26 @@ export async function answerQuestion(s: Settings, cap: ReturnType<typeof spendCa
     finish({ t: 'error', why: 'upstream' });
   } finally {
     // Give the hold back, except for a call cut off with no reply to measure (timeout, the person leaving): that was paid for in part, so the hold stands as its cost.
-    if (!keep) { cap.add(person, -RESERVE_USD); cap.add('assistant', -RESERVE_USD); }
+    // A cost that could not be saved comes out of the same write; if that fails too, the hold stands.
+    const settle = unsaved - giveBack - (keep ? 0 : RESERVE_USD);
+    if (settle) await ledger.add(settle).catch(spendFailed);
   }
 }
 
 export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Router {
   const { key, model = DEFAULT_MODEL, off = false, userDailyUsd = DEFAULT_USER_DAILY_USD, dailyUsd = DEFAULT_DAILY_USD, draftEffort, requestMs, fetch: ask = fetch, now = Date.now, load, catalog = dbCatalog(db), foods: loadFoods, diet: loadDiet, shopping: loadShop, groceries: loadGroceries } = deps;
   const router = Router();
-  const cap = spendCap(now);
   let saidOff = false;
   const why = (): 'off' | 'no-key' | null => (off || dailyUsd <= 0 || userDailyUsd <= 0 ? 'off' : !key ? 'no-key' : null);
-  const capped = (userId: string) => {
-    const person = cap.left(`assistant:${userId}`, userDailyUsd) <= 0;
-    const server = cap.left('assistant', dailyUsd) <= 0;
-    return person || server ? Math.max(person ? cap.resetsInSec(`assistant:${userId}`) : 0, server ? cap.resetsInSec('assistant') : 0) : 0;
-  };
+  const ledgerFor = (userId: string) => dbLedger(db, userId, userDailyUsd, dailyUsd);
+  const spendUnreadable = (err: unknown) => logSpend('assistant spend not read', err);
 
   // What the page may say before a question: whether the assistant is on, and whether today's allowance is used up.
-  router.get('/status', (_req, res) => {
+  router.get('/status', async (_req, res) => {
     const userId = String(res.locals.userId);
     const w = why();
-    const wait = w ? 0 : capped(userId);
+    // A total that cannot be read does not hide the assistant; the question itself is refused then.
+    const wait = w ? 0 : await ledgerFor(userId).state().then(st => waitSec(st, userDailyUsd, dailyUsd), err => { spendUnreadable(err); return 0; });
     res.json({ ok: true, on: w === null, ...(w ? { why: w } : {}), ...(wait ? { capped: true, retryAfterSec: wait } : {}), model, maxQuestion: MAX_QUESTION, maxMessages: MAX_MESSAGES });
   });
 
@@ -635,17 +689,26 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     if (!history) return void res.status(422).json({ ok: false, error: `send "messages": a conversation of up to ${MAX_MESSAGES} messages that ends with a question of up to ${MAX_QUESTION} characters` });
     if ('tooLong' in history) return void res.status(422).json({ ok: false, error: 'This conversation is long enough. Start a new conversation.', why: 'long' });
     const userId = String(res.locals.userId);
-    // Refused before any model call, and not counted: the person is told when the day ends.
-    const wait = capped(userId);
-    if (wait) return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'cap', retryAfterSec: wait });
+    const ledger = ledgerFor(userId);
+    const ctrl = new AbortController();
+    res.on('close', () => ctrl.abort()); // listened for before the first await, so a person who leaves during it is noticed
+    // Checked and held in one database step, so questions sent at once (here or on another instance) cannot all pass. Refused before any
+    // model call, and not counted: the person is told when the day ends. Totals that cannot be read refuse the question too.
+    let hold: Awaited<ReturnType<Ledger['hold']>>;
+    try {
+      hold = await ledger.hold(RESERVE_USD, 0);
+    } catch (err) {
+      spendUnreadable(err);
+      return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'upstream' });
+    }
+    if (!hold.held) return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'cap', retryAfterSec: waitSec(hold.state, userDailyUsd, dailyUsd) });
+    if (ctrl.signal.aborted) return void await ledger.add(-RESERVE_USD).catch(spendUnreadable);
     // One JSON object a line, written as each tool is read and then the answer: the app skips compression for this prefix (app.ts) so each line leaves at once.
     res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
-    const ctrl = new AbortController();
-    res.on('close', () => ctrl.abort());
     const emit = (e: Event) => { if (!res.writableEnded) res.write(`${JSON.stringify(e)}\n`); };
     await answerQuestion(
-      { key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog, foods: () => (loadFoods ? loadFoods(userId) : loadSavedFoods(db, userId)), diet: () => (loadDiet ? loadDiet(userId) : loadDietData(db, userId)), shopping: m => (loadShop ? loadShop(userId, m) : loadShopping(db, userId, m)), groceries: () => (loadGroceries ? loadGroceries(userId) : loadGroceryHistory(db, userId)), ...(load ? {} : { config: t => loadAssistantConfig(db, userId, t) }) }, cap,
+      { held: true, key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog, foods: () => (loadFoods ? loadFoods(userId) : loadSavedFoods(db, userId)), diet: () => (loadDiet ? loadDiet(userId) : loadDietData(db, userId)), shopping: m => (loadShop ? loadShop(userId, m) : loadShopping(db, userId, m)), groceries: () => (loadGroceries ? loadGroceries(userId) : loadGroceryHistory(db, userId)), ...(load ? {} : { config: t => loadAssistantConfig(db, userId, t) }) }, ledger,
       // Program A and B as the person sees them (sled card added), for the draft base and both program tools alike.
       async today => withShownPrograms(await (load ? load(userId, today) : loadAssistantData(db, userId, today))),
       userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,
