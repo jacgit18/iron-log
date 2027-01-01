@@ -88,11 +88,11 @@ export interface AppDeps {
   foods?: FoodDeps;
   /** Supplement label amounts (brief supplement-label-amounts): in tests, a stand-in for fetch. No key: NIH's label database is open. */
   supplementLabel?: SupplementLabelDeps;
-  /** Label photo scan (brief label-photo-scan): the Anthropic key, model and daily ceiling. Unset key: the route answers 503. Admin only. */
+  /** Label photo scan (brief label-photo-scan): the Anthropic key, model and daily ceiling. Unset key: the route answers 503. */
   scan?: ScanDeps;
   /** Fill nutrition's ingredient resolver (brief recipe-auto-nutrition): the Anthropic and USDA keys, model and daily ceiling. Unset keys: the route answers 503. */
   ingredients?: IngredientDeps;
-  /** The assistant (brief ai-assistant, ADR 162): its own Anthropic key, model, kill switch and dollar caps. Unset key: the route answers 503. Admin only. */
+  /** The assistant (brief ai-assistant, ADR 162): its own Anthropic key, model, kill switch and dollar caps. Unset key: the route answers 503. */
   assistant?: AssistantDeps;
   /** The most accounts that may exist (SIGNUP_CAP), shown on the admin accounts screen; unset means no cap. */
   signupCap?: number;
@@ -288,8 +288,8 @@ export function createApp({ db, staticDir, minClientVersion = null, auth, admins
   if (db) app.use('/api/ingredients', rateLimit(limits.ingredients, undefined, byUser), ingredientRoutes(db, ingredients));
   // Saved receipt photos (brief receipt-save-photo): everyone signed in (owner, 2026-11-10), per-user limit, 200 receipts and 60 MB per account; the 2 MB body parser is on the POST route only, after sign-in (receipts.ts).
   if (db) app.use('/api/receipts', rateLimit(limits.receipts, undefined, byUser), receiptsRoutes({ db }));
-  // The assistant (brief ai-assistant, ADR 162): admin only (flag `assistant` in src/features.ts), read-only tools over the caller's own rows, dollar caps and the kill switch in assistant.ts; the app-wide 100 kb parser has read the body.
-  if (db) app.use('/api/assistant', requireAdmin, rateLimit(limits.assistant, undefined, byUser), assistantRoutes(db, assistant));
+  // The assistant (brief ai-assistant, ADR 162): everyone signed in (owner, 2027-01-01), read-only tools over the caller's own rows, dollar caps and the kill switch in assistant.ts; the app-wide 100 kb parser has read the body.
+  if (db) app.use('/api/assistant', rateLimit(limits.assistant, undefined, byUser), assistantRoutes(db, assistant));
   if (db) app.use('/api/accounts', requireAdmin, rateLimit(limits.accounts, undefined, byUser), accountsRoutes({ db, pii, signupCap, deleteCustomer: billing ? id => billing.api.deleteCustomer(id) : undefined, purgeCodes: auth ? email => purgeCodesFor(auth, email) : undefined }));
   // Terms and Privacy acceptance (brief terms-acceptance, ADR 102): any signed-in account, including one that has not accepted yet; session guard only.
   if (db) app.use('/api/terms', rateLimit(limits.terms, undefined, byUser), termsRoutes({ db }));

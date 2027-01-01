@@ -17,6 +17,7 @@ async function open(page, reply, tab = '') {
   ASKS.length = 0;
   await page.addInitScript(r => {
     localStorage.setItem('ironlog:session/admin', 'true');
+    localStorage.setItem('ironlog:session/known', 'true'); // the button is drawn for a signed-in account only
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1');
     localStorage.setItem('ironlog:recipes/main', JSON.stringify({ schema: 1, items: r }));
   }, RECIPES);

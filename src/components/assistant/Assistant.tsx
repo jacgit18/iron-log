@@ -17,7 +17,7 @@ import './Assistant.css';
 
 const AssistantHistory = lazy(() => import('./AssistantHistory.js')); // its own chunk: History is not in the first load
 
-// The assistant chat (brief ai-assistant, ADR 162; a sheet or side panel over the current screen since ADR 180): a chat about your own program, log and exercise library. Admin-only (features.ts `assistant`).
+// The assistant chat (brief ai-assistant, ADR 162; a sheet or side panel over the current screen since ADR 180): a chat about your own program, log and exercise library. Everyone signed in.
 // The conversation lives in the in-memory chat store (store/assistantChat.ts), so closing and reopening the sheet resumes it; each answer is also kept on this device for History (ADR 183), never on the server.
 
 const inline = (parts: Inline[]) => parts.map((p, i) => (p.bold ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>));

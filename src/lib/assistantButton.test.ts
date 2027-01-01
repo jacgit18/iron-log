@@ -3,11 +3,11 @@ import { BUTTON_PX, liftAboveTimerBar, PILL_SHIFT_PX, showAssistantButton } from
 
 describe('showAssistantButton', () => {
   const base = { on: true, tab: 'board', sheetOpen: false };
-  it('is drawn for an admin on every tab but Settings', () => {
+  it('is drawn for a signed-in account on every tab but Settings', () => {
     for (const tab of ['board', 'daily', 'progress', 'program', 'plans']) expect(showAssistantButton({ ...base, tab })).toBe(true);
     expect(showAssistantButton({ ...base, tab: 'settings' })).toBe(false);
   });
-  it('is not drawn without the flag or while a sheet is open', () => {
+  it('is not drawn without an account or while a sheet is open', () => {
     expect(showAssistantButton({ ...base, on: false })).toBe(false);
     expect(showAssistantButton({ ...base, sheetOpen: true })).toBe(false);
   });

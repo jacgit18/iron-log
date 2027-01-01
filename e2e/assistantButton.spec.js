@@ -84,7 +84,7 @@ for (const scheme of ['light', 'dark']) {
   });
 }
 
-test('the button is on every screen but Settings, hidden while a sheet is open, and absent for an account that is not an admin', async ({ page, browser }) => {
+test('the button is on every screen but Settings, hidden while a sheet is open, and drawn for an account that is not an admin', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, '/#/board');
   for (const tab of ['daily', 'progress', 'program']) { await page.locator(`#tab-${tab}`).click(); await expect(btn(page)).toBeVisible(); }
@@ -104,10 +104,15 @@ test('the button is on every screen but Settings, hidden while a sheet is open, 
   const other = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
   await open(other, '/#/board', { admin: false });
   await expect(other.getByRole('button', { name: 'Rest timer' })).toBeVisible();
-  await expect(btn(other)).toHaveCount(0);
-  const pill = await box(other.getByRole('button', { name: 'Rest timer' }));
-  expect(pill.x + pill.width).toBeGreaterThan(390 - 20); // not shifted: it keeps its old place at the right edge
+  await expect(btn(other)).toBeVisible();
   await other.context().close();
+  const local = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+  await local.goto('/#/board'); // never signed in: no account, so nothing to ask
+  await expect(local.getByRole('button', { name: 'Rest timer' })).toBeVisible();
+  await expect(btn(local)).toHaveCount(0);
+  const pill = await box(local.getByRole('button', { name: 'Rest timer' }));
+  expect(pill.x + pill.width).toBeGreaterThan(390 - 20); // not shifted: it keeps its old place at the right edge
+  await local.context().close();
 });
 
 test('the button steps aside while the Grocery Add an item dock is up, and returns when it is done', async ({ page }) => {

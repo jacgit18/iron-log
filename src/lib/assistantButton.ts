@@ -9,7 +9,7 @@ export const BUTTON_PX = 44;
 /** The tabs the button never shows on: Settings holds the account and the assistant's own privacy text. */
 const NO_BUTTON_TABS: readonly string[] = ['settings'];
 
-/** Whether the button is drawn: an admin (the `assistant` flag), not on Settings or the Assistant page, and not while a sheet is open. */
+/** Whether the button is drawn: a signed-in account, not on Settings or the Assistant page, and not while a sheet is open. */
 export function showAssistantButton(input: { on: boolean; tab: string; sheetOpen: boolean }): boolean {
   return input.on && !input.sheetOpen && !NO_BUTTON_TABS.includes(input.tab);
 }

@@ -115,7 +115,7 @@ test('Save adds exactly one program to the library and the Board is as it was; t
   expect(await board()).toBe(before);
 });
 
-test('a reload loses the draft; a non-admin sees no chip', async ({ page, browser }) => {
+test('a reload loses the draft; an account that is not an admin gets the chip', async ({ page, browser }) => {
   await open(page, () => page.route('**/api/assistant/chat', route => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: reply() })));
   await page.getByRole('button', { name: 'Draft a program' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Draft it' }).click();
@@ -129,9 +129,10 @@ test('a reload loses the draft; a non-admin sees no chip', async ({ page, browse
   await other.addInitScript(() => { for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1'); localStorage.setItem('ironlog:flag:apiSync', 'true'); localStorage.setItem('ironlog:session/known', 'true'); });
   await other.route('**/api/**', json({ ok: false }, 401));
   await other.route('**/api/me', json({ ...me, account: { ...me.account, isAdmin: false } }));
+  await other.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
   await other.goto('/#/board');
-  await expect(other.getByRole('button', { name: 'Open the assistant' })).toHaveCount(0); // no button, so no chat and no chip
-  await expect(other.getByRole('button', { name: 'Draft a program' })).toHaveCount(0);
+  await other.getByRole('button', { name: 'Open the assistant' }).click();
+  await expect(other.getByRole('button', { name: 'Draft a program' })).toBeVisible();
   await other.context().close();
 });
 
