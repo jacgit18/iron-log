@@ -66,7 +66,9 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
 }
 
 export default function AssistantButton() {
-  const on = LS.get(KNOWN_KEY) === true; // a signed-in session has been seen and not signed out (lib/gate.ts): the chat is an API call behind sign-in
+  // A signed-in session has been seen and not signed out (lib/gate.ts). An expired one pauses sync for auth: the chat could only fail then, so no button until the person signs in again.
+  const expired = useAppStore(s => s.sync?.state === 'paused' && s.sync.pausedBecause === 'auth');
+  const on = LS.get(KNOWN_KEY) === true && !expired;
   const tab = useAppStore(s => s.tab);
   const sheetOpen = useAppStore(s => s.modal !== null);
   const shown = showAssistantButton({ on, tab, sheetOpen });

@@ -129,6 +129,7 @@ test('a reload loses the draft; an account that is not an admin gets the chip', 
   await other.addInitScript(() => { for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1'); localStorage.setItem('ironlog:flag:apiSync', 'true'); localStorage.setItem('ironlog:session/known', 'true'); });
   await other.route('**/api/**', json({ ok: false }, 401));
   await other.route('**/api/me', json({ ...me, account: { ...me.account, isAdmin: false } }));
+  await other.route('**/api/sync*', json({ rows: [], cursor: '0', more: false })); // a live session: an expired one draws no button
   await other.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
   await other.goto('/#/board');
   await other.getByRole('button', { name: 'Open the assistant' }).click();
