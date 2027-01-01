@@ -1,6 +1,8 @@
 import type { BodyEntry, BodyGoal } from '../types.ts';
 
 export const bwSorted = (body: BodyEntry[]) => [...body].filter(e => e && e.wk && Number(e.w) > 0).sort((a, b) => a.wk.localeCompare(b.wk)); // sort-ok: ISO date strings
+// The Board asks for the week's weigh-in until there is one, then the row gets out of the way (brief body-weight-hide-after-save).
+export const showBodyRow = (body: BodyEntry[], wk: string) => !body.some(e => e.wk === wk && Number(e.w) > 0);
 export const fmtLb = (n: number | string) => `${Math.round(Number(n) * 10) / 10}`;
 export const signed = (n: number, dp = 0) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(dp)}`;
 
@@ -26,3 +28,6 @@ export function goalStatus(goal: BodyGoal | null | undefined, body: BodyEntry[],
 }
 const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const ymdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** The week still holds the weigh-in a note saved (updatedAt is not compared: rows pulled from the server have none). */
+export const stillSaved = (body: readonly BodyEntry[], n: { week: string; d: string; w: number }): boolean => body.some(e => e.wk === n.week && e.d === n.d && e.w === n.w);

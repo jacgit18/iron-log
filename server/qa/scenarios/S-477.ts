@@ -10,7 +10,7 @@ const scenario: Scenario = {
   expected: [
     'The row has the Sort button, the Program mode menu and Injury prevention; no Workout and Stretches buttons sit above the card.',
     'The menu shows "Mode 2 · monthly" and the row does not wrap or overflow sideways.',
-    'The Sort sheet opens and closes as before. On the wide window the Program mode menu is inside the week card with Body weight.',
+    'The Sort sheet opens and closes as before. On the wide window the Program mode menu is inside the week card.',
   ],
 };
 
