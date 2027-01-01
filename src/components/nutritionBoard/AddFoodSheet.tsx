@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import { foodMarks } from '../../lib/boardStock.js';
 import { onwardDays, plannedText } from '../../lib/dayPicker.js';
-import { entriesOn, entryFromFood, hasMacros, roomOn } from '../../lib/dietLog.js';
-import type { Food } from '../../lib/foodMacros.js';
+import { entriesOn, hasMacros, roomOn } from '../../lib/dietLog.js';
 import { plannedWaitingNote } from '../../lib/haveOnly.js';
 import { drinkIdsOf } from '../../lib/recipeUses.js';
 import { withMicro } from '../../shared/foodMicro.js';
-import { runInstantLog } from '../../lib/instantLog.js';
 import { findMatches } from '../../lib/dietPlan.js';
 import { logRecipeAtUsual } from '../../lib/logAtUsual.js';
 import { mealLine } from '../../lib/dietMeals.js';
@@ -153,10 +151,6 @@ function FlowBody({ flow, day, today, intoMeal, meal, explicit, scope, targets, 
     if (!targets.length) { onMsg('Pick a day first.'); return; }
     const r = st().addPlanItemToDays(kind, id, targets, stored, start);
     onMsg(r.error ?? plannedText(name, SLOT_LABEL[slot], r.done, r.skipped, r.done.length ? waits(r.done) : ''));
-  };
-  const addFood = (f: Food) => {
-    const run = runInstantLog(stampMeal(st(), intoMeal).addDietEntry, [entryFromFood(day, f)], { from: f.n });
-    onMsg(run.error ?? run.text); // a refusal shows the store's words alone, never 'Added 0 from ...'
   };
   const logNow = (r: Recipe) => { if (!hasMacros(r)) { st().openModal({ type: 'portion', id: r.id, day }); return; } const m = logRecipeAtUsual(stampMeal(st(), intoMeal), r, day, today); if (m.ok) onMsg(m.text, m.undo); else onMsg(m.error); }; // one tap logs at the usual portion and the sheet stays open; a day ahead plans through the portion sheet (below)
   if (flow === 'oneoff') {
