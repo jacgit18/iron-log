@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, loadGroceryHistory, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import type { Recipe } from '../src/types.ts';
 
@@ -181,6 +181,29 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect(big.capped).toBe(true);
     expect(big.grocery.items).toHaveLength(500);
     expect(big.grocery.items[0]!.n).toBe('B only item'); // the lowest position is kept, the cut is at the end
+  });
+  it('loadGroceryHistory reads this person\u2019s stores, a removed one as retired', async () => {
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 70, client_id: 'Aldi', list: 'grocery_store', position: 0, data: JSON.stringify({ id: 'Aldi', n: 'Aldi' }) },
+      { user_id: a, seq: 71, client_id: 'Old', list: 'grocery_store', position: 1, data: JSON.stringify({ id: 'Old', n: 'Old', retired: true }) },
+      { user_id: b, seq: 72, client_id: 'Bmart', list: 'grocery_store', position: 0, data: JSON.stringify({ id: 'Bmart', n: 'Bmart' }) },
+    ]).execute();
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 73, client_id: 'gs1', list: 'grocery_item', position: 90, data: JSON.stringify({ id: 'gs1', n: 'Oats', store: 'aldi', qty: 1 }) },
+      { user_id: a, seq: 74, client_id: 'gs2', list: 'grocery_item', position: 91, data: JSON.stringify({ id: 'gs2', n: 'Tea', store: 'Lidl', qty: 1 }) },
+    ]).execute();
+    const { grocery } = await loadGroceryHistory(app, a);
+    expect(grocery.stores).toEqual(expect.arrayContaining(['Aldi', 'Lidl'])); // as the app loads it: an item's unlisted store is a store
+    expect(grocery.stores).not.toContain('aldi');
+    expect(grocery.retired).toEqual(['Old']);
+    expect(grocery.items.filter(i => i.id === 'gs1' || i.id === 'gs2').map(i => i.store)).toEqual(['Aldi', 'Lidl']);
+  });
+  it('loadGroceryHistory returns this person\'s grocery items and every saved month, never another person\'s', async () => {
+    const mine = await loadGroceryHistory(app, a);
+    expect(mine.grocery.items.map(i => i.n)).toEqual(expect.arrayContaining(['Chicken', 'Rice']));
+    expect(mine.grocery.items.map(i => i.n)).not.toContain('B only item');
+    expect(Object.keys(mine.months).sort()).toEqual(['2026-11', '2026-12']);
+    expect(Object.keys(mine.months['2026-12']!.lines)).toEqual(['gi1']);
   });
   it('loadAssistantConfig reads the settings alone: the same settings as the full read, and no program, library or log', async () => {
     const cfgOnly = await loadAssistantConfig(app, a, '2026-12-20');
