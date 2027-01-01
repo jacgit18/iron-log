@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-721', feature: 'Receipt reconcile', title: 'Save for later keeps the second purchase choice', persona: 'grocery-shopper', brief: 'receipt-second-purchase', edge: true,
+  id: 'S-744', feature: 'Receipt reconcile', title: 'Save for later keeps the second purchase choice', persona: 'grocery-shopper', brief: 'receipt-second-purchase', edge: true,
   steps: [
     'Press Reset on Grocery shopper first (switch to another account to do it), then switch back. Have a receipt that lists Milk, dated a day of this month that is not today.',
     'On Shopping tick Milk 1. Scan the receipt (Scan receipt, Photos) and, if the milk line is not matched to Milk 1, pick Milk 1 in its list.',
