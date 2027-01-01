@@ -63,3 +63,17 @@ describe('seeding the three-year veteran', () => {
     expect(await n(`select count(*) n from weeks where ${mine}`)).toBe(rows.weeks.length);
   }, 120_000);
 });
+
+// Brief grocery-still-have: the shopper's old Have ticks go into grocery_months, a table no other seeded row uses.
+describe('seeding the grocery shopper', () => {
+  const p = personaById('grocery-shopper')!;
+  const rows = buildPersonaRows(p, SEED_EXERCISE_IDS, TODAY);
+
+  it('writes the old month of Have ticks, and the same again on a re-run', async () => {
+    const run = () => seedPersona(client, CLEAR, p, rows, TODAY);
+    const months = async () => (await client.query(`select month, data from grocery_months where user_id = (select id from users where auth_user_id = $1)`, [personaAuthId(p.id)])).rows;
+    await run();
+    await run();
+    expect(await months()).toEqual(rows.groceryMonths);
+  }, 60_000);
+});
