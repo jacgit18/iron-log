@@ -15,7 +15,7 @@ const MAX_CENTS = 9_999_999; // $99,999.99 a line
 export type ReceiptUnit = 'lb' | 'kg' | 'oz';
 /** One receipt line. `grossCents` is the printed line total, `discountCents` the savings printed under it (0 when none), so the net price is gross minus discount.
  *  A negative `grossCents` is a return or an unattached discount: it never matches an item. */
-export interface ReceiptLine { text: string; qty: number; unit?: ReceiptUnit; grossCents: number; discountCents: number; matchId: string | null }
+export interface ReceiptLine { text: string; qty: number; unit?: ReceiptUnit; grossCents: number; discountCents: number; matchId: string | null; /** The item number printed with the line: two lines with one code are one product, even when a name could not be read. */ code?: string }
 export interface Receipt { store?: string; date?: string; lines: ReceiptLine[]; taxCents?: number; subtotalCents?: number; totalCents?: number; paidCents?: number; rewardsCents?: number }
 // `rewardsCents`: the rewards or points credit printed on the receipt, taken off the total (brief receipt-rewards-credit). `subtotalCents`: the printed sum of the items before tax (a warehouse club prints SUBTOTAL), `totalCents` the total with tax before any rewards credit (the sheet's lines + tax check reads it), `paidCents` what was charged after a rewards or points credit (what a kept receipt saves as its total).
 export type ReceiptResult = { kind: 'ok'; receipt: Receipt } | { kind: 'unreadable' };
@@ -31,6 +31,14 @@ const text = (v: unknown, max: number): string | undefined => {
 const cents = (v: unknown, min: number): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.round(v) >= min && Math.round(v) <= MAX_CENTS ? Math.round(v) : null);
 const UNITS: readonly string[] = ['lb', 'kg', 'oz'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CODE_RE = /^\d{4,14}$/;
+
+/** A count checked against the "2 @ 7.99" price under the item: when they disagree with the line total, the count the total allows (a whole number of packs), else 1. No unit price: the count stands. */
+function checkedQty(qty: number, each: number | null, gross: number): number {
+  if (each === null || Math.abs(Math.round(qty * each) - gross) <= 1) return qty;
+  const n = Math.round(gross / each);
+  return n >= 1 && n <= 999 && n * each === gross ? n : 1;
+}
 
 /** Checks one parsed answer against the item ids the app sent. At least one usable line is required. */
 export function cleanReceipt(raw: unknown, known: ReadonlySet<string>): ReceiptResult {
@@ -42,13 +50,15 @@ export function cleanReceipt(raw: unknown, known: ReadonlySet<string>): ReceiptR
     if (!l) continue;
     const t = text(l.text, MAX_TEXT);
     const gross = cents(l.total, -MAX_CENTS);
-    const qty = typeof l.qty === 'number' && Number.isFinite(l.qty) && l.qty > 0 && l.qty <= 999 ? Math.round(l.qty * 100) / 100 : 1;
+    const read = typeof l.qty === 'number' && Number.isFinite(l.qty) && l.qty > 0 && l.qty <= 999 ? Math.round(l.qty * 100) / 100 : 1;
     if (!t || gross === null) continue;
     const disc = gross > 0 ? cents(l.discount, 0) ?? 0 : 0;
     const discountCents = Math.min(disc, Math.max(gross, 0));
     const unit = typeof l.unit === 'string' && UNITS.includes(l.unit) ? (l.unit as ReceiptUnit) : undefined;
+    const qty = unit ? read : checkedQty(read, cents(l.each, 1), gross); // a weighed line's count is a weight, and its price is per unit of it
+    const code = typeof l.code === 'string' && CODE_RE.test(l.code) ? l.code : undefined;
     const matchId = gross > 0 && typeof l.match === 'string' && known.has(l.match) ? l.match : null;
-    lines.push({ text: t, qty, ...(unit ? { unit } : {}), grossCents: gross, discountCents, matchId });
+    lines.push({ text: t, qty, ...(unit ? { unit } : {}), grossCents: gross, discountCents, matchId, ...(code ? { code } : {}) });
   }
   if (!lines.length) return { kind: 'unreadable' };
   const receipt: Receipt = { lines };
@@ -78,7 +88,7 @@ export function cleanReceiptAnswer(body: unknown, known: ReadonlySet<string>): R
   const r = obj(result.receipt);
   if (!r) return { kind: 'unreadable' };
   // The route sends net lines in the app's own shape; map them back to the model's field names for one validator.
-  const lines = Array.isArray(r.lines) ? r.lines.map(x => { const l = obj(x) ?? {}; return { text: l.text, qty: l.qty, unit: l.unit, total: l.grossCents, discount: l.discountCents, match: l.matchId }; }) : [];
+  const lines = Array.isArray(r.lines) ? r.lines.map(x => { const l = obj(x) ?? {}; return { text: l.text, qty: l.qty, unit: l.unit, total: l.grossCents, discount: l.discountCents, match: l.matchId, code: l.code }; }) : [];
   return cleanReceipt({ store: r.store, date: r.date, lines, tax: r.taxCents, subtotal: r.subtotalCents, total: r.totalCents, paid: r.paidCents, rewards: r.rewardsCents }, known);
 }
 
