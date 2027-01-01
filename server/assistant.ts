@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Kysely } from 'kysely';
 import { askModelJson, askModelWithTools, takesEffort, type ContentBlock, type ModelUsage } from './claudeApi.ts';
+import { COOKING_PROMPT } from './assistantCooking.ts';
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, makeDraft, type AskDraft } from './assistantDraft.ts';
 import { findCatalogExercisesByKey, readCatalogExercises, searchExercises, searchWords, type ExerciseSearch } from './catalog.ts';
 import { DRAFT_TOOL, FIND_FOODS_TOOL, GROCERY_TOOL, loadAssistantConfig, loadAssistantData, loadDietData, loadGroceryHistory, loadSavedFoods, loadShopping, MAX_RESULT_CHARS, NUTRITION_TOOL_NAMES, NUTRITION_TOOLS, PLAN_TOOL, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runGroceryTool, runNutritionTool, runPlanTool, runTool, SEARCH_TOOL, TOOLS } from './assistantTools.ts';
@@ -167,6 +168,7 @@ export const systemPrompt = (today: string): string => [
   MEAL_PROMPT,
   WEEK_PROMPT,
   RECIPE_PROMPT,
+  COOKING_PROMPT,
   'Keep answers short and plain: a few sentences or a short list. You may use **bold** and "- " lists; nothing else is formatted.',
 ].join(' ');
 
