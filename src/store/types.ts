@@ -619,6 +619,8 @@ export interface CoreSlice {
   saveExperiments(): void;
   saveLog(exId: string): void;
   saveProgram(k: string, prog: Program): void;
+  /** The synced assistant conversations as the sync holds them (`chats/<id>`, ADR 210), not yet cleaned; store/chatHistory.ts reads them. */
+  chats: { id: string; data: unknown }[];
   saveDoc(path: string, data: unknown): void;
   removeDoc(path: string): void;
   mutateCfg(fn: (c: Cfg) => void): boolean;

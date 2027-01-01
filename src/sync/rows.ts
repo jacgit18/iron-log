@@ -1,3 +1,4 @@
+import { cleanConversation } from '../lib/assistantHistory.js';
 import { normDietEntry } from '../shared/diet.js';
 import { normRecipe } from '../shared/recipes.js';
 import { LIST_NAMES, type ListItem, type ListName } from '../shared/commands.js';
@@ -42,6 +43,7 @@ function entryFrom(row: ServerRow): LogEntry {
 const LIST_CLEANERS: Record<ListName, (x: unknown) => ListItem | null> = {
   stretch: normStretchItem, stretch_experiment: normStretchExperimentItem, experiment: normExperimentItem, supplement_item: (x: unknown) => normSupplementItem(x),
   grocery_group: normGroceryGroup, grocery_item: normGroceryItem, grocery_store: normGroceryStore, recipe: normRecipe, diet_entry: normDietEntry,
+  assistant_chat: cleanConversation,
 };
 
 /** A list_items row of a list this build does not know (a newer server, an app not yet updated) cannot be read; it is left out. */

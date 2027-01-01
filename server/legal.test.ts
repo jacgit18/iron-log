@@ -191,9 +191,11 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('it may propose a few new exercises of its own, which you see on the draft before you save');
     expect(text).toContain('any exercises in that draft that are not in your exercise library yet');
     expect(text).toContain('changes nothing until you tap Save on a draft');
-    // ADR 183 (privacy 1.15): History keeps recent conversations on the device only; the policy says so, and the app's own limit matches the policy's 30.
-    expect(text).toContain('We do not store the conversation on our servers');
-    expect(text).toContain('on your own device');
+    // ADR 210 (privacy 1.27): History is saved to the account and synced; a delete removes the words, it is not in the export, and the app's own limit matches the policy's 30.
+    expect(text).toContain('saves your recent assistant conversations to your account, on our servers');
+    expect(text).toContain('removes its words from our servers straight away');
+    expect(text).toContain('History is not in your export file or your account’s backup copies');
+    expect(text).not.toContain('We do not store the conversation on our servers');
     expect(text).toContain('up to 30 conversations');
     expect(read('src/lib/assistantHistory.ts')).toMatch(/HISTORY_MAX_ITEMS\s*=\s*30/);
     // ADR 181 (privacy 1.15): dictation is the browser's own speech service; the app never receives the audio.
@@ -221,7 +223,7 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('nothing is added to your plan unless you tap Add to plan on it, which you can undo');
     // brief recipe-draft, ADR 205 (privacy 1.21): a recipe draft is written from the person's words with no numbers; its ingredient lines go through the server to Anthropic to be matched to USDA foods; nothing is saved unless Save to Recipes is tapped.
     expect(text).toContain('it writes one from your words, with no calories or other nutrition numbers');
-    // brief assistant-recipe-gaps, ADR 211 (privacy 1.27): up to two cards; named saved foods are sent by name, unit and usual amount; the suggested amount stays on the device.
+    // brief assistant-recipe-gaps, ADR 211 (privacy 1.28): up to two cards; named saved foods are sent by name, unit and usual amount; the suggested amount stays on the device.
     expect(text).toContain('our server looks up your saved foods that match those words and sends their names, units and usual amounts to Anthropic, never their calories');
     expect(text).toContain('worked out on your device and is not sent');
     expect(text).toContain('the app sends each card’s ingredient lines');
@@ -233,6 +235,9 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('and the names (only the names) of the ingredients that are missing from your Shopping list');
     expect(text).toContain('sends no ingredient amount, price, store or quantity');
     expect(read('server/assistantTools.ts')).toContain("'grocery_item'");
+    // brief assistant-grocery-prices (privacy 1.26): a grocery price question sends item names, stores, dates, counts and prices, never sharing people, payers or notes.
+    expect(text).toContain('each bought item’s name, store, date and time, count and price');
+    expect(text).toContain('it never sends who you share with, who paid, or your notes');
     expect(read('server/assistantTools.ts')).toContain("'diet_entry'");
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');

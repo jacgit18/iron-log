@@ -22,7 +22,7 @@ function Figure({ shapes, label, vol, sel, onPick }: { shapes: [MuscleKey, strin
         <path className="sil" d={SIL} transform={MIRROR} />
         {shapes.flatMap(([m, d]) => {
           const cls = `mu l${level(vol[m].sets)}${sel === m ? ' sel' : ''}`;
-          const title = `${MUSCLES[m].n}: ${vol[m].sets ? fmtSets(vol[m].sets) + ' sets/week' : 'not trained'}`;
+          const title = `${MUSCLES[m].n}: ${vol[m].sets ? fmtSets(vol[m].sets) + ' planned sets a week' : 'not trained'}`;
           return [false, true].map(mir => (
             <path key={`${m}-${mir}`} className={cls} d={d} transform={mir ? MIRROR : undefined} onClick={() => onPick(m)}>
               <title>{title}</title>
@@ -52,7 +52,7 @@ function MuscleDetail({ m, v, keys, withSec }: { m: MuscleKey; v: Volume[MuscleK
       </div>
       <p>
         {v.sets
-          ? <>About <b>{fmtSets(v.sets)}</b> sets a week{keys.length > 1 ? `, averaged across ${progs}` : ''}.{withSec ? ' Secondary work counts as half a set.' : ' Primary work only.'}</>
+          ? <>About <b>{fmtSets(v.sets)}</b> planned sets a week{keys.length > 1 ? `, averaged across ${progs}` : ''}.{withSec ? ' Secondary work counts as half a set.' : ' Primary work only.'}</>
           : `Nothing in ${progs} trains this.`}
       </p>
       {rows.length > 0 && (
@@ -77,8 +77,8 @@ function Ranking({ vol, onPick }: { vol: Volume; onPick: (m: MuscleKey) => void 
   const none = ranked.filter(r => !r.s);
   return (
     <div className="msec">
-      <h2>Weekly sets by muscle</h2>
-      <p>Tap a muscle on the body or in this list to see the exercises that train it.</p>
+      <h2>Planned sets per week</h2>
+      <p>Counted from your program, not from what you have logged. Tap a muscle to see its exercises.</p>
       <div className="mbars">
         {ranked.filter(r => r.s).map(r => (
           <button type="button" className="mbar" key={r.k} onClick={() => onPick(r.k)}>
