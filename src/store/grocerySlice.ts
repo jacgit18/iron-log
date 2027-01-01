@@ -22,6 +22,14 @@ import { ME } from '../lib/grocerySplit.js';
 const MAIN = 'grocery/main';
 const monthPath = (key: string) => 'grocery/' + key;
 
+/** The line with its open purchase closed, frozen as it reads now: its count and price, the store it was counted at and who shared it. Null at MAX_BUYS. */
+function closeLine(g: Grocery, it: GroceryItem, m: GroceryMonth, raw: GroceryLine): GroceryLine | null {
+  const store = storeFor(g, it, m);
+  const parties = settle.partiesFor(g, store === it.store ? it : { ...it, store }, raw);
+  const share: GroceryShare = { with: parties.filter(p => p !== SELF), ...(parties.includes(SELF) ? {} : { notMine: true as const }) };
+  return closeOpen(raw, { qty: raw.qty ?? it.qty, cents: raw.cents ?? (raw.unpriced ? null : it.cents), store, share });
+}
+
 /** The grocery list this browser holds in its own storage: the whole list with syncing off, and the copy from before the list synced
  *  (ADR 019) with it on. Null when there is none. */
 export function deviceGrocery(): GroceryData | null {
@@ -426,10 +434,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         const l = { ...raw };
         if (on) { if (!l.got) l.have = true; }
         else if (l.got) {
-          const g = get().grocery; const store = storeFor(g, it, m);
-          const parties = settle.partiesFor(g, store === it.store ? it : { ...it, store }, raw);
-          const share: GroceryShare = { with: parties.filter(p => p !== SELF), ...(parties.includes(SELF) ? {} : { notMine: true as const }) };
-          const closed = closeOpen(raw, { qty: raw.qty ?? it.qty, cents: raw.cents ?? (raw.unpriced ? null : it.cents), store, share });
+          const closed = closeLine(get().grocery, it, m, raw);
           if (!closed) { refused = true; return; }
           m.lines[id] = closed;
           return;
