@@ -6,7 +6,7 @@ const HOUSEHOLD = [
   'soap', 'detergent', 'bleach', 'cleaner', 'disinfectant', 'laundry', 'fabric softener', 'dishwasher',
   'paper towel', 'paper towels', 'toilet paper', 'tissue', 'tissues', 'napkin', 'napkins', 'aluminum foil', 'tin foil', 'plastic wrap', 'trash bag', 'trash bags', 'garbage bag', 'garbage bags', 'storage bags',
   'shampoo', 'conditioner', 'toothpaste', 'toothbrush', 'mouthwash', 'dental floss', 'deodorant', 'razors', 'lotion', 'sunscreen', 'wipes', 'diapers', 'diaper',
-  'battery', 'batteries', 'light bulb', 'light bulbs', 'candle', 'candles',
+  'deposit', 'battery', 'batteries', 'light bulb', 'light bulbs', 'candle', 'candles',
 ];
 
 const words = (name: string): string => ` ${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;

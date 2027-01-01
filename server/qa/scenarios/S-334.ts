@@ -13,7 +13,7 @@ const scenario: Scenario = {
     'After the first Apply the Tax box holds the first receipt\'s tax and the note reads "From 1 receipt".',
     'The second receipt\'s sheet shows no "Already applied" notice.',
     'After the second Apply the Tax box holds the two taxes added together (not only the second one) and the note reads "From 2 receipts".',
-    'If either receipt printed a rewards credit, the Rewards box adds up the same way and shows its own "From N receipts" note.',
+    'If either receipt printed a discount or rewards credit, the Discounts box adds up the same way and shows its own "From N receipts" note.',
   ],
 };
 
