@@ -300,6 +300,13 @@ export interface UsageDays {
   version: Generated<string>;
 }
 
+export interface UseCounts {
+  feature: string;
+  started_at: Timestamp;
+  user_id: Int8;
+  uses: number;
+}
+
 export interface Users {
   auth_user_id: string;
   change_seq: Generated<Int8>;
@@ -317,6 +324,12 @@ export interface Users {
   suspended_at: Timestamp | null;
   terms_accepted_at: Timestamp | null;
   terms_version: string | null;
+}
+
+export interface UseTotals {
+  feature: string;
+  started_at: Timestamp;
+  uses: number;
 }
 
 export interface Weeks {
@@ -357,6 +370,8 @@ export interface DB {
   supplement_days: SupplementDays;
   supplement_upcs: SupplementUpcs;
   usage_days: UsageDays;
+  use_counts: UseCounts;
+  use_totals: UseTotals;
   users: Users;
   weeks: Weeks;
 }
