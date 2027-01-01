@@ -35,7 +35,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
   const latest = typeof q.latest === 'number' && Number.isInteger(q.latest) && q.latest > 0 ? Math.min(q.latest, MAX_BOUGHT) : 0;
   const stated = typeof q.total === 'number' && Number.isFinite(q.total) && q.total > 0 && q.total * 100 <= MAX_CENTS ? Math.round(q.total * 100) : null;
   const m = months[month];
-  const all = m ? boughtIn(grocery.items, m).filter(p => !store || p.store.toLowerCase() === store).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')) : []; // newest ticked first; one with no stamp goes last
+  const all = m ? boughtIn(grocery.items, m).filter(p => !store || p.store.toLowerCase() === store).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')) : []; // newest ticked first; one with no stamp goes last. sort-ok: ISO stamps
   if (!all.length) return { month, nothingBought: true };
   const picked = latest ? all.slice(0, latest) : all;
   const priced = picked.filter(p => p.from !== 'none');
