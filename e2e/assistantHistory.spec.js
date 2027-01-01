@@ -22,6 +22,8 @@ async function open(page, { scheme = 'light', reply = answer('Your bench is stea
   const calls = [];
   page.on('request', r => { if (r.url().includes('/api/')) calls.push(`${r.method()} ${new URL(r.url()).pathname}`); });
   await page.route('**/api/**', json({ ok: false }, 401));
+  // A finished chat is sent to the account (ADR 210). Nothing is scripted to answer, so it waits on the device, where History reads it; a 401 would pause the sync and hide the button.
+  await page.route('**/api/commands/**', route => route.abort());
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));
