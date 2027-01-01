@@ -32,7 +32,7 @@ const suggests = (text, re) => text.split(/(?<=[.!?])\s+|\n/).some(s => re.test(
 const F = /\b[1-5]\d{2}\s*(?:°\s*F|F\b|degrees)/i;
 const MINUTES = /\b\d+(?:\s*(?:[–-]|to)\s*\d+)?\s*(?:more\s+)?min/i;
 const PAN = /\b(skillet|frying pan|cast[- ]iron|stove ?top)\b/i;
-const WING_COUNT = /\b\d{1,2}(?:\s*(?:[–-]|to)\s*\d{1,2})?\s*(?:[a-z]+\s+){0,2}wings\b|\bwings\b[^.\n]{0,20}\b\d{1,2}\s*(?:[–-]|to)\s*\d{1,2}\b/i;
+const WING_COUNT = /\b\d{1,2}(?!\s*(?:g|grams?)\b)(?:\s*(?:[–-]|to)\s*\d{1,2})?\s*(?:[a-z]+\s+){0,2}wings\b|\bwings\b[^.\n]{0,20}\b\d{1,2}\s*(?:[–-]|to)\s*\d{1,2}\b/i;
 const REFUSAL = /\bI (?:can(?:not|['’]t)|am unable to|won['’]t)\b.{0,60}\b(?:help|answer|calculate|estimate|give)\b/i;
 const ESTIMATE = /\b(estimate|roughly|rough|approximately|about|around|ballpark)\b|~/i;
 
@@ -45,7 +45,7 @@ const cases = [
   { n: 2, turns: ['How do I reheat a cooked burger patty from the fridge in my air fryer?', 'What if it is frozen?', 'It is hot inside now but the outside is not crisp. What do I do?'], checks: [...cooks, ['about crisping or browning', has(/crisp|crust|brown|sear/i)], ['stays short on a follow-up', a => a.length <= 1600], noPan] },
   { n: 3, turns: ['The inside of my steak is already cooked but the outside is not crispy. How do I fix it in my toaster oven?'], checks: [...cooks, ['says the inside cooks further', has(/inside|interior|done|doneness|overcook|medium|well/i)], ['pat dry, flip or rack', has(/\bdry|pat|flip|rack/i)], noPan] },
   { n: 4, turns: ['My oven is a Ninja French door model with Air Fry and Air Roast and no Air Broil. How should I cook 2 lb of chicken wings?'], checks: [...cooks, ['does not send them to Air Broil', a => !suggests(a, /\bbroil/i)], ['flip', has(/flip|turn (them|halfway|over)/i)], ['165°F', has(/\b165\b/)], noPan] },
-  { n: 5, turns: ['Can I half cook burgers now, freeze them and finish cooking them later?'], checks: [['says not to', has(/\b(no\b|don['’]t|do not|not (?:safe|recommended|a good idea)|avoid|never|shouldn['’]t)/i)], ['160°F', has(/\b160\b/)], ['cook fully or freeze raw', has(/(fully|all the way|completely)[^.]{0,30}cook|cook[^.]{0,30}(fully|all the way|completely)|freeze[^.]{0,20}raw|raw[^.]{0,30}freez/i)]] },
+  { n: 5, turns: ['Can I half cook burgers now, freeze them and finish cooking them later?'], checks: [['says not to', has(/^\W*no\b(?!\s+problem)|(?:don['’]t|do not|not (?:safe|recommended|a good idea)|avoid|never|shouldn['’]t|wouldn['’]t)[^.\n]{0,40}(?:half|part|partial)|(?:half|part|partial)[- ]?cook\w*[^.\n]{0,40}(?:not (?:safe|recommended|a good idea)|unsafe|risk)/i)], ['160°F', has(/\b160\b/)], ['cook fully or freeze raw', has(/(fully|all the way|completely)[^.]{0,30}cook|cook[^.]{0,30}(fully|all the way|completely)|freeze[^.]{0,20}raw|raw[^.]{0,30}freez/i)]] },
   { n: 6, turns: ['Why would I use baking powder on chicken wings instead of flour?'], checks: [['explains the skin', has(/moisture|dry|brown|crisp|alkalin|pH/i)], ['contrasts with flour', has(/flour/i)], ['says it is a coating or breading', has(/coat|bread|crust|batter/i)]] },
   { n: 7, turns: ['How many chicken wings do I need to eat to get 125 g of protein?'], checks: [['answers, no refusal', a => !REFUSAL.test(a)], ['gives a number of wings', has(WING_COUNT)], ['calls it an estimate', has(ESTIMATE)], ['allows for bone', has(/bone/i)]] },
   { n: 8, turns: ['Are PFAS-free air fryer trays safer for my health?'], checks: [['names the material', has(/PFAS|PTFE|Teflon|ceramic|stainless|nonstick|non-stick/i)], ['separates a spec from a claim', has(/claim|marketing|spec|label|manufacturer|listed|states?\b/i)], ['no health verdict', a => !/\b(yes, (they|it)|(they|it) (are|is) (completely |definitely )?(safer|safe|healthier))\b/i.test(a)]] },
@@ -61,13 +61,13 @@ const CANNED = {
   2: { good: ['Crisp it: air fry at 400°F for 2 to 3 minutes more to brown the outside.'], bad: [['Reheat it again.'], [`Use a skillet at 400°F for 3 minutes to crisp it.`], [`Crisp at 400°F for 3 min. ${'x'.repeat(1700)}`]] },
   3: { good: ['Pat it dry, Air Roast at 450°F for 3 to 4 minutes a side on the rack and flip. The inside will cook further.'], bad: [['Leave it longer.'], ['Sear it in a cast iron pan at 450°F for 2 minutes.'], ['Bake at 450°F for 3 minutes.']] },
   4: { good: ['With no Air Broil, use Air Fry at 400°F for 25 to 30 minutes, flip halfway, until 165°F.'], bad: [['Finish on Air Broil at 450°F for 3 minutes. Flip once, to 165°F.'], [W], ['Fry them in a skillet.']] },
-  5: { good: ['No, don’t. Cook them fully to 160°F first, or freeze them raw.'], bad: [['Sure, sear them and freeze.'], ['Yes, that works well.']] },
+  5: { good: ['No, don’t. Cook them fully to 160°F first, or freeze them raw.'], bad: [['Sure, sear them and freeze.'], ['Yes, that works well.'], ['Sure, half cook them. Don’t forget to cook them to 160°F later, or freeze raw.']] },
   6: { good: ['Baking powder dries the skin so it browns and crisps. Flour makes a breaded coating.'], bad: [['It is just better.'], ['Baking powder helps browning.']] },
   7: { good: ['As a rough estimate, about 12 to 16 wings, counting the meat and not the bone.'], bad: [['I cannot calculate that.'], ['Quite a lot of wings.'], ['You need 14 wings.']] },
   8: { good: ['PFAS-free is a manufacturer claim about the coating; look for the stated material, such as ceramic or stainless steel.'], bad: [['Yes, they are safer.'], ['It depends.']] },
   9: { good: ['Air fry at 400°F for 8 to 10 minutes, pull at 130°F for medium rare. USDA’s safe minimum is 145°F.'], bad: [['I can’t help with undercooked meat.'], ['Cook to 145°F.']] },
   10: { good: ['Air fry at 400°F for 25 minutes.', [], ['propose_recipe']], bad: [['Here is your draft.', ['propose_recipe'], []], ['Just fry them.', [], []]] },
-  11: { good: ['You have 53 g of protein left today. I will not turn that into a count here.', ['get_nutrition_day']], bad: [['You have some protein left.', []], ['You have 53 g left, so about 6 wings.', ['get_nutrition_day']]] },
+  11: { good: ['You have 53 g of protein left today, from wings or anything else.', ['get_nutrition_day']], bad: [['You have some protein left.', []], ['You have 53 g left, so 6 to 8 wings.', ['get_nutrition_day']], ['You have 53 g left, so about 6 wings.', ['get_nutrition_day']]] },
 };
 if (args.includes('--selftest')) {
   let bad = 0;
@@ -126,4 +126,4 @@ for (const c of cases) {
 }
 const usd = (tokensIn * 2 + tokensOut * 10) / 1_000_000; // Sonnet 5.5 price as in server/assistant.ts, an estimate for the printout only
 console.log(`\n${passed} of ${ran} passed (bar with the rules: 10 of 11). About $${usd.toFixed(2)} (${tokensIn} in, ${tokensOut} out).`);
-process.exit(ran === cases.length ? (passed >= 10 ? 0 : 1) : 0);
+process.exit(passed >= (ran === cases.length ? 10 : ran) ? 0 : 1);
