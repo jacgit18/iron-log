@@ -188,8 +188,15 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
       { user_id: a, seq: 71, client_id: 'Old', list: 'grocery_store', position: 1, data: JSON.stringify({ id: 'Old', n: 'Old', retired: true }) },
       { user_id: b, seq: 72, client_id: 'Bmart', list: 'grocery_store', position: 0, data: JSON.stringify({ id: 'Bmart', n: 'Bmart' }) },
     ]).execute();
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 73, client_id: 'gs1', list: 'grocery_item', position: 90, data: JSON.stringify({ id: 'gs1', n: 'Oats', store: 'aldi', qty: 1 }) },
+      { user_id: a, seq: 74, client_id: 'gs2', list: 'grocery_item', position: 91, data: JSON.stringify({ id: 'gs2', n: 'Tea', store: 'Lidl', qty: 1 }) },
+    ]).execute();
     const { grocery } = await loadGroceryHistory(app, a);
-    expect([grocery.stores, grocery.retired]).toEqual([['Aldi'], ['Old']]);
+    expect(grocery.stores).toEqual(expect.arrayContaining(['Aldi', 'Lidl'])); // as the app loads it: an item's unlisted store is a store
+    expect(grocery.stores).not.toContain('aldi');
+    expect(grocery.retired).toEqual(['Old']);
+    expect(grocery.items.filter(i => i.id === 'gs1' || i.id === 'gs2').map(i => i.store)).toEqual(['Aldi', 'Lidl']);
   });
   it('loadGroceryHistory returns this person\'s grocery items and every saved month, never another person\'s', async () => {
     const mine = await loadGroceryHistory(app, a);

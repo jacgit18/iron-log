@@ -69,6 +69,13 @@ describe('groceryFacts', () => {
     expect(groceryFacts(oats(), m, '2027-01-01', { total: 32.57 })).toMatchObject({ leftAfterPriced: '$5.57', creditRecorded: [{ month: '2027-01', store: 'Aldi', credit: '$3.00', counted: true }] });
     expect(groceryFacts(oats(), m, '2027-01-01', { total: 26 })).toMatchObject({ pricedSumIsOverTotalBy: '$1.00' });
   });
+  it('takes a store no lower than zero with its credit, unless a purchase there has no price', () => {
+    const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('oats'), item('soap', { store: 'Costco' })] };
+    const over = jan({ oats: { got: true, cents: 100 }, soap: { got: true, cents: 1000 } }, { credit: { Aldi: 500 } });
+    expect(groceryFacts(g, over, '2027-01-01', { total: 10 })).toMatchObject({ leftAfterPriced: '$0.00', creditRecorded: [{ store: 'Aldi', credit: '$5.00', counted: true }] });
+    const unpriced = jan({ milk: { got: true, unpriced: true } }, { credit: { Aldi: 500 } });
+    expect(groceryFacts({ ...g, items: [item('milk')] }, unpriced, '2027-01-01', { total: 10 })).toMatchObject({ leftAfterPriced: '$15.00' });
+  });
   it('does not count a credit that may belong to another trip, and leaves out other stores’ credit', () => {
     const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('oats'), item('milk'), item('rice', { store: '' })] };
     const m = jan({ oats: { got: true, cents: 500, at: '2027-01-01T10:00' }, milk: { got: true, cents: 200, at: '2027-01-01T09:00' } }, { credit: { Aldi: 100, Costco: 900 } });

@@ -535,8 +535,11 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     expect(r.events.map(e => e.t)).toEqual(['tool', 'answer']);
     expect(JSON.parse(resultOf(m, 1).content as string)).toMatchObject({ pricedSum: '$3.00', leftAfterPriced: '$7.00' });
     expect(groceries).toHaveBeenCalledTimes(1);
+    const tool = m.sent[0]!.tools.find((t: { name: string }) => t.name === 'get_grocery_prices');
+    expect(tool.description).toContain('With latest it takes the newest ticks and ignores store, and with no month it looks across months.');
+    expect(tool.input_schema.properties.total.description).toContain('Pass it only with latest, or, without latest, when they say it covers everything bought that month');
     const p = systemPrompt('2026-12-20');
-    for (const w of ['Grocery prices are in scope', 'call each one a guess', 'Never call a guess their price', 'the one exception to never estimating', 'never add or subtract them yourself', 'without latest, when they say it covers everything bought that month', 'call again with that month', 'If it has currentPrice', 'with counted false']) expect(p, w).toContain(w);
+    for (const w of ['Grocery prices are in scope', 'call each one a guess', 'Never call a guess their price', 'the one exception to never estimating', 'never add or subtract them yourself', 'total only with latest, or, without latest, when they say it covers everything bought that month', 'call again with that month', 'If it has currentPrice', 'with counted false']) expect(p, w).toContain(w);
   });
   it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
     const p = systemPrompt('2026-12-28');

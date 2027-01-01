@@ -69,9 +69,13 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
   const credits = [...new Set(picked.map(p => p.month))].flatMap(key => Object.entries(months[key]!.credit ?? {}).flatMap(([s, cents]) => {
     const there = all.filter(p => p.month === key && p.store === s);
     const some = there.some(p => picked.includes(p));
-    return some ? [{ month: key, store: s || 'Anywhere', cents, counted: there.every(p => picked.includes(p)) }] : [];
+    if (!some) return [];
+    // As the app's spend does, a credit takes a store no lower than zero. With an unpriced purchase there the store's cost is not known, so the whole credit stands.
+    const cost = there.reduce((a, p) => a + lineCost(p), 0) + (months[key]!.tax?.[s] ?? 0);
+    const used = there.some(p => p.state === 'none') ? cents : Math.min(cents, cost);
+    return [{ month: key, store: s || 'Anywhere', cents, used, counted: there.every(p => picked.includes(p)) }];
   }));
-  const paid = stated == null ? null : stated + credits.reduce((a, c) => a + (c.counted ? c.cents : 0), 0); // what the items and tax came to before the credit
+  const paid = stated == null ? null : stated + credits.reduce((a, c) => a + (c.counted ? c.used : 0), 0); // what the items and tax came to before the credit
   return {
     month,
     bought,
