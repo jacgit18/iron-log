@@ -408,7 +408,7 @@ describe('scan output limits', () => {
     expect((await sent('supplement', { image: jpeg })).max_tokens).toBe(SUPPLEMENT_MAX_TOKENS);
     expect(SUPPLEMENT_MAX_TOKENS).toBe(1600 + THINKING_ROOM);
     expect((await sent('receipt', { image: jpeg, items })).max_tokens).toBe(RECEIPT_MAX_TOKENS);
-    expect(RECEIPT_MAX_TOKENS).toBe(3000 + THINKING_ROOM);
+    expect(RECEIPT_MAX_TOKENS).toBe(4000 + THINKING_ROOM);
   });
 
   it('bounds thinking with an effort on the default models, and sends none to a model that would reject it', async () => {
