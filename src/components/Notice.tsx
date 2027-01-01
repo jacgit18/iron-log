@@ -18,6 +18,7 @@ export interface NoticeAction {
   onClick: () => void;
   ghost?: boolean; // the quiet button: Dismiss
   title?: string; // the longer name for a short label, e.g. "Undo" -> "Move back to Day 3"
+  name?: string; // the whole accessible name, when "label: title" does not read right; it must contain the label
   btnRef?: Ref<HTMLButtonElement>;
 }
 
@@ -55,7 +56,7 @@ export default function Notice({ kind, className, silent, expire, actions, child
       <div className="nbody"><span className="nicon" aria-hidden="true"><Icon name={ICON[kind]} /></span><div className="ntext">{children}</div></div>
       {actions.some(Boolean) && (
         <div className="actions">
-          {actions.map(a => a && <button type="button" key={a.label} className={a.ghost ? 'btn sm ghost' : 'btn sm'} ref={a.btnRef} aria-label={a.title ? `${a.label}: ${a.title}` : undefined} onClick={a.onClick}>{a.label}</button>)}
+          {actions.map(a => a && <button type="button" key={a.label} className={a.ghost ? 'btn sm ghost' : 'btn sm'} ref={a.btnRef} aria-label={a.name ?? (a.title ? `${a.label}: ${a.title}` : undefined)} onClick={a.onClick}>{a.label}</button>)}
         </div>
       )}
     </div>

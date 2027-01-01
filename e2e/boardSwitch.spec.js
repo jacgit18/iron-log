@@ -133,10 +133,7 @@ test('desktop: week, mode and body weight share row 1 of one card, filters are r
   const tip = page.locator('.boardroot > .notice.tip');
   await expect(tip).toBeVisible();
   const t = await tip.boundingBox(); expect(t.y).toBeGreaterThanOrEqual(card.y + card.height - 1); expect(t.y + t.height).toBeLessThanOrEqual(days.y + 1); // under the card, above the day columns
-  await page.locator('.wsec .bwrow input').fill('180');
-  await page.locator('.wsec .bwrow').getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.wsec .bwrow b')).toHaveText('180 lb');
-  // the widest state (a saved weight) still fits inside the card at the narrowest desktop width
+  // the input still fits inside the card at the narrowest desktop width
   await page.setViewportSize({ width: 701, height: 900 });
   const c2 = await box('.wsec'); const r2 = await box('.wsec .bwrow');
   expect(r2.x + r2.width).toBeLessThanOrEqual(c2.x + c2.width + 1);
@@ -168,20 +165,6 @@ test('turning the screen across 700px in the middle of a body weight entry keeps
   await expect(page.locator('.wsec .bwrow input')).toHaveValue('181.5');
   await page.setViewportSize({ width: 375, height: 812 }); // and back under the notices
   await expect(page.locator('.wdc .bwrow input')).toHaveValue('181.5');
-});
-
-test('turning the screen across 700px in the middle of editing a saved body weight keeps the form open', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.reload();
-  await page.locator('.wdc .bwrow input').fill('180');
-  await page.locator('.wdc .bwrow').getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.wdc .bwrow b')).toHaveText('180 lb');
-  await page.locator('.wdc .bwrow').getByRole('button', { name: 'Edit' }).click();
-  await page.locator('.wdc .bwrow input').fill('182');
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator('.wsec .bwrow input')).toHaveValue('182'); // still editing, number kept
-  await page.locator('.wsec .bwrow').getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.wsec .bwrow b')).toHaveText('182 lb');
 });
 
 test('the typed body weight does not carry over to another week', async ({ page }) => {

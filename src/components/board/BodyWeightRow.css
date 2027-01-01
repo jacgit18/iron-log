@@ -17,9 +17,6 @@
   font-weight: 600;
   color: var(--muted);
 }
-.bwrow b {
-  font-size: var(--fs-lg);
-}
 .bwrow .bwin {
   display: inline-flex;
   align-items: center;
@@ -36,13 +33,7 @@
   font-size: var(--fs-lg);
   color: var(--ink);
 }
-.bwrow .btn:last-child {
-  margin-left: auto;
-}
 .bwrow button[type=submit] {
   margin-left: auto;
-}
-.bwrow button[type=submit] + .btn {
-  margin-left: 0;
 }
 }
