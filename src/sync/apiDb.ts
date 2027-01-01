@@ -292,7 +292,8 @@ export function createApiDb(options: ApiDbOptions) {
       // per pull): a save can land while the pull is on its way, after any "is there anything to compare" check here.
       const before = new Map(mirror.rows());
       const out = await pullAll(transport, mirror);
-      if (out.reset) options.onErased?.();
+      // Not for a device with no copy yet: to it, any erase in the account's past looks new.
+      if (out.reset && wasReady) options.onErased?.();
       if (out.ok) {
         lastPullAt = now();
         if (!outbox.paths().length) lastSyncedAt = lastPullAt;

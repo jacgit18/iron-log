@@ -47,7 +47,7 @@ let adopting = false; // the writes below change the store, which runs this agai
  *  another device, and another account, are known first) and for the privacy policy that describes the upload to be accepted. */
 export function adoptDeviceChats(): void {
   const s = useAppStore.getState();
-  if (adopting || s.storeMode !== 'db' || !s.sync?.ready || !s.sync.lastPullAt || otherAccount() || getTermsOwed()) return;
+  if (adopting || s.storeMode !== 'db' || !s.sync?.ready || !s.sync.lastPullAt || s.sync.persisted === false || otherAccount() || getTermsOwed()) return;
   const raw = LS.get(HISTORY_KEY);
   if (raw === null) return;
   const owner = ownerId();

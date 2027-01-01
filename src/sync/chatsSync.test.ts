@@ -118,6 +118,19 @@ describe('two devices on one account', () => {
     expect(await idsOn(desktop)).toEqual(['c']);
   });
 
+  it('tell the app of an erase only when this device already held a copy of the account', async () => {
+    const server = fakeServer();
+    const heard: string[] = [];
+    server.erase(); // an erase long ago
+    const make = (name: string) => createApiDb({ transport: server.transport, storage: memoryStorage(), pollMs: 0, onErased: () => heard.push(name) });
+    const desktop = make('desktop');
+    desktop.start(); await settle();
+    expect(heard).toEqual([]);
+    server.erase();
+    await desktop.syncNow(); await settle();
+    expect(heard).toEqual(['desktop']);
+  });
+
   it('lose the chats on an erase from either of them, and nothing of a chat is held back to be sent again', async () => {
     const { server, phone, desktop } = devices();
     phone.start(); desktop.start(); await settle();

@@ -69,6 +69,13 @@ describe('chats this device kept before the sync', () => {
     adoptDeviceChats();
     expect(store.ops).toEqual([['save', 'chats/d']]);
   });
+  it('wait while the browser refuses writes, so a reload loses nothing', () => {
+    store.state.sync = { ready: true, lastPullAt: 1, pausedBecause: null, persisted: false };
+    keep('u1', chat('d', 4));
+    adoptDeviceChats();
+    expect(store.ops).toEqual([]);
+    expect(mem['ironlog:assistant-history']).toBeDefined();
+  });
   it('stay where they are when they belong to another account', () => {
     keep('someone-else', chat('d', 4));
     adoptDeviceChats();
