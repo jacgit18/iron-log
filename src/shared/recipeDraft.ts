@@ -82,8 +82,8 @@ export function cleanRecipeDraft(raw: unknown, shown?: ReadonlySet<string>): { e
   const links = withIds.slice(0, MAX_DRAFT_INGREDIENTS).flatMap((g, i) => (usable(g.id) ? [{ i, id: g.id }] : []));
   const cat = DRAFT_CATEGORIES.find(c => c === o.cat || c === o.category);
   const word = (v: unknown): string => { const s = typeof v === 'string' ? squeeze(v).toLowerCase() : ''; return isUnit(s) && !NO_UNIT.test(s) ? s : ''; };
-  const unit = word(o.unit), plural = unit ? word(o.plural) : '';
-  const usual = cleanUsual(o.usual);
+  const unit = rawServings > MAX_DRAFT_SERVINGS ? '' : word(o.unit), plural = unit ? word(o.plural) : '';
+  const usual = rawServings > MAX_DRAFT_SERVINGS ? null : cleanUsual(o.usual); // more pieces than the card holds: a serving is no longer one piece, so no unit and no count of them
   const dropped = rawLines.length - lines.length + rawSteps.length - steps.length;
   if (!name || servings < 1 || !lines.length) return { event: null, dropped: rawLines.length + rawSteps.length };
   const minutes = typeof o.minutes === 'number' && Number.isFinite(o.minutes) && Math.round(o.minutes) >= 1 && Math.round(o.minutes) <= 1440 ? Math.round(o.minutes) : undefined;

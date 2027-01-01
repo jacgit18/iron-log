@@ -61,12 +61,12 @@ const NOT_FOR_PROTEIN: readonly RecipeCategory[] = ['sauces', 'seasonings', 'dri
 /** The most a suggestion names; past it the recipe is not a way to get that protein, so nothing is said. */
 const MAX_SUGGESTED = 24;
 
-/** How many pieces (or servings) give about a third of the day's protein target: whole ones when the recipe counts in pieces, halves otherwise. Null with no target, no protein, or a category nobody eats for protein. Worked out here, never by the model. */
-export function suggestUsual(event: Pick<RecipeDraftEvent, 'cat' | 'unit'>, protein: number, target: number | null): number | null {
+/** How many pieces (or servings) give about a third of the day's protein target: whole ones when the recipe counts in pieces, halves otherwise. Never more than the recipe makes. Null with no target, no protein, or a category nobody eats for protein. Worked out here, never by the model. */
+export function suggestUsual(event: Pick<RecipeDraftEvent, 'cat' | 'unit' | 'servings'>, protein: number, target: number | null): number | null {
   if (!target || target <= 0 || !(protein > 0) || (event.cat && NOT_FOR_PROTEIN.includes(event.cat))) return null;
   const raw = target / 3 / protein;
   const n = event.unit ? Math.max(1, Math.round(raw)) : Math.max(0.5, Math.round(raw * 2) / 2);
-  return n <= MAX_SUGGESTED ? n : null;
+  return n <= Math.min(MAX_SUGGESTED, event.servings) ? n : null;
 }
 
 /** An amount typed in the card's box, to the nearest half and inside 0.5 to 99; null for anything else. */

@@ -3,7 +3,7 @@ import { cleanRecipeDraft } from '../shared/recipeDraft.js';
 import type { LineMatch } from '../shared/ingredientMatch.js';
 import { normRecipe } from '../shared/recipes.js';
 import { canPrice, suggestUsual, typedUsual, ingredientOf, numbersLine, priceFromResolve, priceLine, recipeFromDraft, savedLine, type Price } from './recipeDraftState.js';
-import { proteinToday } from './proteinToday.js';
+import { cardAmount, proteinToday } from './proteinToday.js';
 import { fillLines } from './recipeFill.js';
 
 const draft = cleanRecipeDraft({ name: 'Chicken bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 1/2 cups rice', '400g broccoli', 'salt to taste', 'olive oil'], steps: ['Cook.'], minutes: 25 }).event!;
@@ -116,11 +116,12 @@ describe('a draft with a category, a unit and saved-food links (brief assistant-
     expect(priceLine(priceFromResolve({ ok: true, lines, left: null, max: null }, draft), true, 'wing')).toMatch(/per wing/);
   });
   it('suggests about a third of the protein target: whole pieces, half servings, nothing for a sauce or with no target', () => {
-    expect(suggestUsual({ cat: 'protein', unit: 'wing' }, 4.4, 125)).toBe(9);
-    expect(suggestUsual({ cat: 'protein' }, 30, 125)).toBe(1.5);
-    expect(suggestUsual({ cat: 'sauces' }, 2, 125)).toBeNull();
-    expect(suggestUsual({ cat: 'protein' }, 30, null)).toBeNull();
-    expect(suggestUsual({ cat: 'protein' }, 0.5, 125)).toBeNull();
+    expect(suggestUsual({ cat: 'protein', unit: 'wing', servings: 12 }, 4.4, 125)).toBe(9);
+    expect(suggestUsual({ cat: 'carbs', servings: 4 }, 5, 125)).toBeNull(); // 8.5 servings of a 4-serving dish is more than it makes
+    expect(suggestUsual({ cat: 'protein', servings: 12 }, 30, 125)).toBe(1.5);
+    expect(suggestUsual({ cat: 'sauces', servings: 12 }, 2, 125)).toBeNull();
+    expect(suggestUsual({ cat: 'protein', servings: 12 }, 30, null)).toBeNull();
+    expect(suggestUsual({ cat: 'protein', servings: 12 }, 0.5, 125)).toBeNull();
     expect([typedUsual('10'), typedUsual('2,5'), typedUsual('2.3'), typedUsual(''), typedUsual('0'), typedUsual('abc')]).toEqual([10, 2.5, 2.5, null, null, null]);
   });
   it('reads today\'s protein target and what is left from the log', () => {
@@ -128,5 +129,17 @@ describe('a draft with a category, a unit and saved-food links (brief assistant-
     const entries = [{ id: 'e', d: '2027-01-01', n: 'x', kcal: 100, p: 25 }] as never;
     expect(proteinToday({ cfg, entries, recipes: [], body: [], today: '2027-01-01' })).toEqual({ target: 125, left: 100 });
     expect(proteinToday({ cfg: {} as never, entries: [], recipes: [], body: [], today: '2027-01-01' })).toEqual({ target: null, left: null });
+  });
+});
+
+describe('cardAmount: the box and the protein line on a card', () => {
+  const event = { cat: 'protein' as const, unit: 'wing', plural: 'wings', servings: 12 };
+  it('takes the typed amount, then what was said, then the suggestion, and says what is left after what was eaten and planned', () => {
+    const today = { target: 125, left: 40 };
+    expect(cardAmount({ event, protein: 8.7, today })).toEqual({ usual: 5, note: '8.7 g of protein per wing. About a third of your 125 g a day is 5 wings. 40 g of protein left today after what you’ve eaten and planned.' });
+    expect(cardAmount({ typed: 10, event: { ...event, usual: 6 }, protein: 8.7, today }).usual).toBe(10);
+    expect(cardAmount({ event: { ...event, usual: 6 }, protein: 8.7, today }).usual).toBe(6);
+    expect(cardAmount({ event, protein: 8.7, today: { target: 125, left: 0 } }).note).toContain('covers your protein target');
+    expect(cardAmount({ event, protein: null, today: null })).toEqual({ usual: null, note: '' });
   });
 });

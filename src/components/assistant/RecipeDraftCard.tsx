@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { unitWord } from '../../lib/foodUnit.js';
-import { proteinToday } from '../../lib/proteinToday.js';
-import { canPrice, numbersLine, priceLine, savedLine, suggestUsual, typedUsual } from '../../lib/recipeDraftState.js';
+import { cardAmount, pieceWord, proteinToday } from '../../lib/proteinToday.js';
+import { canPrice, numbersLine, priceLine, savedLine, typedUsual } from '../../lib/recipeDraftState.js';
 import { ymd } from '../../shared/dates.js';
 import { RECIPE_CATEGORY_LABEL } from '../../shared/recipes.js';
 import type { RecipeCard } from '../../store/assistantChat.js';
@@ -23,9 +22,8 @@ export default function RecipeDraftCard({ turn, onSaved, onDiscard, onPrice, onU
   const [day] = useState(() => ymd(new Date()));
   const protein = price?.s === 'done' ? price.filled.p : null;
   const today = protein === null ? null : proteinToday({ cfg, entries: diet, recipes, body, today: day });
-  const suggested = protein === null ? null : suggestUsual(event, protein, today!.target);
-  const usual = turn.usual ?? event.usual ?? suggested;
-  const piece = (n: number) => (event.unit ? unitWord(n, event) : n === 1 ? 'serving' : 'servings');
+  const { usual, note } = cardAmount({ typed: turn.usual, event, protein, today });
+  const piece = (n: number) => pieceWord(n, event);
   const save = () => {
     const err = useAppStore.getState().addRecipeDraft(event, price, usual);
     if (err) { setProblem(err); return; }
@@ -57,9 +55,9 @@ export default function RecipeDraftCard({ turn, onSaved, onDiscard, onPrice, onU
         {price?.s === 'done' && <p className="rdcard-big">{numbersLine(price.filled)}</p>}
         {line && <p className="note">{line}</p>}
         {missed && price?.s === 'done' && <p className="note">Not counted: {missed.join('; ')}.</p>}
-        {protein !== null && <p className="note">{protein} g of protein per {piece(1)}.{suggested !== null && today?.target ? ` About a third of your ${today.target} g a day is ${suggested} ${piece(suggested)}.` : ''}{today?.left != null ? (today.left > 0 ? ` ${today.left} g of protein left today.` : ' Today’s protein target is reached.') : ''}</p>}
+        {note && <p className="note">{note}</p>}
       </div>
-      {!saved && (usual !== null && usual !== undefined || protein !== null) && (
+      {!saved && (usual !== null || protein !== null) && (
         <label className="rdcard-usual">
           <span>Usual amount ({piece(2)})</span>
           <input inputMode="decimal" value={typed ?? (usual ?? 1)} onChange={e => { setTyped(e.target.value); const n = typedUsual(e.target.value); if (n !== null) onUsual(n); }} onBlur={() => setTyped(null)} />
