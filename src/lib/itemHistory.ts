@@ -9,6 +9,7 @@ export interface ItemHistory { purchases: Purchase[]; cheapestEach: number | nul
 
 /** Newest first by date (a later receipt can be the older one); a purchase with no date stays where it was. */
 function byDate(list: Purchase[]): Purchase[] {
+  // sort-ok: ISO date strings, not names
   const dated = list.filter(p => p.at).sort((a, b) => b.at!.slice(0, 10).localeCompare(a.at!.slice(0, 10)));
   let i = 0;
   return list.map(p => (p.at ? dated[i++]! : p));
