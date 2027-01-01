@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { groceryFacts } from './assistantGrocery.js';
+import { groceryFacts, MAX_BOUGHT } from './assistantGrocery.js';
 
 const item = (id: string, extra: Partial<GroceryItem> = {}): GroceryItem => ({ id, n: id, store: 'Aldi', qty: 1, cents: null, every: true, out: false, ...extra });
 const month = (lines: GroceryMonth['lines'], extra: Partial<GroceryMonth> = {}): GroceryMonth => ({ lines, pulled: [], ...extra });
@@ -60,5 +60,44 @@ describe('groceryFacts', () => {
   });
   it('sends no person, group, payer, share or note', () => {
     expect(JSON.stringify(ask({}))).not.toMatch(/sam|home|secret|share|payer/i);
+  });
+  const oats = (extra: Partial<GroceryItem> = {}): Grocery => ({ stores: [], items: [item('oats', extra)] });
+  const jan = (lines: GroceryMonth['lines'], extra: Partial<GroceryMonth> = {}) => ({ '2027-01': month(lines, extra) });
+
+  it('allows for a receipt credit when all of that store’s purchases are counted', () => {
+    const m = jan({ oats: { got: true, cents: 3000 } }, { credit: { Aldi: 300 } });
+    expect(groceryFacts(oats(), m, '2027-01-01', { total: 32.57 })).toMatchObject({ leftAfterPriced: '$5.57', creditRecordedThisMonth: [{ store: 'Aldi', credit: '$3.00', counted: true }] });
+    expect(groceryFacts(oats(), m, '2027-01-01', { total: 26 })).toMatchObject({ pricedSumIsOverTotalBy: '$1.00' });
+  });
+  it('does not count a credit that may belong to another trip, and leaves out other stores’ credit', () => {
+    const g: Grocery = { stores: [], items: [item('oats'), item('milk'), item('rice', { store: '' })] };
+    const m = jan({ oats: { got: true, cents: 500, at: '2027-01-01T10:00' }, milk: { got: true, cents: 200, at: '2027-01-01T09:00' } }, { credit: { Aldi: 100, Costco: 900 } });
+    expect(groceryFacts(g, m, '2027-01-01', { latest: 1, total: 6 })).toMatchObject({ leftAfterPriced: '$1.00', creditRecordedThisMonth: [{ store: 'Aldi', credit: '$1.00', counted: false }] });
+    const anywhere = jan({ rice: { got: true, cents: 400 } }, { credit: { '': 100 }, tax: { '': 20 } });
+    expect(groceryFacts(g, anywhere, '2027-01-01', {})).toMatchObject({ creditRecordedThisMonth: [{ store: 'Anywhere', counted: true }], taxRecordedThisMonth: [{ store: 'Anywhere', tax: '$0.20' }] });
+  });
+  it('gives the price now on the item for a purchase with none, outside the sum', () => {
+    const out = groceryFacts(oats({ cents: 300 }), jan({ oats: { got: true, unpriced: true } }), '2027-01-01', {});
+    expect(out).toMatchObject({ pricedSum: '$0.00', bought: [{ priceState: 'none', currentPrice: '$3.00 each' }] });
+  });
+  it('reads weighed items, unit items and closed purchases with or without a price', () => {
+    const out = groceryFacts(oats({ unit: 'lb' }), jan({ oats: { buys: [{ prices: [100, 150] }, { qty: 3 }, { store: 'Costco' }] } }), '2027-01-01', {});
+    expect(out).toMatchObject({ items: 3, pricedItems: 1, pricedSum: '$2.50' });
+    expect('bought' in out && out.bought!.map(b => b.count)).toEqual(['2 lb', '3 lb', '1 lb']);
+  });
+  it('ignores a question it cannot read', () => {
+    const q = { month: 'June', store: 7, latest: 1.5, total: -4 };
+    expect(groceryFacts(oats(), jan({ oats: { got: true, cents: 100 } }), '2027-01-01', q)).not.toHaveProperty('statedTotal');
+    expect(groceryFacts(oats(), {}, '2027-01-01', { total: Number.NaN })).toEqual({ month: '2027-01', nothingBought: true });
+  });
+  it('points to the latest month that has the store asked about', () => {
+    const g: Grocery = { stores: [], items: [item('oats'), item('rice', { store: 'Costco' })] };
+    const months = { '2026-11': month({ oats: { got: true, cents: 100 } }), '2026-12': month({ rice: { got: true, cents: 100 } }), ...jan({ rice: { got: true, cents: 100 } }) };
+    expect(groceryFacts(g, months, '2027-01-01', { store: 'Aldi' })).toMatchObject({ nothingAtStore: true, latestMonthWithPurchases: '2026-11' });
+  });
+  it('lists at most MAX_BOUGHT and says how many more there are', () => {
+    const items = Array.from({ length: MAX_BOUGHT + 2 }, (_, i) => item(`i${i}`));
+    const out = groceryFacts({ stores: [], items }, jan(Object.fromEntries(items.map(i => [i.id, { got: true as const, cents: 1 }]))), '2027-01-01', {});
+    expect(out).toMatchObject({ items: MAX_BOUGHT + 2, more: 2 });
   });
 });
