@@ -182,6 +182,15 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect(big.grocery.items).toHaveLength(500);
     expect(big.grocery.items[0]!.n).toBe('B only item'); // the lowest position is kept, the cut is at the end
   });
+  it('loadGroceryHistory reads this person\u2019s stores, a removed one as retired', async () => {
+    await owner.insertInto('list_items').values([
+      { user_id: a, seq: 70, client_id: 'Aldi', list: 'grocery_store', position: 0, data: JSON.stringify({ id: 'Aldi', n: 'Aldi' }) },
+      { user_id: a, seq: 71, client_id: 'Old', list: 'grocery_store', position: 1, data: JSON.stringify({ id: 'Old', n: 'Old', retired: true }) },
+      { user_id: b, seq: 72, client_id: 'Bmart', list: 'grocery_store', position: 0, data: JSON.stringify({ id: 'Bmart', n: 'Bmart' }) },
+    ]).execute();
+    const { grocery } = await loadGroceryHistory(app, a);
+    expect([grocery.stores, grocery.retired]).toEqual([['Aldi'], ['Old']]);
+  });
   it('loadGroceryHistory returns this person\'s grocery items and every saved month, never another person\'s', async () => {
     const mine = await loadGroceryHistory(app, a);
     expect(mine.grocery.items.map(i => i.n)).toEqual(expect.arrayContaining(['Chicken', 'Rice']));

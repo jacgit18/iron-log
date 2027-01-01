@@ -1,5 +1,5 @@
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { lineCost, lineOf, money } from '../lib/grocery.js';
+import { lineCost, lineOf, money, removedBought, storeFor } from '../lib/grocery.js';
 import { buysOf } from '../lib/groceryPurchases.js';
 import { itemHistory } from '../lib/itemHistory.js';
 import { MAX_CENTS, MONTH_RE } from './grocery.js';
@@ -16,13 +16,14 @@ export interface GroceryQuestion { month?: unknown; store?: unknown; latest?: un
 type PriceState = 'saved' | 'none';
 interface Bought { month: string; item: GroceryItem; at?: string; store: string; qty: number; cents: number | null; prices?: number[]; state: PriceState }
 
-const boughtIn = (items: readonly GroceryItem[], month: string, m: GroceryMonth): Bought[] => items.flatMap(item => {
+// Items since removed from the list are read too, and stores are decided as the app's own spend decides them, so the sums agree with it.
+const boughtIn = (g: Grocery, month: string, m: GroceryMonth): Bought[] => [...g.items, ...removedBought(g, m)].flatMap(item => {
   const raw = m.lines[item.id];
   if (!raw) return [];
-  const closed: Bought[] = buysOf(raw).map(b => ({ month, item, ...(b.at ? { at: b.at } : {}), store: b.store ?? item.store, qty: b.prices ? b.prices.length : b.qty ?? 1, cents: b.cents ?? null, ...(b.prices ? { prices: b.prices } : {}), state: b.prices || b.cents != null ? 'saved' : 'none' }));
+  const closed: Bought[] = buysOf(raw).map(b => ({ month, item, ...(b.at ? { at: b.at } : {}), store: b.store ?? storeFor(g, item, m), qty: b.prices ? b.prices.length : b.qty ?? 1, cents: b.cents ?? null, ...(b.prices ? { prices: b.prices } : {}), state: b.prices || b.cents != null ? 'saved' : 'none' }));
   if (raw.got !== true) return closed;
   const line = lineOf(item, m);
-  return [...closed, { month, item, ...(raw.at ? { at: raw.at } : {}), store: raw.store ?? item.store, qty: line.qty, cents: line.cents, ...(line.prices ? { prices: line.prices } : {}), state: line.prices || line.cents != null ? 'saved' : 'none' }];
+  return [...closed, { month, item, ...(raw.at ? { at: raw.at } : {}), store: storeFor(g, item, m), qty: line.qty, cents: line.cents, ...(line.prices ? { prices: line.prices } : {}), state: line.prices || line.cents != null ? 'saved' : 'none' }];
 });
 
 const newestFirst = (a: Bought, b: Bought) => (b.at ?? b.month).localeCompare(a.at ?? a.month); // sort-ok: ISO stamps
@@ -35,7 +36,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
   const store = typeof q.store === 'string' ? q.store.trim().toLowerCase() : '';
   const latest = typeof q.latest === 'number' && Number.isInteger(q.latest) && q.latest > 0 ? Math.min(q.latest, MAX_BOUGHT) : 0;
   const stated = typeof q.total === 'number' && Number.isFinite(q.total) && q.total > 0 && q.total * 100 <= MAX_CENTS ? Math.round(q.total * 100) : null;
-  const inMonth = (key: string) => (months[key] ? boughtIn(grocery.items, key, months[key]!) : []);
+  const inMonth = (key: string) => (months[key] ? boughtIn(grocery, key, months[key]!) : []);
   // "The 7 I just ticked": the newest ticks wherever they are (a shop can be on last month's list), and no store filter, which would drop one filed under another store.
   const all = (latest && !named ? Object.keys(months).flatMap(inMonth) : inMonth(month)).sort(newestFirst);
   const atStore = (p: Bought) => !store || (p.store || 'Anywhere').toLowerCase() === store;
@@ -51,7 +52,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
     // Purchases of the same item made before this one, priced ones only.
     const past = itemHistory(p.item, months).purchases.filter(h => h.each != null && (h.month < p.month || (h.month === p.month && (h.at ?? '') < (p.at ?? '')))).slice(0, MAX_PAST).map(h => ({ month: h.month, store: h.store || 'Anywhere', price: perUnit(p.item, h.each!) }));
     return {
-      name: p.item.n,
+      name: p.item.n || 'A removed item',
       ...(p.month === month ? {} : { month: p.month }),
       store: p.store || 'Anywhere',
       ...(p.at ? { boughtAt: p.at } : {}),
@@ -63,12 +64,12 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
       ...(past.length ? { past } : {}),
     };
   });
-  const tax = [...new Set(picked.map(p => p.month))].flatMap(key => Object.entries(months[key]!.tax ?? {}).filter(([s]) => picked.some(p => p.month === key && p.store === s))).map(([s, cents]) => ({ store: s || 'Anywhere', tax: money(cents) })); // only the stores of the items sent
+  const tax = [...new Set(picked.map(p => p.month))].flatMap(key => Object.entries(months[key]!.tax ?? {}).filter(([s]) => picked.some(p => p.month === key && p.store === s)).map(([s, cents]) => ({ month: key, store: s || 'Anywhere', tax: money(cents) }))); // only the stores of the items sent
   // A store's receipt credit for a month. It counts against the total only when every purchase it could belong to is among the picked ones.
   const credits = [...new Set(picked.map(p => p.month))].flatMap(key => Object.entries(months[key]!.credit ?? {}).flatMap(([s, cents]) => {
     const there = all.filter(p => p.month === key && p.store === s);
     const some = there.some(p => picked.includes(p));
-    return some ? [{ store: s || 'Anywhere', cents, counted: there.every(p => picked.includes(p)) }] : [];
+    return some ? [{ month: key, store: s || 'Anywhere', cents, counted: there.every(p => picked.includes(p)) }] : [];
   }));
   const paid = stated == null ? null : stated + credits.reduce((a, c) => a + (c.counted ? c.cents : 0), 0); // what the items and tax came to before the credit
   return {
@@ -79,8 +80,8 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
     pricedItems: priced.length,
     unpricedItems: unpriced,
     pricedSum: money(pricedCents),
-    ...(tax.length ? { taxRecordedThisMonth: tax } : {}),
-    ...(credits.length ? { creditRecordedThisMonth: credits.map(c => ({ store: c.store, credit: money(c.cents), counted: c.counted })) } : {}),
+    ...(tax.length ? { taxRecorded: tax } : {}),
+    ...(credits.length ? { creditRecorded: credits.map(c => ({ month: c.month, store: c.store, credit: money(c.cents), counted: c.counted })) } : {}),
     ...(stated == null || paid == null ? {} : paid >= pricedCents
       ? { statedTotal: money(stated), leftAfterPriced: money(paid - pricedCents) }
       : { statedTotal: money(stated), pricedSumIsOverTotalBy: money(pricedCents - paid) }),

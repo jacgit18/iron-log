@@ -29,7 +29,7 @@ describe('groceryFacts', () => {
     expect(boughtOf({}).find(b => b.name === 'milk')!.past).toEqual([{ month: '2026-11', store: 'Aldi', price: '$2.89 each' }]);
   });
   it('sums the priced items and takes them from a stated total, for the latest ticked only', () => {
-    expect(ask({ latest: 3, total: 32.57 })).toMatchObject({ items: 3, pricedItems: 2, unpricedItems: 1, pricedSum: '$12.00', statedTotal: '$32.57', leftAfterPriced: '$20.57', taxRecordedThisMonth: [{ store: 'Aldi', tax: '$0.40' }] });
+    expect(ask({ latest: 3, total: 32.57 })).toMatchObject({ items: 3, pricedItems: 2, unpricedItems: 1, pricedSum: '$12.00', statedTotal: '$32.57', leftAfterPriced: '$20.57', taxRecorded: [{ month: '2027-01', store: 'Aldi', tax: '$0.40' }] });
   });
   it('flags a total smaller than the priced sum', () => {
     expect(ask({ latest: 3, total: 10 })).toMatchObject({ pricedSumIsOverTotalBy: '$2.00' });
@@ -61,20 +61,20 @@ describe('groceryFacts', () => {
   it('sends no person, group, payer, share or note', () => {
     expect(JSON.stringify(ask({}))).not.toMatch(/sam|home|secret|share|payer/i);
   });
-  const oats = (extra: Partial<GroceryItem> = {}): Grocery => ({ stores: [], items: [item('oats', extra)] });
+  const oats = (extra: Partial<GroceryItem> = {}): Grocery => ({ stores: ['Aldi', 'Costco'], items: [item('oats', extra)] });
   const jan = (lines: GroceryMonth['lines'], extra: Partial<GroceryMonth> = {}) => ({ '2027-01': month(lines, extra) });
 
   it('allows for a receipt credit when all of that store’s purchases are counted', () => {
     const m = jan({ oats: { got: true, cents: 3000 } }, { credit: { Aldi: 300 } });
-    expect(groceryFacts(oats(), m, '2027-01-01', { total: 32.57 })).toMatchObject({ leftAfterPriced: '$5.57', creditRecordedThisMonth: [{ store: 'Aldi', credit: '$3.00', counted: true }] });
+    expect(groceryFacts(oats(), m, '2027-01-01', { total: 32.57 })).toMatchObject({ leftAfterPriced: '$5.57', creditRecorded: [{ month: '2027-01', store: 'Aldi', credit: '$3.00', counted: true }] });
     expect(groceryFacts(oats(), m, '2027-01-01', { total: 26 })).toMatchObject({ pricedSumIsOverTotalBy: '$1.00' });
   });
   it('does not count a credit that may belong to another trip, and leaves out other stores’ credit', () => {
-    const g: Grocery = { stores: [], items: [item('oats'), item('milk'), item('rice', { store: '' })] };
+    const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('oats'), item('milk'), item('rice', { store: '' })] };
     const m = jan({ oats: { got: true, cents: 500, at: '2027-01-01T10:00' }, milk: { got: true, cents: 200, at: '2027-01-01T09:00' } }, { credit: { Aldi: 100, Costco: 900 } });
-    expect(groceryFacts(g, m, '2027-01-01', { latest: 1, total: 6 })).toMatchObject({ leftAfterPriced: '$1.00', creditRecordedThisMonth: [{ store: 'Aldi', credit: '$1.00', counted: false }] });
+    expect(groceryFacts(g, m, '2027-01-01', { latest: 1, total: 6 })).toMatchObject({ leftAfterPriced: '$1.00', creditRecorded: [{ month: '2027-01', store: 'Aldi', credit: '$1.00', counted: false }] });
     const anywhere = jan({ rice: { got: true, cents: 400 } }, { credit: { '': 100 }, tax: { '': 20 } });
-    expect(groceryFacts(g, anywhere, '2027-01-01', {})).toMatchObject({ creditRecordedThisMonth: [{ store: 'Anywhere', counted: true }], taxRecordedThisMonth: [{ store: 'Anywhere', tax: '$0.20' }] });
+    expect(groceryFacts(g, anywhere, '2027-01-01', {})).toMatchObject({ creditRecorded: [{ store: 'Anywhere', counted: true }], taxRecorded: [{ month: '2027-01', store: 'Anywhere', tax: '$0.20' }] });
   });
   it('gives the price now on the item for a purchase with none, outside the sum', () => {
     const out = groceryFacts(oats({ cents: 300 }), jan({ oats: { got: true, unpriced: true } }), '2027-01-01', {});
@@ -87,11 +87,22 @@ describe('groceryFacts', () => {
   });
   it('ignores a question it cannot read', () => {
     const q = { month: 'June', store: 7, latest: 1.5, total: -4 };
-    expect(groceryFacts(oats(), jan({ oats: { got: true, cents: 100 } }), '2027-01-01', q)).not.toHaveProperty('statedTotal');
+    const out = groceryFacts(oats(), jan({ oats: { got: true, cents: 100 } }), '2027-01-01', q);
+    expect(out).toMatchObject({ month: '2027-01', items: 1, pricedSum: '$1.00' });
+    expect(out).not.toHaveProperty('statedTotal');
     expect(groceryFacts(oats(), {}, '2027-01-01', { total: Number.NaN })).toEqual({ month: '2027-01', nothingBought: true });
   });
+  it('counts a purchase of an item since removed from the list, so nothing is left that was spent', () => {
+    const m = jan({ oats: { got: true, cents: 1000 }, gone: { got: true, cents: 2000, store: 'Aldi' } }, { credit: { Aldi: 300 } });
+    expect(groceryFacts(oats(), m, '2027-01-01', { total: 27 })).toMatchObject({ items: 2, pricedSum: '$30.00', leftAfterPriced: '$0.00' });
+    expect(groceryFacts({ stores: ['Aldi'], items: [] }, m, '2027-01-01', {})).toMatchObject({ items: 2, bought: [{ store: 'Anywhere' }, { name: 'A removed item', store: 'Aldi' }] });
+  });
+  it('files an item whose store is no longer listed under Anywhere, with its credit', () => {
+    const m = jan({ oats: { got: true, cents: 1000 } }, { credit: { '': 300 } });
+    expect(groceryFacts(oats({ store: 'Lidl' }), m, '2027-01-01', { total: 7 })).toMatchObject({ bought: [{ store: 'Anywhere' }], leftAfterPriced: '$0.00' });
+  });
   it('points to the latest month that has the store asked about', () => {
-    const g: Grocery = { stores: [], items: [item('oats'), item('rice', { store: 'Costco' })] };
+    const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('oats'), item('rice', { store: 'Costco' })] };
     const months = { '2026-11': month({ oats: { got: true, cents: 100 } }), '2026-12': month({ rice: { got: true, cents: 100 } }), ...jan({ rice: { got: true, cents: 100 } }) };
     expect(groceryFacts(g, months, '2027-01-01', { store: 'Aldi' })).toMatchObject({ nothingAtStore: true, latestMonthWithPurchases: '2026-11' });
   });

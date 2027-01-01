@@ -8,12 +8,12 @@ import { MAX_PORTION, MAX_REPEAT_DAYS, MAX_WEEK_AHEAD, MAX_WEEK_ITEMS, MIN_PORTI
 import { MAX_DRAFT_INGREDIENTS, MAX_DRAFT_SERVINGS, MAX_DRAFT_STEP, MAX_DRAFT_STEPS } from '../src/shared/recipeDraft.ts';
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
-import { normGroceryItem, normGroceryMonth } from '../src/shared/grocery.ts';
+import { normGroceryItem, normGroceryMonth, normGroceryStore } from '../src/shared/grocery.ts';
 import { groceryFacts, type GroceryQuestion } from '../src/shared/assistantGrocery.ts';
 import { planFacts, type PlanInput } from '../src/shared/assistantPlan.ts';
 import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
-import type { BodyEntry, DietEntry, Grocery, GroceryItem, GroceryMonth, LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
+import type { BodyEntry, DietEntry, Grocery, GroceryItem, GroceryMonth, GroceryStore, LogEntry, LogSet, Program, Recipe } from '../src/types.ts';
 
 // The assistant's tools (brief ai-assistant, ADR 162). Every tool reads, none writes; each reads only the signed-in person's own rows, inside their
 // own database transaction (row-level security) and with an explicit user_id filter besides. The model never chooses whose data: no tool takes a user id.
@@ -183,22 +183,24 @@ export function runPlanTool(input: unknown, d: AssistantData, recipes: readonly 
 /** The tool that reads what groceries cost (brief assistant-grocery-prices). It runs in assistant.ts through `runGroceryTool`; read-only, no user id, and no sharing group, person, payer or note. */
 export const GROCERY_TOOL: ToolDef = {
   name: 'get_grocery_prices',
-  description: 'The groceries the person ticked bought on their Shopping list, newest tick first, worked out by the app: name, store, when, count, line cost and priceState (saved: a price is on the purchase; ticking an item copies its last known price, so it may not be what they paid this time; none: no price), with up to 3 earlier prices in past; a purchase with none may carry currentPrice, the price on the item now, which is in no sum. creditRecordedThisMonth is a receipt discount or rewards credit; counted true means leftAfterPriced already allows for it. Also pricedSum and, when you pass total, leftAfterPriced (the total less the priced items) or pricedSumIsOverTotalBy. With latest and no month it takes the newest ticks across months and ignores store. When the result has latestMonthWithPurchases and the person named no month, call again with that month. Quote every figure exactly and never add or subtract them yourself.',
+  description: 'The groceries the person ticked bought on their Shopping list, newest tick first, worked out by the app: name, store, when, count, line cost and priceState (saved: a price is on the purchase; ticking an item copies its last known price, so it may not be what they paid this time; none: no price), with up to 3 earlier prices in past; a purchase with none may carry currentPrice, the price on the item now, which is in no sum. creditRecorded is a receipt discount or rewards credit; counted true means leftAfterPriced already allows for it. Also pricedSum and, when you pass total, leftAfterPriced (the total less the priced items) or pricedSumIsOverTotalBy. With latest it takes the newest ticks and ignores store, and with no month it looks across months. When the result has latestMonthWithPurchases and the person named no month, call again with that month. Quote every figure exactly and never add or subtract them yourself.',
   input_schema: { type: 'object', additionalProperties: false, properties: {
     month: { type: 'string', description: 'YYYY-MM. Leave out for this month.' },
     store: { type: 'string', description: 'Only this store, when the person named one.' },
     latest: { type: 'integer', description: 'Only the most recently ticked N items, when the person says they just bought or ticked N.' },
-    total: { type: 'number', description: 'The total in dollars the person says they paid (for example 32.57). Pass it only with latest, or when they say it covers everything bought that month (at that store, if you pass store); otherwise it is compared with other shopping trips.' },
+    total: { type: 'number', description: 'The total in dollars the person says they paid (for example 32.57). Pass it only with latest, or, without latest, when they say it covers everything bought that month (at that store, if you pass store); otherwise it is compared with other shopping trips.' },
   } },
 };
 
-/** The signed-in person's whole Shopping history, for the grocery price tool: their `grocery_item` rows and their newest MAX_GROCERY_MONTHS `grocery_months` rows. Own rows only, explicit user filter inside their own database transaction (row-level security). */
+/** The signed-in person's whole Shopping history, for the grocery price tool: their `grocery_store` and `grocery_item` rows (removed stores kept as retired) and their newest MAX_GROCERY_MONTHS `grocery_months` rows. Own rows only, explicit user filter inside their own database transaction (row-level security). */
 export async function loadGroceryHistory(db: Kysely<DB>, userId: string): Promise<{ grocery: Grocery; months: Record<string, GroceryMonth> }> {
   return inUserTransaction(db, userId, async trx => {
     const rows = await trx.selectFrom('list_items').select(['data']).where('user_id', '=', userId).where('list', '=', 'grocery_item').where('deleted_at', 'is', null).orderBy('position').orderBy('id').limit(MAX_GROCERY_ROWS).execute();
+    const storeRows = await trx.selectFrom('list_items').select(['data']).where('user_id', '=', userId).where('list', '=', 'grocery_store').where('deleted_at', 'is', null).orderBy('position').orderBy('id').limit(MAX_GROCERY_ROWS).execute();
+    const stores = storeRows.map(r => normGroceryStore(r.data)).filter((x): x is GroceryStore => x !== null);
     const saved = await trx.selectFrom('grocery_months').select(['month', 'data']).where('user_id', '=', userId).where('deleted_at', 'is', null).orderBy('month', 'desc').limit(MAX_GROCERY_MONTHS).execute();
     const items = rows.map(r => normGroceryItem(r.data)).filter((x): x is GroceryItem => x !== null);
-    return { grocery: { stores: [], items }, months: Object.fromEntries(saved.map(m => [String(m.month), normGroceryMonth(m.data)])) };
+    return { grocery: { stores: stores.filter(s => !s.retired).map(s => s.n), retired: stores.filter(s => s.retired).map(s => s.n), items }, months: Object.fromEntries(saved.map(m => [String(m.month), normGroceryMonth(m.data)])) };
   });
 }
 const MAX_GROCERY_MONTHS = 24;
