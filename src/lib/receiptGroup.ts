@@ -78,6 +78,16 @@ export function shareMatches(lines: readonly ReceiptLine[]): ReceiptLine[] {
   });
 }
 
+/** Saved choices made when a merged row's lines were still rows of their own (an older draft): every line of a row takes its first chosen item, so what Apply writes is what the row shows. */
+export function alignChoices<C extends { itemId: string | null }>(rows: readonly ReceiptRow[], choices: readonly C[]): C[] {
+  const out = [...choices];
+  for (const row of rows) {
+    const chosen = row.lines.map(i => choices[i]!).find(c => c.itemId) ?? choices[row.lines[0]!]!;
+    for (const i of row.lines) out[i] = chosen;
+  }
+  return out;
+}
+
 /** The row as one receipt line, for what reads a line (the Add to list form's starting values): the sums, the first line's text. */
 export const rowAsLine = (row: ReceiptRow, lines: readonly ReceiptLine[]): ReceiptLine => ({ ...lines[row.lines[0]!]!, text: row.text, qty: row.qty, grossCents: row.grossCents, discountCents: row.discountCents });
 

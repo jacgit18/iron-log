@@ -34,7 +34,7 @@ describe('stageAllUnmatched', () => {
     expect(r.added.map(x => x.n)).toEqual(['Milk']);
     expect(r.skipped.map(s => [s.text, s.reason])).toEqual([['RETURN', 'no price']]);
     expect(r.picks.map(p => [p.id, p.lines])).toEqual([['i-Eggs', [1]], ['new:1', [2, 3]], ['new:9', [4]]]);
-    expect(r.attached).toEqual([1, 4]);
+    expect(r.attached).toEqual([{ line: 1, id: 'i-Eggs' }, { line: 4, id: 'new:9' }]);
   });
   it('makes one item for a merged row', () => {
     const r = run([line('EGGS', 500), line('EGGS', 500), line('MILK', 400)]);
@@ -79,8 +79,9 @@ describe('undoAddAll', () => {
 
 describe('undoAddAll on lines matched to an item already there', () => {
   it('frees only the lines this press matched', () => {
-    const choices: Choice[] = [{ itemId: 'i-Eggs', include: true }, { itemId: 'i-Eggs', include: true }];
-    expect(undoAddAll([], [], choices, [1]).choices).toEqual([{ itemId: 'i-Eggs', include: true }, { itemId: null, include: false }]);
+    const choices: Choice[] = [{ itemId: 'i-Eggs', include: true }, { itemId: 'i-Eggs', include: true }, { itemId: 'i-Rice', include: true }];
+    const attached = [{ line: 1, id: 'i-Eggs' }, { line: 2, id: 'i-Eggs' }]; // line 2 was re-pointed since
+    expect(undoAddAll([], [], choices, attached).choices).toEqual([choices[0], { itemId: null, include: false }, choices[2]]);
   });
 });
 
@@ -91,6 +92,7 @@ describe('addAllText', () => {
     expect(addAllText({ added: a, skipped: [] })).toBe('Added 1 new item (saved when you press Apply).');
     expect(addAllText({ added: [...a, ...a], skipped: [{ text: 'a', reason: 'no price' }, { text: 'b', reason: 'list full' }, { text: 'c', reason: 'list full' }] }))
       .toBe('Added 2 new items (saved when you press Apply). 3 skipped: 1 with no price, 2 left out because the list is full.');
-    expect(addAllText({ added: [], skipped: [], attached: [1, 4] })).toBe('Matched 2 lines to items already on your list.');
+    expect(addAllText({ added: [], skipped: [], attached: [{ line: 1, id: 'i' }, { line: 4, id: 'j' }] })).toBe('Matched 2 lines to items already on your list.');
+    expect(addAllText({ added: a, skipped: [], attached: [{ line: 1, id: 'n' }] })).toBe('Added 1 new item (saved when you press Apply).');
   });
 });
