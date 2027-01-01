@@ -53,3 +53,19 @@ test('a hand tick is replaced unless the box is ticked, and ticking it counts as
   expect(line).toMatchObject({ at: '2026-09-20', cents: 450 });
   expect(line.buys).toBeUndefined();
 });
+
+test('a name typed on a row Apply leaves alone is still saved', async ({ page }) => {
+  await seed(page, { eggs: { buys: [{ at: '2026-09-03', rc: true, qty: 1, cents: 400 }] } });
+  await page.route('**/api/scan/receipt', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, result: { kind: 'ok', receipt: { date: '2026-09-03', lines: [
+    { text: 'ORG EGGS', qty: 1, grossCents: 400, discountCents: 0, matchId: 'eggs' }, { text: 'WHOLE MILK', qty: 1, grossCents: 389, discountCents: 0, matchId: null },
+  ] } } }) }));
+  await page.getByLabel('Receipt photo').setInputFiles(photo);
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Add to list: WHOLE MILK' }).click();
+  await sheet.getByRole('button', { name: 'Add item' }).click();
+  await sheet.getByRole('textbox', { name: 'Name for ORG EGGS' }).fill('Brown eggs');
+  await sheet.getByRole('textbox', { name: 'Name for ORG EGGS' }).press('Enter');
+  await sheet.getByRole('button', { name: 'Apply 1 item' }).click();
+  const names = await page.evaluate(() => JSON.parse(localStorage.getItem('ironlog:grocery/main')).items.map(i => i.n));
+  expect(names).toContain('Brown eggs');
+});
