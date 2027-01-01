@@ -11,7 +11,7 @@ import { findMatches } from '../../lib/dietPlan.js';
 import { logRecipeAtUsual } from '../../lib/logAtUsual.js';
 import { mealLine } from '../../lib/dietMeals.js';
 import { quickRows, savedMealsNote } from '../../lib/quickMeals.js';
-import { ADD_FLOWS, addFlows, addGroups, addMode, addingTo, mealFlows, mealGroups, shortDay, startMeal, type AddFlow } from '../../lib/nutritionBoard.js';
+import { ADD_FLOWS, addFlows, addMenu, addMode, addingTo, mealFlows, shortDay, startMeal, type AddFlow } from '../../lib/nutritionBoard.js';
 import { stampMeal } from '../../lib/stampMeal.js';
 import { planStart } from '../../lib/plannedAmount.js';
 import { amountText } from '../../lib/foodUnit.js';
@@ -27,7 +27,6 @@ import type { PlanSlot, Recipe } from '../../types.ts';
 import CopyDay from '../diet/CopyDay.js';
 import EntryForm from '../diet/EntryForm.js';
 import FindFood from '../diet/FindFood.js';
-import FindStart from '../diet/FindStart.js';
 import SaveMeal from '../diet/SaveMeal.js';
 import SavedMeals from '../diet/SavedMeals.js';
 import type { FoodFill, ScanResume } from '../diet/FoodSearch.js';
@@ -41,7 +40,7 @@ import DayPicker from './DayPicker.js';
 
 type Scope = 'one' | 'onward' | 'pick';
 const SCOPES: readonly { id: Scope; label: string }[] = [{ id: 'one', label: 'Just this day' }, { id: 'onward', label: 'This day on' }, { id: 'pick', label: 'Pick days' }];
-const FLOW_ICON: Record<AddFlow, IconName> = { quick: 'spark', barcode: 'scan', oneoff: 'edit', combine: 'plus', find: 'search', meals: 'star', recipes: 'book', copy: 'undo', savemeal: 'plus' };
+const FLOW_ICON: Record<AddFlow, IconName> = { barcode: 'scan', oneoff: 'edit', combine: 'plus', find: 'search', meals: 'star', recipes: 'book', copy: 'undo', savemeal: 'plus' };
 const KEY = 'nb-last-meal';
 const lastMeal = (): PlanSlot | null => { try { const v = localStorage.getItem(KEY); return PLAN_SLOTS.find(s => s === v) ?? null; } catch { return null; } };
 const remember = (s: PlanSlot) => { try { localStorage.setItem(KEY, s); } catch { /* private window: the pick just is not remembered */ } };
@@ -59,6 +58,8 @@ export default function AddFoodSheet() {
   const first = typeof modal?.flow === 'string' && (flows as readonly string[]).includes(modal.flow) ? (modal.flow as AddFlow) : null;
   const [picked, setFlow] = useState<AddFlow | null>(first);
   const flow = picked && (flows as readonly string[]).includes(picked) ? picked : null; // a way that stops being offered (the day's last food went) falls back to the list
+  const menu = addMenu(day, today, eaten, !!intoMeal);
+  const [more, setMore] = useState(false); // closed each time the sheet opens, and again after a way is picked
   const [meal, setMeal] = useState<PlanSlot>(() => { const n = new Date(); return PLAN_SLOTS.find(s => s === modal?.meal) ?? startMeal(lastMeal(), n.getHours() * 60 + n.getMinutes()); }); // `modal.meal`: the empty meal's Add control picked it
   const [explicit, setExplicit] = useState(() => PLAN_SLOTS.some(s => s === modal?.meal)); // true once the person pressed a meal (or opened the sheet from an empty meal's Add): then every recipe goes there; until then a recipe goes to its usual meal (brief nutrition-meal-labels-year-repeat)
   const [msg, setMsg] = useState('');
@@ -73,7 +74,7 @@ export default function AddFoodSheet() {
   };
   const pick = (s: PlanSlot) => { setMeal(s); setExplicit(true); remember(s); };
   // Combine foods is its own sheet: it logs one entry and says so on the board's status line
-  const choose = (f: AddFlow) => { if (f === 'barcode') { scan(); return; } if (f === 'combine') { useAppStore.getState().openModal({ type: 'nbplate', day, ...(intoMeal ? { meal: intoMeal } : {}), onMsg: modal?.onMsg }); return; } setFlow(f); setMsg(''); setUndo(null); };
+  const choose = (f: AddFlow) => { if (f === 'barcode') { scan(); return; } if (f === 'combine') { useAppStore.getState().openModal({ type: 'nbplate', day, ...(intoMeal ? { meal: intoMeal } : {}), onMsg: modal?.onMsg }); return; } setFlow(f); setMore(false); setMsg(''); setUndo(null); };
   const said: Say = (t, u) => { setMsg(t); setUndo(u ? () => u : null); (modal?.onMsg as Say | undefined)?.(t, u); };
   const resume = modal?.resume as ScanResume | undefined;
   const reopen = (r: ScanResume) => useAppStore.getState().openModal({ ...(modal ?? { type: 'nbadd' }), type: 'nbadd', day, flow: 'find', resume: r });
@@ -103,14 +104,18 @@ export default function AddFoodSheet() {
       )}
       {!flow && (
         <div className="nb-menu" aria-label="Ways to add food" role="group">
-          {(intoMeal ? mealGroups : (g: { label: string; flows: AddFlow[] }[]) => g)(addGroups(day, today, eaten).map(g => ({ ...g, flows: g.flows.filter(f => (flows as readonly string[]).includes(f)) })).filter(g => g.flows.length > 0)).map(g => (
+          {menu.groups.map(g => g.label === null ? <WayList key="first" flows={g.flows} onPick={choose} /> : (
             <section key={g.label} aria-labelledby={`nb-grp-${g.label.replace(/\W+/g, '-')}`}>
               <h3 className="nb-grouph" id={`nb-grp-${g.label.replace(/\W+/g, '-')}`}>{g.label}</h3>
-              <ul>
-                {g.flows.map(f => <li key={f}><button type="button" className="btn" onClick={() => choose(f)}><Icon name={FLOW_ICON[f]} /><b>{ADD_FLOWS[f].label}</b><span>{ADD_FLOWS[f].hint}</span></button></li>)}
-              </ul>
+              <WayList flows={g.flows} onPick={choose} />
             </section>
           ))}
+          {menu.more.length > 0 && (
+            <>
+              <button type="button" className="btn" id="nb-more" aria-expanded={more} onClick={() => setMore(m => !m)}><Icon name={more ? 'chevron-up' : 'chevron-down'} /><b>More</b><span>{menu.more.map(f => ADD_FLOWS[f].label).join(', ')}</span></button>
+              {more && <WayList flows={menu.more} onPick={choose} />}
+            </>
+          )}
         </div>
       )}
       {body}
@@ -121,6 +126,10 @@ export default function AddFoodSheet() {
       </div>
     </Sheet>
   );
+}
+
+function WayList({ flows, onPick }: { flows: readonly AddFlow[]; onPick: (f: AddFlow) => void }) {
+  return <ul>{flows.map(f => <li key={f}><button type="button" className="btn" onClick={() => onPick(f)}><Icon name={FLOW_ICON[f]} /><b>{ADD_FLOWS[f].label}</b><span>{ADD_FLOWS[f].hint}</span></button></li>)}</ul>;
 }
 
 function FlowBody({ flow, day, today, intoMeal, meal, explicit, scope, targets, fill, onFill, onMsg, reopen, resume }: { flow: AddFlow; day: string; today: string; intoMeal: PlanSlot | undefined; meal: PlanSlot; explicit: boolean; scope: Scope; targets: string[]; fill: { key: number; food?: FoodFill }; onFill: (f: FoodFill) => void; onMsg: Say; reopen: (r: ScanResume) => void; resume?: ScanResume }) {
@@ -150,7 +159,6 @@ function FlowBody({ flow, day, today, intoMeal, meal, explicit, scope, targets, 
     onMsg(run.error ?? run.text); // a refusal shows the store's words alone, never 'Added 0 from ...'
   };
   const logNow = (r: Recipe) => { if (!hasMacros(r)) { st().openModal({ type: 'portion', id: r.id, day }); return; } const m = logRecipeAtUsual(stampMeal(st(), intoMeal), r, day, today); if (m.ok) onMsg(m.text, m.undo); else onMsg(m.error); }; // one tap logs at the usual portion and the sheet stays open; a day ahead plans through the portion sheet (below)
-  if (flow === 'quick') return <FindStart day={day} today={today} {...(intoMeal ? { slot: intoMeal } : {})} onMsg={onMsg} />;
   if (flow === 'oneoff') {
     return <EntryForm key={fill.key} idp="dt-add" start={fill.food} submitLabel="Add"
       amounts={{ ...(fill.food?.micro ? { micro: fill.food.micro } : {}), ...(fill.food ? { kcal: fill.food.kcal } : {}) }}

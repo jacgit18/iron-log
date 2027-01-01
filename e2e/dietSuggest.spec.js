@@ -3,7 +3,7 @@ import { closeSheet, openAdd, openNutrition, todayCol } from './nutritionBoardHe
 
 // Suggested now and Copy yesterday (brief diet-suggest-and-copy). The ranking and copy rules are node tests in dietSuggest.test.ts; this covers the wiring:
 // a food you logged shows up as a one-tap suggestion, the copy checklist adds only what is ticked, and yesterday's empty day disables the button.
-// Food is added in the add sheet (ways of adding: Quick add, One-off food, Copy yesterday); the day's Eaten list is on today's column of the Nutrition board.
+// Food is added in the add sheet (ways of adding: Find food, One-off food, Copy yesterday); the day's Eaten list is on today's column of the Nutrition board.
 const nutrition = openNutrition;
 const eaten = page => todayCol(page).locator('.nb-eat');
 // Types one food into the One-off food form of the open sheet and presses Add.
@@ -16,13 +16,13 @@ const log = async (sheet, name, kcal, p) => {
 
 test('a logged food comes back as a one-tap suggestion', async ({ page }) => {
   await nutrition(page);
-  let sheet = await openAdd(page, 'Quick add');
+  let sheet = await openAdd(page, 'Find food');
   await expect(sheet.getByText('Suggested now')).toHaveCount(0);
   await closeSheet(page);
   sheet = await openAdd(page, 'One-off food');
   await log(sheet, 'Oats', 350, 12);
   await closeSheet(page);
-  sheet = await openAdd(page, 'Quick add');
+  sheet = await openAdd(page, 'Find food');
   const sugg = sheet.getByRole('list', { name: 'Suggested now' });
   await expect(sugg.getByRole('button', { name: 'Oats · 350 kcal' })).toBeVisible();
   await sugg.getByRole('button', { name: 'Oats · 350 kcal' }).click();

@@ -51,7 +51,7 @@ test('a day ahead still offers only Saved meals and Recipes (plan items)', async
   await openNutrition(page);
   await col(page, '2026-09-26').getByRole('button', { name: /^Sat 26/ }).click();
   const sheet = await openAdd(page);
-  await expect(sheet.getByRole('button', { name: /^(Quick add|One-off food|Scan and log|Find food|Copy)/ })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /^(One-off food|Scan and log|Find food|Copy)/ })).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: /^Recipes/ })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^Saved meals/ })).toBeVisible();
 });

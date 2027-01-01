@@ -8,11 +8,12 @@ import { foodTypeOf } from '../../lib/foodType.js';
 import { FOOD_TYPE_LABEL } from '../../shared/recipes.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import type { PlanSlot } from '../../types.ts';
+import FindStart from './FindStart.js';
 import FoodSearch, { type FoodFill, type ScanResume } from './FoodSearch.js';
 import './Diet.css';
 
 // "Find a food" (brief diet-auto-macros): type a name, see what you logged before and your own recipes with their numbers, pick one. A pick logs at once at the usual portion on today or an earlier day (brief nutrition-log-first-portion-row); a day ahead opens the portion sheet (brief log-or-plan-control), and a food with no recipe behind it is log only. Nothing is stored for this; it reads the log and the recipes.
-// The same words also go to the USDA food search (brief diet-food-lookup) so one box finds both; a USDA pick fills the Quick add form below, like the Look up nutrition box.
+// The same words also go to the USDA food search (brief diet-food-lookup) so one box finds both; a USDA pick fills the One-off food form below, like the Look up nutrition box.
 export default function FindFood({ day, today, slot, onFood, onMsg, reopen, resume }: { day: string; today: string; slot?: PlanSlot; onFood: (fill: FoodFill) => void; onMsg: Say; reopen?: (r: ScanResume) => void; resume?: ScanResume }) {
   const diet = useAppStore(s => s.diet);
   const recipes = useAppStore(s => s.recipes);
@@ -37,6 +38,7 @@ export default function FindFood({ day, today, slot, onFood, onMsg, reopen, resu
       <label className="field" htmlFor="dt-find-q">Search your past meals and recipes
         <input id="dt-find-q" type="search" autoFocus={Boolean(resume && !resume.hit && !resume.label)} value={q} maxLength={80} autoComplete="off" onChange={e => setQ(e.target.value)} />
       </label>
+      {q.trim() === '' && day <= today && !resume?.hit && !resume?.label && <FindStart day={day} today={today} {...(slot ? { slot } : {})} onMsg={onMsg} />}
       {found.length > 0 && (
         <ul className="dt-recents" aria-label="Matches">
           {found.map(f => {

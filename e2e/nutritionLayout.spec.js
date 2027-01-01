@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { openMore } from './nutritionBoardHelpers.js';
 
 // What a unit test cannot catch: where things sit on a phone and how the Add sheet lines up (brief nutrition-header-sheet-wording).
 const open = async page => { await page.goto('/#/daily/nutrition'); await expect(page.locator('#nb-h')).toBeAttached(); await expect(page.locator('.nb-col').first()).toBeVisible(); };
@@ -14,13 +15,13 @@ test('on a 375 x 812 phone the day card starts under 400px (486px on main, 522px
   for (const n of ['Add food', 'Scan and log']) await expect(page.getByRole('button', { name: n, exact: true })).toBeVisible();
 });
 
-test('the Add food sheet shows three labelled groups and every way starts at the same left edge, with its icon', async ({ page }) => {
+test('the Add food sheet shows three ways and More, and every way starts at the same left edge, with its icon', async ({ page }) => {
   await open(page);
   await page.locator('#nb-add').click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Fastest', 'From what you have', 'Whole days and meals']);
+  await openMore(sheet);
   const rows = await sheet.locator('.nb-menu .btn').evaluateAll(bs => bs.map(b => ({ x: Math.round(b.getBoundingClientRect().x), icon: !!b.querySelector('svg'), name: b.querySelector('b').textContent })));
-  expect(rows.map(r => r.name)).toEqual(['Quick add', 'Scan and log', 'One-off food', 'Combine foods', 'Find food', 'Recipes', 'Saved meals', 'Copy yesterday']); // no Save as a meal row until something is eaten (spec mealDoors)
+  expect(rows.map(r => r.name)).toEqual(['Find food', 'Scan and log', 'One-off food', 'More', 'Saved meals', 'Recipes', 'Combine foods', 'Copy yesterday']); // no Save as a meal row until something is eaten (spec mealDoors)
   expect(new Set(rows.map(r => r.x)).size).toBe(1);
   expect(rows.every(r => r.icon)).toBe(true);
   const text = await sheet.locator('.nb-menu .btn').evaluateAll(bs => bs.map(b => getComputedStyle(b).textAlign));

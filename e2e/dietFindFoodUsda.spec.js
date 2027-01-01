@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.js';
 import { closeSheet, openAdd, openNutrition, stubReader, todayCol } from './nutritionBoardHelpers.js';
 
 // "Search your past meals and recipes" also asks the USDA food search (brief diet-food-lookup follow-up, 2026-10-31). The parsing and caps are node tests;
-// this covers the wiring with the route stubbed: one box shows your own matches and the database results, and a database pick fills the Quick add form.
+// this covers the wiring with the route stubbed: one box shows your own matches and the database results, and a database pick fills the One-off food form.
 // The search and the One-off food form live in the add sheet (brief nutrition-board): `diet` is that sheet, `nutrition` opens it on Find food, `oneOff` switches to the One-off food way (always open).
 const diet = page => page.getByRole('dialog');
 const nutrition = async page => { await openNutrition(page); await openAdd(page, 'Find food'); };
@@ -10,7 +10,7 @@ const oneOff = async page => { await diet(page).getByRole('button', { name: 'Bac
 const hits = [{ id: 1, name: 'Oats, rolled', kcal: 379, p: 13.2, c: 67.7, f: 6.5 }];
 const stub = (page, status, body) => page.route('**/api/foods/search*', route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
 
-test('typing in the past-meals search shows database results, and a pick fills the Quick add form', async ({ page }) => {
+test('typing in the past-meals search shows database results, and a pick fills the One-off food form', async ({ page }) => {
   await stub(page, 200, { ok: true, hits });
   await nutrition(page);
   await diet(page).getByLabel('Search your past meals and recipes').fill('oats');

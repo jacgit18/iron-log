@@ -123,42 +123,42 @@ export const addMode = (day: string, today: string): AddMode => (day > today ? '
 export const mealAddShown = (slot: PlanSlot | null | undefined, day: string, today: string): boolean => !!slot && (addMode(day, today) === 'plan' || day === today);
 
 /** The ways of adding that put food into the meal that was pressed on today: the ones whose log goes through the one stamped port. The scan, Copy yesterday and Save as a meal are not (a scan reads the camera and saves to Recipes; the other two act on a whole day), so they stay on the toolbar and the full menu. */
-export const mealFlows = (flows: readonly AddFlow[]): AddFlow[] => flows.filter(f => f === 'quick' || f === 'oneoff' || f === 'combine' || f === 'find' || f === 'meals' || f === 'recipes');
+export const mealFlows = (flows: readonly AddFlow[]): AddFlow[] => flows.filter(f => f === 'oneoff' || f === 'combine' || f === 'find' || f === 'meals' || f === 'recipes');
 
 /** The add sheet's ways of adding. A future day plans (recipes and saved meals only); today and an earlier day log what was eaten. */
-export type AddFlow = 'quick' | 'barcode' | 'oneoff' | 'combine' | 'find' | 'meals' | 'recipes' | 'copy' | 'savemeal';
+export type AddFlow = 'barcode' | 'oneoff' | 'combine' | 'find' | 'meals' | 'recipes' | 'copy' | 'savemeal';
 export const ADD_FLOWS: Record<AddFlow, { label: string; hint: string }> = {
-  quick: { label: 'Quick add', hint: 'Foods you log most, and suggestions for now' },
   barcode: { label: 'Scan and log', hint: 'Camera, then save the food to Recipes and log it' },
   oneoff: { label: 'One-off food', hint: 'Type a name, calories and protein' },
   combine: { label: 'Combine foods', hint: 'Put saved foods together into one meal' },
-  find: { label: 'Find food', hint: 'Your past meals, your recipes and the food database; a label photo if a scan misses' },
+  find: { label: 'Find food', hint: 'Recent foods, your past meals and recipes, and the food database; a label photo if a scan misses' },
   meals: { label: 'Saved meals', hint: 'Add a meal you saved' },
   recipes: { label: 'Recipes', hint: 'Add a recipe by portion' },
   copy: { label: 'Copy yesterday', hint: 'Tick what to copy from the day before' },
   savemeal: { label: 'Save as a meal in Recipes', hint: 'Turn what you ate into a meal in Recipes' },
 };
-const EAT_FLOWS: readonly AddFlow[] = ['quick', 'barcode', 'oneoff', 'combine', 'find', 'meals', 'recipes', 'copy', 'savemeal'];
+const EAT_FLOWS: readonly AddFlow[] = ['barcode', 'oneoff', 'combine', 'find', 'meals', 'recipes', 'copy', 'savemeal'];
 const PLAN_FLOWS: readonly AddFlow[] = ['meals', 'recipes'];
-/** The shortcut buttons beside + Add food, so the toolbar keeps its shape on every day: today and an earlier day log (scan; Quick add and One-off food are in the Add food menu, button review N1), a day ahead plans (recipes, saved meals). */
+/** The shortcut buttons beside + Add food, so the toolbar keeps its shape on every day: today and an earlier day log (scan; Find food and One-off food are in the Add food menu, button review N1), a day ahead plans (recipes, saved meals). */
 export const toolbarFlows = (day: string, today: string): readonly AddFlow[] => (addMode(day, today) === 'plan' ? ['recipes', 'meals'] : ['barcode']);
 /** The ways to add on a day. `eaten` is how many foods that day has eaten: with none, "Save as a meal" has nothing to save, so it is not offered (owner, 2026-11-12). */
 export const addFlows = (day: string, today: string, eaten: number): readonly AddFlow[] => (addMode(day, today) === 'plan' ? PLAN_FLOWS : eaten > 0 ? EAT_FLOWS : EAT_FLOWS.filter(f => f !== 'savemeal'));
 
-/** The add sheet's menu in three labelled groups (brief nutrition-header-sheet-wording); a group with no way on that day is left out (a day ahead has no Fastest group). */
-export const ADD_GROUPS: readonly { label: string; flows: readonly AddFlow[] }[] = [
-  { label: 'Fastest', flows: ['quick', 'barcode', 'oneoff'] },
-  { label: 'From what you have', flows: ['combine', 'find', 'recipes'] },
-  { label: 'Whole days and meals', flows: ['meals', 'copy', 'savemeal'] },
+/** The add sheet's menu (brief add-food-menu). Today and an earlier day show three ways and fold the rest under More; a day ahead keeps its two labelled groups. */
+const FIRST_FLOWS: readonly AddFlow[] = ['find', 'barcode', 'oneoff'];
+const MORE_FLOWS: readonly AddFlow[] = ['meals', 'recipes', 'combine', 'copy', 'savemeal'];
+const PLAN_GROUPS: readonly { label: string; flows: readonly AddFlow[] }[] = [
+  { label: 'From what you have', flows: ['recipes'] },
+  { label: 'Whole days and meals', flows: ['meals'] },
 ];
-/** The menu groups for a meal that was pressed on today: only Saved meals is left of "Whole days and meals", so it joins "From what you have" instead of standing alone under a heading about whole days. */
-export const mealGroups = (groups: readonly { label: string; flows: AddFlow[] }[]): { label: string; flows: AddFlow[] }[] => {
-  const whole = groups.find(g => g.label === 'Whole days and meals');
-  return groups.filter(g => g !== whole).map(g => (g.label === 'From what you have' && whole ? { ...g, flows: [...g.flows, ...whole.flows] } : g));
-};
-export const addGroups = (day: string, today: string, eaten: number): { label: string; flows: AddFlow[] }[] => {
-  const on = addFlows(day, today, eaten);
-  return ADD_GROUPS.map(g => ({ label: g.label, flows: g.flows.filter(f => on.includes(f)) })).filter(g => g.flows.length > 0);
+export interface AddMenu { groups: { label: string | null; flows: AddFlow[] }[]; more: AddFlow[] }
+/** `intoMeal` is a meal's own Add on today: only the ways that log into that meal. A group or More with nothing in it is empty. */
+export const addMenu = (day: string, today: string, eaten: number, intoMeal = false): AddMenu => {
+  const all = addFlows(day, today, eaten);
+  const on = intoMeal ? mealFlows(all) : all;
+  const pick = (flows: readonly AddFlow[]) => flows.filter(f => on.includes(f));
+  if (addMode(day, today) === 'plan') return { groups: PLAN_GROUPS.map(g => ({ label: g.label, flows: pick(g.flows) })), more: [] };
+  return { groups: [{ label: null, flows: pick(FIRST_FLOWS) }], more: pick(MORE_FLOWS) };
 };
 
 export interface Meter { key: 'kcal' | 'protein' | 'carbs' | 'fat' | 'water'; label: string; unit: string; value: number; target: number | null; over: boolean; text: string; note?: string; hidden?: boolean }

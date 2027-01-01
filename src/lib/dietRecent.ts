@@ -6,7 +6,7 @@ import { hasMacros, roomOn } from './dietLog.js';
 import { suggestNow } from './dietSuggest.js';
 import type { Food } from './foodMacros.js';
 
-/* ---------- Recent and favorites in Quick add (brief nutrition-quick-log): the foods you reach for most, as chips. Pure; the strip calls this. ---------- */
+/* ---------- Recent and favorites before a Find food search (briefs nutrition-quick-log, add-food-menu): the foods you reach for most, as chips. Pure; the strip calls this. ---------- */
 
 /** The most chips the strip shows. */
 export const QUICK_MAX = 8;

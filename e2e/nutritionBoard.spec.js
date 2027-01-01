@@ -141,7 +141,7 @@ test('a day ahead plans recipes into the picked meal, and shows the plan as a li
   await openNutrition(page);
   await col(page, '2026-09-25').getByRole('button', { name: /^Fri 25/ }).click();
   const sheet = await openAdd(page);
-  await expect(sheet.getByRole('button', { name: /^(Quick add|One-off food|Scan and log)/ })).toHaveCount(0); // food is eaten on the day; ahead only plans
+  await expect(sheet.getByRole('button', { name: /^(Find food|One-off food|Scan and log)/ })).toHaveCount(0); // food is eaten on the day; ahead only plans
   await sheet.getByRole('button', { name: 'Lunch' }).click();
   await sheet.getByRole('button', { name: /^Recipes/ }).click();
   await sheet.getByRole('button', { name: 'Plan Chili for Lunch' }).click();

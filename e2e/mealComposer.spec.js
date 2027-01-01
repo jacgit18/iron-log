@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { openNutrition, openWay, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief meal-composer: Combine foods from a meal's Add button. The maths, the name rule and the entry shape are node tests (src/lib/plateTotals.test.ts); this covers the wiring:
 // open from Add food, pick foods, Less and More, one live total, Log, the row, Edit reopening the sheet, no Less and More on the row, Save as a meal, and a plate with no protein. The fixed clock is Thursday 2026-09-24.
@@ -16,7 +16,7 @@ const sheet = page => page.getByRole('dialog');
 const openCombine = async (page, meal = 'Lunch') => {
   await openNutrition(page);
   await todayCol(page).getByRole('button', { name: `Add to ${meal}` }).click();
-  await sheet(page).getByRole('button', { name: /^Combine foods/ }).click();
+  await openWay(sheet(page), 'Combine foods');
   await expect(sheet(page).getByRole('heading', { name: 'Combine foods' })).toBeVisible();
 };
 const addFood = (page, n) => sheet(page).getByRole('button', { name: `Add ${n}`, exact: true }).click();
