@@ -1,19 +1,22 @@
-// The assistant's chat history, kept on this device only (brief ai-assistant-chat-restyle-history, ADR 183): pure functions so a node test can check them.
-// One browser-storage key (`assistant-history`, through `LS`): { v: 1, owner?, items: [{ id, at, title, turns }] }, cleaned on read like the other untrusted-JSON cleaners.
-// Nothing here touches storage or the store; store/assistantChat.ts reads and writes the key.
+// The assistant's chat history (briefs ai-assistant-chat-restyle-history and assistant-history-sync, ADR 210): pure functions so a node test can check them.
+// With syncing on a conversation is the document `chats/<id>` (store/chatHistory.ts). The browser-storage key `assistant-history`
+// ({ v: 1, owner?, items }) holds it without syncing, and is where chats from before the sync wait to be uploaded. Both are cleaned on read.
+// Nothing here touches storage or the store.
 
-import type { DraftEvent } from './assistantClient.js';
+import { CHAT_FIT_BYTES } from '../shared/assistantChatRow.js';
 import { cleanChange, type DraftChange } from './draftChange.js';
 import type { CardDay } from './draftProgram.js';
 import { readMealEvent, type MealDraftEvent } from '../shared/mealDraft.js';
 import { readRecipeEvent, type RecipeDraftEvent } from '../shared/recipeDraft.js';
 import { readWeekEvent, type WeekDraftEvent } from '../shared/weekDraft.js';
-import { DRAFT_PHASES, noneLeft } from '../shared/programDraft.js';
+import { DRAFT_PHASES, noneLeft, type DraftEvent } from '../shared/programDraft.js';
 
 export const HISTORY_KEY = 'assistant-history';
 export const HISTORY_V = 1;
 export const HISTORY_MAX_ITEMS = 30;
 export const HISTORY_MAX_BYTES = 300_000;
+/** The limit with syncing on: each chat is cut to CHAT_FIT_BYTES, and a smaller total would delete chats from every device before 30. */
+export const SYNCED_MAX_BYTES = 1_500_000;
 export const TITLE_MAX = 60;
 export const SNIPPET_MAX = 90;
 /** How long a deleted conversation can be brought back. */
@@ -145,13 +148,49 @@ const bytes = new TextEncoder();
 /** Bytes, not characters: a non-ASCII chat takes more room in storage than its length says. */
 const sizeOf = (items: readonly Conversation[]): number => bytes.encode(JSON.stringify(items)).length;
 /** The newest 30 conversations that fit in about 300 KB; the oldest go first, and the newest one is always kept. */
-export function capItems(items: readonly Conversation[]): Conversation[] {
+export function capItems(items: readonly Conversation[], maxBytes = HISTORY_MAX_BYTES): Conversation[] {
   const out = [...items].sort((a, b) => b.at - a.at).slice(0, HISTORY_MAX_ITEMS);
-  while (out.length > 1 && sizeOf(out) > HISTORY_MAX_BYTES) out.pop();
+  while (out.length > 1 && sizeOf(out) > maxBytes) out.pop();
   return out;
 }
 /** The list with this conversation added or replaced (same id), newest first, capped. */
-export const upsert = (items: readonly Conversation[], c: Conversation): Conversation[] => capItems([c, ...items.filter(x => x.id !== c.id)]);
+export const upsert = (items: readonly Conversation[], c: Conversation, maxBytes?: number): Conversation[] => capItems([c, ...items.filter(x => x.id !== c.id)], maxBytes);
+/** Chats this device held before the sync joined with the synced ones, by id (the newer `at` wins), capped. */
+export function mergeById(synced: readonly Conversation[], device: readonly Conversation[]): Conversation[] {
+  const byId = new Map(synced.map(c => [c.id, c]));
+  for (const c of device) { const have = byId.get(c.id); if (!have || c.at > have.at) byId.set(c.id, c); }
+  return capItems([...byId.values()], SYNCED_MAX_BYTES);
+}
+
+const bytesOf = (c: Conversation): number => bytes.encode(JSON.stringify(c)).length;
+const noNul = (s: string): string => s.replaceAll('\u0000', '\ufffd');
+/** A conversation small enough to send: the rows of saved cards go first, then the oldest cards, then the oldest exchanges, then the end of the longest text. */
+export function fitForSync(c: Conversation, max = CHAT_FIT_BYTES): Conversation {
+  let turns = c.turns.map(t => ({ ...t, content: noNul(t.content) }));
+  const made = (): Conversation => ({ id: c.id, at: c.at, title: titleOf(turns), turns });
+  const over = () => bytesOf(made()) > max;
+  for (let i = 0; i < turns.length && over(); i++) {
+    const t = turns[i]!;
+    if (t.draft?.frozen) { const { frozen: _f, ...draft } = t.draft; turns[i] = { ...t, draft }; }
+  }
+  for (let i = 0; i < turns.length && over(); i++) {
+    const { draft: _d, meal: _m, week: _w, recipe: _r, ...text } = turns[i]!;
+    turns[i] = text as (typeof turns)[number];
+  }
+  while (over()) {
+    const next = turns.findIndex((t, i) => i > 0 && t.role === 'user');
+    if (next < 0) break;
+    turns = turns.slice(next);
+  }
+  while (over()) {
+    const i = turns.reduce((best, t, n) => (t.content.length > turns[best]!.content.length ? n : best), 0);
+    const t = turns[i]!;
+    if (t.content.length < 100) break;
+    turns[i] = { ...t, content: `${t.content.slice(0, Math.floor(t.content.length / 2))}…` };
+  }
+  return made();
+}
+
 export const removeItem = (items: readonly Conversation[], id: string): Conversation[] => items.filter(x => x.id !== id);
 
 export type Group = 'Today' | 'Yesterday' | 'Earlier';
@@ -208,11 +247,11 @@ export const restoreTurns = (c: Conversation): StoredTurn[] => c.turns.map(keepT
 export const HISTORY_WORDS = {
   title: 'History',
   empty: 'Your conversations will show here',
-  emptyHint: 'Each chat is saved on this device after every answer.',
+  emptyHint: 'Each chat is saved to your account after every answer and shows on your devices.',
   noMatch: 'No conversation has those words.',
-  foot: 'Kept on this device only. Other devices have their own. Up to 30 conversations.',
+  foot: 'Saved to your account and shown on all your devices. Up to 30 conversations.',
   busy: 'An answer is on its way. Opening an older chat is off until it arrives.',
   blocked: 'Chats can’t be kept in this browser, so this one will not be in History.',
   deleteFailed: 'This browser would not save that change, so the chat was left as it was.',
-  confirmClear: 'Clear all history? This removes every saved conversation from this device.',
+  confirmClear: 'Clear all history? This removes every saved conversation from all your devices.',
 } as const;

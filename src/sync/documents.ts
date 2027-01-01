@@ -6,6 +6,7 @@ import { dietPosition, normDietEntry } from '../shared/diet.js';
 import { normRecipe } from '../shared/recipes.js';
 import { normStretchWeek } from '../shared/stretchWeek.js';
 import { normBoost, normTakenDay, normWaterDay, r1 } from '../shared/supplementDay.js';
+import { cleanConversation, fitForSync } from '../lib/assistantHistory.js';
 import { SCHEMA_VERSION, normBody, normEntries, normLibrary, validDate, validGoal } from '../shared/validate.js';
 import { normWeek } from '../shared/week.js';
 import { padLibrary } from '../lib/data.js';
@@ -38,6 +39,8 @@ export type PathKind =
   | { kind: 'config' }
   | { kind: 'programs'; key: 'A' | 'B' }
   | { kind: 'grocery' }
+  // One assistant conversation, one document (ADR 210): a delete is its own document's delete, never inferred from a list.
+  | { kind: 'chats'; id: string }
   | { kind: 'grocerymonths'; month: string };
 
 /** The path kind for a store path, or null for a path that is not synced. */
@@ -50,6 +53,7 @@ export function parsePath(path: string): PathKind | null {
     case 'stretchweeks': return validDate(rest) ? { kind: 'stretchweeks', weekStart: rest } : null;
     case 'programs': return rest === 'A' || rest === 'B' ? { kind: 'programs', key: rest } : null;
     // The grocery list (ADR 039): the catalogue is grocery/main, each month grocery/YYYY-MM.
+    case 'chats': return rest.length <= 100 ? { kind: 'chats', id: rest } : null;
     case 'grocery': return rest === 'main' ? { kind: 'grocery' } : MONTH_RE.test(rest) ? { kind: 'grocerymonths', month: rest } : null;
     case 'body': case 'diet': case 'library': case 'recipes': case 'experiments': case 'stretches': case 'supplements': case 'config':
       return rest === 'main' ? ({ kind: head } as PathKind) : null;
@@ -68,12 +72,12 @@ export function pathsOf(row: MirrorRow): string[] {
     case 'programs': return [`programs/${row.key}`];
     case 'config': return ['config/main', 'supplements/main']; // the water goal and mode live in the config row
     case 'library_items': return ['library/main'];
-    case 'list_items': return [LIST_PATH[row.list]];
+    case 'list_items': return [row.list === 'assistant_chat' ? `chats/${row.key.slice(row.list.length + 1)}` : LIST_PATH[row.list]];
     case 'grocery_months': return [`grocery/${row.key}`];
   }
 }
 
-const LIST_PATH: Record<ListName, string> = {
+const LIST_PATH: Record<Exclude<ListName, 'assistant_chat'>, string> = {
   stretch: 'stretches/main', stretch_experiment: 'stretches/main', experiment: 'experiments/main', supplement_item: 'supplements/main',
   grocery_group: 'grocery/main', grocery_item: 'grocery/main', grocery_store: 'grocery/main', recipe: 'recipes/main', diet_entry: 'diet/main',
 };
@@ -109,6 +113,7 @@ export function scopeRows(kind: PathKind, mirror: Mirror): MirrorRow[] {
     case 'programs': return all.filter(r => r.table === 'programs' && r.key === kind.key);
     case 'grocery': return all.filter(r => r.table === 'list_items' && (r.list === 'grocery_group' || r.list === 'grocery_item' || r.list === 'grocery_store'));
     case 'grocerymonths': return all.filter(r => r.table === 'grocery_months' && r.key === kind.month);
+    case 'chats': return all.filter(r => r.table === 'list_items' && r.key === `assistant_chat/${kind.id}`);
     case 'config': return [];
   }
 }
@@ -136,6 +141,7 @@ export function documentFor(kind: PathKind, mirror: Mirror): unknown {
     case 'programs': { const r = live[0]; return r && r.table === 'programs' ? r.program : null; }
     case 'grocerymonths': { const r = live[0]; return r && r.table === 'grocery_months' ? r.record : null; }
     case 'diet': return scope.length ? { items: listOf(live, 'diet_entry') } : null;
+    case 'chats': { const r = live[0]; return r && r.table === 'list_items' ? r.item : null; }
     case 'recipes': return scope.length ? { items: listOf(live, 'recipe') } : null;
     case 'grocery': {
       if (!scope.length) return null;
@@ -223,6 +229,8 @@ export function desiredRows(kind: PathKind, doc: unknown, mirror: Mirror): Desir
     case 'experiments': return listRows('experiment', d.items, normExperimentItem);
     case 'diet': return listRows('diet_entry', d.items, normDietEntry, x => dietPosition((x as DietEntry).d));
     case 'recipes': return listRows('recipe', d.items, normRecipe);
+    // Position 0 for every chat: the order is by `at`, and a position that moved would re-send every conversation.
+    case 'chats': return listRows('assistant_chat', [doc], x => { const c = cleanConversation(x); return c && c.id === kind.id ? fitForSync(c) : null; }, () => 0);
     case 'stretches': return [...listRows('stretch', d.items, normStretchItem), ...listRows('stretch_experiment', d.experiments, normStretchExperimentItem)];
     case 'supplements': return supplementRows(d, mirror);
     case 'grocery': {

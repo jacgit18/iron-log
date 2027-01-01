@@ -191,6 +191,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   logs: {}, // exId -> [entries]
   unsaved: [], // doc paths whose last write was refused (storage full, permission): kept until a write succeeds
   refusals: 0, // writes refused so far this session
+  chats: [], // assistant conversations, synced as chats/<id> (ADR 210)
   sync: null, // how syncing through the API is going; null when it is off
   tab: shortcutTab || hashTab || restored.tab || 'board',
   mDay: restored.mDay ?? null, // day shown on phones; null = pick the first day with open work
@@ -542,6 +543,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (queue.pending('config/main')) return;
       set(state => ({ cfg: s.exists ? { ...structuredClone(DEFAULT_CFG), ...normConfig(structuredClone(s.data())) } : state.cfg, ...markReady('cfg')(state) }));
     }, () => flag('Couldn’t load settings. Reload the page.'));
+    // The assistant's conversations, one document each. One this device is still writing (or removing) keeps what it holds.
+    db.collection('chats').onSnapshot((s: any) => {
+      const next = new Map<string, unknown>(s.docs.map((d: any) => [d.id, d.data()]));
+      set(state => {
+        const held = new Map(state.chats.map(c => [c.id, c.data]));
+        const ids = new Set([...next.keys(), ...held.keys()]);
+        return { chats: [...ids].flatMap(id => { const data = queue.pending('chats/' + id) ? held.get(id) : next.get(id); return data ? [{ id, data }] : []; }) };
+      });
+    }, () => flag('Couldn’t load your chat history. Reload the page.'));
     // Every snapshot is applied, so another device's change is never skipped (Firestore sends nothing more when this
     // device's own write is confirmed). Only an exercise this device is still writing keeps what it holds: that is newer.
     db.collection('logs').onSnapshot((s: any) => {

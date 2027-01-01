@@ -6,16 +6,17 @@ import { askExtra, countsAsDraft, MESSAGES, readChips, revisingAfter, dropRevisi
 import { draftChange, type DraftChange } from '../lib/draftChange.js';
 import { namesOf, type CardDay } from '../lib/draftProgram.js';
 import { CONSENT_KEY, consentGiven, consentRecord } from '../lib/assistantConsent.js';
-import { cleanStore, draftsIn, HISTORY_KEY, restoreTurns, toConversation, toStored, upsert, type Conversation, type HistoryStore } from '../lib/assistantHistory.js';
+import { draftsIn, restoreTurns, SYNCED_MAX_BYTES, toConversation, upsert, type Conversation } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
 import type { MealDraftEvent } from '../shared/mealDraft.js';
 import type { RecipeDraftEvent } from '../shared/recipeDraft.js';
 import type { WeekDraftEvent } from '../shared/weekDraft.js';
 import { DRAFT_LIMITS } from '../shared/programDraft.js';
+import { adoptDeviceChats, clearHistory, ownerId, readHistory, writeHistory as storeHistory } from './chatHistory.js';
 import { useAppStore } from './useAppStore.js';
 
 // The assistant's conversation, kept in memory for as long as the app is open (brief ai-assistant-floating-button, PR 2, ADR 180): closing the sheet and opening it again resumes it,
-// New conversation or a reload clears it. Each conversation is also kept on this device after every answer (History, ADR 183); nothing goes to the server. The request itself lives here, not in the sheet, so closing the sheet while an answer is
+// New conversation or a reload clears it. Each conversation is also saved to History after every answer (store/chatHistory.ts; synced, ADR 210). The request itself lives here, not in the sheet, so closing the sheet while an answer is
 // on its way loses nothing; only New conversation cuts a request off.
 export interface SavedDraft { id: string; name: string; added: number }
 export interface Turn extends ChatMessage { read?: string[]; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; /** A week draft card (ADR 203): ids, days, meals and portions; `done` once Add to plan was tapped (the card is not offered again, also after a reload). */ week?: { event: WeekDraftEvent; gone?: boolean; done?: boolean }; /** A recipe draft card (ADR 205): the event has no number; `price` is what Fill nutrition found (kept in memory only), `tried` that the numbers were asked for once (kept, so a reopened conversation never asks again by itself), `saved` that Save to Recipes was tapped. */ recipe?: { event: RecipeDraftEvent; gone?: boolean; saved?: boolean; tried?: boolean; price?: Price }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
@@ -76,19 +77,15 @@ export function chatBlocked(s: Pick<ChatState, 'status' | 'turns' | 'pending' | 
   return s.pending !== null || !ok?.on || capped || full || !online;
 }
 
-/** The signed-in account the sync adapter last verified on this device (apiDb.ts writes it), so History is kept per account. */
-const ownerId = (): string | null => { const o = LS.get('sync/owner'); return o && typeof o.userId === 'string' ? o.userId : null; };
-/** The saved conversations (fresh from storage; a damaged record is skipped). */
-export const readHistory = (): HistoryStore => cleanStore(LS.get(HISTORY_KEY), ownerId());
+export { clearHistory, readHistory };
 /** Writes the list; false when it could not be kept (or the stored value is from a version this code does not know). */
 export function writeHistory(items: readonly Conversation[]): boolean {
   if (!readHistory().writable) return false;
-  const ok = LS.set(HISTORY_KEY, toStored(items, ownerId()));
+  const ok = storeHistory(items);
   useAssistantChat.setState({ keepFailed: !ok });
   return ok;
 }
 const storedConsent = (): boolean => consentGiven(LS.get(CONSENT_KEY), ownerId());
-export const clearHistory = (): void => LS.remove(HISTORY_KEY);
 const newId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 /** Keeps the live conversation (after an answer, and when a card is saved or discarded). */
 function keepLive(): void {
@@ -97,7 +94,7 @@ function keepLive(): void {
   const c = toConversation(id, Date.now(), turns);
   if (!c) return;
   if (convId === null) useAssistantChat.setState({ convId: id });
-  writeHistory(upsert(readHistory().items, c));
+  writeHistory(upsert(readHistory().items, c, useAppStore.getState().storeMode === 'db' ? SYNCED_MAX_BYTES : undefined));
 }
 
 let abort: AbortController | null = null;
@@ -176,3 +173,6 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   discardMeal: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.meal ? { ...t, meal: { ...t.meal, gone: true } } : t)) })); keepLive(); },
   discardDraft: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
 }));
+
+// Chats this device kept before History synced are uploaded once the first pull has landed (ADR 210).
+useAppStore.subscribe?.((s, prev) => { if (s.sync !== prev.sync || s.storeMode !== prev.storeMode) adoptDeviceChats(); });

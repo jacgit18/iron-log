@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-// The History view inside the assistant sheet (brief ai-assistant-chat-restyle-history, ADR 183). A unit test cannot catch what this checks: the view swapping inside the one sheet, the saved
-// conversation surviving a reload, the header at phone and desktop width, Back and Escape closing the sheet, and that nothing is sent to the server. /api is scripted.
+// The History view inside the assistant sheet (brief ai-assistant-chat-restyle-history, synced since ADR 210). A unit test cannot catch what this checks: the view swapping inside the one sheet, the saved
+// conversation surviving a reload, the header at phone and desktop width, Back and Escape closing the sheet, and that a saved chat is sent to the account. /api is scripted (two real devices: e2e-sync/assistantChats.spec.js).
 const json = (body, status = 200) => route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const me = { ok: true, userId: 'u1', account: { kind: 'session', email: 'boss@example.com', name: 'Boss', isAdmin: true, isPaid: false, plan: 'free' } };
 const btn = page => page.getByRole('button', { name: 'Open the assistant' });
@@ -48,7 +48,7 @@ test('a finished chat is in History, after closing the sheet and after a reload;
   const row = page.locator('.asst-hist-open', { hasText: 'Which exercises have stalled' });
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   await expect(row).toContainText('Your bench is steady.');
-  await expect(page.getByText('Kept on this device only')).toBeVisible();
+  await expect(page.getByText('Saved to your account and shown on all your devices')).toBeVisible();
   await row.click();
   await expect(page.getByRole('log').getByText('Which exercises have stalled?')).toBeVisible();
   await expect(page.getByLabel('Your question')).toBeFocused();
@@ -168,16 +168,16 @@ test('another account on the same browser sees none of it, and chatting works wh
   await expect(page.getByText('Chats can’t be kept in this browser')).toBeVisible();
 });
 
-test('a delete the browser will not save keeps the row and says so', async ({ page }) => {
+test('a chat this device kept before the sync is sent to the account, and a delete is sent even when the browser will not keep it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   const seed = { 'sync/owner': { userId: 'u1' }, 'assistant-history': { v: 1, owner: 'u1', items: [{ id: 'a', at: Date.now(), title: 'Old question', turns: [{ role: 'user', content: 'Old question' }, { role: 'assistant', content: 'x' }] }] } };
-  await open(page, { seed });
+  const calls = await open(page, { seed });
   await btn(page).click();
   await history(page).click();
   await expect(page.locator('.asst-hist-row')).toHaveCount(1);
+  await expect.poll(() => calls).toContain('POST /api/commands/save-list-item');
+  expect(await page.evaluate(() => localStorage.getItem('ironlog:assistant-history'))).toBeNull();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; });
   await page.getByRole('button', { name: 'Delete Old question' }).click();
-  await expect(page.getByText('This browser would not save that change, so the chat was left as it was.')).toBeVisible();
-  await expect(page.getByText('Chats can’t be kept in this browser')).toHaveCount(0);
-  await expect(page.locator('.asst-hist-row')).toHaveCount(1);
+  await expect(page.locator('.asst-hist-row')).toHaveCount(0);
 });
