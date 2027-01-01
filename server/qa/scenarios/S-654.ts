@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-654', feature: 'Machine max weight', title: 'A max that is not allowed is refused', persona: 'heavy-logger', brief: 'machine-max-weight', edge: true,
   steps: [
-    'Sign in as Heavy logger, open the Board on Day 2 and press Log on Kneeling Cable Ab Crunch. In "Machine max (lb)" type abc.',
+    'Sign in as Heavy logger, open the Board on Day 2 and press Log on Kneeling Cable Ab Crunch. Press "Exercise setup" and in "Machine max (lb)" type abc.',
     'Set 1: type 100 as the weight and 8 as the reps, then press Save set.',
     'Try 0, -5, 2001 and 100.3 in the box, one after the other.',
     'Close the sheet without saving. Open Settings, Your exercises, Edit on the same exercise, type abc in Machine max (lb) and press Save.',
