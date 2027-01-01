@@ -460,6 +460,7 @@ export interface GrocerySlice {
   setGroceryOut(id: string, out: boolean): void; // the At home list: unchecking "Have" puts a When-out item on this month's list
   setGroceryBudget(cents: number | null): boolean; // the monthly budget in cents (null clears it); false when it was refused or data is still loading
   setGroceryGot(month: string, id: string, on: boolean, at?: string): boolean; // bought this month: it counts as had, and leaves that month's list; false when nothing changed
+  addGroceryPurchase(month: string, id: string, at?: string): boolean; // the open purchase is closed and a new one ticked (a later receipt); false when nothing changed
   restoreGroceryLine(month: string, id: string, line: GroceryLine | null): void; // one month line back exactly as it was, for Undo after a receipt is applied
   setGroceryHave(month: string, id: string, on: boolean): boolean; // the At home tick: had this month, so off that month's list (ADR 054); unticking a bought item closes its purchase (ran out), false when it already holds the most closed ones
   setGroceryQty(month: string, id: string, qty: number): void;
