@@ -45,8 +45,12 @@ const readState = (o: Record<string, unknown>): State => {
   return { personLeft: o.personLeft === null ? null : num('personLeft'), personResetSec: num('personResetSec'), serverLeft: num('serverLeft'), serverResetSec: num('serverResetSec') };
 };
 
+/** The functions take integers; a limit set to a fraction or a very large number (an env var) must not turn the feature off. */
+const int = (n: number): number => Math.min(2_147_483_647, Math.floor(n));
+const whole = (c: Caps): Caps => ({ ...c, person: c.person === null ? null : int(c.person), server: int(c.server) });
+
 export function dbUseCaps(db: Kysely<DB>): UseCaps {
-  return {
+  const saved: UseCaps = {
     take: ({ feature, userId, person, server }) => inUserTransaction(db, userId, async trx => {
       const r = (await sql<{ r: Record<string, unknown> }>`select use_cap_take(${feature}, ${person}::integer, ${server}::integer) as r`.execute(trx)).rows[0]!.r;
       const state = readState(r);
@@ -55,6 +59,7 @@ export function dbUseCaps(db: Kysely<DB>): UseCaps {
     left: ({ feature, userId, person, server }) => inUserTransaction(db, userId, async trx =>
       lower(readState((await sql<{ r: Record<string, unknown> }>`select use_cap_state(${feature}, ${person}::integer, ${server}::integer) as r`.execute(trx)).rows[0]!.r))),
   };
+  return { take: c => saved.take(whole(c)), left: c => saved.left(whole(c)) };
 }
 
 /** The same rules in this instance's memory: for routers built without a database (unit tests). The app passes `dbUseCaps`. */

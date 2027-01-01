@@ -209,6 +209,12 @@ describe('the saved counts', () => {
     }
   });
 
+  it('a limit that is a fraction or a very large number still works', async () => {
+    const a = await newUser('a');
+    expect(await dbUseCaps(app).take(caps(a, { person: 2.5, server: 1e10 }))).toEqual({ ok: true, left: 1 });
+    expect(await dbUseCaps(app).left(caps(a, { person: Infinity, server: 150.5 }))).toBe(149);
+  });
+
   it('clears ended rows, and reads them as unused', async () => {
     const [a, b] = [await newUser('a'), await newUser('b')];
     await dbUseCaps(app).take(caps(a));
