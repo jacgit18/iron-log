@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { foodMarks } from '../../lib/boardStock.js';
 import { onwardDays, plannedText } from '../../lib/dayPicker.js';
-import { entriesOn, entryFromFood, fmtNum, hasMacros, roomOn } from '../../lib/dietLog.js';
+import { entriesOn, entryFromFood, hasMacros, roomOn } from '../../lib/dietLog.js';
 import type { Food } from '../../lib/foodMacros.js';
 import { plannedWaitingNote } from '../../lib/haveOnly.js';
 import { drinkIdsOf } from '../../lib/recipeUses.js';
@@ -9,8 +9,6 @@ import { withMicro } from '../../shared/foodMicro.js';
 import { runInstantLog } from '../../lib/instantLog.js';
 import { findMatches } from '../../lib/dietPlan.js';
 import { logRecipeAtUsual } from '../../lib/logAtUsual.js';
-import { quickItems } from '../../lib/dietRecent.js';
-import { suggestNow } from '../../lib/dietSuggest.js';
 import { mealLine } from '../../lib/dietMeals.js';
 import { quickRows, savedMealsNote } from '../../lib/quickMeals.js';
 import { ADD_FLOWS, addFlows, addGroups, addMode, addingTo, mealFlows, mealGroups, shortDay, startMeal, type AddFlow } from '../../lib/nutritionBoard.js';
@@ -29,6 +27,7 @@ import type { PlanSlot, Recipe } from '../../types.ts';
 import CopyDay from '../diet/CopyDay.js';
 import EntryForm from '../diet/EntryForm.js';
 import FindFood from '../diet/FindFood.js';
+import FindStart from '../diet/FindStart.js';
 import SaveMeal from '../diet/SaveMeal.js';
 import SavedMeals from '../diet/SavedMeals.js';
 import type { FoodFill, ScanResume } from '../diet/FoodSearch.js';
@@ -132,7 +131,6 @@ function FlowBody({ flow, day, today, intoMeal, meal, explicit, scope, targets, 
   const grocery = useAppStore(s => s.grocery), groceryMonths = useAppStore(s => s.groceryMonths);
   const marks = useMemo(() => foodMarks(recipes, today, grocery, groceryMonths), [recipes, today, grocery, groceryMonths]); // a ready-made food's Have / Need pill
   const newRecipe = () => openRecipesForm({ kind: 'new' });
-  const [hour] = useState(() => new Date().getHours()); // read once on opening, not on each render
   const eat = addMode(day, today) === 'log';
   const st = () => useAppStore.getState();
   const planned = (kind: 'r' | 'm', id: string): PlanSlot => (kind === 'r' ? planMealFor(recipes.find(r => r.id === id), meal, explicit) : meal); // a recipe's usual meal unless a meal was pressed
@@ -152,17 +150,7 @@ function FlowBody({ flow, day, today, intoMeal, meal, explicit, scope, targets, 
     onMsg(run.error ?? run.text); // a refusal shows the store's words alone, never 'Added 0 from ...'
   };
   const logNow = (r: Recipe) => { if (!hasMacros(r)) { st().openModal({ type: 'portion', id: r.id, day }); return; } const m = logRecipeAtUsual(stampMeal(st(), intoMeal), r, day, today); if (m.ok) onMsg(m.text, m.undo); else onMsg(m.error); }; // one tap logs at the usual portion and the sheet stays open; a day ahead plans through the portion sheet (below)
-  if (flow === 'quick') {
-    const items = quickItems(diet, recipes);
-    const suggested = day === today ? suggestNow(diet, hour, today) : []; // 'now' means today's clock: an earlier day gets no suggestions built from it
-    return !roomOn(diet, day) ? <p className="note">That’s 20 things for the day. Delete one to add another.</p> : (
-      <div>
-        {suggested.length > 0 && (<><p className="note" id="nb-sugg-h">Suggested now</p><ul className="dt-recents" aria-labelledby="nb-sugg-h">{suggested.map(f => <li key={f.n}><button type="button" className="btn sm" onClick={() => addFood(f)}>{f.n} · {fmtNum(f.kcal)} kcal</button></li>)}</ul></>)}
-        {items.length > 0 && (<><p className="note" id="nb-quick-h">Recent and favorites</p><ul className="dt-recents" aria-labelledby="nb-quick-h">{items.map(i => <li key={i.id}><button type="button" className={i.fav ? 'btn sm dt-fav' : 'btn sm'} aria-label={i.fav ? `${i.n}, favorite` : undefined} onClick={() => { const r = recipes.find(x => x.id === i.id); if (eat && r) logNow(r); else st().openModal({ type: 'portion', id: i.id, day }); }}>{i.n}</button></li>)}</ul></>)}
-        {suggested.length === 0 && items.length === 0 && <p className="note">Nothing here yet. Log a few foods and the ones you use most appear.</p>}
-      </div>
-    );
-  }
+  if (flow === 'quick') return <FindStart day={day} today={today} {...(intoMeal ? { slot: intoMeal } : {})} onMsg={onMsg} />;
   if (flow === 'oneoff') {
     return <EntryForm key={fill.key} idp="dt-add" start={fill.food} submitLabel="Add"
       amounts={{ ...(fill.food?.micro ? { micro: fill.food.micro } : {}), ...(fill.food ? { kcal: fill.food.kcal } : {}) }}
