@@ -62,7 +62,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
       ...(past.length ? { past } : {}),
     };
   });
-  const tax = [...new Set(picked.map(p => p.month))].flatMap(key => Object.entries(months[key]!.tax ?? {})).filter(([s]) => latest || !store || s.toLowerCase() === store).map(([s, cents]) => ({ store: s || 'Anywhere', tax: money(cents) }));
+  const tax = [...new Set(picked.map(p => p.month))].flatMap(key => Object.entries(months[key]!.tax ?? {}).filter(([s]) => picked.some(p => p.month === key && p.store === s))).map(([s, cents]) => ({ store: s || 'Anywhere', tax: money(cents) })); // only the stores of the items sent
   return {
     month,
     bought,

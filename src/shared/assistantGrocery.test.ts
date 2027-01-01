@@ -16,7 +16,7 @@ const months: Record<string, GroceryMonth> = {
     milk: { got: true, at: '2027-01-01T12:02' },
     beef: { got: true, qty: 2, cents: 450, at: '2027-01-01T12:03' },
     rice: { got: true, cents: 1200, at: '2026-12-30T09:00' },
-  }, { tax: { Aldi: 40 }, payer: { Aldi: 'sam' } }),
+  }, { tax: { Aldi: 40, Bodega: 7 }, payer: { Aldi: 'sam' } }),
 };
 const ask = (q: Parameters<typeof groceryFacts>[3]) => groceryFacts(grocery, months, '2027-01-01', q);
 const boughtOf = (q: Parameters<typeof groceryFacts>[3]) => { const out = ask(q); if (!('bought' in out) || !out.bought) throw new Error('nothing bought'); return out.bought; };
