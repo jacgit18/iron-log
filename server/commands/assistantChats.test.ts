@@ -71,6 +71,23 @@ describe('assistant chats', () => {
     expect(((await rows())[0]!.data as { turns: { content: string }[] }).turns[0]!.content).toBe('half \ufffd');
   });
 
+  it('leaves no words in any table after a save, an edit and a delete', async () => {
+    await save(chat('a', 'zebrafish knee'));
+    await save(chat('a', 'zebrafish elbow'), 1);
+    expect((await remove('a', 2)).status).toBe(200);
+    const tables = (await sql<{ table_name: string }>`select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`.execute(db)).rows;
+    expect(tables.length).toBeGreaterThan(10);
+    for (const { table_name } of tables) {
+      const hit = await sql<{ n: string }>`select count(*) as n from ${sql.table(table_name)} t where t::text like '%zebrafish%'`.execute(db);
+      expect({ table_name, n: hit.rows[0]!.n }).toEqual({ table_name, n: '0' });
+    }
+  });
+
+  it('does not count deleted chats towards the cap', async () => {
+    for (let i = 0; i < 60; i++) { await save(chat(`old${i}`)); await remove(`old${i}`, 1); }
+    expect((await save(chat('new'))).status).toBe(201);
+  }, 120_000);
+
   it('is gone after Erase everything, and another account never sees it', async () => {
     await save(chat('a'));
     await save(chat('b'), null, 'other');
