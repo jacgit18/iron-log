@@ -125,6 +125,17 @@ describe('QA personas', () => {
     expect(buildPersonaRows(PERSONAS.find(p => p.data.logEntries === 0)!, EXERCISES, TODAY).weeks).toEqual([]);
   });
 
+  it('gives only the shopper old Have ticks, so Shopping has a "Still have these?" list (brief grocery-still-have)', () => {
+    const rows = buildPersonaRows(personaById('grocery-shopper')!, EXERCISES, TODAY);
+    const [month] = rows.groceryMonths;
+    expect(Object.keys(month!.data.lines)).toHaveLength(3);
+    const ids = new Set(rows.groceryItems.map(g => g.clientId));
+    for (const id of Object.keys(month!.data.lines)) expect(ids.has(id)).toBe(true);
+    const back = (TODAY.getTime() - new Date(`${month!.month}-01T00:00:00Z`).getTime()) / 86_400_000;
+    expect(back).toBeGreaterThan(90);
+    for (const p of PERSONAS.filter(p => p.id !== 'grocery-shopper')) expect(buildPersonaRows(p, EXERCISES, TODAY).groceryMonths).toEqual([]);
+  });
+
   it('puts the grocery-at-cap persona on the catalogue cap and the shopper under it', () => {
     expect(buildPersonaRows(personaById('grocery-at-cap')!, EXERCISES, TODAY).groceryItems).toHaveLength(500);
     expect(buildPersonaRows(personaById('grocery-shopper')!, EXERCISES, TODAY).groceryItems.length).toBeLessThan(500);
