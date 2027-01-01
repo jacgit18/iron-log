@@ -3,6 +3,7 @@
 // Chats that key held before the sync are uploaded once, merged by id, when the first pull has landed.
 import { cleanStore, HISTORY_KEY, mergeById, toStored, type Conversation, type HistoryStore } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
+import { getTermsOwed } from '../sync/termsState.js';
 import { useAppStore } from './useAppStore.js';
 
 /** The signed-in account the sync adapter last verified on this device (apiDb.ts writes it), so History is kept per account. */
@@ -42,10 +43,11 @@ export function clearHistory(): void {
 }
 
 let adopting = false; // the writes below change the store, which runs this again
-/** Uploads the chats this device kept before the sync, then removes the old key. Waits for the first pull, so the cap is applied to both. */
+/** Uploads the chats this device kept before the sync, then removes the old key. Waits for a pull in this session (so an erase from
+ *  another device, and another account, are known first) and for the privacy policy that describes the upload to be accepted. */
 export function adoptDeviceChats(): void {
   const s = useAppStore.getState();
-  if (adopting || s.storeMode !== 'db' || !s.sync?.ready || otherAccount()) return;
+  if (adopting || s.storeMode !== 'db' || !s.sync?.ready || !s.sync.lastPullAt || otherAccount() || getTermsOwed()) return;
   const raw = LS.get(HISTORY_KEY);
   if (raw === null) return;
   const owner = ownerId();

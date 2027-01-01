@@ -53,6 +53,16 @@ describe('the size of a synced chat', () => {
   it('leaves a small one as it is', () => {
     expect(fitForSync(chat('a', 1))).toEqual(chat('a', 1));
   });
+  it('never holds half an emoji: a title cut through one, and a stray half in a card, are repaired', () => {
+    const q = `${'a'.repeat(58)}\u{1F4AA} and more`;
+    const c: Conversation = { id: 'e', at: 1, title: 'x', turns: [{ role: 'user', content: q }, { role: 'assistant', content: 'half \ud83d' }] };
+    const fit = fitForSync(cleanConversation(c)!);
+    expect(validChatRow(fit)).toBe(fit);
+    expect(fit.title).toBe(`${'a'.repeat(58)}…`);
+    expect(fit.turns[1]!.content).toBe('half \ufffd');
+    expect(validChatRow(chat('a', 1, 'half \ud83d'))).toBeNull();
+    expect(validChatRow(chat('a', 1, 'whole \u{1F4AA}'))).not.toBeNull();
+  });
   it('is refused by the server past its limit, with a NUL, or with no usable turn', () => {
     expect(validChatRow(chat('a', 1, 'z'.repeat(CHAT_MAX_BYTES)))).toBeNull();
     expect(validChatRow(chat('a', 1, 'a\u0000b'))).toBeNull();
@@ -96,6 +106,16 @@ describe('two devices on one account', () => {
     await phone.syncNow(); await settle();
     expect(await idsOn(phone)).toEqual(['b']);
     expect((await phone.doc('chats/b').get()).data()).toEqual(chat('b', 2));
+  });
+
+  // The sync's usual rule, pinned: a chat made offline on a device that sends before it hears of the erase is new data in the erased account.
+  it('keep a new chat that is sent before the erase is heard of', async () => {
+    const { server, desktop } = devices();
+    desktop.start(); await settle();
+    server.erase();
+    await desktop.doc('chats/c').set(chat('c', 3));
+    await desktop.syncNow(); await settle();
+    expect(await idsOn(desktop)).toEqual(['c']);
   });
 
   it('lose the chats on an erase from either of them, and nothing of a chat is held back to be sent again', async () => {

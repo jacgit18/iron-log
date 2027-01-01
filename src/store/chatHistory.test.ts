@@ -6,6 +6,7 @@ const mem = rawMem as Record<string, string>;
 const store = vi.hoisted(() => ({ state: {} as any, ops: [] as [string, string][] }));
 vi.mock('./useAppStore.js', () => ({ useAppStore: { getState: () => store.state, setState: (p: object) => Object.assign(store.state, p) } }));
 
+const { setTerms } = await import('../sync/termsState.js');
 const { adoptDeviceChats, clearHistory, readHistory, writeHistory } = await import('./chatHistory.js');
 const chat = (id: string, at: number): Conversation => ({ id, at, title: id, turns: [{ role: 'user', content: id }, { role: 'assistant', content: 'x' }] });
 const held = (...c: Conversation[]) => c.map(x => ({ id: x.id, data: x }));
@@ -13,7 +14,7 @@ const ids = () => readHistory().items.map(c => c.id);
 
 beforeEach(() => {
   clearStorage(); store.ops = [];
-  store.state = { storeMode: 'db', sync: { ready: true, pausedBecause: null, persisted: true }, chats: [], saveDoc: (p: string) => store.ops.push(['save', p]), removeDoc: (p: string) => store.ops.push(['remove', p]) };
+  store.state = { storeMode: 'db', sync: { ready: true, lastPullAt: 1, pausedBecause: null, persisted: true }, chats: [], saveDoc: (p: string) => store.ops.push(['save', p]), removeDoc: (p: string) => store.ops.push(['remove', p]) };
   mem['ironlog:sync/owner'] = JSON.stringify({ userId: 'u1' });
 });
 
@@ -53,11 +54,20 @@ describe('chats this device kept before the sync', () => {
     expect(store.ops).toHaveLength(1);
   });
   it('wait for the first pull', () => {
-    store.state.sync = { ready: false, pausedBecause: null, persisted: true };
+    store.state.sync = { ready: true, lastPullAt: null, pausedBecause: null, persisted: true };
     keep('u1', chat('d', 4));
     adoptDeviceChats();
     expect(store.ops).toEqual([]);
     expect(saved('assistant-history')).not.toBeNull();
+  });
+  it('wait until the privacy policy that describes the upload is accepted', () => {
+    setTerms({ accepted: false, stored: { terms: null, privacy: null } });
+    keep('u1', chat('d', 4));
+    adoptDeviceChats();
+    expect(store.ops).toEqual([]);
+    setTerms(null);
+    adoptDeviceChats();
+    expect(store.ops).toEqual([['save', 'chats/d']]);
   });
   it('stay where they are when they belong to another account', () => {
     keep('someone-else', chat('d', 4));
@@ -66,7 +76,7 @@ describe('chats this device kept before the sync', () => {
     expect(saved('assistant-history')).not.toBeNull();
   });
   it('stay for the next start when the browser would not keep the upload', () => {
-    store.state.sync = { ready: true, pausedBecause: null, persisted: false };
+    store.state.sync = { ready: true, lastPullAt: 1, pausedBecause: null, persisted: false };
     keep('u1', chat('d', 4));
     adoptDeviceChats();
     expect(saved('assistant-history')).not.toBeNull();

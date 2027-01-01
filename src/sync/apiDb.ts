@@ -85,6 +85,8 @@ export interface ApiDbOptions {
   /** Called when this device is handed to a different account (an empty device taken over, or the user chose to wipe it), so the app can
    *  forget what it keeps outside the sync, such as the grocery list. Not called when the same account signs in again. */
   onOwnerChange?: () => void;
+  /** Called when a pull shows the account was erased on another device, before anything else hears of that pull. */
+  onErased?: () => void;
   /** Called each time this page settles on whose data it holds (the signed-in account matched or took over the device), with that user's id.
    *  The browser sends it as x-expected-user so the server refuses a request when the cookie has since moved to another account. */
   onVerified?: (userId: string) => void;
@@ -290,6 +292,7 @@ export function createApiDb(options: ApiDbOptions) {
       // per pull): a save can land while the pull is on its way, after any "is there anything to compare" check here.
       const before = new Map(mirror.rows());
       const out = await pullAll(transport, mirror);
+      if (out.reset) options.onErased?.();
       if (out.ok) {
         lastPullAt = now();
         if (!outbox.paths().length) lastSyncedAt = lastPullAt;

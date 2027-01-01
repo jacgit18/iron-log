@@ -10,6 +10,7 @@ import {
   normExperiments,
 } from '../lib/logic.js';
 import { makeBatchWriter } from '../lib/saveBatch.js';
+import { HISTORY_KEY } from '../lib/assistantHistory.js';
 import { LS, makeSaveQueue, onDamaged, removeLegacyGitHubToken } from '../lib/storage.js';
 import { quietUsage } from '../lib/usage.js';
 import { FLAG_KEY, apiSyncEnabled } from '../sync/flag.js';
@@ -432,7 +433,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         // A new account's old weeks need their record too. The grocery list follows the account like everything else (ADR 039): the
         // new account's comes with the pull, and the list this browser held from before syncing was the old owner's, so it is never
         // added to the new account.
-        syncApi = createBrowserApiDb({ onOwnerChange: () => { markGroceryAdopted('other-account'); LS.remove('ran-recorded/db'); } });
+        syncApi = createBrowserApiDb({
+          // Chats this device still holds from before History synced belong to the old account, or were erased: never upload them (ADR 210).
+          onOwnerChange: () => { markGroceryAdopted('other-account'); LS.remove('ran-recorded/db'); LS.remove(HISTORY_KEY); },
+          onErased: () => LS.remove(HISTORY_KEY),
+        });
         db = syncApi;
         syncApi.onStatus(sync => useAppStore.setState({ sync }));
         useAppStore.setState({ sync: syncApi.status() });

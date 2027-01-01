@@ -37,10 +37,14 @@ export interface HistoryStore { items: Conversation[]; /** False when the stored
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 100_000): string | null => (typeof v === 'string' && v.length <= max ? v : null);
 
+/** Text with every lone surrogate and NUL replaced: the database refuses both. */
+const wellFormed = (s: string): string => s.replace(/\u0000|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '\ufffd');
+
 /** The title: the first question with its spaces folded, cut to 60 characters. */
 export function titleOf(turns: readonly { role: string; content: string }[]): string {
   const q = (turns.find(t => t.role === 'user')?.content ?? '').replace(/\s+/g, ' ').trim();
-  return q.length > TITLE_MAX ? `${q.slice(0, TITLE_MAX - 1).trimEnd()}…` : q || 'Conversation';
+  // Cut between characters, never through an emoji: half of one cannot be stored.
+  return q.length > TITLE_MAX ? `${wellFormed(q.slice(0, TITLE_MAX - 1)).replace(/\ufffd$/, '').trimEnd()}…` : q || 'Conversation';
 }
 
 /** What a record keeps of a turn: its role and text, the chips, and for a draft card its event, names and state (not the days left open). */
@@ -163,10 +167,10 @@ export function mergeById(synced: readonly Conversation[], device: readonly Conv
 }
 
 const bytesOf = (c: Conversation): number => bytes.encode(JSON.stringify(c)).length;
-const noNul = (s: string): string => s.replaceAll('\u0000', '\ufffd');
 /** A conversation small enough to send: the rows of saved cards go first, then the oldest cards, then the oldest exchanges, then the end of the longest text. */
 export function fitForSync(c: Conversation, max = CHAT_FIT_BYTES): Conversation {
-  let turns = c.turns.map(t => ({ ...t, content: noNul(t.content) }));
+  // Every string, the cards' too.
+  let turns = JSON.parse(JSON.stringify(c.turns), (_k, v: unknown) => (typeof v === 'string' ? wellFormed(v) : v)) as Conversation['turns'];
   const made = (): Conversation => ({ id: c.id, at: c.at, title: titleOf(turns), turns });
   const over = () => bytesOf(made()) > max;
   for (let i = 0; i < turns.length && over(); i++) {
@@ -186,7 +190,7 @@ export function fitForSync(c: Conversation, max = CHAT_FIT_BYTES): Conversation 
     const i = turns.reduce((best, t, n) => (t.content.length > turns[best]!.content.length ? n : best), 0);
     const t = turns[i]!;
     if (t.content.length < 100) break;
-    turns[i] = { ...t, content: `${t.content.slice(0, Math.floor(t.content.length / 2))}…` };
+    turns[i] = { ...t, content: `${wellFormed(t.content.slice(0, Math.floor(t.content.length / 2)))}…` };
   }
   return made();
 }

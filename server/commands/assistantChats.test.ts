@@ -56,6 +56,21 @@ describe('assistant chats', () => {
     expect((await save(chat('huge', 'x'.repeat(91_000)))).status).toBe(422);
   });
 
+  it('keeps none of the words of a refused save', async () => {
+    await save(chat('a'));
+    await save(chat('a', 'My knee again.'), 1);
+    expect((await save(chat('a', 'A stale copy about my knee.'), 1)).status).toBe(409);
+    await send('commands/save-list-item', { input: { list: 'assistant_chat', item: chat('b'), position: 0 } }); // no envelope
+    const kept = JSON.stringify((await db.selectFrom('refused_writes').selectAll().execute()).map(r => r.payload));
+    expect(kept).toContain('assistant_chat');
+    expect(kept).not.toContain('knee');
+  });
+
+  it('stores half an emoji repaired instead of failing on it', async () => {
+    expect((await save(chat('a', 'half \ud83d'))).status).toBe(201);
+    expect(((await rows())[0]!.data as { turns: { content: string }[] }).turns[0]!.content).toBe('half \ufffd');
+  });
+
   it('is gone after Erase everything, and another account never sees it', async () => {
     await save(chat('a'));
     await save(chat('b'), null, 'other');
