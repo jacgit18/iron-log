@@ -12,6 +12,7 @@ export const applyTotalCents = (p: Counts): number => Math.max(0, p.itemsCents +
 /** The Apply button says what it will do: "Apply 5 items, $40.69", or "Move 2 items back to Shopping" when that is all there is. */
 export function applyLabel(p: Counts): string {
   if (p.items === 0 && p.untick.length > 0 && !p.taxStore) return `Move ${p.untick.length} ${noun(p.untick.length)} back to Shopping`;
+  if (p.items === 0 && !p.untick.length && !p.taxStore && !p.creditStore) return 'Apply, prices unchanged'; // every matched row is left alone
   return `Apply ${p.items} ${noun(p.items)}, ${money(applyTotalCents(p))}`;
 }
 

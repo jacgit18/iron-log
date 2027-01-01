@@ -20,7 +20,7 @@ describe('isEdited', () => {
     expect(isEdited(base({ choices: [{ itemId: 'i2', include: true }, { itemId: null, include: false }] }))).toBe(true);
   });
   it('sees a rename, a typed name, a split row, an added item, an open form, Keep photo and the other sheet choices', () => {
-    for (const o of [{ renames: 1 }, { touched: 1 }, { noRemember: 1 }, { separate: 1 }, { staged: 1 }, { unticked: 1 }, { keep: true }, { formOpen: true }, { storePicked: true }, { shared: true }]) expect(isEdited(base(o))).toBe(true);
+    for (const o of [{ renames: 1 }, { touched: 1 }, { noRemember: 1 }, { separate: 1 }, { staged: 1 }, { unticked: 1 }, { keep: true }, { formOpen: true }, { storePicked: true }, { shared: true }, { second: 1 }]) expect(isEdited(base(o))).toBe(true);
   });
   it('treats a different number of choices as a change', () => expect(isEdited(base({ choices: [] }))).toBe(true));
 });
@@ -85,7 +85,7 @@ describe('draft list storage', () => {
     expect(parseDrafts(raw(draft(), draft()), NOW)).toHaveLength(1);
   });
   it('drops edits the sheet could not read but keeps the receipt, and rejects a receipt with odd fields', () => {
-    for (const restore of [{ touched: 5 }, { choices: [{ itemId: 1, include: true }] }, { staged: [{ id: 1 }] }, { shareChoices: { rows: 3 } }, { usual: 'yes' }, { seq: 'x' }, { rewards: 5 }, { rewards: null }])
+    for (const restore of [{ touched: 5 }, { choices: [{ itemId: 1, include: true }] }, { staged: [{ id: 1 }] }, { shareChoices: { rows: 3 } }, { usual: 'yes' }, { seq: 'x' }, { rewards: 5 }, { rewards: null }, { second: 5 }, { second: { i1: 'yes' } }])
       expect(parseDrafts(raw({ ...draft(), restore }), NOW)[0]).toMatchObject({ restore: null, mk: '2026-11' });
     expect(parseDrafts(raw({ ...draft(), restore: { touched: ['a'], unticked: ['b'], usual: null, shareChoices: { whole: null, rows: {} } } }), NOW)[0]?.restore).not.toBeNull();
     expect(parseDrafts(raw({ ...draft(), restore: { rewards: '12.50' } }), NOW)[0]?.restore).toEqual({ rewards: '12.50' }); // brief receipt-rewards-credit: the typed amount restores
