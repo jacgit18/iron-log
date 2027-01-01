@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-704', feature: 'AI assistant', title: 'The privacy page (version 1.24) says what is sent when you ask what your groceries cost', persona: 'assistant-tester', brief: 'assistant-grocery-prices',
+  id: 'S-710', feature: 'AI assistant', title: 'The privacy page (version 1.24) says what is sent when you ask what your groceries cost', persona: 'assistant-tester', brief: 'assistant-grocery-prices',
   steps: [
     'Open the address /privacy.html, read the line under the title and find the section "The assistant (optional)".',
   ],

@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-703', feature: 'AI assistant', title: 'A till total lower than the saved prices is flagged and nothing is guessed', persona: 'assistant-tester', brief: 'assistant-grocery-prices', edge: true,
+  id: 'S-709', feature: 'AI assistant', title: 'A till total lower than the saved prices is flagged and nothing is guessed', persona: 'assistant-tester', brief: 'assistant-grocery-prices', edge: true,
   steps: [
     'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the address #/daily/grocery/inventory. Press "Add an item" (if the list is empty) or "Edit". In the box at the bottom press "More", type "Aldi" in "Store (optional)", then add "milk" with price 3.00, "eggs" with price 4.00 and "bread" with no price, pressing "Add" after each. Press "Done".',
     'Press "Shopping" and tick milk, eggs and bread.',
