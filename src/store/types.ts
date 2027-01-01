@@ -449,7 +449,7 @@ export interface GrocerySlice {
   addGrocery(data: GroceryData): void; // an import, or this device's old list reaching the account, adds what is missing
   addGroceryItem(d: GroceryForm): string | null;
   markGroceryFromReceipt(month: string, id: string): void;
-  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean; tidy: boolean }>): string | null;
+  updateGroceryItem(id: string, patch: Partial<{ n: string; store: string; qty: number; cents: number | null; every: boolean; note: string; unit: GroceryUnit | ''; aliases: string[]; oneTime: boolean; nonFood: boolean; tidy: boolean; keptAt: string }>): string | null;
   flagNotFood(ids: string[]): void; // flags every listed item Not a food in one catalogue update (the sweep's unticked items)
   removeGroceryItem(id: string, opts?: { quiet?: boolean }): void;
   forgetGroceryAlias(id: string, text: string): void;
@@ -463,6 +463,8 @@ export interface GrocerySlice {
   addGroceryPurchase(month: string, id: string, at?: string): boolean; // the open purchase is closed and a new one ticked (a later receipt); false when nothing changed
   restoreGroceryLine(month: string, id: string, line: GroceryLine | null): void; // one month line back exactly as it was, for Undo after a receipt is applied
   setGroceryHave(month: string, id: string, on: boolean): boolean; // the At home tick: had this month, so off that month's list (ADR 054); unticking a bought item closes its purchase (ran out), false when it already holds the most closed ones
+  ranOutGroceryItem(month: string, id: string): boolean; // "Still have these?" (brief grocery-still-have): unticks a Have tick, with Undo; false when nothing changed
+  keepGroceryItem(month: string, id: string): boolean; // "Still have it": stamps the item's `keptAt` with today, with Undo; false when nothing changed
   setGroceryQty(month: string, id: string, qty: number): void;
   setGroceryCents(month: string, id: string, cents: number | null): void;
   setGroceryPrices(month: string, id: string, prices: number[] | null): void;

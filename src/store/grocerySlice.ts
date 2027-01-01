@@ -8,7 +8,8 @@ import {
 } from '../lib/grocery.js';
 import { addReceiptMoney, removeReceiptMoney } from '../lib/groceryLedger.js';
 import { MAX_RCPT_KEY, MAX_STORE, cleanAliases, cleanShare } from '../shared/grocery.js';
-import { validGroceryBudget } from '../shared/validate.js';
+import { ymd } from '../shared/dates.js';
+import { validDate, validGroceryBudget } from '../shared/validate.js';
 import { storeStatus } from '../lib/grocerySettle.js';
 import type { Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare } from '../types.ts';
 import type { GrocerySlice, StoreGet, StoreSet } from './types.ts';
@@ -258,6 +259,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (patch.nonFood !== undefined) { if (patch.nonFood) it.nonFood = true; else delete it.nonFood; } // the Edit row's Not a food box (brief grocery-not-food)
         if (patch.tidy !== undefined) { if (patch.tidy) it.tidy = 'receipt'; else delete it.tidy; } // the Tidy names marker (brief receipt-tidy-names)
         else if (patch.n !== undefined && wasName !== undefined && it.n !== wasName) delete it.tidy; // a name the person set is confirmed
+        if (patch.keptAt !== undefined) { if (!patch.keptAt) delete it.keptAt; else if (validDate(patch.keptAt)) it.keptAt = patch.keptAt; else return 'That date is not valid.'; } // "Still have it" (brief grocery-still-have); '' clears it
         if (patch.every !== undefined) { it.every = patch.every; if (it.every) it.out = false; }
         const used = usedOneTime(g, get().groceryMonths);
         if (g.items.some(i => i !== it && !used.has(i.id) && i.n.toLowerCase() === it.n.toLowerCase() && i.store === it.store)) return 'That item is already in this store’s list.';
@@ -458,6 +460,34 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
       });
       return !refused;
+    },
+
+    // The "Still have these?" list on Shopping (brief grocery-still-have). Both act only on a Have tick (a bought line is never listed), so no purchase is closed.
+    ranOutGroceryItem(month, id) {
+      if (!MONTH_RE.test(month) || get().blocked()) return false;
+      const it = get().grocery.items.find(i => i.id === id);
+      const l = get().groceryMonths[month]?.lines[id];
+      if (!it || !l?.have || l.got) return false;
+      get().setGroceryHave(month, id, false);
+      get().noteRemoved('grocerystill', it.n, () => {
+        if (get().blocked() || !get().grocery.items.some(i => i.id === id) || get().groceryMonths[month]?.lines[id]?.got) return false; // bought since: leave it
+        get().setGroceryHave(month, id, true);
+        return true;
+      }, { verb: 'Ran out of' });
+      return true;
+    },
+    keepGroceryItem(month, id) {
+      if (!MONTH_RE.test(month) || get().blocked()) return false;
+      const it = get().grocery.items.find(i => i.id === id);
+      const l = get().groceryMonths[month]?.lines[id];
+      if (!it || !l?.have || l.got) return false;
+      const before = it.keptAt ?? '', today = ymd(new Date());
+      if (get().updateGroceryItem(id, { keptAt: today }) !== null) return false;
+      get().noteRemoved('grocerystill', it.n, () => {
+        if (get().blocked() || get().grocery.items.find(i => i.id === id)?.keptAt !== today) return false; // changed since: leave it
+        return get().updateGroceryItem(id, { keptAt: before }) === null;
+      }, { verb: 'Kept' });
+      return true;
     },
 
     setGroceryQty(month, id, qty) {
