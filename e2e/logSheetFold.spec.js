@@ -52,6 +52,7 @@ for (const [w, h] of [[375, 812], [1280, 720]]) {
   test(`${w}px: Cancel and Save are on screen when the sheet opens and at the end, and cover no field`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     let sheet = await openLog(page); // one saved session, so Recent and Fill last are drawn too
+    expect(await sheet.evaluate(el => getComputedStyle(el).scrollPaddingBottom)).toMatch(/^[1-9]\d*px$/); // what keeps a focused field above the bar
     await fillSet(sheet, 100, 8);
     await sheet.getByRole('checkbox', { name: /^Check off/ }).uncheck();
     await save(sheet).click();
@@ -71,7 +72,9 @@ test('saving with the fold never opened leaves the link, equipment, step and max
   let sheet = await openLog(page);
   await fold(sheet).click();
   await sheet.getByLabel('Video link (optional)').fill('https://youtu.be/abc123');
-  await sheet.getByLabel('Equipment').selectOption({ label: 'Cable' });
+  const equipment = sheet.getByLabel('Equipment');
+  const other = await equipment.evaluate(el => [...el.options].map(o => o.value).find(v => v && v !== '__add' && v !== el.value)); // not what it already is
+  await equipment.selectOption(other);
   await sheet.getByRole('group', { name: 'Weight step (lb)' }).getByRole('button', { name: '10', exact: true }).click();
   await sheet.getByRole('textbox', { name: 'Machine max (lb)' }).fill('200');
   await fillSet(sheet, 100, 8);
@@ -89,7 +92,7 @@ test('saving with the fold never opened leaves the link, equipment, step and max
   sheet = await openLog(page);
   await fold(sheet).click();
   await expect(sheet.getByLabel('Video link (optional)')).toHaveValue('https://youtu.be/abc123');
-  await expect(sheet.getByLabel('Equipment')).toHaveValue(/cable/i);
+  await expect(sheet.getByLabel('Equipment')).toHaveValue(other);
   await expect(sheet.getByRole('group', { name: 'Weight step (lb)' }).getByRole('textbox')).toHaveValue('10');
   await expect(sheet.getByRole('textbox', { name: 'Machine max (lb)' })).toHaveValue('200');
 });
