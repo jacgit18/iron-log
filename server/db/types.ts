@@ -292,6 +292,19 @@ export interface SupplementUpcs {
   upc: string;
 }
 
+export interface UseCounts {
+  feature: string;
+  started_at: Timestamp;
+  user_id: Int8;
+  uses: number;
+}
+
+export interface UseTotals {
+  feature: string;
+  started_at: Timestamp;
+  uses: number;
+}
+
 export interface UsageDays {
   counts: Generated<Json>;
   day: string;
@@ -357,6 +370,8 @@ export interface DB {
   supplement_days: SupplementDays;
   supplement_upcs: SupplementUpcs;
   usage_days: UsageDays;
+  use_counts: UseCounts;
+  use_totals: UseTotals;
   users: Users;
   weeks: Weeks;
 }
