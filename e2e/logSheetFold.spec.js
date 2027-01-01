@@ -127,6 +127,7 @@ test('Fill last sits under the sets, outside the pinned bar, and fills them', as
   await fillSet(sheet, 1, 1);
   const fill = sheet.locator('.setbox').getByRole('button', { name: /^Fill last:/ });
   await expect(sheet.locator('.logbar').getByRole('button', { name: /^Fill last/ })).toHaveCount(0);
+  expect((await fill.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await fill.click();
   await expect(sheet.getByLabel('Set 1 weight in lb')).toHaveValue('100');
   await expect(sheet.getByLabel('Set 1 reps')).toHaveValue('8');

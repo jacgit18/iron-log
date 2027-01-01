@@ -111,10 +111,10 @@
    The sheet's own bottom padding moves into the bar, and scroll padding keeps a field that takes focus above it. */
 .sheet.logsheet {
   padding-bottom: 0;
-  scroll-padding-bottom: 96px;
+  scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 .sheet.logsheet:has(.logbar .err) {
-  scroll-padding-bottom: 140px;
+  scroll-padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
 }
 .logbar {
   position: sticky;
