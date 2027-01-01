@@ -11,7 +11,7 @@ test('S-72: at 375 px the header card has the A and B switch and no Create butto
   await expect(card).toContainText('You are editing');
   const seg = card.getByRole('group', { name: 'Program to edit' });
   expect((await seg.locator('button').allInnerTexts()).map(t => t.trim())).toEqual(['Program A', 'Program B']); // two buttons only, no other labels
-  await expect(card.getByRole('button', { name: 'Create a program' })).toBeHidden(); // a phone gets the pill instead
+  await expect(card.getByRole('button', { name: '+ New program' })).toHaveCount(0); // a phone gets the floating pill instead, not a button in the card
   const pill = page.getByRole('button', { name: '+ New program' });
   await expect(pill).toBeVisible();
   const box = await pill.boundingBox();
