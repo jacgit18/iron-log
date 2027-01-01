@@ -531,7 +531,7 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     expect(JSON.parse(resultOf(m, 1).content as string)).toMatchObject({ pricedSum: '$3.00', leftAfterPriced: '$7.00' });
     expect(groceries).toHaveBeenCalledTimes(1);
     const p = systemPrompt('2026-12-20');
-    for (const w of ['Grocery prices are in scope', 'call each one a guess', 'Never call a guess their price', 'never add or subtract them yourself']) expect(p, w).toContain(w);
+    for (const w of ['Grocery prices are in scope', 'call each one a guess', 'Never call a guess their price', 'the one exception to never estimating', 'never add or subtract them yourself']) expect(p, w).toContain(w);
   });
   it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
     const p = systemPrompt('2026-12-28');
