@@ -5,6 +5,7 @@ import { MAX_ITEMS, MAX_PRICES, centsText, cleanQty, lineTotal, money, own, pars
 import { receiptKey } from './groceryLedger.js';
 import { looksNonFood } from './nonFoodGuess.js';
 import { groupOfStore } from './grocerySettle.js';
+import { leftAlone, repeatOf, type Repeat } from './receiptSecondPurchase.js';
 
 export { applySavedNames } from './groceryAliases.js'; // saved receipt names map a scanned line to its item before any model guess (brief receipt-rename-memory)
 
@@ -47,7 +48,7 @@ export interface ItemDraft { n: string; store: string; qty: string; price: strin
 /** An item Apply marks as bought at the receipt's store (brief receipt-bought-at). `from`: where it counts this month now ('' is Anywhere); `usual`: its usual store (what At home shows); `splitChanges`: the new store's sharing group is not the old one's, so the people it is split with change. */
 export interface Move { id: string; name: string; from: string; usual: string; to: string; splitChanges: boolean }
 /** Where the receipt was bought and what the month already says: `at` is the receipt's store (null: none known); `makeUsual` also changes the items' usual store (null: not chosen yet, so it is on only when every moved item's usual store is Anywhere); `lines` is the month's lines. */
-export interface Where { at: string | null; makeUsual: boolean | null; g: Grocery; lines: Readonly<Record<string, GroceryLine>> }
+export interface Where { at: string | null; makeUsual: boolean | null; g: Grocery; lines: Readonly<Record<string, GroceryLine>>; /** The Count as a second purchase ticks the person changed, by item id. */ second?: Readonly<Record<string, boolean>> }
 
 /** `subtotalCents`: the receipt's printed subtotal (null: none); `subtotalDiffCents`: the part of it the lines do not explain (positive: a row is missing from the lines; null when there is no subtotal). */
 export interface Check { linesCents: number; taxCents: number; totalCents: number | null; diffCents: number | null; subtotalCents: number | null; subtotalDiffCents: number | null }
@@ -57,7 +58,7 @@ export interface Check { linesCents: number; taxCents: number; totalCents: numbe
 /** `notes` says why a ticked line was left out of the writes (by line index): a weight that cannot be matched to the item's unit. */
 /** `moves`: the items to mark bought at the receipt's store (none when no store is known); `makeUsual`: Apply also makes that store their usual one. */
 /** `untick`: ticked items the receipt does not show that the person chose to untick (brief receipt-reconcile-ticked); Apply unticks them and Undo ticks them back. `planReceipt` leaves it empty: the review sheet sets it from the person's choices. */
-export interface Plan { receiptKey?: string; steps: Step[]; items: number; itemsCents: number; check: Check; taxStore: string | null; credit: number; coupons: number; creditStore: string | null; notes: Record<number, string>; moves: Move[]; makeUsual: boolean; untick: string[] }
+export interface Plan { receiptKey?: string; steps: Step[]; items: number; itemsCents: number; check: Check; taxStore: string | null; credit: number; coupons: number; creditStore: string | null; notes: Record<number, string>; moves: Move[]; makeUsual: boolean; untick: string[]; /** Items already bought this month on another date (brief receipt-second-purchase); a skipped or full one has no step. */ repeats?: Record<string, Repeat> }
 
 const GRAMS: Record<ReceiptUnit, number> = { lb: 453.59237, kg: 1000, oz: 28.349523125 };
 /** A weight in another unit (2.2 lb in kg is 1), to two decimals, the way a count is kept. */
@@ -128,9 +129,13 @@ export function planReceipt(receipt: Receipt, choices: readonly Choice[], listIt
   });
   const steps: Step[] = [];
   let itemsCents = 0;
+  const repeats: Record<string, Repeat> = {};
   for (const [id, rows] of byItem) {
     const item = items.find(i => i.id === id);
     if (!item) continue;
+    const repeat = where && !isStaged(id) ? repeatOf(where.lines[id], receipt.date, where.second?.[id]) : null;
+    if (repeat) repeats[id] = repeat;
+    if (leftAlone(repeat)) continue;
     const net = rows.reduce((a, r) => a + netOf(r.l), 0);
     if (item.unit) {
       const qty = Math.round(rows.reduce((a, r) => a + r.qty, 0) * 100) / 100;
@@ -151,9 +156,9 @@ export function planReceipt(receipt: Receipt, choices: readonly Choice[], listIt
   const rewards = taxStore !== null && (receipt.rewardsCents ?? 0) > 0 ? receipt.rewardsCents! : 0;
   const coupons = receipt.lines.reduce((a, l) => a + Math.max(0, -netOf(l)), 0);
   const credit = rewards + (taxStore !== null ? coupons : 0); // the printed total already has the coupons off; the items written do not
-  const moves = where?.at ? movesFor(steps, items, where.at, where) : [];
+  const moves = where?.at ? movesFor(steps, items, where.at, where, repeats) : [];
   const receiptKey = taxStore !== null && (taxOn || credit > 0) ? receiptKeyOf(receipt, taxStore, rewards) : undefined;
-  return { ...(receiptKey ? { receiptKey } : {}), steps, items: steps.filter(s => s.kind !== 'tax').length, itemsCents, check: checkTotals(receipt), taxStore: taxOn ? taxStore : null, credit, coupons, creditStore: credit > 0 ? taxStore : null, notes, moves, makeUsual: moves.length > 0 && (where?.makeUsual ?? moves.every(m => !m.usual)), untick: [] };
+  return { ...(receiptKey ? { receiptKey } : {}), steps, items: steps.filter(s => s.kind !== 'tax').length, itemsCents, check: checkTotals(receipt), taxStore: taxOn ? taxStore : null, credit, coupons, creditStore: credit > 0 ? taxStore : null, notes, moves, makeUsual: moves.length > 0 && (where?.makeUsual ?? moves.every(m => !m.usual)), untick: [], ...(Object.keys(repeats).length ? { repeats } : {}) };
 }
 
 /** The ledger key of a receipt applied at a store: the store, its date, the printed total and the tax. */
@@ -166,13 +171,13 @@ export function withoutReceiptMoney(plan: Plan): Plan {
 }
 
 /** The items of the plan that are not already bought at `at` this month. An item added from the sheet keeps the store its own form chose; an item with a split of its own (or one on its line) keeps it whatever the store. */
-function movesFor(steps: readonly Step[], items: readonly GroceryItem[], at: string, where: Where): Move[] {
+function movesFor(steps: readonly Step[], items: readonly GroceryItem[], at: string, where: Where, repeats: Readonly<Record<string, Repeat>>): Move[] {
   const out: Move[] = [];
   for (const s of steps) {
     if (s.kind === 'tax' || isStaged(s.id)) continue;
     const item = items.find(i => i.id === s.id);
     if (!item) continue;
-    const line = where.lines[s.id];
+    const line = repeats[s.id]?.kind === 'add' ? undefined : where.lines[s.id]; // a second purchase starts at the usual store and split, not the old line's
     const from = line?.store ?? item.store;
     if (from.toLowerCase() === at.toLowerCase()) continue;
     const own = !!(item.share || line?.share);
@@ -220,6 +225,7 @@ export interface GroceryApi {
   undoGroceryReceiptMoney?(month: string, key: string): void;
   removeGroceryItem(id: string, opts?: { quiet?: boolean }): void;
   setGroceryGot(month: string, id: string, on: boolean, at?: string): boolean;
+  addGroceryPurchase?(month: string, id: string, at?: string): boolean; // closes the open purchase and ticks a new one, in one write
   markGroceryFromReceipt?(month: string, id: string): void; // the line says a receipt ticked it, so a later receipt does not list it as missing
   setGroceryQty(month: string, id: string, qty: number): void;
   setGroceryCents(month: string, id: string, cents: number | null): void;
@@ -257,7 +263,8 @@ export function applyPlan(plan: Plan, month: string, api: GroceryApi, out?: { re
   let done = 0;
   for (const s of plan.steps) {
     if (s.kind === 'tax') { if (!plan.receiptKey || !api.applyGroceryReceiptMoney) api.setGroceryTax(month, s.store, s.cents); continue; } // with a ledger the money is filed once, after the items
-    if (!api.setGroceryGot(month, s.id, true, at)) continue; // false: nothing changed (sync still loading)
+    const ticked = plan.repeats?.[s.id]?.kind === 'add' ? api.addGroceryPurchase?.(month, s.id, at) : api.setGroceryGot(month, s.id, true, at);
+    if (!ticked) continue; // false: nothing changed (sync still loading)
     api.markGroceryFromReceipt?.(month, s.id);
     const move = plan.moves.find(m => m.id === s.id);
     if (move) api.setGroceryLineStore(month, s.id, move.to);
