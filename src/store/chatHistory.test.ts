@@ -22,7 +22,7 @@ describe('history with syncing on', () => {
   it('writes only the conversations that changed, each as its own document, and removes the gone ones', () => {
     store.state.chats = held(chat('a', 2), chat('b', 1));
     expect(writeHistory([chat('c', 3), chat('a', 2)])).toBe(true);
-    expect(store.ops).toEqual([['remove', 'chats/b'], ['save', 'chats/c']]);
+    expect(store.ops).toEqual([['save', 'chats/c'], ['remove', 'chats/b']]);
     expect(ids()).toEqual(['c', 'a']);
   });
   it('clears every conversation', () => {

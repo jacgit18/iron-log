@@ -30,8 +30,9 @@ export function writeHistory(items: readonly Conversation[]): boolean {
   const gone = now.items.filter(c => !items.some(x => x.id === c.id));
   useAppStore.setState({ chats: items.map(c => ({ id: c.id, data: c })) }); // shown at once; the sync sends it
   const { removeDoc, saveDoc } = useAppStore.getState();
-  gone.forEach(c => removeDoc('chats/' + c.id));
+  // Saves first: the store drops a chat that is neither sent nor being written, and a removal's snapshot would find it so.
   changed.forEach(c => saveDoc('chats/' + c.id, c));
+  gone.forEach(c => removeDoc('chats/' + c.id));
   // A removal is on its way to the account even when the browser would not keep it; only a chat that may be lost says so.
   return !changed.length || useAppStore.getState().sync?.persisted !== false;
 }

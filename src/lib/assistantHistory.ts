@@ -162,7 +162,7 @@ export const upsert = (items: readonly Conversation[], c: Conversation, maxBytes
 /** Chats this device held before the sync joined with the synced ones, by id (the newer `at` wins), capped. */
 export function mergeById(synced: readonly Conversation[], device: readonly Conversation[]): Conversation[] {
   const byId = new Map(synced.map(c => [c.id, c]));
-  for (const c of device) { const have = byId.get(c.id); if (!have || c.at > have.at) byId.set(c.id, c); }
+  for (const c of device.map(d => fitForSync(d))) { const have = byId.get(c.id); if (!have || c.at > have.at) byId.set(c.id, c); }
   return capItems([...byId.values()], SYNCED_MAX_BYTES);
 }
 

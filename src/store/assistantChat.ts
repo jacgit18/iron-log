@@ -6,7 +6,7 @@ import { askExtra, countsAsDraft, MESSAGES, readChips, revisingAfter, dropRevisi
 import { draftChange, type DraftChange } from '../lib/draftChange.js';
 import { namesOf, type CardDay } from '../lib/draftProgram.js';
 import { CONSENT_KEY, consentGiven, consentRecord } from '../lib/assistantConsent.js';
-import { draftsIn, restoreTurns, SYNCED_MAX_BYTES, toConversation, upsert, type Conversation } from '../lib/assistantHistory.js';
+import { cleanConversation, draftsIn, fitForSync, restoreTurns, SYNCED_MAX_BYTES, toConversation, upsert, type Conversation } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
 import type { MealDraftEvent } from '../shared/mealDraft.js';
 import type { RecipeDraftEvent } from '../shared/recipeDraft.js';
@@ -87,14 +87,37 @@ export function writeHistory(items: readonly Conversation[]): boolean {
 }
 const storedConsent = (): boolean => consentGiven(LS.get(CONSENT_KEY), ownerId());
 const newId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+/** The `at` of the saved copy the open chat matches, so a newer one from another device is not written over. */
+let keptAt = 0;
 /** Keeps the live conversation (after an answer, and when a card is saved or discarded). */
 function keepLive(): void {
   const { turns, convId } = useAssistantChat.getState();
-  const id = convId ?? newId();
+  const synced = useAppStore.getState().storeMode === 'db';
+  const history = readHistory();
+  let id = convId ?? newId();
+  if (synced && convId !== null && history.writable) {
+    const saved = history.items.find(x => x.id === convId);
+    if (!saved && keptAt) return; // deleted or erased elsewhere: saving would bring its words back
+    if (saved && saved.at > keptAt) id = newId(); // continued on another device meanwhile: keep both
+  }
   const c = toConversation(id, Date.now(), turns);
   if (!c) return;
-  if (convId === null) useAssistantChat.setState({ convId: id });
-  writeHistory(upsert(readHistory().items, c, useAppStore.getState().storeMode === 'db' ? SYNCED_MAX_BYTES : undefined));
+  if (id !== convId) useAssistantChat.setState({ convId: id });
+  keptAt = c.at; // before the write, which the follower below sees at once
+  writeHistory(upsert(history.items, synced ? fitForSync(c) : c, synced ? SYNCED_MAX_BYTES : undefined));
+}
+
+/** The open chat follows its saved copy: deleted or erased (here or on another device), it is cleared; continued elsewhere, it shows that. */
+function followSaved(before: { id: string }[], after: { id: string; data: unknown }[]): void {
+  const { convId, pending, restart } = useAssistantChat.getState();
+  if (convId === null) return;
+  const now = after.find(x => x.id === convId);
+  if (!now) { if (before.some(x => x.id === convId)) restart(); return; }
+  const c = pending === null ? cleanConversation(now.data) : null; // while an answer is on its way, keepLive keeps both
+  if (!c || c.at <= keptAt) return;
+  keptAt = c.at;
+  const turns = restoreTurns(c) as Turn[];
+  useAssistantChat.setState({ turns, draftsMade: draftsIn(turns), revising: null });
 }
 
 let abort: AbortController | null = null;
@@ -146,10 +169,10 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     if (r.reason === 'cap') { set({ capSec: r.retryAfterSec ?? 0 }); return; }
     set({ problem: r.counted ? MESSAGES.unavailableCounted : r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable });
   },
-  restart: () => { abort?.abort(); abort = null; seen = []; set({ ...initial(), status: get().status, consent: get().consent, text: get().text }); },
+  restart: () => { abort?.abort(); abort = null; seen = []; keptAt = 0; set({ ...initial(), status: get().status, consent: get().consent, text: get().text }); },
   openConversation: c => {
     if (get().pending !== null) return false;
-    abort?.abort(); abort = null; seen = [];
+    abort?.abort(); abort = null; seen = []; keptAt = c.at;
     const turns = restoreTurns(c) as Turn[];
     set({ ...initial(), status: get().status, consent: get().consent, text: get().text, turns, draftsMade: draftsIn(turns), convId: c.id });
     return true;
@@ -174,5 +197,9 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   discardDraft: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, gone: true } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
 }));
 
-// Chats this device kept before History synced are uploaded once the first pull has landed (ADR 210).
-useAppStore.subscribe?.((s, prev) => { if (s.sync !== prev.sync || s.storeMode !== prev.storeMode) adoptDeviceChats(); });
+useAppStore.subscribe?.((s, prev) => {
+  if (s.chats !== prev.chats) followSaved(prev.chats, s.chats);
+  // Chats this device kept before History synced are uploaded once the first pull has landed (ADR 210). After the pull's own
+  // task: it reports itself finished before it hands over the chats it brought, which the 30 and size limits must count.
+  if (s.sync !== prev.sync || s.storeMode !== prev.storeMode) queueMicrotask(adoptDeviceChats);
+});
