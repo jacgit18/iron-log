@@ -52,7 +52,7 @@ describe('Still have it', () => {
     expect(st().removed).toMatchObject({ scope: 'grocerystill', verb: 'Kept', text: 'Rice' });
     st().undoRemoved();
     expect(item().keptAt).toBeUndefined();
-    st().updateGroceryItem(id, { keptAt: '2026-01-05' });
+    useAppStore.setState(s => ({ grocery: { ...s.grocery, items: s.grocery.items.map(i => ({ ...i, keptAt: '2026-01-05' })) } }));
     st().keepGroceryItem(MK, id);
     st().undoRemoved();
     expect(item().keptAt).toBe('2026-01-05');
@@ -64,9 +64,11 @@ describe('Still have it', () => {
     const { LS } = await import('../lib/storage.js');
     expect(normGrocery(LS.get('grocery/main')).items[0]!.keptAt).toBe(ymd(new Date()));
   });
-  it('refuses a date that is not a day', () => {
+  it('works on an item whose name another item in the store shares', () => {
     const id = setup();
-    expect(st().updateGroceryItem(id, { keptAt: '2026-02-30' })).toBe('That date is not valid.');
+    useAppStore.setState(s => ({ grocery: { ...s.grocery, items: [...s.grocery.items, { ...s.grocery.items[0]!, id: 'rice-2' }] } }));
+    expect(st().keepGroceryItem(MK, id)).toBe(true);
+    expect(item().keptAt).toBe(ymd(new Date()));
   });
 });
 

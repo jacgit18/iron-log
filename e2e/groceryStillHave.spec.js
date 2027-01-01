@@ -4,7 +4,8 @@ import { test, expect } from './fixtures.js';
 // Undo for each. The rules (which items, which dates) are unit tests; a unit test cannot see the fold, the keyboard, focus, the Undo on screen or a reload.
 // The fixed date is Thursday 24 September 2026.
 const item = (id, n) => ({ id, n, store: 'Aldi', qty: 1, cents: 300, every: true, out: false });
-const CATALOGUE = { stores: ['Aldi'], items: [item('rice', 'Rice'), item('salt', 'Salt'), item('milk', 'Milk')], groups: [] };
+const GROUP = { id: 'home', n: 'Home', people: [{ id: 'sam', n: 'Sam' }], stores: [] }; // a group, so Select items is offered
+const CATALOGUE = { stores: ['Aldi'], items: [item('rice', 'Rice'), item('salt', 'Salt'), item('milk', 'Milk'), item('tea', 'Tea')], groups: [GROUP] };
 const OLD = { lines: { rice: { got: true, at: '2026-06-03T10:00' }, salt: { have: true }, milk: { got: true, at: '2026-06-03T10:00' } }, pulled: [] };
 const NOW = { lines: { rice: { have: true }, salt: { have: true }, milk: { got: true, at: '2026-09-20T10:00' } }, pulled: [], carried: '2026-06' };
 const open = async (page, { now = NOW } = {}) => {
@@ -74,6 +75,8 @@ test('Nothing is drawn with nothing to ask about, on another month, while search
   await page.click('#groc-next'); await expect(line(page)).toBeVisible();
   await page.getByRole('searchbox').fill('ri'); await expect(line(page)).toHaveCount(0);
   await page.getByRole('searchbox').fill(''); await expect(line(page)).toBeVisible();
+  await page.click('#groc-select'); await expect(line(page)).toHaveCount(0);
+  await page.click('#groc-select'); await expect(line(page)).toBeVisible();
   await line(page).click();
   await page.getByRole('button', { name: 'Still have it: Rice' }).click();
   await page.click('#groc-prev');
@@ -81,4 +84,13 @@ test('Nothing is drawn with nothing to ask about, on another month, while search
   await open(page, { now: { lines: { milk: { got: true, at: '2026-09-20T10:00' } }, pulled: [], carried: '2026-06' } });
   await expect(page.locator('#groc-month')).toBeVisible();
   await expect(page.locator('.gstill')).toBeEmpty();
+});
+
+test('On a phone the line and both buttons are full targets and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page);
+  expect((await line(page).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await line(page).click();
+  for (const name of ['Still have it: Rice', 'Ran out: Rice']) expect((await page.getByRole('button', { name }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
