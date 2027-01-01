@@ -10,7 +10,8 @@ import { rowAsLine, type ReceiptRow } from './receiptGroup.js';
 export type SkipReason = 'no price' | 'list full' | 'other';
 export interface Skipped { text: string; reason: SkipReason }
 /** What one press did: the items staged, the rows (by line index) that now point at each, and the rows left alone with why. */
-export interface AddAll { added: Staged[]; picks: { lines: number[]; id: string; key: string }[]; skipped: Skipped[]; /** Line indexes pointed at an item already there (same name and store). */ attached: number[] }
+export interface AddAll { added: Staged[]; picks: { lines: number[]; id: string; key: string }[]; skipped: Skipped[]; /** Lines pointed at an item already there (same name and store), with that item. */ attached: Attached[] }
+export interface Attached { line: number; id: string }
 
 /** A row with no item, whether or not it can be priced. A row whose item was unticked is still a row with an item, and is left alone. */
 const unmatched = (rows: readonly ReceiptRow[], choices: readonly Choice[]) => rows.filter(r => !choices[r.lines[0]!]?.itemId);
@@ -36,7 +37,7 @@ export function stageAllUnmatched(a: {
     const draft = proposeItem(rowAsLine(row, a.lines), a.receiptStore, a.stores, a.newStore ? NEW_STORE : a.pickedStore);
     const at = draft.store === NEW_STORE ? a.newStore ?? '' : draft.store;
     const twin = [...a.listItems, ...held].find(x => x.n.toLowerCase() === draft.n.toLowerCase() && x.store.toLowerCase() === at.toLowerCase());
-    if (twin) { out.picks.push({ lines: row.lines, id: twin.id, key: row.key }); out.attached.push(...row.lines); continue; } // already there: its price goes on that item, not lost
+    if (twin) { out.picks.push({ lines: row.lines, id: twin.id, key: row.key }); out.attached.push(...row.lines.map(line => ({ line, id: twin.id }))); continue; } // already there: its price goes on that item, not lost
     const r = stageDraft({ ...draft, store: at }, a.listItems, held, a.nextId());
     if (!r.ok) { out.skipped.push({ text: row.text, reason: reasonOf(r.error) }); continue; }
     const item: Staged = { ...r.item, atNew: true };
@@ -48,16 +49,17 @@ export function stageAllUnmatched(a: {
 }
 
 /** Undo of one press: those items leave the staged list and their rows go back to "Not on your list". Hand-staged items and matched rows stay as they were. */
-export function undoAddAll(ids: readonly string[], staged: readonly Staged[], choices: readonly Choice[], attached: readonly number[] = []): { staged: Staged[]; choices: Choice[] } {
+export function undoAddAll(ids: readonly string[], staged: readonly Staged[], choices: readonly Choice[], attached: readonly Attached[] = []): { staged: Staged[]; choices: Choice[] } {
   const gone = new Set(ids);
-  return { staged: staged.filter(x => !gone.has(x.id)), choices: choices.map((c, i) => ((c.itemId && gone.has(c.itemId)) || attached.includes(i) ? { itemId: null, include: false } : c)) };
+  return { staged: staged.filter(x => !gone.has(x.id)), choices: choices.map((c, i) => ((c.itemId && gone.has(c.itemId)) || attached.some(a => a.line === i && a.id === c.itemId) ? { itemId: null, include: false } : c)) }; // a line the person re-pointed since keeps their choice
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The status line under the button: what was added and what was skipped, with the reasons counted. */
-export function addAllText(r: Pick<AddAll, 'added' | 'skipped'> & { attached?: readonly number[] }): string {
-  const added = r.added.length, on = r.attached?.length ?? 0;
+export function addAllText(r: Pick<AddAll, 'added' | 'skipped'> & { attached?: readonly Attached[] }): string {
+  const added = r.added.length, made = new Set(r.added.map(x => x.id));
+  const on = r.attached?.filter(a => !made.has(a.id)).length ?? 0; // a line joined to an item this press made is not "already on your list"
   const joined = on ? `Matched ${plural(on, 'line', 'lines')} to items already on your list.` : '';
   const head = [added ? `Added ${plural(added, 'new item', 'new items')} (saved when you press Apply).` : joined ? '' : 'Nothing was added.', joined].filter(Boolean).join(' ');
   if (!r.skipped.length) return head;

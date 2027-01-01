@@ -4,7 +4,7 @@ import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
 import { planReceipt, stagedAt, twinsOf, withTwins, type Choice, type Staged } from './groceryReceipt.js';
 import { tally } from './grocery.js';
 import { stageAllUnmatched } from './receiptAddAll.js';
-import { groupLines, shareMatches } from './receiptGroup.js';
+import { alignChoices, groupLines, shareMatches } from './receiptGroup.js';
 import { unfiledText } from './receiptApplyLabel.js';
 import { looksNonFood } from './nonFoodGuess.js';
 
@@ -50,6 +50,10 @@ describe('repeated lines', () => {
     expect(shareMatches([line('WINGS', 100, 1, 'a'), line('wings', 200)]).map(l => l.matchId)).toEqual(['a', 'a']);
     expect(shareMatches([line('WINGS', 100, 1, 'a'), line('WINGS', 200, 1, 'b'), line('WINGS', 300)])[2]!.matchId).toBeNull();
     expect(shareMatches([line('unreadable', 100, 1, 'a'), line('unreadable', 200)])[1]!.matchId).toBeNull();
+  });
+  it('gives an older draft\'s unmatched line the item its merged row shows', () => {
+    const rows = groupLines([line('WINGS', 100, 1, 'a'), line('WINGS', 200, 1, 'a')]);
+    expect(alignChoices(rows, [{ itemId: null, include: false }, { itemId: 'a', include: true }])).toEqual([{ itemId: 'a', include: true }, { itemId: 'a', include: true }]);
   });
   it('points a staged item that became a twin of a listed one at it', () => {
     const listed: GroceryItem[] = [{ id: 'i1', n: 'Eggs', store: "BJ's", qty: 1, cents: null, every: true, out: false }];
