@@ -173,6 +173,11 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('The assistant (optional)');
     expect(text).toContain('It is open to every signed-in account');
     expect(text).not.toContain('not open to most accounts');
+    expect(text).toContain('after the chat has told you what is sent to Anthropic');
+    // Fill nutrition calls the same provider for every signed-in account (server/ingredients.ts), so the policy names it.
+    expect(read('server/ingredients.ts')).toContain('askModelJson');
+    expect(text).toContain('Fill nutrition (only if you press it)');
+    expect(text).toContain('Anthropic (AI service that matches ingredient lines to foods');
     expect(text).toContain('We do not send your name, email or account id');
     expect(text).toContain('The assistant can read your data and draft a program for you to look at');
     // brief ai-assistant-phase-2, ADR 163: a draft request sends library exercise names, the form answers and the things-to-avoid note; no version bump until release.

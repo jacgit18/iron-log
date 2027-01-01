@@ -120,6 +120,13 @@ test('the button is on every screen but Settings, hidden while a sheet is open, 
   await expect(gone.getByRole('button', { name: 'Rest timer' })).toBeVisible();
   await expect(btn(gone)).toHaveCount(0);
   await gone.context().close();
+  const barred = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+  await open(barred, '/#/board', { admin: false });
+  await barred.route('**/api/me', json(me({ isAdmin: false, suspended: true }))); // the server refuses every call of a suspended account
+  await barred.reload();
+  await expect(barred.getByText('This account is suspended.')).toBeVisible();
+  await expect(btn(barred)).toHaveCount(0);
+  await barred.context().close();
 });
 
 test('the button steps aside while the Grocery Add an item dock is up, and returns when it is done', async ({ page }) => {

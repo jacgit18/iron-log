@@ -5,6 +5,7 @@ import { LS } from '../../lib/storage.js';
 import { HOLD_MS, IDLE, stepHold, type HoldState } from '../../lib/holdGesture.js';
 import { useAssistantChat } from '../../store/assistantChat.js';
 import { useAssistantHold } from '../../store/assistantHold.js';
+import { useSuspended } from '../../sync/suspendedState.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
 import './AssistantButton.css';
@@ -66,9 +67,10 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
 }
 
 export default function AssistantButton() {
-  // A signed-in session has been seen and not signed out (lib/gate.ts). An expired one pauses sync for auth: the chat could only fail then, so no button until the person signs in again.
+  // A signed-in session has been seen and not signed out (lib/gate.ts). An expired one pauses sync for auth, and a suspended account is refused by the server: the chat could only fail then, so no button.
   const expired = useAppStore(s => s.sync?.state === 'paused' && s.sync.pausedBecause === 'auth');
-  const on = LS.get(KNOWN_KEY) === true && !expired;
+  const suspended = useSuspended();
+  const on = LS.get(KNOWN_KEY) === true && !expired && !suspended;
   const tab = useAppStore(s => s.tab);
   const sheetOpen = useAppStore(s => s.modal !== null);
   const shown = showAssistantButton({ on, tab, sheetOpen });
