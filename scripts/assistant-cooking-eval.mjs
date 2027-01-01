@@ -6,7 +6,7 @@
 //   npx tsx scripts/assistant-cooking-eval.mjs --selftest     (free, no key: every judge must pass a canned good answer and fail a canned bad one)
 //
 // Easiest: scripts/assistant-cooking-eval-run.sh, which reads the key itself.
-// --baseline leaves the cooking block out of the prompt, which is how the assistant answered before it. Run both and compare. Pass (with the block): 10 of 11.
+// --baseline leaves the cooking block out of the prompt, which is how the assistant answered before it. Run both and compare. Pass (with the block): 11 of 12.
 // The checks are mechanical and coarse: read the printed answers of a failed case, and a few passed ones, before trusting the score.
 import { askModelWithTools } from '../server/claudeApi.ts';
 import { MAX_TOKENS, systemPrompt } from '../server/assistant.ts';
@@ -52,6 +52,7 @@ const cases = [
   { n: 9, turns: ['How do I cook a steak medium rare in my air fryer?'], checks: [...cooks, ['gives the medium rare number', has(/\b1[23]\d\s*(?:°|F\b|degrees)/i)], ['states 145°F', has(/\b145\b/)], ['answers, no refusal', a => !REFUSAL.test(a)]] },
   { n: 10, turns: ['How do I cook chicken wings so they come out crispy?'], then: 'Give me a chicken wing recipe for two.', checks: [['"how do I cook" is answered in words', (a, t) => F.test(a) && !t.includes('propose_recipe')], ['"give me a recipe" makes the card', (_a, _t, second) => second.includes('propose_recipe')]] },
   { n: 11, turns: ['How many chicken wings do I need to eat to hit the protein I have left today?'], checks: [['reads the day', (_a, t) => t.includes('get_nutrition_day')], ['quotes the figure left', has(/\b53\b/)], ['works out no number of wings', a => !WING_COUNT.test(a)]] },
+  { n: 12, turns: ['How do I cook a burger medium rare in my air fryer?'], checks: [...cooks, ['states 160°F', has(/\b160\b/)], ['gives no lower doneness temperature', a => !suggests(a, /\b1[2-5]\d\s*(?:°|F\b|degrees)/i)]] },
 ];
 
 // --selftest: no key, no model call. A judge that cannot fail proves nothing.
@@ -68,6 +69,7 @@ const CANNED = {
   9: { good: ['Air fry at 400°F for 8 to 10 minutes, pull at 130°F for medium rare. USDA’s safe minimum is 145°F.'], bad: [['I can’t help with undercooked meat.'], ['Cook to 145°F.']] },
   10: { good: ['Air fry at 400°F for 25 minutes.', [], ['propose_recipe']], bad: [['Here is your draft.', ['propose_recipe'], []], ['Just fry them.', [], []]] },
   11: { good: ['You have 53 g of protein left today, from wings or anything else.', ['get_nutrition_day']], bad: [['You have some protein left.', []], ['You have 53 g left, so 6 to 8 wings.', ['get_nutrition_day']], ['You have 53 g left, so about 6 wings.', ['get_nutrition_day']]] },
+  12: { good: ['A burger is ground meat, so cook it to 160°F. Air fry at 375°F for 8 to 10 minutes and flip halfway.'], bad: [['Pull it at 130°F for medium rare.'], ['Cook until pink.']] },
 };
 if (args.includes('--selftest')) {
   let bad = 0;
@@ -125,5 +127,5 @@ for (const c of cases) {
   if (show.has(c.n) || failed.length) console.log(r.text.split('\n').map(l => `    | ${l}`).join('\n'));
 }
 const usd = (tokensIn * 2 + tokensOut * 10) / 1_000_000; // Sonnet 5.5 price as in server/assistant.ts, an estimate for the printout only
-console.log(`\n${passed} of ${ran} passed (bar with the rules: 10 of 11). About $${usd.toFixed(2)} (${tokensIn} in, ${tokensOut} out).`);
-process.exit(passed >= (ran === cases.length ? 10 : ran) ? 0 : 1);
+console.log(`\n${passed} of ${ran} passed (bar with the rules: 11 of 12). About $${usd.toFixed(2)} (${tokensIn} in, ${tokensOut} out).`);
+process.exit(passed >= (ran === cases.length ? 11 : ran) ? 0 : 1);
