@@ -51,6 +51,9 @@
   color: var(--warn-ink);
   border-color: transparent;
 }
+.rccheck small {
+  display: block;
+}
 .rcnums {
   display: flex;
   flex-wrap: wrap;

@@ -16,12 +16,20 @@ export function applyLabel(p: Counts): string {
 }
 
 /** The line above the button: the same facts as before (items, tax, new items, items moving back), plus whether the receipt total matches. */
-export function applySummary(p: Counts, newCount: number, mismatch: boolean): string {
-  const parts = [`${p.items} ${noun(p.items)}, ${money(p.itemsCents)}${p.taxStore ? ` + ${p.taxStore} tax ${money(p.check.taxCents)}` : ''}${p.creditStore && p.credit ? ` - rewards ${money(p.credit)}` : ''}`];
+export function applySummary(p: Counts, newCount: number, mismatch: boolean, unfiled = ''): string {
+  const parts = [`${p.items} ${noun(p.items)}, ${money(p.itemsCents)}${p.taxStore ? ` + ${p.taxStore} tax ${money(p.check.taxCents)}` : ''}${p.creditStore && p.credit ? ` - discounts ${money(p.credit)}` : ''}`];
   if (newCount > 0) parts.push(`${newCount} new ${noun(newCount)} will be added`);
   if (p.untick.length > 0) parts.push(`${p.untick.length} will move back to Shopping`);
   if (mismatch) parts.push('The lines and tax do not match the receipt total');
+  if (unfiled) parts.push(unfiled);
   return `${parts.join('. ')}.`;
+}
+
+/** With no store chosen there is nowhere to file the tax or the discounts, so the sheet says what will be left out (empty when nothing will be). */
+export function unfiledText(store: string | null, taxCents: number, discountCents: number): string {
+  if (store !== null) return '';
+  const what = [taxCents > 0 ? `tax ${money(taxCents)}` : '', discountCents > 0 ? `discounts ${money(discountCents)}` : ''].filter(Boolean).join(' and ');
+  return what ? `No store is picked, so ${what} will not be counted` : '';
 }
 
 /** Apply takes two taps only when the lines and tax do not explain the receipt total. A receipt with no total, or one that matches, takes one. */

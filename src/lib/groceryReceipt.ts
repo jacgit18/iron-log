@@ -22,17 +22,28 @@ export type Step =
   | { kind: 'tax'; store: string; cents: number };
 
 /** An item the person added from the sheet (brief receipt-add-item): it exists only in the sheet until Apply creates it. Its id starts with `new:` so a choice can point at it like any item. */
-/** `atNew`: the item goes to the store Apply is adding from this receipt, whatever name that store ends up with (the sheet swaps it for the name, or Anywhere when the store is not added). */
+/** `atNew`: the item follows the receipt's store (the person did not choose another): the store picked or added for the receipt, even when that happens after the item was staged, else Anywhere. */
 /** `nonFood`: the Not a food tick on the Add to list form (brief grocery-not-food): the item is made flagged, so it makes no Food. */
 export interface Staged { id: string; n: string; store: string; qty: number; cents: number | null; unit?: GroceryUnit; atNew?: true; nonFood?: true; /** The name is the receipt's own wording, tidied (the person did not type another): the item is made marked for Tidy names. */ madeTidy?: true }
 /** The Store choice in the Add to list form that means "the store this receipt is adding" (no real store name can contain it). */
 export const NEW_STORE = '\u0001new';
-/** A staged item with its store spelled out: `atNew` items take `newStore` (null: the store is not being added, so Anywhere). */
-export const stagedAt = (x: Staged, newStore: string | null): Staged => (x.atNew ? { ...x, store: newStore ?? '' } : x);
+/** A staged item with its store spelled out: `atNew` items take the receipt's store (null: none chosen, so Anywhere). */
+export const stagedAt = (x: Staged, receiptStore: string | null): Staged => (x.atNew ? { ...x, store: receiptStore ?? '' } : x);
 export const STAGED_PREFIX = 'new:';
 export const isStaged = (id: string | null | undefined): boolean => !!id && id.startsWith(STAGED_PREFIX);
+
+const nameAt = (x: { n: string; store: string }) => `${x.n.toLowerCase()}\u0000${x.store.toLowerCase()}`;
+/** Staged items that are, by name and store, an item already on the list (or an earlier staged one): staged id to that item's id. A followed store can make one after the item was staged, and Apply would refuse it and lose its price. */
+export function twinsOf(staged: readonly Staged[], listItems: readonly GroceryItem[]): Record<string, string> {
+  const seen = new Map<string, string>(listItems.map(i => [nameAt(i), i.id]));
+  const out: Record<string, string> = {};
+  for (const x of staged) { const id = seen.get(nameAt(x)); if (id) out[x.id] = id; else seen.set(nameAt(x), x.id); }
+  return out;
+}
+/** The choices with each twin swapped for the item it is. */
+export const withTwins = (choices: readonly Choice[], twins: Readonly<Record<string, string>>): Choice[] => choices.map(c => (c.itemId && twins[c.itemId] ? { ...c, itemId: twins[c.itemId]! } : c));
 /** The form's text fields for a new item: the draft the person edits before it is staged. `store` '' is Anywhere. */
-export interface ItemDraft { n: string; store: string; qty: string; price: string; unit: GroceryUnit | ''; /** The Not a food tick: pre-ticked from the name (`looksNonFood`), the person can change it. */ nonFood?: boolean; /** The receipt's own text, so a name left as its tidied wording is known (Tidy names). */ raw?: string }
+export interface ItemDraft { n: string; store: string; qty: string; price: string; unit: GroceryUnit | ''; /** The Not a food tick: pre-ticked from the name (`looksNonFood`), the person can change it. */ nonFood?: boolean; /** The Store field is still the default, so the item follows the receipt's store. */ follow?: boolean; /** The receipt's own text, so a name left as its tidied wording is known (Tidy names). */ raw?: string }
 
 /** An item Apply marks as bought at the receipt's store (brief receipt-bought-at). `from`: where it counts this month now ('' is Anywhere); `usual`: its usual store (what At home shows); `splitChanges`: the new store's sharing group is not the old one's, so the people it is split with change. */
 export interface Move { id: string; name: string; from: string; usual: string; to: string; splitChanges: boolean }
@@ -43,10 +54,11 @@ export interface Where { at: string | null; makeUsual: boolean | null; g: Grocer
 export interface Check { linesCents: number; taxCents: number; totalCents: number | null; diffCents: number | null; subtotalCents: number | null; subtotalDiffCents: number | null }
 /** `receiptKey`: the ledger key Apply files the receipt's tax and rewards under (set when there is a store and an amount; brief receipt-tax-adds-up). */
 /** `credit`: the rewards credit in cents Apply writes beside the tax (0 when none, or when no store is set for it); `creditStore` is that store (it does not depend on the receipt having tax). */
+/** `coupons`: the cents of the lines tied to no item (a loose coupon or a return, printed negative); part of `credit` when a store is set. */
 /** `notes` says why a ticked line was left out of the writes (by line index): a weight that cannot be matched to the item's unit. */
 /** `moves`: the items to mark bought at the receipt's store (none when no store is known); `makeUsual`: Apply also makes that store their usual one. */
 /** `untick`: ticked items the receipt does not show that the person chose to untick (brief receipt-reconcile-ticked); Apply unticks them and Undo ticks them back. `planReceipt` leaves it empty: the review sheet sets it from the person's choices. */
-export interface Plan { receiptKey?: string; steps: Step[]; items: number; itemsCents: number; check: Check; taxStore: string | null; credit: number; creditStore: string | null; notes: Record<number, string>; moves: Move[]; makeUsual: boolean; untick: string[]; /** Items already bought this month on another date (brief receipt-second-purchase); a skipped or full one has no step. */ repeats?: Record<string, Repeat> }
+export interface Plan { receiptKey?: string; steps: Step[]; items: number; itemsCents: number; check: Check; taxStore: string | null; credit: number; coupons: number; creditStore: string | null; notes: Record<number, string>; moves: Move[]; makeUsual: boolean; untick: string[]; /** Items already bought this month on another date (brief receipt-second-purchase); a skipped or full one has no step. */ repeats?: Record<string, Repeat> }
 
 const GRAMS: Record<ReceiptUnit, number> = { lb: 453.59237, kg: 1000, oz: 28.349523125 };
 /** A weight in another unit (2.2 lb in kg is 1), to two decimals, the way a count is kept. */
@@ -90,8 +102,8 @@ export const paidAfterRewards = (receipt: Receipt): number | null => ((receipt.r
 export function parseRewards(text: string, totalCents: number): { ok: true; cents: number | null } | { ok: false; error: string } {
   if (!text.trim()) return { ok: true, cents: null };
   const c = parseDollars(text);
-  if (c == null || c <= 0) return { ok: false, error: 'Rewards is dollars, like 17.27.' };
-  if (c > totalCents) return { ok: false, error: `Rewards cannot be more than the receipt total (${money(totalCents)}).` };
+  if (c == null || c <= 0) return { ok: false, error: 'Discounts are dollars, like 17.27.' };
+  if (c > totalCents) return { ok: false, error: `Discounts cannot be more than the receipt total (${money(totalCents)}).` };
   return { ok: true, cents: c };
 }
 
@@ -141,10 +153,12 @@ export function planReceipt(receipt: Receipt, choices: readonly Choice[], listIt
   }
   const taxOn = taxStore !== null && (receipt.taxCents ?? 0) > 0;
   if (taxOn) steps.push({ kind: 'tax', store: taxStore, cents: receipt.taxCents! });
-  const credit = taxStore !== null && (receipt.rewardsCents ?? 0) > 0 ? receipt.rewardsCents! : 0;
+  const rewards = taxStore !== null && (receipt.rewardsCents ?? 0) > 0 ? receipt.rewardsCents! : 0;
+  const coupons = receipt.lines.reduce((a, l) => a + Math.max(0, -netOf(l)), 0);
+  const credit = rewards + (taxStore !== null ? coupons : 0); // the printed total already has the coupons off; the items written do not
   const moves = where?.at ? movesFor(steps, items, where.at, where, repeats) : [];
-  const receiptKey = taxStore !== null && (taxOn || credit > 0) ? receiptKeyOf(receipt, taxStore, credit) : undefined;
-  return { ...(receiptKey ? { receiptKey } : {}), steps, items: steps.filter(s => s.kind !== 'tax').length, itemsCents, check: checkTotals(receipt), taxStore: taxOn ? taxStore : null, credit, creditStore: credit > 0 ? taxStore : null, notes, moves, makeUsual: moves.length > 0 && (where?.makeUsual ?? moves.every(m => !m.usual)), untick: [], ...(Object.keys(repeats).length ? { repeats } : {}) };
+  const receiptKey = taxStore !== null && (taxOn || credit > 0) ? receiptKeyOf(receipt, taxStore, rewards) : undefined;
+  return { ...(receiptKey ? { receiptKey } : {}), steps, items: steps.filter(s => s.kind !== 'tax').length, itemsCents, check: checkTotals(receipt), taxStore: taxOn ? taxStore : null, credit, coupons, creditStore: credit > 0 ? taxStore : null, notes, moves, makeUsual: moves.length > 0 && (where?.makeUsual ?? moves.every(m => !m.usual)), untick: [], ...(Object.keys(repeats).length ? { repeats } : {}) };
 }
 
 /** The ledger key of a receipt applied at a store: the store, its date, the printed total and the tax. */
@@ -294,7 +308,7 @@ export function proposeItem(line: ReceiptLine, receiptStore: string | undefined,
   const qty = line.qty > 0 ? line.qty : 1;
   const net = netOf(line);
   const n = tidyName(line.text);
-  return { n, store: matchStore(receiptStore, stores) ?? pickedStore, qty: String(qty), price: net > 0 ? centsText(Math.round(net / qty)) : '', unit: line.unit ?? '', raw: line.text, ...(looksNonFood(n) ? { nonFood: true } : {}) };
+  return { n, store: matchStore(receiptStore, stores) ?? pickedStore, qty: String(qty), price: net > 0 ? centsText(Math.round(net / qty)) : '', unit: line.unit ?? '', follow: true, raw: line.text, ...(looksNonFood(n) ? { nonFood: true } : {}) };
 }
 
 /** The draft as a staged item, or the plain message for what is wrong (the same words the Edit form uses). Nothing is written. */

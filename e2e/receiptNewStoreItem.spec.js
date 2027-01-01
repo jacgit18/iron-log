@@ -3,7 +3,7 @@ import { photo } from './receiptHelpers.js';
 
 // A new item added from the receipt sheet defaults to the store the receipt is adding (owner request 2026-11-07). The draft and staging rules are node tests (groceryReceipt.test.ts);
 // this covers the wiring: the Store choice lists "<store> (new)" and starts on it, Apply makes the store and the item there, an untick sends the item to Anywhere, and a renamed
-// store carries the item with it. The route is stubbed. Month 2026-09.
+// store carries the item with it. An item left at its default follows whatever store the receipt ends up with (brief receipt-total-and-lines). The route is stubbed. Month 2026-09.
 const lines = [
   { text: 'EGGS LRG', qty: 1, grossCents: 500, discountCents: 0, matchId: 'eggs' },
   { text: 'ZEVIA SODA 12PK', qty: 1, grossCents: 699, discountCents: 0, matchId: null },
@@ -66,22 +66,22 @@ test('renaming the new store before Apply carries the item to the new name, and 
   expect(g.items.find(i => /zevia/i.test(i.n))?.store).toBe('Target Plus');
 });
 
-test('renaming the new store to one the list has, with the form open, leaves the Store choice on Anywhere and the item there', async ({ page }) => {
+test('renaming the new store to one the list has, with the form open, moves the item left at its default to that store', async ({ page }) => {
   await seed(page, ['Aldi']); await answer(page);
   const sheet = await scan(page);
   const store = await stage(sheet);
   await expect(store.locator('option:checked')).toHaveText('Target (new)');
   await sheet.getByLabel('Store name').fill('aldi');
   await expect(store.locator('option')).toHaveText(['Anywhere', 'Aldi']);
-  await expect(store.locator('option:checked')).toHaveText('Anywhere');
+  await expect(store.locator('option:checked')).toHaveText('Aldi'); // brief receipt-total-and-lines: an item left at its default follows the receipt's store
   await sheet.getByRole('button', { name: 'Add item' }).click();
   await sheet.getByRole('button', { name: /^Apply/ }).click();
   const g = await grocery(page);
   expect(g.stores).toEqual(['Aldi']);
-  expect(g.items.find(i => /zevia/i.test(i.n))?.store).toBe('');
+  expect(g.items.find(i => /zevia/i.test(i.n))?.store).toBe('Aldi');
 });
 
-test('an item added while the box is unticked stays on Anywhere when the box is ticked again', async ({ page }) => {
+test('an item added while the box is unticked follows the store when the box is ticked again', async ({ page }) => {
   await seed(page); await answer(page);
   const sheet = await scan(page);
   await sheet.getByLabel('Add this store to your stores').uncheck();
@@ -91,5 +91,5 @@ test('an item added while the box is unticked stays on Anywhere when the box is 
   await sheet.getByRole('button', { name: /^Apply/ }).click();
   const g = await grocery(page);
   expect(g.stores).toEqual(['Target']);
-  expect(g.items.find(i => /zevia/i.test(i.n))?.store).toBe('');
+  expect(g.items.find(i => /zevia/i.test(i.n))?.store).toBe('Target');
 });
