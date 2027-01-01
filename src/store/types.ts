@@ -84,6 +84,18 @@ export interface SkipNote {
   done: string[]; // the done keys the skip cleared
 }
 
+/** After a weigh-in is saved from the Board, where its row is now gone: the Undo removes that entry and puts the typed number back. */
+export interface BodyWeightNote {
+  week: string;
+  typed: string;
+  at: string; // this save: a new one takes focus again
+  d: string; // with w, the saved entry: if the week no longer reads like this, the Undo is stale. Not updatedAt, which a pull from the server drops
+  w: number;
+  prev?: BodyEntry; // an entry this save replaced (another device logged the week meanwhile)
+  goalStart?: { w: number; d: string }; // set when this save started the goal
+  goalWas: string; // the goal as this save left it, as JSON: one set since may have taken the saved entry as its start
+}
+
 /** An open sheet: its `type` plus whatever that sheet needs. */
 export interface Modal { type: string; [key: string]: Loose }
 
@@ -107,7 +119,13 @@ export interface Downloads { save(file: { filename: string; data: Loose }): Prom
 /* ---------- Slices ---------- */
 /** Body weight: one weigh-in per week, and the goal kept in the config. */
 export interface BodySlice {
+  bwDraft: { wk: string; value: string; focus?: boolean }; // the Board row's typed number; in the store so Undo can put it back
+  bwNote: BodyWeightNote | null;
+  setBwDraft(value: string): void;
+  clearBwFocus(): void;
   saveBodyWeight(v: string | number): boolean;
+  undoBodyWeight(): void;
+  dismissBodyWeight(): void;
   setBodyGoal(raw: string | number, by?: string): boolean;
   clearBodyGoal(): void;
   deleteBodyWeight(wk: string): void;
