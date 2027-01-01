@@ -1,6 +1,6 @@
-// A rolling 24-hour allowance per key, kept in this instance's memory (food search: per person; label scan: one key for the whole server).
-// An instance restart or a second instance starts a count at 0, so this bounds a burst, not the day: a feature with a per-use cost also needs a
-// spend limit at the provider.
+// A rolling 24-hour allowance per key, kept in this instance's memory: for the lookups that cost nothing (food search, the barcode lookups, the
+// supplement label). An instance restart or a second instance starts a count at 0, so this bounds a burst, not the day. A call that costs money
+// uses useCaps.ts, which saves its counts.
 const DAY_MS = 24 * 60 * 60_000;
 
 export function dayCap(now: () => number = Date.now) {
