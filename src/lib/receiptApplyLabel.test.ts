@@ -19,6 +19,9 @@ describe('applyLabel', () => {
   it('uses the singular for one item', () => {
     expect(applyLabel(plan({ items: 1, itemsCents: 349, taxStore: null }))).toBe('Apply 1 item, $3.49');
   });
+  it('does not offer to apply 0 items when every matched row is left alone', () => {
+    expect(applyLabel(plan({ items: 0, itemsCents: 0, taxStore: null }))).toBe('Apply, prices unchanged');
+  });
   it('says Move back when untick is all there is', () => {
     expect(applyLabel(plan({ items: 0, itemsCents: 0, taxStore: null, untick: ['a', 'b'] }))).toBe('Move 2 items back to Shopping');
     expect(applyLabel(plan({ items: 0, itemsCents: 0, taxStore: null, untick: ['a'] }))).toBe('Move 1 item back to Shopping');
