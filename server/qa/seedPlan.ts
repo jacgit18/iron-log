@@ -33,6 +33,8 @@ export interface PersonaRows {
   groceryItems: SeedGrocery[];
   groceryStores: { clientId: string; position: number; data: { id: string; n: string } }[];
   groceryGroups: { clientId: string; position: number; data: { id: string; n: string; people: { id: string; n: string }[]; stores: string[] } }[];
+  /** Past grocery months (`grocery_months`): only Have ticks, for the "Still have these?" list. */
+  groceryMonths: { month: string; data: { lines: Record<string, { have: true }>; pulled: string[] } }[];
   programs: boolean;
   erased: boolean;
 }
@@ -159,10 +161,14 @@ export function buildPersonaRows(persona: Persona, exerciseIds: readonly string[
     const every = rand() < 0.7;
     groceryItems.push({ clientId: id, position: n, data: { id, n: `${FOODS[n % FOODS.length]!} ${Math.floor(n / FOODS.length) + 1}`, store: STORES[n % STORES.length]!, qty: 1 + Math.floor(rand() * 3), cents: rand() < 0.75 ? 100 + Math.floor(rand() * 1500) : null, every, out: !every && rand() < 0.4 } });
   }
+  // Four months back is over 60 days whatever the day of the month. Ticks only, so no spending is added; the app carries them into this month.
+  const oldMonth = iso(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 4, 1))).slice(0, 7);
+  const stillHave = spec.groceryStillHave ? [8, 18, 19].flatMap(n => groceryItems[n] ? [groceryItems[n]!.clientId] : []) : [];
+  const groceryMonths = stillHave.length ? [{ month: oldMonth, data: { lines: Object.fromEntries(stillHave.map(id => [id, { have: true as const }])), pulled: [] } }] : [];
   const dietEntries = buildDiet(persona, t);
   const recipes = buildRecipes(persona);
   const { supplements, supplementDays } = buildVitamins(persona, t);
-  return { logs, weeks: buildWeeks(logs, t), body, groceryItems, groceryStores, groceryGroups, dietEntries, supplements, supplementDays, recipes, stretches: buildStretches(persona), config: buildConfig(persona, t, recipes, exerciseIds), programs: spec.programs, erased: spec.erased === true };
+  return { logs, weeks: buildWeeks(logs, t), body, groceryItems, groceryStores, groceryGroups, groceryMonths, dietEntries, supplements, supplementDays, recipes, stretches: buildStretches(persona), config: buildConfig(persona, t, recipes, exerciseIds), programs: spec.programs, erased: spec.erased === true };
 }
 
 /** The diet log: `pastDays` full days, then today up to its share of the targets (the first foods in order, or every food scaled up when over). */
