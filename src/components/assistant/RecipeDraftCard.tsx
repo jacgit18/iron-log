@@ -19,8 +19,9 @@ export default function RecipeDraftCard({ turn, onSaved, onDiscard, onPrice, onU
   const diet = useAppStore(s => s.diet);
   const body = useAppStore(s => s.body);
   const [typed, setTyped] = useState<string | null>(null); // what is in the box while it is being typed
+  const [day] = useState(() => ymd(new Date()));
   const protein = price?.s === 'done' ? price.filled.p : null;
-  const today = protein === null ? null : proteinToday({ cfg, entries: diet, recipes, body, today: ymd(new Date()) });
+  const today = protein === null ? null : proteinToday({ cfg, entries: diet, recipes, body, today: day });
   const suggested = protein === null ? null : suggestUsual(event, protein, today!.target);
   const usual = turn.usual ?? event.usual ?? suggested;
   const piece = (n: number) => (event.unit ? unitWord(n, event) : n === 1 ? 'serving' : 'servings');
