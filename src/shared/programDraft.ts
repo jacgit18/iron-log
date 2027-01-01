@@ -508,3 +508,6 @@ export function baseAllowed(base: ProgramDraft, cfg: Cfg): AllowedExercise[] {
   const ids = [...new Set(base.days.flatMap(d => d.items.map(it => it.ex)))];
   return ids.map(id => { const info = exInfo(cfg, id); return { id, name: info.n, equipment: info.eq ?? 'other', muscles: muscleLabels(tagsOf(cfg, id)) }; });
 }
+
+/** A program draft as it reaches the app; kept with its turn in the chat history. */
+export interface DraftEvent { draft: ProgramDraft; left: DraftLeft; note: string; /** The request the draft was made from: sent back with the draft so a revision keeps its days, equipment and avoid note. */ request?: DraftRequest }

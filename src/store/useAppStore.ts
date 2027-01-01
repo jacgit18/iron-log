@@ -10,6 +10,7 @@ import {
   normExperiments,
 } from '../lib/logic.js';
 import { makeBatchWriter } from '../lib/saveBatch.js';
+import { HISTORY_KEY } from '../lib/assistantHistory.js';
 import { LS, makeSaveQueue, onDamaged, removeLegacyGitHubToken } from '../lib/storage.js';
 import { quietUsage } from '../lib/usage.js';
 import { FLAG_KEY, apiSyncEnabled } from '../sync/flag.js';
@@ -191,6 +192,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   logs: {}, // exId -> [entries]
   unsaved: [], // doc paths whose last write was refused (storage full, permission): kept until a write succeeds
   refusals: 0, // writes refused so far this session
+  chats: [], // assistant conversations, synced as chats/<id> (ADR 210)
   sync: null, // how syncing through the API is going; null when it is off
   tab: shortcutTab || hashTab || restored.tab || 'board',
   mDay: restored.mDay ?? null, // day shown on phones; null = pick the first day with open work
@@ -431,7 +433,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         // A new account's old weeks need their record too. The grocery list follows the account like everything else (ADR 039): the
         // new account's comes with the pull, and the list this browser held from before syncing was the old owner's, so it is never
         // added to the new account.
-        syncApi = createBrowserApiDb({ onOwnerChange: () => { markGroceryAdopted('other-account'); LS.remove('ran-recorded/db'); } });
+        syncApi = createBrowserApiDb({
+          // Chats this device still holds from before History synced belong to the old account, or were erased: never upload them (ADR 210).
+          onOwnerChange: () => { markGroceryAdopted('other-account'); LS.remove('ran-recorded/db'); LS.remove(HISTORY_KEY); },
+          onErased: () => LS.remove(HISTORY_KEY),
+        });
         db = syncApi;
         syncApi.onStatus(sync => useAppStore.setState({ sync }));
         useAppStore.setState({ sync: syncApi.status() });
@@ -542,6 +548,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (queue.pending('config/main')) return;
       set(state => ({ cfg: s.exists ? { ...structuredClone(DEFAULT_CFG), ...normConfig(structuredClone(s.data())) } : state.cfg, ...markReady('cfg')(state) }));
     }, () => flag('Couldn’t load settings. Reload the page.'));
+    // The assistant's conversations, one document each. One this device is still writing (or removing) keeps what it holds.
+    db.collection('chats').onSnapshot((s: any) => {
+      const next = new Map<string, unknown>(s.docs.map((d: any) => [d.id, d.data()]));
+      set(state => {
+        const held = new Map(state.chats.map(c => [c.id, c.data]));
+        const ids = new Set([...next.keys(), ...held.keys()]);
+        return { chats: [...ids].flatMap(id => { const data = queue.pending('chats/' + id) ? held.get(id) : next.get(id); return data ? [{ id, data }] : []; }) };
+      });
+    }, () => flag('Couldn’t load your chat history. Reload the page.'));
     // Every snapshot is applied, so another device's change is never skipped (Firestore sends nothing more when this
     // device's own write is confirmed). Only an exercise this device is still writing keeps what it holds: that is newer.
     db.collection('logs').onSnapshot((s: any) => {
