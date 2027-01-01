@@ -107,4 +107,9 @@ describe('ask: a recipe draft (brief recipe-draft, ADR 205)', () => {
     withFetch(async () => stream(`{"t":"recipe","recipe":${JSON.stringify(recipe)}}\n`));
     expect(await ask(q, () => {})).toEqual({ ok: true, text: 'Here is the recipe draft.', tools: ['propose_recipe'], recipe });
   });
+  it('keeps a second card of the same answer beside the first (brief assistant-recipe-gaps)', async () => {
+    const glaze = { ...recipe, name: 'Glaze', cat: 'sauces', links: [{ i: 0, id: 'marinade' }] };
+    withFetch(async () => stream(`{"t":"recipe","recipe":${JSON.stringify(recipe)}}\n{"t":"recipe","recipe":${JSON.stringify(glaze)}}\n{"t":"answer","text":"Two drafts.","tools":["propose_recipe"]}\n`));
+    expect(await ask(q, () => {})).toEqual({ ok: true, text: 'Two drafts.', tools: ['propose_recipe'], recipe, recipeAlso: glaze });
+  });
 });

@@ -98,7 +98,7 @@ describe('the answer', () => {
     expect(r.res.headers.get('cache-control')).toBe('private, no-store');
     expect(r.res.headers.get('content-encoding')).toBeNull(); // not compressed: each line leaves at once
     expect(r.events).toEqual([{ t: 'tool', name: 'get_stalled_exercises' }, { t: 'answer', text: 'Your leg extension has stalled at 100 lb.', tools: ['get_stalled_exercises'] }]);
-    expect(m.sent[0]).toMatchObject({ model: DEFAULT_MODEL, max_tokens: 1500, output_config: { effort: 'low' } });
+    expect(m.sent[0]).toMatchObject({ model: DEFAULT_MODEL, max_tokens: 4000, output_config: { effort: 'low' } });
     expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('get_stalled_exercises');
     const second = m.sent[1]!.messages;
     expect(second[1].content[0]).toMatchObject({ type: 'thinking' }); // the model's blocks go back as they were
@@ -613,7 +613,7 @@ describe('the recipe draft (brief recipe-draft, ADR 205)', () => {
     const r = await ask('a high-protein chicken and rice bowl for two');
     expect(r.events.map(e => e.t)).toEqual(['tool', 'recipe', 'answer']);
     expect(r.events[1]).toEqual({ t: 'recipe', recipe: { name: 'Chicken and rice bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 cup uncooked rice', '1 tbsp olive oil'], steps: ['Cook the rice.', 'Sear the chicken.'], minutes: 30, extra: 0 } });
-    expect(JSON.parse(resultOf(m, 1).content)).toEqual({ shown: true, ingredients: 3, steps: 2, servings: 2, dropped: 0, over: 0 });
+    expect(JSON.parse(resultOf(m, 1).content)).toEqual({ shown: true, ingredients: 3, steps: 2, servings: 2, dropped: 0, over: 0, savedFoodsLinked: 0 });
     expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('propose_recipe');
   });
   it('removes a calorie or nutrient figure the model wrote before the page sees it', async () => {
@@ -623,18 +623,41 @@ describe('the recipe draft (brief recipe-draft, ADR 205)', () => {
     expect(JSON.stringify(r.events.find(e => e.t === 'recipe'))).not.toMatch(/kcal|protein/);
     expect((r.events.find(e => e.t === 'recipe') as Extract<Event, { t: 'recipe' }>).recipe.name).toBe('Bowl');
   });
-  it('makes no card without a name, servings or a line, allows one recipe draft a question, and the second is an error', async () => {
+  it('makes no card without a name, servings or a line, allows two recipe drafts a question, and a third is an error', async () => {
     const none = fakeModel(recipe({ lines: [] }), text('I need more.'));
     const a = await (await start({ key: 'k', fetch: none.fetch })).ask('a bowl');
     expect(a.events.map(e => e.t)).toEqual(['tool', 'answer']);
     expect(JSON.parse(resultOf(none, 1).content)).toMatchObject({ shown: false });
     await new Promise<void>(done => server!.close(() => done()));
-    const two = { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_a', name: 'propose_recipe', input: { name: 'A', servings: 1, lines: ['1 egg'] } }, { type: 'tool_use', id: 'tu_b', name: 'propose_recipe', input: { name: 'B', servings: 1, lines: ['2 eggs'] } }], usage };
+    const two = { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_a', name: 'propose_recipe', input: { name: 'A', servings: 1, lines: ['1 egg'] } }, { type: 'tool_use', id: 'tu_b', name: 'propose_recipe', input: { name: 'B', servings: 1, lines: ['2 eggs'] } }, { type: 'tool_use', id: 'tu_c', name: 'propose_recipe', input: { name: 'C', servings: 1, lines: ['3 eggs'] } }], usage };
     const m = fakeModel(two, text('Done.'));
     const { ask } = await start({ key: 'k', fetch: m.fetch });
     const r = await ask('two recipes');
+    expect(r.events.filter(e => e.t === 'recipe').map(e => (e as Extract<Event, { t: 'recipe' }>).recipe.name)).toEqual(['A', 'B']);
+    expect(m.sent[1]!.messages.at(-1).content[2]).toMatchObject({ is_error: true });
+  });
+  it('sends both cards when the second recipe comes in a later round', async () => {
+    const m = fakeModel(recipe(), recipe({ name: 'Glaze', category: 'sauces' }, 'tu_2'), text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('wings and a glaze');
+    expect(r.events.filter(e => e.t === 'recipe').map(e => (e as Extract<Event, { t: 'recipe' }>).recipe.name)).toEqual(['Chicken and rice bowl', 'Glaze']);
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer', text: 'Done.' });
+  });
+  it('links a line to a saved food only when the lookup showed its id, and drops any other', async () => {
+    const m = fakeModel(toolUse('find_saved_foods', { words: ['marinade'] }, 'tu_0'), recipe({ category: 'sauces', unit: 'wing', plural: 'wings', lines: [{ text: '1 tbsp green marinade seasoning', food_id: 'marinade' }, { text: '2 tbsp honey', food_id: 'made-up' }] }), text('Done.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, foods: async () => [{ id: 'marinade', n: 'Green marinade seasoning', cat: 'seasonings', ing: [], steps: [] }] });
+    const r = await ask('a glaze with my green marinade seasoning');
+    const got = (r.events.find(e => e.t === 'recipe') as Extract<Event, { t: 'recipe' }>).recipe;
+    expect(got).toMatchObject({ cat: 'sauces', unit: 'wing', plural: 'wings', lines: ['1 tbsp green marinade seasoning', '2 tbsp honey'], links: [{ i: 0, id: 'marinade' }] });
+    expect(JSON.parse(resultOf(m, 2).content)).toMatchObject({ savedFoodsLinked: 1 });
+  });
+  it('shows the card of a whole recipe call when the reply is then cut off at the token limit', async () => {
+    const cut = { stop_reason: 'max_tokens', content: [{ type: 'tool_use', id: 'tu_a', name: 'propose_recipe', input: { name: 'Wings', servings: 4, lines: ['2 lb chicken wings'] } }, { type: 'tool_use', id: 'tu_b', name: 'propose_recipe', input: {} }], usage };
+    const m = fakeModel(cut);
+    const { ask } = await start({ key: 'k', fetch: m.fetch });
+    const r = await ask('wings and a glaze');
     expect(r.events.filter(e => e.t === 'recipe')).toHaveLength(1);
-    expect(m.sent[1]!.messages.at(-1).content[1]).toMatchObject({ is_error: true });
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer', text: 'Here is the recipe draft.' });
   });
   it('keeps the card and says so when the closing sentence fails', async () => {
     const m = fakeModel(recipe(), 500);
@@ -642,7 +665,7 @@ describe('the recipe draft (brief recipe-draft, ADR 205)', () => {
     const r = await ask('a bowl');
     expect(r.events.at(-1)).toEqual({ t: 'answer', text: 'Here is the recipe draft.', tools: ['propose_recipe'] });
   });
-  it('needs no saved food and no data load: the draft is the model\'s own writing', async () => {
+  it('needs no saved food and no data load when none is looked up', async () => {
     const load = vi.fn(async () => data);
     const m = fakeModel(recipe(), text('Done.'));
     const { ask } = await start({ key: 'k', fetch: m.fetch, load });
@@ -651,6 +674,6 @@ describe('the recipe draft (brief recipe-draft, ADR 205)', () => {
   });
   it('the prompt carries the recipe rules: only the tap saves, no figure of its own, not from a website, ask when vague, medical topics, two short sentences', () => {
     const p = systemPrompt('2026-12-30');
-    for (const w of ['propose_recipe', 'Save to Recipes', 'is the only thing that saves anything', 'Never state or estimate calories, protein, carbohydrates, fat', 'not one from a website or a book', 'ask one short question and do not call propose_recipe', 'not medical advice', 'at most two short sentences', 'marked Estimated']) expect(p, w).toContain(w);
+    for (const w of ['propose_recipe', 'Save to Recipes', 'is the only thing that saves anything', 'Never state or estimate calories, protein, carbohydrates, fat', 'not one from a website or a book', 'ask one short question and do not call propose_recipe', 'not medical advice', 'at most two short sentences', 'marked Estimated', 'find_saved_foods', 'set that line\'s food_id', 'call propose_recipe a second time', 'Never say you cannot see their saved foods', 'Set usual only when they said how many they eat']) expect(p, w).toContain(w);
   });
 });

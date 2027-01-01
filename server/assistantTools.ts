@@ -5,7 +5,7 @@ import { cfgFrom, compareFacts, exerciseHistory, exerciseList, knownIds, program
 import { EQUIPMENT_KEYS, MUSCLE_KEYS } from '../src/shared/programDraft.ts';
 import { MAX_DRAFT_LINES, MAX_FIND_WORDS, MAX_MATCHES, MAX_NOT_SAVED, MEAL_SLOTS } from '../src/shared/mealDraft.ts';
 import { MAX_PORTION, MAX_REPEAT_DAYS, MAX_WEEK_AHEAD, MAX_WEEK_ITEMS, MIN_PORTION } from '../src/shared/weekDraft.ts';
-import { MAX_DRAFT_INGREDIENTS, MAX_DRAFT_SERVINGS, MAX_DRAFT_STEP, MAX_DRAFT_STEPS } from '../src/shared/recipeDraft.ts';
+import { DRAFT_CATEGORIES, MAX_DRAFT_INGREDIENTS, MAX_DRAFT_SERVINGS, MAX_RECIPE_DRAFTS, MAX_DRAFT_STEP, MAX_DRAFT_STEPS } from '../src/shared/recipeDraft.ts';
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
 import { normGroceryItem, normGroceryMonth } from '../src/shared/grocery.ts';
@@ -105,11 +105,15 @@ export const PROPOSE_WEEK_TOOL: ToolDef = {
 /** The tool that makes a recipe draft (brief recipe-draft, ADR 205): it only asks the server for a card to show; nothing is written and no number crosses it. It has no run function here: assistant.ts checks it with `cleanRecipeDraft` (the name, servings, ingredient lines and steps are kept, any calorie or nutrient figure the model wrote is removed) and sends the page a `recipe` event. The page prices the lines itself with Fill nutrition (USDA rows), and the person's tap on Save to Recipes is the only write. */
 export const PROPOSE_RECIPE_TOOL: ToolDef = {
   name: 'propose_recipe',
-  description: `Show the person a new recipe you wrote from their request, as a card to review in the chat. It writes nothing: only their tap on Save to Recipes saves it. Write it as a real, simple recipe: a short name, how many it serves (a whole number from 1 to ${MAX_DRAFT_SERVINGS}; two if they did not say), up to ${MAX_DRAFT_INGREDIENTS} ingredient lines written the way a person writes them, each with a quantity and a unit that can be weighed or measured ("2 chicken breasts, 400 g", "1 cup uncooked rice", "1 tbsp olive oil"), up to ${MAX_DRAFT_STEPS} short steps and optionally the minutes it takes. Never put a calorie, protein, carbohydrate or fat figure anywhere in it, in any field: the app works those out from USDA food data and shows them on the card. Call it once. This is a new recipe you wrote, not a recipe from a website or a book: never present it as one.`,
-  input_schema: { type: 'object', additionalProperties: false, required: ['name', 'servings', 'lines'], properties: {
+  description: `Show the person a new recipe you wrote from their request, as a card to review in the chat. It writes nothing: only their tap on Save to Recipes saves it. Write it as a real, simple recipe: a short name, how many it serves (a whole number from 1 to ${MAX_DRAFT_SERVINGS}; two if they did not say; or the number of pieces when it is counted in pieces), up to ${MAX_DRAFT_INGREDIENTS} ingredient lines written the way a person writes them, each with a quantity and a unit that can be weighed or measured ("2 chicken breasts, 400 g", "1 cup uncooked rice", "1 tbsp olive oil"), up to ${MAX_DRAFT_STEPS} short steps and optionally the minutes it takes. Never put a calorie, protein, carbohydrate or fat figure anywhere in it, in any field: the app works those out from USDA food data and shows them on the card. A line that is one of the person's saved foods carries its id from find_saved_foods as food_id. Call it once for each recipe, at most ${MAX_RECIPE_DRAFTS} in one question (a dish and its sauce). This is a new recipe you wrote, not a recipe from a website or a book: never present it as one.`,
+  input_schema: { type: 'object', additionalProperties: false, required: ['name', 'servings', 'lines', 'category'], properties: {
     name: { type: 'string', description: 'A short name for the recipe.' },
     servings: { type: 'integer', description: `How many people or portions it makes, 1 to ${MAX_DRAFT_SERVINGS}.` },
-    lines: { type: 'array', minItems: 1, maxItems: MAX_DRAFT_INGREDIENTS, items: { type: 'string' }, description: 'One ingredient per string, with its amount.' },
+    category: { type: 'string', enum: [...DRAFT_CATEGORIES], description: 'What the recipe is: protein for a meat, fish or main dish, sauces for a sauce or glaze, seasonings for a rub or spice mix.' },
+    lines: { type: 'array', minItems: 1, maxItems: MAX_DRAFT_INGREDIENTS, items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', description: 'One ingredient with its amount.' }, food_id: { type: 'string', description: 'Only when this ingredient is a saved food find_saved_foods returned: its id exactly.' } } } },
+    unit: { type: 'string', description: 'Only when servings are pieces: the word for one piece, for example wing.' },
+    plural: { type: 'string', description: 'The plural of unit, for example wings.' },
+    usual: { type: 'number', description: 'Only when the person said how many of these they usually eat. Never work it out.' },
     steps: { type: 'array', maxItems: MAX_DRAFT_STEPS, items: { type: 'string', maxLength: MAX_DRAFT_STEP }, description: 'Short method steps.' },
     minutes: { type: 'integer', description: 'Total minutes, optional.' },
   } },

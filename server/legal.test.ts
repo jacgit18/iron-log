@@ -220,8 +220,11 @@ describe('the policy and the system agree', () => {
     // brief assistant-week-draft, ADR 203 (privacy 1.20): a week draft sends the matching saved foods' names, units and usual amounts and the plan as above; nothing is added to the plan unless the person taps Add to plan.
     expect(text).toContain('nothing is added to your plan unless you tap Add to plan on it, which you can undo');
     // brief recipe-draft, ADR 205 (privacy 1.21): a recipe draft is written from the person's words with no numbers; its ingredient lines go through the server to Anthropic to be matched to USDA foods; nothing is saved unless Save to Recipes is tapped.
-    expect(text).toContain('it writes one from your words alone, with no calories or other nutrition numbers');
-    expect(text).toContain('the app sends that recipe’s ingredient lines');
+    expect(text).toContain('it writes one from your words, with no calories or other nutrition numbers');
+    // brief assistant-recipe-gaps, ADR 211 (privacy 1.27): up to two cards; named saved foods are sent by name, unit and usual amount; the suggested amount stays on the device.
+    expect(text).toContain('our server looks up your saved foods that match those words and sends their names, units and usual amounts to Anthropic, never their calories');
+    expect(text).toContain('worked out on your device and is not sent');
+    expect(text).toContain('the app sends each card’s ingredient lines');
     expect(text).toContain('nothing is saved to your recipes unless you tap Save to Recipes');
     // brief assistant-plan-read, ADR 202 (privacy 1.19): planned recipe and saved meal names and the names of missing ingredients are sent when a plan question is asked; no ingredient amount, price or store.
     expect(text).toContain('our server reads your meal plan for up to 14 days from today');

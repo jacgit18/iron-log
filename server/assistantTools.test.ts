@@ -284,8 +284,9 @@ describe('the week draft tool (brief assistant-week-draft, ADR 203)', () => {
     expect(JSON.stringify(PROPOSE_WEEK_TOOL.input_schema)).not.toMatch(/user|email|account|kcal|calorie|protein/i);
     expect(PROPOSE_WEEK_TOOL.description).toMatch(/writes nothing/);
     // brief recipe-draft, ADR 205: the recipe draft takes a name, servings, ingredient lines, steps and minutes and never a number about the food; it writes nothing
-    expect(Object.keys((PROPOSE_RECIPE_TOOL.input_schema as { properties: object }).properties)).toEqual(['name', 'servings', 'lines', 'steps', 'minutes']);
-    expect(JSON.stringify(PROPOSE_RECIPE_TOOL.input_schema)).not.toMatch(/user|email|account|kcal|calorie|protein|carb|fat/i);
+    expect(Object.keys((PROPOSE_RECIPE_TOOL.input_schema as { properties: object }).properties)).toEqual(['name', 'servings', 'category', 'lines', 'unit', 'plural', 'usual', 'steps', 'minutes']);
+    const { category: _category, ...fields } = (PROPOSE_RECIPE_TOOL.input_schema as { properties: Record<string, unknown> }).properties; // the category names are "protein" and "carbs": labels, not numbers
+    expect(JSON.stringify(fields)).not.toMatch(/user|email|account|kcal|calorie|protein|carb|fat/i);
     expect(PROPOSE_RECIPE_TOOL.description).toMatch(/writes nothing/);
     expect(TOOL_NAMES).not.toContain('propose_recipe');
     expect(TOOL_NAMES).not.toContain('propose_week'); // like the meal tools, it runs inside assistant.ts
