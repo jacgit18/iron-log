@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './db/connection.ts';
 import type { DB } from './db/types.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import { loadDietData, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
+import { loadDietData, loadGroceryHistory, loadShopping, PLAN_TOOL, runPlanTool, capResult, FIND_FOODS_TOOL, loadAssistantConfig, loadAssistantData, loadSavedFoods, NUTRITION_TOOLS, PROPOSE_MEAL_TOOL, PROPOSE_RECIPE_TOOL, PROPOSE_WEEK_TOOL, runNutritionTool, runTool, SEARCH_TOOL, TABLES_READ, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import type { Recipe } from '../src/types.ts';
 
@@ -181,6 +181,13 @@ describe('loadAssistantData reads the caller\'s own rows only', () => {
     expect(big.capped).toBe(true);
     expect(big.grocery.items).toHaveLength(500);
     expect(big.grocery.items[0]!.n).toBe('B only item'); // the lowest position is kept, the cut is at the end
+  });
+  it('loadGroceryHistory returns this person\'s grocery items and every saved month, never another person\'s', async () => {
+    const mine = await loadGroceryHistory(app, a);
+    expect(mine.grocery.items.map(i => i.n)).toEqual(expect.arrayContaining(['Chicken', 'Rice']));
+    expect(mine.grocery.items.map(i => i.n)).not.toContain('B only item');
+    expect(Object.keys(mine.months).sort()).toEqual(['2026-11', '2026-12']);
+    expect(Object.keys(mine.months['2026-12']!.lines)).toEqual(['gi1']);
   });
   it('loadAssistantConfig reads the settings alone: the same settings as the full read, and no program, library or log', async () => {
     const cfgOnly = await loadAssistantConfig(app, a, '2026-12-20');

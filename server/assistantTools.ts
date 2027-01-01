@@ -9,6 +9,7 @@ import { MAX_DRAFT_INGREDIENTS, MAX_DRAFT_SERVINGS, MAX_DRAFT_STEP, MAX_DRAFT_ST
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
 import { normGroceryItem, normGroceryMonth } from '../src/shared/grocery.ts';
+import { groceryFacts, type GroceryQuestion } from '../src/shared/assistantGrocery.ts';
 import { planFacts, type PlanInput } from '../src/shared/assistantPlan.ts';
 import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
@@ -177,6 +178,34 @@ export function runPlanTool(input: unknown, d: AssistantData, recipes: readonly 
   const args = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   const i: PlanInput = { diet: normDietCfg(d.cfg.diet, d.today), entries: diet.entries, recipes, grocery: shopping.grocery, month: shopping.month, today: d.today, shoppingCapped: !!shopping.capped };
   return { ok: true, text: capResult(planFacts(i, args.days)) };
+}
+
+/** The tool that reads what groceries cost (brief assistant-grocery-prices). It runs in assistant.ts through `runGroceryTool`; read-only, no user id, and no sharing group, person, payer or note. */
+export const GROCERY_TOOL: ToolDef = {
+  name: 'get_grocery_prices',
+  description: 'The groceries the person ticked bought on their Shopping list in one month, newest tick first, worked out by the app: name, store, when, count, line cost, and priceFrom (this_purchase: typed or scanned for this purchase; usual_price: no price was entered, so the item\'s last known price is counted; none: no price at all), with up to 3 earlier months\' prices in past. Also pricedSum and, when you pass total, leftAfterPriced (the total less the priced items) or pricedSumIsOverTotalBy. Quote every figure exactly and never add or subtract them yourself.',
+  input_schema: { type: 'object', additionalProperties: false, properties: {
+    month: { type: 'string', description: 'YYYY-MM. Leave out for this month.' },
+    store: { type: 'string', description: 'Only this store, when the person named one.' },
+    latest: { type: 'integer', description: 'Only the most recently ticked N items, when the person says they just bought or ticked N.' },
+    total: { type: 'number', description: 'The total in dollars the person says they paid for these items (for example 32.57), only when they gave one.' },
+  } },
+};
+
+/** The signed-in person's whole Shopping history, for the grocery price tool: their `grocery_item` rows and their newest MAX_GROCERY_MONTHS `grocery_months` rows. Own rows only, explicit user filter inside their own database transaction (row-level security). */
+export async function loadGroceryHistory(db: Kysely<DB>, userId: string): Promise<{ grocery: Grocery; months: Record<string, GroceryMonth> }> {
+  return inUserTransaction(db, userId, async trx => {
+    const rows = await trx.selectFrom('list_items').select(['data']).where('user_id', '=', userId).where('list', '=', 'grocery_item').where('deleted_at', 'is', null).orderBy('position').orderBy('id').limit(MAX_GROCERY_ROWS).execute();
+    const saved = await trx.selectFrom('grocery_months').select(['month', 'data']).where('user_id', '=', userId).where('deleted_at', 'is', null).orderBy('month', 'desc').limit(MAX_GROCERY_MONTHS).execute();
+    const items = rows.map(r => normGroceryItem(r.data)).filter((x): x is GroceryItem => x !== null);
+    return { grocery: { stores: [], items }, months: Object.fromEntries(saved.map(m => [String(m.month), normGroceryMonth(m.data)])) };
+  });
+}
+const MAX_GROCERY_MONTHS = 24;
+
+export function runGroceryTool(input: unknown, today: string, history: { grocery: Grocery; months: Record<string, GroceryMonth> }): ToolResult {
+  const q = input && typeof input === 'object' && !Array.isArray(input) ? (input as GroceryQuestion) : {};
+  return { ok: true, text: capResult(groceryFacts(history.grocery, history.months, today, q)) };
 }
 
 /** The signed-in person's saved foods, read once for a question that looks one up. Own rows only: `list_items` rows with `list = 'recipe'`, an explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. No food log, no number is sent on from here (`findSavedFoods` keeps only id, name, unit and usual amount). */

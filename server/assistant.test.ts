@@ -521,6 +521,18 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     expect(JSON.parse(resultOf(m, 1).content)).toEqual({ error: 'the plan could not be read' });
     expect(r.events.at(-1)).toMatchObject({ t: 'answer' });
   });
+  it('answers a grocery price question from get_grocery_prices, reading the history only then', async () => {
+    const groceries = vi.fn(async () => ({ grocery: { stores: [], items: [{ id: 'eggs', n: 'Eggs', store: 'Aldi', qty: 1, cents: 300, every: true, out: false }] }, months: { '2026-12': { lines: { eggs: { got: true as const } }, pulled: [] } } }));
+    const m = fakeModel(toolUse('get_grocery_prices', { total: 10 }), text('Eggs $3.00.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => planned, groceries, now: () => Date.parse('2026-12-20T12:00:00Z') });
+    const r = await ask('What did my groceries cost? The total was 10.');
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('get_grocery_prices');
+    expect(r.events.map(e => e.t)).toEqual(['tool', 'answer']);
+    expect(JSON.parse(resultOf(m, 1).content as string)).toMatchObject({ pricedSum: '$3.00', leftAfterPriced: '$7.00' });
+    expect(groceries).toHaveBeenCalledTimes(1);
+    const p = systemPrompt('2026-12-20');
+    for (const w of ['Grocery prices are in scope', 'call each one a guess', 'Never call a guess their price', 'never add or subtract them yourself']) expect(p, w).toContain(w);
+  });
   it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
     const p = systemPrompt('2026-12-28');
     for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'call get_week_plan first, even when you will then say you cannot add anything', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'Never state a day count, a date range or a limit on how far ahead you can read', 'nothingShown']) expect(p).toContain(w);
