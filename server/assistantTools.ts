@@ -9,8 +9,7 @@ import { MAX_DRAFT_INGREDIENTS, MAX_DRAFT_SERVINGS, MAX_DRAFT_STEP, MAX_DRAFT_ST
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
 import { normGroceryItem, normGroceryMonth, normGroceryStore } from '../src/shared/grocery.ts';
-import { normGrocery } from '../src/lib/grocery.ts';
-import { groceryFacts, type GroceryQuestion } from '../src/shared/assistantGrocery.ts';
+import { asLoaded, groceryFacts, type GroceryQuestion } from '../src/shared/assistantGrocery.ts';
 import { planFacts, type PlanInput } from '../src/shared/assistantPlan.ts';
 import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
@@ -201,8 +200,7 @@ export async function loadGroceryHistory(db: Kysely<DB>, userId: string): Promis
     const stores = storeRows.map(r => normGroceryStore(r.data)).filter((x): x is GroceryStore => x !== null);
     const saved = await trx.selectFrom('grocery_months').select(['month', 'data']).where('user_id', '=', userId).where('deleted_at', 'is', null).orderBy('month', 'desc').limit(MAX_GROCERY_MONTHS).execute();
     const items = rows.map(r => normGroceryItem(r.data)).filter((x): x is GroceryItem => x !== null);
-    // Cleaned as the app cleans it on load, so an item's store reads the same as on the Shopping page.
-    return { grocery: normGrocery({ stores: stores.filter(s => !s.retired).map(s => s.n), retired: stores.filter(s => s.retired).map(s => s.n), items }), months: Object.fromEntries(saved.map(m => [String(m.month), normGroceryMonth(m.data)])) };
+    return { grocery: asLoaded({ stores: stores.filter(s => !s.retired).map(s => s.n), retired: stores.filter(s => s.retired).map(s => s.n), items }), months: Object.fromEntries(saved.map(m => [String(m.month), normGroceryMonth(m.data)])) };
   });
 }
 const MAX_GROCERY_MONTHS = 24;

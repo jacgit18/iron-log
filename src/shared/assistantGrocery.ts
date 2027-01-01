@@ -1,5 +1,5 @@
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { lineCost, lineOf, money, removedBought, storeFor } from '../lib/grocery.js';
+import { lineCost, lineOf, money, normGrocery, removedBought, storeFor } from '../lib/grocery.js';
 import { buysOf } from '../lib/groceryPurchases.js';
 import { itemHistory } from '../lib/itemHistory.js';
 import { MAX_CENTS, MONTH_RE } from './grocery.js';
@@ -11,6 +11,9 @@ export const MAX_BOUGHT = 60;
 const MAX_PAST = 3;
 
 export interface GroceryQuestion { month?: unknown; store?: unknown; latest?: unknown; total?: unknown }
+
+/** Rows as the app cleans them on load, so an item's store reads the same as on the Shopping page. */
+export const asLoaded = (rows: Grocery): Grocery => normGrocery(rows);
 
 /** `saved`: a price is on this purchase. Ticking an item copies its last known price onto it, so a saved price is not proof that it was typed or scanned this time. */
 type PriceState = 'saved' | 'none';
