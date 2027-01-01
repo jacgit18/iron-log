@@ -422,6 +422,21 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       return true;
     },
 
+    // A later receipt for an item already bought (brief receipt-second-purchase): the open purchase is closed and a new one ticked, in one write. False: nothing changed.
+    addGroceryPurchase(month, id, at) {
+      const it = get().grocery.items.find(i => i.id === id);
+      if (!it || !MONTH_RE.test(month) || get().blocked()) return false;
+      let done = false;
+      mutateMonth(month, m => {
+        const raw = m.lines[id];
+        const closed = raw?.got ? closeLine(get().grocery, it, m, raw) : null;
+        if (!closed) return;
+        m.lines[id] = { ...closed, got: true, rc: true, at: at ?? stampNow(), qty: it.qty, ...(it.cents != null ? { cents: it.cents } : { unpriced: true as const }) };
+        done = true;
+      });
+      return done;
+    },
+
     // The At home tick: you have it this month, so it is off that month's list. Unticking is "I ran out": a purchase is kept (closed, with its stamp, store and split) and the item
     // is back on To get unticked, so buying it again is a second purchase (brief grocery-purchase-log). A bought item ticked here changes nothing. False: the item already holds
     // MAX_BUYS closed purchases this month, so nothing changed.
