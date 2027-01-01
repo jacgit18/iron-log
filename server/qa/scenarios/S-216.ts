@@ -10,7 +10,7 @@ const scenario: Scenario = {
   ],
   expected: [
     'The sheet holds three sections; the goal line under the daily targets reads "Goal: N lb by date" (or "No goal set") and has no input; there is no current-weight line. There is no Targets and goal button on the board and no colour legend.',
-    'Edit in Progress closes the sheet and opens Progress scrolled to the Body weight chart, where the goal is edited; weight is typed on the board\'s weigh-in row. With a goal, the recommended targets and pace appear (Slow, Steady, Fast, S-03); the typed calories replace only calories. The base goal shows "Base goal 80 oz fixed" with a "Use my weight (0.5 oz per lb)" button.',
+    'Edit in Progress closes the sheet and opens Progress scrolled to the Body weight chart, where the goal is edited; weight is typed on the board\'s weigh-in row (shown until the week is weighed). With a goal, the recommended targets and pace appear (Slow, Steady, Fast, S-03); the typed calories replace only calories. The base goal shows "Base goal 80 oz fixed" with a "Use my weight (0.5 oz per lb)" button.',
     'The board shows Calories against 2,000 and Water against 80 oz plus any hot day or training; a day with a hot day shows 96.',
   ],
 };
