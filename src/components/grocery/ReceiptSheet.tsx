@@ -11,6 +11,7 @@ import { alignChoices, groupLines, mergeNote, rowAsLine, shareMatches } from '..
 import { ME } from '../../lib/grocerySplit.js';
 import { NO_CHOICES, applyShares, isOwnRow, owedRows, owedText, rowParties, setRow, setWhole, shareForRow, shareWrites, tickedRows, wholeParties, wholeIsSet, type ShareChoices } from '../../lib/receiptShare.js';
 import { unfiledText } from '../../lib/receiptApplyLabel.js';
+import { counted, fullText, leftAlone, matchedCount, repeatText, worthApplying } from '../../lib/receiptSecondPurchase.js';
 import { earlierText, missingIntro, reconcile, untickedText } from '../../lib/receiptReconcile.js';
 import { cleanStoreName } from '../../lib/receiptStoreName.js';
 import { keepMeta, type KeepMeta } from '../../lib/receiptsClient.js';
@@ -33,7 +34,7 @@ import './ReceiptScan.css';
 import './ReceiptToLog.css';
 
 /** The sheet's own edits, carried through Make a sharing group so the receipt comes back as it was left (the split choices are not kept: there was no group to choose with). */
-interface Restore { choices: Choice[]; renames: Record<string, string>; touched: string[]; noRemember: string[]; separate: string[]; pickedStore: string; staged: Staged[]; seq: number; unticked?: string[]; addOn?: boolean; shareChoices?: ShareChoices; usual?: boolean | null; typedName?: string | null; rewards?: string }
+interface Restore { choices: Choice[]; renames: Record<string, string>; touched: string[]; noRemember: string[]; separate: string[]; pickedStore: string; staged: Staged[]; seq: number; unticked?: string[]; addOn?: boolean; shareChoices?: ShareChoices; usual?: boolean | null; typedName?: string | null; rewards?: string; second?: Record<string, boolean> }
 
 // The receipt review sheet (brief receipt-scan): each line with the item it matched, its quantity and its price after any discount; change a match, untick a
 // line, check the total, then Apply. The plan and the checks are pure (lib/groceryReceipt.ts); this only holds the choices. Nothing is written before Apply.
@@ -76,6 +77,7 @@ export default function ReceiptSheet() {
   const [splitHidden, setSplitHidden] = useState(false); // Not now on the offer to make a sharing group
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(() => new Set(restore?.unticked)); // brief receipt-reconcile-ticked: ticked items the receipt does not show that the person chose to untick (off for every receipt)
   const [again, setAgain] = useState(false); // brief receipt-tax-adds-up: a receipt already applied this month adds its tax and rewards again only when this is ticked (off for every receipt)
+  const [second, setSecond] = useState<Record<string, boolean>>(() => restore?.second ?? {}); // brief receipt-second-purchase: the Count as a second purchase ticks the person changed, by item id
   const [stagedRaw, setStaged] = useState<Staged[]>(() => restore?.staged ?? []);
   const [form, setForm] = useState<{ line: number; draft: ItemDraft; error: string } | null>(null); // one form open at a time
   const seq = useRef(restore?.seq ?? 0);
@@ -94,7 +96,7 @@ export default function ReceiptSheet() {
   const twins = useMemo(() => twinsOf(staged, g.items), [staged, g.items]);
   const picks = useMemo(() => withTwins(choices, twins), [choices, twins]); // what each line goes to: `choices` keeps what was chosen, so changing the store back undoes it
   const added = staged.filter(x => !twins[x.id]);
-  const base = useMemo(() => (receipt ? planReceipt(receipt, picks, g.items, taxStore, staged, { at: taxStore, makeUsual: usual, g, lines: monthLines ?? {} }) : null), [receipt, picks, g, taxStore, staged, usual, monthLines]);
+  const base = useMemo(() => (receipt ? planReceipt(receipt, picks, g.items, taxStore, staged, { at: taxStore, makeUsual: usual, g, lines: monthLines ?? {}, second }) : null), [receipt, picks, g, taxStore, staged, usual, monthLines, second]);
   const newStore = addStore && !sameName ? addStore : null; // the store Apply will create
   const nameError = newStore ? (isReservedName(newStore) ? RESERVED_STORE : storeError) : '';
   const rec = useMemo(() => (base ? reconcile(base, picks, g.items, monthLines ?? {}, taxStore) : null), [base, picks, g.items, monthLines, taxStore]);
@@ -106,11 +108,11 @@ export default function ReceiptSheet() {
   const [asking, setAsking] = useState(false);
   const finished = useRef(false); // Apply or Discard: the draft is erased and must not be written again
   const initialChoices = useMemo(() => (receipt?.lines ?? []).map(l => ({ itemId: l.matchId, include: !!l.matchId })), [receipt]);
-  const edited = isEdited({ choices, initial: initialChoices, renames: Object.keys(renames).length, touched: touched.size, noRemember: noRemember.size, separate: separate.size, staged: stagedRaw.length, unticked: unticked.size, keep, formOpen: form !== null, storePicked: pickedStore !== '', shared: shareChoices !== NO_CHOICES });
+  const edited = isEdited({ choices, initial: initialChoices, renames: Object.keys(renames).length, touched: touched.size, noRemember: noRemember.size, separate: separate.size, staged: stagedRaw.length, unticked: unticked.size, keep, formOpen: form !== null, storePicked: pickedStore !== '', shared: shareChoices !== NO_CHOICES, second: Object.keys(second).length });
   const live = useRef({ edited, asking });
   useEffect(() => { live.current = { edited, asking }; }); // the guard below reads the latest values when Back arrives
   // One snapshot of the sheet's own edits, for the draft and for the round trip through Make a sharing group; a default that was never touched is left out, so a resumed sheet does not count as edited.
-  const snapshot = (): Restore => ({ choices, renames, touched: [...touched], noRemember: [...noRemember], separate: [...separate], pickedStore, staged: stagedRaw, seq: seq.current, unticked: [...unticked], addOn, ...(shareChoices !== NO_CHOICES ? { shareChoices } : {}), ...(usual !== null ? { usual } : {}), ...(typedName !== null ? { typedName } : {}), ...(rewardsText !== null ? { rewards: rewardsText } : {}) });
+  const snapshot = (): Restore => ({ choices, renames, touched: [...touched], noRemember: [...noRemember], separate: [...separate], pickedStore, staged: stagedRaw, seq: seq.current, unticked: [...unticked], addOn, ...(shareChoices !== NO_CHOICES ? { shareChoices } : {}), ...(usual !== null ? { usual } : {}), ...(typedName !== null ? { typedName } : {}), ...(rewardsText !== null ? { rewards: rewardsText } : {}), ...(Object.keys(second).length ? { second } : {}) });
   // The guard only holds while this receipt is the open sheet. Escape on the prompt takes it back (cancel).
   useEffect(() => setLeaveGuard({ holds: () => useAppStore.getState().modal?.type === 'receipt' && shouldAskOnBack(live.current.edited, live.current.asking), ask: () => setAsking(true), cancel: () => { if (!live.current.asking) return false; setAsking(false); return true; } }), []);
   const wasAsking = useRef(false);
@@ -127,7 +129,7 @@ export default function ReceiptSheet() {
     pending.current = d;
     const t = window.setTimeout(() => { keepDraft(d); pending.current = null; }, 500);
     return () => window.clearTimeout(t);
-  }, [scanned, mk, choices, renames, touched, noRemember, separate, pickedStore, stagedRaw, unticked, shareChoices, usual, typedName, addOn, rewardsText]); // eslint-disable-line react-hooks/exhaustive-deps -- snapshot() reads exactly these
+  }, [scanned, mk, choices, renames, touched, noRemember, separate, pickedStore, stagedRaw, unticked, shareChoices, usual, typedName, addOn, rewardsText, second]); // eslint-disable-line react-hooks/exhaustive-deps -- snapshot() reads exactly these
   useEffect(() => () => { if (pending.current && !finished.current) keepDraft(pending.current); }, []);
   const [claim, setClaim] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' });
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -152,9 +154,9 @@ export default function ReceiptSheet() {
   const people = allPeople(g);
   const sharing = hasSharing(g) && people.length > 0; // the split shows where sharing shows today: once a group exists
   const withItem = [...listed, ...added.map(x => ({ ...x, every: false, out: false }))];
-  const shareRows = tickedRows(rows, picks);
+  const shareRows = tickedRows(rows, picks).filter(r => !leftAlone(plan.repeats?.[r.itemId!])); // a row Apply leaves alone owes nothing new
   const unfiled = unfiledText(taxStore, receipt.taxCents ?? 0, (receipt.rewardsCents ?? 0) + plan.coupons);
-  const partiesByKey = new Map(shareRows.map(r => [r.key, rowParties(g, withItem.find(x => x.id === r.itemId), monthLines?.[r.itemId!], shareForRow(shareChoices, r.key))] as const)); // once per render: the box, the chips and the owed line all read it
+  const partiesByKey = new Map(shareRows.map(r => [r.key, rowParties(g, withItem.find(x => x.id === r.itemId), plan.repeats?.[r.itemId!]?.kind === 'add' ? undefined : monthLines?.[r.itemId!], shareForRow(shareChoices, r.key))] as const)); // once per render: the box, the chips and the owed line all read it
   const owed = sharing ? owedText(g, monthData, taxStore, owedRows(shareRows, r => partiesByKey.get(r.key)!), people) : '';
   const makeGroup = () => { askSharing({ ...(modal as unknown as Record<string, unknown>), draftId: draftId.current, restore: snapshot() satisfies Restore }); leaveSheet(window.history, window, () => navigate('daily/grocery/inventory', 'push'), closeModal); }; // a page opened at once would be undone by the sheet's own Back step (lib/backNav.ts)
 
@@ -225,17 +227,20 @@ export default function ReceiptSheet() {
     if (snap.receipt && out.moneyFiled === false) delete snap.receipt; // the key was already in the ledger: Undo must not remove an earlier receipt's entry and money
     const used = new Set(real.steps.flatMap(x => (x.kind === 'tax' ? [] : [x.id])));
     if (sharing) applyShares(shareWrites(shareChoices, shareRows, new Map(Object.entries(made.ids))).filter(w => used.has(w.id)), mk, useAppStore.getState()); // after the plan; Undo restores the lines as they were
+    const named = new Set([...used, ...Object.keys(real.repeats ?? {})]); // a row left alone still takes a typed name
     const edits: RowEdit[] = rows.map(r => { const c = picks[r.lines[0]!]!; return { text: r.text, itemId: c.itemId, include: c.include, touched: touched.has(r.key), remember: !noRemember.has(r.key) }; });
-    const nm = applyNames({ items: () => useAppStore.getState().grocery.items, updateGroceryItem: st.updateGroceryItem }, Object.fromEntries(Object.entries(renames).filter(([id]) => used.has(id))), aliasAddsFor(edits, used, made.ids)); // after the plan: the plan works by id, so a rename cannot disturb it
+    const nm = applyNames({ items: () => useAppStore.getState().grocery.items, updateGroceryItem: st.updateGroceryItem }, Object.fromEntries(Object.entries(renames).filter(([id]) => named.has(id))), aliasAddsFor(edits, named, made.ids)); // after the plan: the plan works by id, so a rename cannot disturb it
     if (Object.keys(nm.names).length) snap.names = nm.names;
     if (Object.keys(nm.aliases).length) snap.aliases = nm.aliases;
     const namesText = `${savedNamesText(nm.saved)}${nm.refused.length ? ` Could not rename: ${nm.refused.join(', ')}.` : ''}`;
     const foodsText = madeFoodsText(made.created.map(x => made.ids[x.id]!), useAppStore.getState().recipes); // the Foods those new items made (brief groceries-make-foods); the receipt Undo takes back the untouched ones
     const storeText = newStore ? ` Added the store ${newStore}.` : '';
+    const full = fullText(Object.entries(real.repeats ?? {}).filter(([, r]) => r.kind === 'full').map(([id]) => listed.find(i => i.id === id)?.n ?? ''));
     finished.current = true; dropDraft(draftId.current); // applied: nothing left to resume
     closeModal();
     if (keep && canKeep) onKeep?.(keepMeta(receipt, mk));
-    if (done > 0 || out.unticked || real.taxStore || real.creditStore || made.created.length || made.refused.length || nm.saved) onApplied?.({ text: done === 0 && out.unticked && !real.taxStore ? `Moved ${out.unticked} ${out.unticked === 1 ? 'item' : 'items'} back to Shopping for ${monthLabel(mk)}.${addedText(made.created, made.refused)}${foodsText}` : `Applied ${done} ${done === 1 ? 'item' : 'items'}${real.taxStore ? ` and ${real.taxStore} tax` : ''} for ${monthLabel(mk)}.${movedText(real.moves, real.makeUsual, out.refused)}${storeText}${addedText(made.created, made.refused)}${foodsText}${namesText}${untickedText(out.unticked ?? 0)}`, undo: () => restoreSnapshot(snap, useAppStore.getState()), ...(made.created.length ? { tidy: true } : {}) });
+    const onlyLogged = !!toLogId && done === 0 && !out.unticked && !real.taxStore && !real.creditStore && !made.created.length && !made.refused.length; // the To log row was claimed and no line changed: say so, with its Undo
+    if (done > 0 || out.unticked || real.taxStore || real.creditStore || made.created.length || made.refused.length || nm.saved || full || onlyLogged) onApplied?.({ text: onlyLogged ? `Logged the receipt for ${monthLabel(mk)}. No prices changed.${namesText}${full}` : done === 0 && out.unticked && !real.taxStore ? `Moved ${out.unticked} ${out.unticked === 1 ? 'item' : 'items'} back to Shopping for ${monthLabel(mk)}.${addedText(made.created, made.refused)}${foodsText}${full}` : `Applied ${done} ${done === 1 ? 'item' : 'items'}${real.taxStore ? ` and ${real.taxStore} tax` : ''} for ${monthLabel(mk)}.${movedText(real.moves, real.makeUsual, out.refused)}${storeText}${addedText(made.created, made.refused)}${foodsText}${namesText}${untickedText(out.unticked ?? 0)}${full}`, undo: () => restoreSnapshot(snap, useAppStore.getState()), ...(made.created.length ? { tidy: true } : {}) });
     return true;
   };
   // A receipt from To log claims its saved row first (one PATCH, only if it still waits): if another device logged or deleted it, nothing is applied here and the sheet says so.
@@ -245,7 +250,7 @@ export default function ReceiptSheet() {
     void claimResult(claimThenApply(() => onClaim(receipt), doApply, async () => { await onRelease?.(); })).then(r => setClaim(r));
   };
   const unitOf = (i: number) => (receipt.lines[i]!.unit ? ` ${receipt.lines[i]!.unit}` : '');
-  const nothing = plan.steps.length === 0 && plan.untick.length === 0;
+  const nothing = plan.steps.length === 0 && plan.untick.length === 0 && !worthApplying(plan.repeats, Object.keys(renames), !!toLogId);
   const shown = new Set<string>(); // one Was → Now note per item, under the first row that names it
   const moved = (id: string | null) => (id ? plan.moves.find(m => m.id === id) : undefined);
   const words = movesText(plan.moves);
@@ -310,8 +315,12 @@ export default function ReceiptSheet() {
           const isNew = isStaged(c.itemId);
           const off = !c.itemId || !c.include;
           const priced = l.grossCents > 0;
-          const cmp = !off && c.itemId && !shown.has(c.itemId) ? rec.compare[c.itemId] : undefined;
-          if (cmp) shown.add(cmp.id);
+          const first = !off && c.itemId && !shown.has(c.itemId) ? c.itemId : null; // one note per item, under its first row
+          const cmp = first ? rec.compare[first] : undefined;
+          const repeat = first ? plan.repeats?.[first] : undefined;
+          if (first && (cmp || repeat)) shown.add(first);
+          const left = !off && leftAlone(plan.repeats?.[c.itemId!]);
+          const said = repeat ? repeatText(repeat, { was: cmp?.was, now: cmp?.now, at: monthLines?.[first!]?.at, date: receipt.date }, new Date().getFullYear()) : '';
           return (
             <li key={l.lines.join("-")} className={`rcrow${off ? ' rcoff' : ''}`}>
               <label className="rctick"><input type="checkbox" checked={!!c.itemId && c.include} disabled={!c.itemId || !priced} onChange={e => setChoice(l.lines, { include: e.target.checked })} aria-label={`Include ${l.text}`} /></label>
@@ -329,7 +338,7 @@ export default function ReceiptSheet() {
               <ReceiptLineName text={l.text} name={[...listed, ...added].find(x => x.id === c.itemId)?.n ?? ''} disabled={!priced} hasItem={!!c.itemId && c.include} touched={touched.has(l.key)} remember={!noRemember.has(l.key)}
                 onRemember={on => setNoRemember(x => { const n = new Set(x); if (on) n.delete(l.key); else n.add(l.key); return n; })}
                 matched={l.lines.some(j => remembered[j] !== undefined && picks[j]!.itemId === remembered[j])} movedFrom={c.itemId ? movedFrom(g.items, l.text, c.itemId)?.n : undefined} onCommit={t => commitName(i, t)} />
-              {sharing && !off && priced && (
+              {sharing && !off && priced && !left && (
                 <span className="rcshare">
                   <SharePicker name={l.text} people={people} parties={partiesByKey.get(l.key) ?? [ME]} own={isOwnRow(shareChoices, l.key)} resetLabel={wholeIsSet(shareChoices) ? 'Same as the whole receipt' : 'Use the usual'} onChange={sh => setShareChoices(x => setRow(x, l.key, sh))} />
                 </span>
@@ -340,7 +349,11 @@ export default function ReceiptSheet() {
                   <button type="button" className="rclink" aria-label={`Show these lines separately: ${l.text}`} onClick={() => { if (form) setForm(null); setSeparate(x => new Set([...x, l.key])); }}>Show these lines separately</button>
                 </span>
               )}
-              {cmp && <span className="note rcnote rcwas"><span className={`rctag${cmp.same ? ' rcsame' : ''}`}>{cmp.label}</span>Was <b>{cmp.was}</b>, now <b>{cmp.now}</b></span>}
+              {said && <span className="note rcnote rcrepeat">{said}</span>}
+              {repeat?.ask && (
+                <label className="rcnote rcsecond"><input type="checkbox" checked={counted(repeat)} aria-label={`Count as a second purchase: ${listed.find(x => x.id === first)?.n ?? l.text}`} onChange={e => setSecond(x => ({ ...x, [first!]: e.target.checked }))} /><span>Count as a second purchase</span></label>
+              )}
+              {cmp && repeat?.kind !== 'add' && <span className="note rcnote rcwas"><span className={`rctag${cmp.same ? ' rcsame' : ''}`}>{cmp.label}</span>Was <b>{cmp.was}</b>, now <b>{cmp.now}</b></span>}
               {note && <span className="note rcwarn rcnote">{note}</span>}
               {!off && moved(c.itemId) && <span className="note rcnote rcatnote">{moveNote(moved(c.itemId)!)}</span>}
               {form?.line === i && (
@@ -370,7 +383,7 @@ export default function ReceiptSheet() {
       {rec.missing.length > 0 && (
         <div className="rcmiss" role="group" aria-label="Already bought, not on this receipt">
           <h3 className="cond">Already bought, not on this receipt ({rec.missing.length})</h3>
-          <p className="note">{missingIntro(rec, plan.items)}</p>
+          <p className="note">{missingIntro(rec, matchedCount(plan.items, plan.repeats))}</p>
           <details className="rcmissmore">
             <summary>{`Review these ${rec.missing.length} ${rec.missing.length === 1 ? 'item' : 'items'}${unticked.size > 0 ? ` (${unticked.size} moving back)` : ''}`}</summary>
             <ul>
@@ -397,7 +410,7 @@ export default function ReceiptSheet() {
           <p className="note" role="status">{plan.makeUsual ? `Inventory will list these under ${plan.moves[0]!.to}.` : `Inventory stays as it is. Tick the box to list these under ${plan.moves[0]!.to} there.`}</p>
         </div>
       )}
-      <p className="note">Existing prices on the ticked items are replaced. Lines that are not on your list are skipped and count only in the total check, unless you add them with Add to list.</p>
+      <p className="note">A price already recorded for a ticked item is replaced, unless it is counted as a second purchase. Lines that are not on your list are skipped and count only in the total check, unless you add them with Add to list.</p>
       {asking
         ? <ReceiptLeave onKeep={() => setAsking(false)} onDiscard={discard} />
         : <ReceiptApplyBar plan={toWrite} newCount={newCount} unfiled={unfiled} disabled={nothing || !!nameError || claim.busy} onApply={apply} keep={canKeep ? { checked: keep, onChange: setKeep } : undefined} onSave={toLogId ? undefined : saveLater} saveError={saveError || claim.error} />}

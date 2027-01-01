@@ -27,7 +27,7 @@ const strs = (v: unknown): boolean => Array.isArray(v) && v.every(x => typeof x 
 
 /** Whether the sheet's saved edits have the shape the sheet reads (a draft from another build, or edited by hand, must not crash it). */
 function restoreOk(r: Record<string, unknown>): boolean {
-  const { choices, renames, touched, noRemember, separate, pickedStore, staged, seq, unticked, shareChoices, usual, typedName, addOn, rewards } = r;
+  const { choices, renames, touched, noRemember, separate, pickedStore, staged, seq, unticked, shareChoices, usual, typedName, addOn, rewards, second } = r;
   return (choices === undefined || (Array.isArray(choices) && choices.every(c => isObj(c) && (c.itemId === null || typeof c.itemId === 'string') && typeof c.include === 'boolean')))
     && (renames === undefined || (isObj(renames) && Object.values(renames).every(x => typeof x === 'string')))
     && [touched, noRemember, separate, unticked].every(x => x === undefined || strs(x))
@@ -38,7 +38,8 @@ function restoreOk(r: Record<string, unknown>): boolean {
     && (usual === undefined || usual === null || typeof usual === 'boolean')
     && (typedName === undefined || typedName === null || typeof typedName === 'string')
     && (rewards === undefined || typeof rewards === 'string')
-    && (addOn === undefined || typeof addOn === 'boolean');
+    && (addOn === undefined || typeof addOn === 'boolean')
+    && (second === undefined || (isObj(second) && Object.values(second).every(x => typeof x === 'boolean')));
 }
 
 function lineOk(l: unknown): boolean {
@@ -168,13 +169,13 @@ export interface ChoiceLike { itemId: string | null; include: boolean }
 export interface EditState {
   choices: readonly ChoiceLike[]; initial: readonly ChoiceLike[];
   renames: number; touched: number; noRemember: number; separate: number; staged: number; unticked: number;
-  keep: boolean; formOpen: boolean; storePicked: boolean; shared: boolean;
+  keep: boolean; formOpen: boolean; storePicked: boolean; shared: boolean; second?: number;
 }
 
 /** Whether anything on the sheet differs from how the scan opened it: only then does Back ask first. */
 export function isEdited(s: EditState): boolean {
   const moved = s.choices.length !== s.initial.length || s.choices.some((c, i) => c.itemId !== s.initial[i]!.itemId || c.include !== s.initial[i]!.include);
-  return moved || s.renames > 0 || s.touched > 0 || s.noRemember > 0 || s.separate > 0 || s.staged > 0 || s.unticked > 0 || s.keep || s.formOpen || s.storePicked || s.shared;
+  return moved || s.renames > 0 || s.touched > 0 || s.noRemember > 0 || s.separate > 0 || s.staged > 0 || s.unticked > 0 || !!s.second || s.keep || s.formOpen || s.storePicked || s.shared;
 }
 
 /** Whether a Back (or a tap outside, or Escape) keeps the sheet open: when it has edits, and while the prompt is already showing. */
