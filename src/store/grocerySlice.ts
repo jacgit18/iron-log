@@ -22,6 +22,14 @@ import { ME } from '../lib/grocerySplit.js';
 const MAIN = 'grocery/main';
 const monthPath = (key: string) => 'grocery/' + key;
 
+/** The line with its open purchase closed, frozen as it reads now: its count and price, the store it was counted at and who shared it. Null at MAX_BUYS. */
+function closeLine(g: Grocery, it: GroceryItem, m: GroceryMonth, raw: GroceryLine): GroceryLine | null {
+  const store = storeFor(g, it, m);
+  const parties = settle.partiesFor(g, store === it.store ? it : { ...it, store }, raw);
+  const share: GroceryShare = { with: parties.filter(p => p !== SELF), ...(parties.includes(SELF) ? {} : { notMine: true as const }) };
+  return closeOpen(raw, { qty: raw.qty ?? it.qty, cents: raw.cents ?? (raw.unpriced ? null : it.cents), store, share });
+}
+
 /** The grocery list this browser holds in its own storage: the whole list with syncing off, and the copy from before the list synced
  *  (ADR 019) with it on. Null when there is none. */
 export function deviceGrocery(): GroceryData | null {
@@ -414,6 +422,22 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       return true;
     },
 
+    // A later receipt for an item already bought (brief receipt-second-purchase): the open purchase is closed and a new one ticked, in one write. False: nothing changed.
+    addGroceryPurchase(month, id, at) {
+      const it = get().grocery.items.find(i => i.id === id);
+      if (!it || !MONTH_RE.test(month) || get().blocked()) return false;
+      if (!get().groceryMonths[month]?.lines[id]?.got) return get().setGroceryGot(month, id, true, at); // unticked since the plan was made (a sync): nothing to keep, so a plain tick
+      let done = false;
+      mutateMonth(month, m => {
+        const raw = m.lines[id];
+        const closed = raw && closeLine(get().grocery, it, m, raw);
+        if (!closed) return;
+        m.lines[id] = { ...closed, got: true, rc: true, at: at ?? stampNow(), qty: it.qty, ...(it.cents != null ? { cents: it.cents } : { unpriced: true as const }) };
+        done = true;
+      });
+      return done;
+    },
+
     // The At home tick: you have it this month, so it is off that month's list. Unticking is "I ran out": a purchase is kept (closed, with its stamp, store and split) and the item
     // is back on To get unticked, so buying it again is a second purchase (brief grocery-purchase-log). A bought item ticked here changes nothing. False: the item already holds
     // MAX_BUYS closed purchases this month, so nothing changed.
@@ -426,10 +450,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         const l = { ...raw };
         if (on) { if (!l.got) l.have = true; }
         else if (l.got) {
-          const g = get().grocery; const store = storeFor(g, it, m);
-          const parties = settle.partiesFor(g, store === it.store ? it : { ...it, store }, raw);
-          const share: GroceryShare = { with: parties.filter(p => p !== SELF), ...(parties.includes(SELF) ? {} : { notMine: true as const }) };
-          const closed = closeOpen(raw, { qty: raw.qty ?? it.qty, cents: raw.cents ?? (raw.unpriced ? null : it.cents), store, share });
+          const closed = closeLine(get().grocery, it, m, raw);
           if (!closed) { refused = true; return; }
           m.lines[id] = closed;
           return;

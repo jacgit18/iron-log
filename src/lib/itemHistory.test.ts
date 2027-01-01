@@ -16,6 +16,11 @@ describe('itemHistory', () => {
     const h = itemHistory(item(), months);
     expect(h.purchases.map(p => [p.month, p.store, p.qty, p.each])).toEqual([['2026-10', 'Aldi', 1, 349], ['2026-08', 'Costco', 2, 299], ['2026-07', 'Aldi', 1, 379]]);
   });
+  it('orders a month by date when an older receipt is the open purchase, and leaves an undated one in place (brief receipt-second-purchase)', () => {
+    const line = { got: true as const, at: '2026-11-03', cents: 400, buys: [{ at: '2026-11-20', cents: 450 }, { cents: 300 }] };
+    const h = itemHistory(item(), { '2026-11': month({ eggs: line }) });
+    expect(h.purchases.map(p => [p.at, p.cents])).toEqual([['2026-11-20', 450], [undefined, 300], ['2026-11-03', 400]]);
+  });
   it('finds the cheapest and average price each and the store bought at most often', () => {
     const h = itemHistory(item(), months);
     expect(h).toMatchObject({ cheapestEach: 299, averageEach: 342, topStore: 'Aldi', priced: 3 });
