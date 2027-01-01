@@ -1,5 +1,6 @@
 import { usedOneTime } from './grocery.js';
 import { buysOf, stampText } from './groceryPurchases.js';
+import { nameCmp } from './sort.js';
 import { MONTH_RE } from '../shared/grocery.js';
 import { MON, parseDate, ymd } from '../shared/dates.js';
 import type { Grocery, GroceryMonth } from '../types.ts';
@@ -11,6 +12,7 @@ export const STILL_HAVE_DAYS = 60;
 export const STILL_HAVE_MAX = 5;
 
 export interface StillHaveRow { id: string; n: string; text: string }
+const byRowName = nameCmp<StillHaveRow>(r => r.n, r => r.id);
 
 const dayOf = (s: string) => { const d = parseDate(s); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; }; // whole calendar days, so a clock change cannot cost one
 const monthEnd = (k: string) => { const [y, m] = k.split('-').map(Number); return ymd(new Date(y, m, 0)); };
@@ -59,5 +61,5 @@ export function stillHaveRows(g: Grocery, months: Record<string, GroceryMonth>, 
     if (now - dayOf(ref) < STILL_HAVE_DAYS) continue;
     due.push({ id: it.id, n: it.n, ref, text: bought ? `Last bought ${bought.text(year)}` : `Ticked since ${monthText(start)}, no purchase saved` });
   }
-  return due.sort((a, b) => a.ref.localeCompare(b.ref) || a.n.localeCompare(b.n)).slice(0, STILL_HAVE_MAX).map(({ id, n, text }) => ({ id, n, text }));
+  return due.sort((a, b) => (a.ref === b.ref ? byRowName(a, b) : a.ref < b.ref ? -1 : 1)).slice(0, STILL_HAVE_MAX).map(({ id, n, text }) => ({ id, n, text }));
 }
