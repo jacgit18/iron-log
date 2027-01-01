@@ -16,6 +16,7 @@ async function open(page, scheme, theme) {
     localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   }, theme);
   await page.route('**/api/**', json({ ok: false }, 401));
+  await page.route('**/api/commands/**', json({ rows: [], cursor: '0' })); // an answer is saved to History (ADR 210); a 401 would pause the sync and hide the button
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json(status));
@@ -127,6 +128,7 @@ test('nothing can be sent until the box is ticked; the tick stays after a reload
   let chats = 0;
   await page.addInitScript(() => { for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1'); localStorage.setItem('ironlog:flag:apiSync', 'true'); localStorage.setItem('ironlog:session/known', 'true'); });
   await page.route('**/api/**', json({ ok: false }, 401));
+  await page.route('**/api/commands/**', json({ rows: [], cursor: '0' })); // an answer is saved to History (ADR 210); a 401 would pause the sync and hide the button
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json(status));

@@ -15,6 +15,7 @@ import { mirrorId, type Mirror, type MirrorRow } from './types.js';
    A row the device removed is not kept: there is nothing left to remove. */
 export function ownChanges(kind: PathKind, doc: unknown, before: Mirror): unknown | null {
   if (doc == null || isDeleted(doc)) return null;
+  if (kind.kind === 'chats') return null; // an erase clears chat history; nothing of it is held back to be sent again (ADR 210)
   if (kind.kind === 'grocerymonths') {
     // Line by line, as a week is key by key: the fields this device changed, and none it left as they were.
     const prev = documentFor(kind, before) ?? emptyMonth();

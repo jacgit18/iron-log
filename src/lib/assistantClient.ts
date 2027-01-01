@@ -2,13 +2,13 @@ import { signIn } from '../sync/devUser.js';
 import { readMealEvent, type MealDraftEvent } from '../shared/mealDraft.js';
 import { readRecipeEvent, type RecipeDraftEvent } from '../shared/recipeDraft.js';
 import { readWeekEvent, type WeekDraftEvent } from '../shared/weekDraft.js';
-import type { DraftLeft, DraftRequest, ProgramDraft } from '../shared/programDraft.js';
+import type { DraftEvent, DraftLeft, DraftRequest, ProgramDraft } from '../shared/programDraft.js';
 
 // The page's calls to /api/assistant (brief ai-assistant, ADR 162). The answer is a stream of JSON lines: a line for each tool being read, then the answer.
 // Nothing is stored here or on the server: the conversation is the page's own state. Every failure comes back as a plain reason, never a throw.
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export type Status = { ok: true; on: boolean; why?: 'off' | 'no-key'; capped: boolean; retryAfterSec: number | null; maxQuestion: number; maxMessages: number } | { ok: false; reason: 'offline' | 'unavailable' };
-export interface DraftEvent { draft: ProgramDraft; left: DraftLeft; note: string; /** The request the draft was made from: sent back with the draft so a revision keeps its days, equipment and avoid note. */ request?: DraftRequest }
+export type { DraftEvent };
 export type Reply =
   | { ok: true; text: string; tools: string[]; draft?: DraftEvent; /** A meal draft (ADR 196): saved-food ids and amounts only. */ meal?: MealDraftEvent; /** A week draft (ADR 203): saved-food ids, days, meals and portions only. */ week?: WeekDraftEvent; /** A recipe draft (ADR 205): name, servings, ingredient lines and steps; no number about the food. */ recipe?: RecipeDraftEvent }
   | { ok: false; reason: 'offline' | 'unavailable' | 'off' | 'cap' | 'long'; retryAfterSec: number | null; counted?: boolean };

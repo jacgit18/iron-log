@@ -11,6 +11,7 @@ import { MAX_RECIPES, normRecipe, validRecipe } from './recipes.js';
 import { normStretchWeek } from './stretchWeek.js';
 import { withAllDays } from '../lib/data.js';
 import { normExperimentItem, normStretchExperimentItem, normStretchItem, normSupplementItem } from './listItems.js';
+import { validChatRow, type ChatRow } from './assistantChatRow.js';
 import { normBoost, normTakenDay, normWaterDay } from './supplementDay.js';
 import { normWeek } from './week.js';
 
@@ -236,12 +237,12 @@ export function validateDeleteLibraryItem(input: unknown): DeleteLibraryItemInpu
 }
 
 /** The small lists that are one row per item, in the order they are shown. */
-export const LIST_NAMES = ['stretch', 'stretch_experiment', 'experiment', 'supplement_item', 'grocery_item', 'grocery_store', 'grocery_group', 'recipe', 'diet_entry'] as const;
+export const LIST_NAMES = ['stretch', 'stretch_experiment', 'experiment', 'supplement_item', 'grocery_item', 'grocery_store', 'grocery_group', 'recipe', 'diet_entry', 'assistant_chat'] as const;
 export type ListName = (typeof LIST_NAMES)[number];
-export type ListItem = Stretch | StretchExperiment | Experiment | SupplementItem | GroceryItem | GroceryStore | GroceryGroup | Recipe | DietEntry;
+export type ListItem = Stretch | StretchExperiment | Experiment | SupplementItem | GroceryItem | GroceryStore | GroceryGroup | Recipe | DietEntry | ChatRow;
 
 /** The most live items a list may hold, where there is a limit (the grocery list's, ADR 039). The API refuses a new item past it. */
-export const LIST_CAPS: Partial<Record<ListName, number>> = { grocery_item: 500, grocery_store: 60, grocery_group: 20, recipe: MAX_RECIPES, diet_entry: MAX_DIET_ENTRIES }; // 10 groups in use and as many again that are gone (ADR 061); 30 stores in use and as many again retired (ADR 063)
+export const LIST_CAPS: Partial<Record<ListName, number>> = { grocery_item: 500, grocery_store: 60, grocery_group: 20, recipe: MAX_RECIPES, diet_entry: MAX_DIET_ENTRIES, assistant_chat: 60 }; // the app keeps 30 chats (ADR 210), the rest is room for two devices that were offline; 10 groups in use and as many again that are gone (ADR 061); 30 stores in use and as many again retired (ADR 063)
 
 /** Save one item of a list, keyed by the list and the item's own id. `position` is where it sits in the list (0 is first);
  *  moving an item is a save of each item whose position changed. baseVersion is the version the user saw, or null when
@@ -264,6 +265,8 @@ const LIST_ITEM_CLEANERS: Record<ListName, (x: unknown) => ListItem | null> = {
   grocery_group: x => (validGroceryGroup(x) ? normGroceryGroup(x) : null),
   recipe: x => (validRecipe(x) ? normRecipe(x) : null),
   diet_entry: x => (validDietEntry(x) ? normDietEntry(x) : null),
+  // Checked, not cleaned (ADR 210): the app cleans it, and rewriting it here would make the sent and stored copies differ.
+  assistant_chat: validChatRow,
 };
 const validList = (v: unknown): v is ListName => LIST_NAMES.includes(v as ListName);
 const validId = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && v.length <= LIMITS.text.id;

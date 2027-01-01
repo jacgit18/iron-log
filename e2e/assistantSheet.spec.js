@@ -17,6 +17,7 @@ async function open(page, path, { scheme = 'light', reduce = false } = {}) {
     localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   });
   await page.route('**/api/**', json({ ok: false }, 401));
+  await page.route('**/api/commands/**', json({ rows: [], cursor: '0' })); // an answer is saved to History (ADR 210); a 401 would pause the sync and hide the button
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
   await page.route('**/api/me', json(me));
   await page.route('**/api/assistant/status', json({ ok: true, on: true, model: 'claude-sonnet-5-5', maxQuestion: 1000, maxMessages: 20 }));

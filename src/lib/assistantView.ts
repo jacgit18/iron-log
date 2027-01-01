@@ -42,6 +42,7 @@ const TOOL_WORDS: Record<string, string> = {
   get_nutrition_day: 'your day\u2019s nutrition',
   get_nutrition_week: 'your week\u2019s nutrition',
   get_week_plan: 'your meal plan',
+  get_grocery_prices: 'your grocery prices',
   foods_for_remaining: 'foods that fit what is left',
   propose_meal: 'a meal draft',
   propose_week: 'a week draft',

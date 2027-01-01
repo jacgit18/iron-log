@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HISTORY_WORDS, hasDraft, removeItem, sections, snippetOf, timeLabel, UNDO_MS, upsert, type Conversation } from '../../lib/assistantHistory.js';
+import { HISTORY_WORDS, hasDraft, removeItem, sections, snippetOf, SYNCED_MAX_BYTES, timeLabel, UNDO_MS, upsert, type Conversation } from '../../lib/assistantHistory.js';
 import { clearHistory, readHistory, useAssistantChat, writeHistory } from '../../store/assistantChat.js';
+import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
 import Notice from '../Notice.jsx';
 import './AssistantHistory.css';
 
-// The History view inside the assistant sheet (brief ai-assistant-chat-restyle-history, ADR 183): the saved conversations of this device, searchable, with delete (Undo) and Clear all.
+// The History view inside the assistant sheet (brief ai-assistant-chat-restyle-history, synced by ADR 210): the saved conversations, searchable, with delete (Undo) and Clear all.
 // It is not a screen of its own (no address; Back and Escape close the sheet as for every sheet): the header's Back swaps the sheet back to the chat.
 export default function AssistantHistory({ onBack, onOpened, onClose }: { onBack: () => void; onOpened: () => void; onClose: () => void }) {
   const pending = useAssistantChat(s => s.pending !== null);
   const keepFailed = useAssistantChat(s => s.keepFailed);
   const [items, setItems] = useState<Conversation[]>(() => readHistory().items);
+  const chats = useAppStore(s => s.chats);
+  useEffect(() => { setItems(readHistory().items); }, [chats]); // another device's chats arrive while History is open
   const [query, setQuery] = useState('');
   const [undo, setUndo] = useState<Conversation | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -21,7 +24,7 @@ export default function AssistantHistory({ onBack, onOpened, onClose }: { onBack
   const list = useMemo(() => sections(items, now, query), [items, now, query]);
   const open = (c: Conversation) => { if (useAssistantChat.getState().openConversation(c)) onOpened(); };
   const del = (c: Conversation) => { const next = removeItem(readHistory().items, c.id); if (!writeHistory(next)) { setFailed(true); return; } setFailed(false); setItems(next); setUndo(c); }; // a refused write keeps the row and says so
-  const restore = () => { if (!undo) return; const next = upsert(readHistory().items, undo); if (!writeHistory(next)) { setFailed(true); return; } setFailed(false); setItems(next); setUndo(null); };
+  const restore = () => { if (!undo) return; const next = upsert(readHistory().items, undo, useAppStore.getState().storeMode === 'db' ? SYNCED_MAX_BYTES : undefined); if (!writeHistory(next)) { setFailed(true); return; } setFailed(false); setItems(next); setUndo(null); };
   const clearAll = () => { setFailed(false); clearHistory(); setItems([]); setConfirm(false); setUndo(null); };
   const empty = items.length === 0;
   return (
