@@ -191,7 +191,7 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('it may propose a few new exercises of its own, which you see on the draft before you save');
     expect(text).toContain('any exercises in that draft that are not in your exercise library yet');
     expect(text).toContain('changes nothing until you tap Save on a draft');
-    // ADR 210 (privacy 1.26): History is saved to the account and synced; a delete removes the words, it is not in the export, and the app's own limit matches the policy's 30.
+    // ADR 210 (privacy 1.27): History is saved to the account and synced; a delete removes the words, it is not in the export, and the app's own limit matches the policy's 30.
     expect(text).toContain('saves your recent assistant conversations to your account, on our servers');
     expect(text).toContain('removes its words from our servers straight away');
     expect(text).toContain('History is not in your export file or your account’s backup copies');
@@ -232,6 +232,9 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('and the names (only the names) of the ingredients that are missing from your Shopping list');
     expect(text).toContain('sends no ingredient amount, price, store or quantity');
     expect(read('server/assistantTools.ts')).toContain("'grocery_item'");
+    // brief assistant-grocery-prices (privacy 1.26): a grocery price question sends item names, stores, dates, counts and prices, never sharing people, payers or notes.
+    expect(text).toContain('each bought item’s name, store, date and time, count and price');
+    expect(text).toContain('it never sends who you share with, who paid, or your notes');
     expect(read('server/assistantTools.ts')).toContain("'diet_entry'");
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');
