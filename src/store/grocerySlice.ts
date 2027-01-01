@@ -426,10 +426,11 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
     addGroceryPurchase(month, id, at) {
       const it = get().grocery.items.find(i => i.id === id);
       if (!it || !MONTH_RE.test(month) || get().blocked()) return false;
+      if (!get().groceryMonths[month]?.lines[id]?.got) return get().setGroceryGot(month, id, true, at); // unticked since the plan was made (a sync): nothing to keep, so a plain tick
       let done = false;
       mutateMonth(month, m => {
         const raw = m.lines[id];
-        const closed = raw?.got ? closeLine(get().grocery, it, m, raw) : null;
+        const closed = raw && closeLine(get().grocery, it, m, raw);
         if (!closed) return;
         m.lines[id] = { ...closed, got: true, rc: true, at: at ?? stampNow(), qty: it.qty, ...(it.cents != null ? { cents: it.cents } : { unpriced: true as const }) };
         done = true;

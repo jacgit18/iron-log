@@ -132,6 +132,15 @@ describe('a later receipt for an item already bought this month', () => {
     expect(last.done).toBe(0);
     expect(line(id)).toEqual(before);
   });
+  it('ticks the item plainly when it was unticked after the plan was made', () => {
+    const id = setup();
+    apply(receipt('2026-11-03', 400), id);
+    const plan = planFor(receipt('2026-11-20', 450), id);
+    st().setGroceryGot(MK, id, false);
+    expect(applyPlan(plan, MK, st(), undefined, '2026-11-20')).toBe(1);
+    expect(line(id)).toMatchObject({ got: true, rc: true, at: '2026-11-20', cents: 450 });
+    expect(line(id)!.buys).toBeUndefined();
+  });
   it('writes nothing while the store is blocked', () => {
     const id = setup();
     apply(receipt('2026-11-03', 400), id);
