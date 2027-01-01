@@ -191,9 +191,11 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('it may propose a few new exercises of its own, which you see on the draft before you save');
     expect(text).toContain('any exercises in that draft that are not in your exercise library yet');
     expect(text).toContain('changes nothing until you tap Save on a draft');
-    // ADR 183 (privacy 1.15): History keeps recent conversations on the device only; the policy says so, and the app's own limit matches the policy's 30.
-    expect(text).toContain('We do not store the conversation on our servers');
-    expect(text).toContain('on your own device');
+    // ADR 210 (privacy 1.27): History is saved to the account and synced; a delete removes the words, it is not in the export, and the app's own limit matches the policy's 30.
+    expect(text).toContain('saves your recent assistant conversations to your account, on our servers');
+    expect(text).toContain('removes its words from our servers straight away');
+    expect(text).toContain('History is not in your export file or your account’s backup copies');
+    expect(text).not.toContain('We do not store the conversation on our servers');
     expect(text).toContain('up to 30 conversations');
     expect(read('src/lib/assistantHistory.ts')).toMatch(/HISTORY_MAX_ITEMS\s*=\s*30/);
     // ADR 181 (privacy 1.15): dictation is the browser's own speech service; the app never receives the audio.

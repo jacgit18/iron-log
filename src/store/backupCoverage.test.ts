@@ -25,6 +25,7 @@ const DOCUMENTS: Record<string, { file: string } | { excluded: string }> = {
   programs: { file: 'programs' },
   grocery: { file: 'grocery' },
   grocerymonths: { file: 'grocery' }, // inside `grocery.months`
+  chats: { excluded: 'assistant chat history stays out of export files and backups (owner, ADR 210)' },
 };
 
 /** Every key of the full snapshot (`fullSnapshot()`) and the data-file key that carries it. A new snapshot key has to be added here, which is the moment to decide. */

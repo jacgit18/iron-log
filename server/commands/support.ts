@@ -32,6 +32,12 @@ export function parseEnvelope(body: unknown): Envelope | null {
 // The note is free text a person typed, so it is dropped from what refused_writes keeps.
 function scrubbed(input: unknown): unknown {
   if (!input || typeof input !== 'object') return null;
+  // A refused envelope that did not parse is recorded whole, with the command's input one level down.
+  const nested = (input as { input?: { list?: unknown } }).input;
+  if (nested?.list === 'assistant_chat') return { ...(input as object), input: scrubbed(nested) };
+  // A synced assistant chat is what the person typed and was told (ADR 210): only which chat it was is kept.
+  const { list, item } = input as { list?: unknown; item?: { id?: unknown } };
+  if (list === 'assistant_chat') return { list, item: { id: item?.id ?? null } };
   const { entry, ...rest } = input as { entry?: unknown };
   if (entry && typeof entry === 'object') {
     const { n: _note, ...entryRest } = entry as Record<string, unknown>;
