@@ -56,7 +56,7 @@ test.describe('as an admin', () => {
   test.beforeEach(async ({ page }) => { await asAdmin(page); await page.reload(); await setup(page); });
 
   test('the sheet shows each line with its match and net price, a changed match and an unticked line change Apply, Apply ticks the items with prices, and Undo puts them back', async ({ page }) => {
-    await answer(page, good);
+    await answer(page, id => { const r = good(id); r.receipt.taxCents = 0; r.receipt.totalCents = 4098; return r; }); // no store here, so a tax would arm Apply (receiptTotal.spec.js covers that)
     await page.getByLabel('Receipt photo').setInputFiles(photo);
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('heading', { name: 'Receipt' })).toBeVisible();
