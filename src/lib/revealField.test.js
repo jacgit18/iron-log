@@ -24,6 +24,12 @@ describe('revealField', () => {
     const f = el(50, 94);
     expect(revealField(el(100, 700), f)).toBe(true);
   });
+  it('counts a field under a pinned bar (the scroll padding) as not in view', () => {
+    viewport(800);
+    vi.stubGlobal('getComputedStyle', () => ({ scrollPaddingBottom: '96px' }));
+    const f = el(620, 664); // inside the sheet, but in its lowest 96 px
+    expect(revealField(el(100, 700), f)).toBe(true);
+  });
   it('ignores a field that has left the page', () => {
     viewport(400);
     const f = el(500, 544, false);

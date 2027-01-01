@@ -10,6 +10,7 @@ test('a step set in the Log sheet is kept for the exercise and shows in the Exer
   await page.click(`#log-${CARD}-0`);
   const sheet = page.getByRole('dialog');
   const name = (await sheet.getByRole('heading').first().textContent()).trim();
+  await sheet.getByRole('button', { name: /^Exercise setup/ }).click();
   const group = sheet.getByRole('group', { name: 'Weight step (lb)' });
   await expect(group).toBeVisible();
   await expect(group.getByRole('textbox')).toHaveAttribute('placeholder', /^Default: \d/);

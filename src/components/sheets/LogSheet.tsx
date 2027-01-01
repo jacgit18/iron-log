@@ -1,10 +1,11 @@
 import './LogSheet.css';
 import type { EquipmentId, LogEntry, LogSet, PhaseKey } from '../../types.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
 import { entryId } from '../../lib/entryMerge.js';
-import { PHASES, LIFT_PH_KEYS, exInfo, isVideoUrl, VIDEO_ERR } from '../../lib/data.js';
+import { PHASES, LIFT_PH_KEYS, exInfo } from '../../lib/data.js';
 import { ymd, parseDate, fmtShort } from '../../shared/dates.js';
 import {
   phaseOf, isItemDone, isItemSkipped, isSkipped, isTimed, targetOf, rxOf, lastSession, describe, volText, isPaired, planRows, setsOfEntry, summarizeSets, defaultLogDate, defaultStep,
@@ -21,12 +22,16 @@ import Kg, { KgAfter } from '../Kg.jsx';
 import Sheet from '../Sheet.jsx';
 import { liftGoalsStatus, liftGoalNote } from '../../lib/liftGoal.js';
 import { otherPhaseHint } from '../../lib/phaseHint.js';
-import { STEP_ERR, parseStep, stepText } from '../../lib/weightStep.js';
-import { MAX_ERR, aboveMax, maxText, parseMax, raisedMax } from '../../lib/machineMax.js';
+import { stepText } from '../../lib/weightStep.js';
+import { aboveMax, maxText, parseMax, raisedMax } from '../../lib/machineMax.js';
+import { checkLogSetup, type SetupField } from '../../lib/logSetup.js';
 import { editModeText, sheetEntryFor } from '../../lib/loggedEntry.js';
 import { setError } from '../../shared/validate.js';
 import { selectOnFocus, advanceOnEnter, cellHint } from '../../lib/setCells.js';
 import './SetRows.css';
+
+// Where each checked setup field is inside the fold, to go to the one that failed.
+const SETUP_INPUT: Record<SetupField, string> = { url: 'input[type=url]', step: '.stepfield input', max: '#f-max' };
 
 // Older entries in a timed phase may hold reps (Mobility was counted in reps before), so each side falls back to the other.
 const toRow = (x: LogSet, iso: boolean) => ({ w: x.w ?? '', r: (iso ? x.sec ?? x.r : x.r ?? x.sec) ?? '', tw: false, tr: false });
@@ -56,6 +61,8 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
   const [makeExDefault, setMakeExDefault] = useState(false);
   const [done, setDone] = useState(true);
   const [err, setErr] = useState('');
+  const [setup, setSetup] = useState(false); // the Exercise setup fold: closed each time the sheet opens
+  const setupRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLInputElement>(null);
   useEffect(() => { firstRef.current?.focus(); }, []);
 
@@ -83,17 +90,20 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
       .map(x => (iso ? { w: x.w, sec: x.v } : { w: x.w, r: x.v }));
     if (!sets.length) { setErr('Enter at least one set.'); return; }
     const bad = setError(sets, iso); if (bad) { setErr(bad); return; }
-    if (!isVideoUrl(url)) { setErr(VIDEO_ERR); return; }
-    const stepIn = parseStep(stepTxt); if (!stepIn.ok) { setErr(STEP_ERR); return; }
-    if (!maxIn.ok) { setErr(MAX_ERR); return; }
+    const checked = checkLogSetup(url, stepTxt, maxTxt);
+    if (!checked.ok) {
+      flushSync(() => { setSetup(true); setErr(checked.msg); });
+      setupRef.current?.querySelector<HTMLInputElement>(SETUP_INPUT[checked.field])?.focus();
+      return;
+    }
     const entry: LogEntry = { d: date || ymd(today), ph: phv, ...summarizeSets(sets, iso), slot: slotId, wk: st.weekKey() };
     if (note.trim()) entry.n = note.trim();
     const rmVal = rm === '' ? null : Number(rm);
-    if (st.submitLog(slotId, idx, { entry, ph: phv, makeDefault, makeExDefault, rm: rmVal, done, eq, url, step: stepIn.step, max: maxIn.max })) st.closeModal();
+    if (st.submitLog(slotId, idx, { entry, ph: phv, makeDefault, makeExDefault, rm: rmVal, done, eq, url, step: checked.step, max: checked.max })) st.closeModal();
   };
 
   return (
-    <Sheet as="form" noValidate onSubmit={submit}>
+    <Sheet as="form" className="logsheet" noValidate onSubmit={submit}>
       <h2 className="cond">{ex.n}</h2>
       <div className="target">
         <span>Target<br /><b>{t.w != null ? <>{t.w} lb <KgAfter lb={t.w} /></> : (t.src || '—')}</b></span>
@@ -138,37 +148,43 @@ function NewLogForm({ slotId, idx }: { slotId: string; idx: number }) {
           <button type="button" className="btn sm ghost" onClick={() => setRows(rs => (rs.length > 1 ? rs.slice(0, -1) : rs))}>− Set</button>
           <span className="note">Change set 1 and the sets below follow, until you edit them.</span>
         </div>
+        {last && (
+          <button type="button" className="btn filllast"
+            onClick={() => setRows(setsOfEntry(last).map(x => toRow(x, iso)))}>Fill last: {describe(last)}</button>
+        )}
         {maxIn.ok && maxIn.max != null && over != null && <AboveMax max={maxIn.max} weight={raisedMax(over)} onRaise={() => setMaxTxt(String(raisedMax(over)))} />}
-        {err && <p className="note err" role="alert" id="log-err">{err}</p>}
       </div>
       <label className="field">Note
         <input type="text" value={note} placeholder="Form, how it felt, equipment" onChange={e => setNote(e.target.value)} />
       </label>
-      <label className="field">Video link (optional)
-        <input type="url" value={url} placeholder="https://" onChange={e => setUrl(e.target.value)} />
-        <span className="note">Saved for {ex.n} on every day and every week.</span>
-      </label>
-      <EquipmentField cfg={cfg} value={eq} onChange={setEq}>
-        <span className="note">Changing it updates {ex.n} everywhere.</span>
-      </EquipmentField>
-      <StepField value={stepTxt} onChange={setStepTxt} placeholder={`Default: ${defaultStep(t.w ?? 0)} lb`}>
-        <span className="note">How much the suggested weight goes up by. Saved for {ex.n} on every day and every week.</span>
-      </StepField>
-      <MaxField value={maxTxt} onChange={setMaxTxt}>
-        <span className="note">Weight suggestions stop here. Leave empty if there is no limit. Saved for {ex.n} on every day and every week.</span>
-      </MaxField>
-      {!s.experiment && <label className="inline"><input type="checkbox" checked={makeDefault} onChange={e => setMakeDefault(e.target.checked)} /> Make this phase the default for this slot</label>}
-      <label className="inline"><input type="checkbox" checked={makeExDefault} onChange={e => setMakeExDefault(e.target.checked)} /> Make this phase the default for {ex.n} on cards with no phase of their own</label>
+      <button type="button" className="btn logfold" aria-expanded={setup} aria-controls="log-setup" onClick={() => setSetup(o => !o)}>
+        <span>Exercise setup</span> <span className="note">video, equipment, step, max</span>
+        <Icon name={setup ? 'chevron-up' : 'chevron-down'} />
+      </button>
+      <div id="log-setup" className="logsetup" ref={setupRef} hidden={!setup}>
+        <label className="field">Video link (optional)
+          <input type="url" value={url} placeholder="https://" onChange={e => setUrl(e.target.value)} />
+          <span className="note">Saved for {ex.n} on every day and every week.</span>
+        </label>
+        <EquipmentField cfg={cfg} value={eq} onChange={setEq}>
+          <span className="note">Changing it updates {ex.n} everywhere.</span>
+        </EquipmentField>
+        <StepField value={stepTxt} onChange={setStepTxt} placeholder={`Default: ${defaultStep(t.w ?? 0)} lb`}>
+          <span className="note">How much the suggested weight goes up by. Saved for {ex.n} on every day and every week.</span>
+        </StepField>
+        <MaxField value={maxTxt} onChange={setMaxTxt}>
+          <span className="note">Weight suggestions stop here. Leave empty if there is no limit. Saved for {ex.n} on every day and every week.</span>
+        </MaxField>
+        {!s.experiment && <label className="inline"><input type="checkbox" checked={makeDefault} onChange={e => setMakeDefault(e.target.checked)} /> Make this phase the default for this slot</label>}
+        <label className="inline"><input type="checkbox" checked={makeExDefault} onChange={e => setMakeExDefault(e.target.checked)} /> Make this phase the default for {ex.n} on cards with no phase of their own</label>
+      </div>
       <label className="inline"><input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} /> {isPaired(s) ? 'Check off this exercise' : 'Check off the card'}</label>
-      <div className="actions">
-        {last && (
-          <button type="button" className="btn filllast mr-auto"
-            onClick={() => setRows(setsOfEntry(last).map(x => toRow(x, iso)))}>Fill last: {describe(last)}</button>
-        )}
+      <RecentTable entries={hist} exId={it.ex} />
+      <div className="actions logbar">
+        {err && <p className="note err" role="alert" id="log-err">{err}</p>}
         <button type="button" className="btn" onClick={st.closeModal}>Cancel</button>
         <button type="submit" className="btn primary">Save set</button>
       </div>
-      <RecentTable entries={hist} exId={it.ex} />
     </Sheet>
   );
 }
