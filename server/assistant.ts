@@ -272,6 +272,12 @@ const newNameKeys = (raw: unknown): string[] => {
   return [...new Set(names.filter((n): n is string => typeof n === 'string').map(exerciseKey).filter(Boolean))].slice(0, 40);
 };
 
+/** The error's class and database code only, never its text: a missing migration shows as 42883. */
+const logSpend = (msg: string, err: unknown) => {
+  const code = (err as { code?: unknown } | null)?.code;
+  console.error(JSON.stringify({ msg, reason: err instanceof Error ? err.name : 'unknown', ...(typeof code === 'string' && /^[A-Za-z0-9_]{1,20}$/.test(code) ? { code } : {}) }));
+};
+
 /** Runs one question to an answer. `emit` hears each tool as it is read and then the answer or the error; spend is counted into `cap` as each model reply arrives. Never throws. */
 export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeof spendCap>, load: (today: string) => Promise<AssistantData>, userId: string, history: Msg[], emit: (e: Event) => void, abort: AbortSignal, localToday?: string, body: DraftBody = {}): Promise<void> {
   const ledger = 'hold' in cap ? cap : memoryLedger(cap, userId, s.userDailyUsd, s.dailyUsd);
@@ -301,8 +307,8 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   let foods: Promise<Recipe[]> | undefined;
   const drafted = () => draftsDone > 0 || mealsDone > 0 || weeksDone > 0 || recipesDone > 0;
   const madeBefore = Math.min(DRAFT_LIMITS.perConversation, Math.max(0, Math.trunc(Number(body.draftsMade)) || 0));
-  /** A failed spend write is logged by the error's class only; it never fails an answer that was paid for. */
-  const spendFailed = (err: unknown) => console.error(JSON.stringify({ msg: 'assistant spend not saved', reason: err instanceof Error ? err.name : 'unknown' }));
+  /** A failed spend write never fails an answer that was paid for. */
+  const spendFailed = (err: unknown) => logSpend('assistant spend not saved', err);
   const count = async (u: ModelUsage) => {
     const c = costUsd(s.model, u);
     usd += c;
@@ -314,8 +320,9 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
     console.log(JSON.stringify({ msg: 'assistant message', model: s.model, rounds, ...total, usd: Math.round(usd * 10_000) / 10_000, tools: used, outcome: e.t === 'error' ? e.why : 'answer', drafts: draftsDone, meals: mealsDone, weeks: weeksDone, recipes: recipesDone }));
     emit(e.t === 'error' && e.why === 'upstream' ? { ...e, counted: usd > 0 || keep } : e);
   };
-  /** No repair when the totals cannot be read: the first draft stands. */
+  /** No repair when a cost could not be saved or the totals cannot be read: the first draft stands. */
   const roomForRepair = async () => {
+    if (unsaved > 0) return false;
     try { return hasRoom(await ledger.state(), s.userDailyUsd, s.dailyUsd, REPAIR_RESERVE_USD); } catch { return false; }
   };
   const askDraft: AskDraft = async (system, user) => {
@@ -633,7 +640,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
   let saidOff = false;
   const why = (): 'off' | 'no-key' | null => (off || dailyUsd <= 0 || userDailyUsd <= 0 ? 'off' : !key ? 'no-key' : null);
   const ledgerFor = (userId: string) => dbLedger(db, userId, userDailyUsd, dailyUsd);
-  const spendUnreadable = (err: unknown) => console.error(JSON.stringify({ msg: 'assistant spend not read', reason: err instanceof Error ? err.name : 'unknown' }));
+  const spendUnreadable = (err: unknown) => logSpend('assistant spend not read', err);
 
   // What the page may say before a question: whether the assistant is on, and whether today's allowance is used up.
   router.get('/status', async (_req, res) => {

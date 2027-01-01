@@ -138,6 +138,20 @@ describe('questions sent at once', () => {
     expect((await second!).held).toBe(false);
   });
 
+  it("a second check and hold for the same account waits too, against the person's cap", async () => {
+    const a = await newUser('a');
+    let second: Promise<{ held: boolean }> | undefined;
+    let settled = false;
+    await inUserTransaction(app, a, async trx => {
+      const first = await sql<{ r: { held: boolean } }>`select assistant_spend_hold(${RESERVE_USD}, 0, ${RESERVE_USD}, 5) as r`.execute(trx);
+      expect(first.rows[0]!.r.held).toBe(true);
+      second = dbLedger(app, a, RESERVE_USD, 5).hold(RESERVE_USD, 0).finally(() => { settled = true; });
+      await new Promise(done => setTimeout(done, 300));
+      expect(settled).toBe(false);
+    });
+    expect((await second!).held).toBe(false);
+  });
+
   it('different people: the server cap admits one', async () => {
     expect(await race(['ana', 'ben', 'cat', 'dee', 'eve', 'fay'], { dailyUsd: RESERVE_USD })).toEqual({ calls: 1, ok: 1, caps: 5 });
   });
@@ -159,6 +173,10 @@ describe('erase and delete', () => {
 });
 
 describe('one account cannot reach another, or the tables', () => {
+  it('an account that has spent nothing reads all zeros', async () => {
+    expect(await dbLedger(app, await newUser('a'), 1, 5).state()).toEqual({ personUsd: 0, personResetSec: 0, serverUsd: 0, serverResetSec: 0 });
+  });
+
   it('each account reads and changes only its own total', async () => {
     const [a, b] = [await newUser('a'), await newUser('b')];
     const [la, lb] = [dbLedger(app, a, 1, 5), dbLedger(app, b, 1, 5)];
@@ -202,6 +220,21 @@ describe('when the totals cannot be read or saved', () => {
       quiet.mockRestore();
       await sql`grant execute on function assistant_spend_hold(numeric, numeric, numeric, numeric) to ironlog_app`.execute(owner);
     }
+  });
+
+  it('stops asking the model once a cost cannot be saved, and says the question may have counted', async () => {
+    const ledger: Ledger = {
+      state: async () => ({ personUsd: 0, personResetSec: 0, serverUsd: 0, serverResetSec: 0 }),
+      hold: async () => ({ held: true, state: await ledger.state() }),
+      add: async () => { throw new Error('down'); },
+    };
+    const ask = vi.fn(async () => new Response(JSON.stringify({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'get_stalled_exercises', input: {} }], usage: { input_tokens: 1000, output_tokens: 200 } }), { status: 200 }));
+    const events: Event[] = [];
+    const quiet = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')].map(s => s.mockImplementation(() => {}));
+    await answerQuestion({ key: 'k', model: 'claude-sonnet-5-5', userDailyUsd: 1, dailyUsd: 5, ask: ask as unknown as typeof fetch, now: () => 0 }, ledger, async () => data, 'u1', [{ role: 'user', content: 'hi' }], e => events.push(e), new AbortController().signal);
+    quiet.forEach(s => s.mockRestore());
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(events.at(-1)).toMatchObject({ t: 'error', why: 'upstream', counted: true });
   });
 
   it('a cost that cannot be saved still answers, and is settled against the hold at the end', async () => {

@@ -39,9 +39,9 @@ begin
   select * into s from assistant_spend_total where started_at > t - interval '24 hours';
   return jsonb_build_object(
     'personUsd', coalesce(p.usd, 0),
-    'personResetSec', coalesce(greatest(1, ceil(extract(epoch from (p.started_at + interval '24 hours' - t)))), 0),
+    'personResetSec', case when p.started_at is null then 0 else greatest(1, ceil(extract(epoch from (p.started_at + interval '24 hours' - t)))) end,
     'serverUsd', coalesce(s.usd, 0),
-    'serverResetSec', coalesce(greatest(1, ceil(extract(epoch from (s.started_at + interval '24 hours' - t)))), 0));
+    'serverResetSec', case when s.started_at is null then 0 else greatest(1, ceil(extract(epoch from (s.started_at + interval '24 hours' - t)))) end);
 end
 $$;
 
