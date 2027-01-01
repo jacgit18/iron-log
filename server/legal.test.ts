@@ -230,6 +230,9 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('and the names (only the names) of the ingredients that are missing from your Shopping list');
     expect(text).toContain('sends no ingredient amount, price, store or quantity');
     expect(read('server/assistantTools.ts')).toContain("'grocery_item'");
+    // brief assistant-grocery-prices (privacy 1.26): a grocery price question sends item names, stores, dates, counts and prices, never sharing people, payers or notes.
+    expect(text).toContain('each bought item’s name, store, date and time, count and price');
+    expect(text).toContain('it never sends who you share with, who paid, or your notes');
     expect(read('server/assistantTools.ts')).toContain("'diet_entry'");
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');
