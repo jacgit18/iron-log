@@ -6,7 +6,6 @@ import { signInAs } from './persona.js';
 // two blank programs to compare (a blank against Program A is the one-sided day). It runs on a phone: from 700 px Compare is a view that is always open,
 // so the closing section (and the + New program pill that makes a program there) exist only at phone width.
 const makeBlank = async (page, name) => {
-  await page.getByRole('button', { name: 'Programs', exact: true }).click();
   await page.getByRole('button', { name: '+ New program' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('radio', { name: /blank/i }).check();

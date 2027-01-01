@@ -2,6 +2,7 @@
 // that only the QA service shows (server/auth/qaPersonas.ts) can be walked for real.
 import pg from 'pg';
 import { PERSONAS, personaAuthId } from '../server/qa/personas.ts';
+import { CURRENT_TERMS } from '../src/shared/termsVersion.ts';
 
 export const ADMIN_EMAIL = 'qa-admin@example.com'; // the one ADMIN_EMAILS of the QA-mode server
 const PASSWORD = 'correct horse battery staple';
@@ -40,6 +41,9 @@ export async function signInAsAdmin(browser) {
   try { await client.query('update auth."user" set "emailVerified" = true where email = $1', [ADMIN_EMAIL]); } finally { await client.end(); }
   const res = await page.request.post('/api/auth/sign-in/email', { data: { email: ADMIN_EMAIL, password: PASSWORD } });
   if (res.status() !== 200) throw new Error(`could not sign in as the admin: HTTP ${res.status()}`);
+  // A test account is exempt from the Terms and Privacy accept screen (termsAnswer in server/termsRoutes.ts); this admin is not, so it accepts the current versions, as a person does.
+  const accepted = await page.request.post('/api/terms/accept', { data: CURRENT_TERMS });
+  if (accepted.status() !== 200) throw new Error(`could not accept the terms as the admin: HTTP ${accepted.status()}`);
   await page.goto('/');
   return { context, page };
 }

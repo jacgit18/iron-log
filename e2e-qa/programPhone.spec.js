@@ -7,7 +7,7 @@ test('S-72: at 375 px the header card has the A and B switch and no Create butto
   const { context, page } = await signInAs(browser, 'heavy-logger', { viewport: { width: 375, height: 800 } });
   await page.click('#tab-program');
   await expect(page.locator('.edcols > .edprog:not(.lib)')).toBeAttached({ timeout: 30_000 }); // the editor is drawn (the exercise library that used to be the signal moved to its own Exercises view)
-  const card = page.getByRole('region', { name: 'Program you are editing' });
+  const card = page.getByRole('region', { name: 'Program header' });
   await expect(card).toContainText('You are editing');
   const seg = card.getByRole('group', { name: 'Program to edit' });
   expect((await seg.locator('button').allInnerTexts()).map(t => t.trim())).toEqual(['Program A', 'Program B']); // two buttons only, no other labels
