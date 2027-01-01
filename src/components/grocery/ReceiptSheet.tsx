@@ -221,8 +221,9 @@ export default function ReceiptSheet() {
     if (snap.receipt && out.moneyFiled === false) delete snap.receipt; // the key was already in the ledger: Undo must not remove an earlier receipt's entry and money
     const used = new Set(real.steps.flatMap(x => (x.kind === 'tax' ? [] : [x.id])));
     if (sharing) applyShares(shareWrites(shareChoices, shareRows, new Map(Object.entries(made.ids))).filter(w => used.has(w.id)), mk, useAppStore.getState()); // after the plan; Undo restores the lines as they were
+    const named = new Set([...used, ...Object.keys(real.repeats ?? {})]); // a row left alone still takes a typed name
     const edits: RowEdit[] = rows.map(r => { const c = choices[r.lines[0]!]!; return { text: r.text, itemId: c.itemId, include: c.include, touched: touched.has(r.key), remember: !noRemember.has(r.key) }; });
-    const nm = applyNames({ items: () => useAppStore.getState().grocery.items, updateGroceryItem: st.updateGroceryItem }, Object.fromEntries(Object.entries(renames).filter(([id]) => used.has(id))), aliasAddsFor(edits, used, made.ids)); // after the plan: the plan works by id, so a rename cannot disturb it
+    const nm = applyNames({ items: () => useAppStore.getState().grocery.items, updateGroceryItem: st.updateGroceryItem }, Object.fromEntries(Object.entries(renames).filter(([id]) => named.has(id))), aliasAddsFor(edits, named, made.ids)); // after the plan: the plan works by id, so a rename cannot disturb it
     if (Object.keys(nm.names).length) snap.names = nm.names;
     if (Object.keys(nm.aliases).length) snap.aliases = nm.aliases;
     const namesText = `${savedNamesText(nm.saved)}${nm.refused.length ? ` Could not rename: ${nm.refused.join(', ')}.` : ''}`;
@@ -232,7 +233,7 @@ export default function ReceiptSheet() {
     finished.current = true; dropDraft(draftId.current); // applied: nothing left to resume
     closeModal();
     if (keep && canKeep) onKeep?.(keepMeta(receipt, mk));
-    if (done > 0 || out.unticked || real.taxStore || real.creditStore || made.created.length || made.refused.length || nm.saved || full) onApplied?.({ text: done === 0 && out.unticked && !real.taxStore ? `Moved ${out.unticked} ${out.unticked === 1 ? 'item' : 'items'} back to Shopping for ${monthLabel(mk)}.${addedText(made.created, made.refused)}${foodsText}` : `Applied ${done} ${done === 1 ? 'item' : 'items'}${real.taxStore ? ` and ${real.taxStore} tax` : ''} for ${monthLabel(mk)}.${movedText(real.moves, real.makeUsual, out.refused)}${storeText}${addedText(made.created, made.refused)}${foodsText}${namesText}${untickedText(out.unticked ?? 0)}${full}`, undo: () => restoreSnapshot(snap, useAppStore.getState()), ...(made.created.length ? { tidy: true } : {}) });
+    if (done > 0 || out.unticked || real.taxStore || real.creditStore || made.created.length || made.refused.length || nm.saved || full) onApplied?.({ text: done === 0 && out.unticked && !real.taxStore ? `Moved ${out.unticked} ${out.unticked === 1 ? 'item' : 'items'} back to Shopping for ${monthLabel(mk)}.${addedText(made.created, made.refused)}${foodsText}${full}` : `Applied ${done} ${done === 1 ? 'item' : 'items'}${real.taxStore ? ` and ${real.taxStore} tax` : ''} for ${monthLabel(mk)}.${movedText(real.moves, real.makeUsual, out.refused)}${storeText}${addedText(made.created, made.refused)}${foodsText}${namesText}${untickedText(out.unticked ?? 0)}${full}`, undo: () => restoreSnapshot(snap, useAppStore.getState()), ...(made.created.length ? { tidy: true } : {}) });
     return true;
   };
   // A receipt from To log claims its saved row first (one PATCH, only if it still waits): if another device logged or deleted it, nothing is applied here and the sheet says so.
