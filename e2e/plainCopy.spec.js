@@ -6,6 +6,7 @@ test('Progress says the muscle sets are planned, in the list and for a tapped mu
   await page.click('#tab-progress');
   const box = page.locator('.mapbox');
   await expect(box.getByRole('heading', { name: 'Planned sets per week' })).toBeVisible();
+  await expect(box.locator('path.mu title', { hasText: 'planned sets a week' }).first()).toBeAttached();
   await expect(box).toContainText('Counted from your program, not from what you have logged. Tap a muscle to see its exercises.');
   await box.locator('.mbar').first().click();
   await expect(box.locator('.mdetail')).toContainText(/About [\d.]+ planned sets a week/);

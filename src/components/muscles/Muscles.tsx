@@ -22,7 +22,7 @@ function Figure({ shapes, label, vol, sel, onPick }: { shapes: [MuscleKey, strin
         <path className="sil" d={SIL} transform={MIRROR} />
         {shapes.flatMap(([m, d]) => {
           const cls = `mu l${level(vol[m].sets)}${sel === m ? ' sel' : ''}`;
-          const title = `${MUSCLES[m].n}: ${vol[m].sets ? fmtSets(vol[m].sets) + ' sets/week' : 'not trained'}`;
+          const title = `${MUSCLES[m].n}: ${vol[m].sets ? fmtSets(vol[m].sets) + ' planned sets a week' : 'not trained'}`;
           return [false, true].map(mir => (
             <path key={`${m}-${mir}`} className={cls} d={d} transform={mir ? MIRROR : undefined} onClick={() => onPick(m)}>
               <title>{title}</title>
