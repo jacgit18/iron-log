@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-720', feature: 'AI assistant', title: 'A reheating question gets steps to follow, and each follow-up changes those steps', persona: 'assistant-tester', brief: 'assistant-cooking-help',
+  id: 'S-780', feature: 'AI assistant', title: 'A reheating question gets steps to follow, and each follow-up changes those steps', persona: 'assistant-tester', brief: 'assistant-cooking-help',
   steps: [
     'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Progress tab and press the round assistant button ("Open the assistant"). If the box starting "I agree that my questions" is not ticked, tick it.',
     'In the box "Your question" type "How do I reheat a cooked burger patty from the fridge in my air fryer?" and press the arrow button ("Send"). Wait for the answer.',

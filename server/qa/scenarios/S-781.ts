@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-721', feature: 'AI assistant', title: 'An appliance with Air Roast and no Air Broil gets answers that use only its own modes', persona: 'assistant-tester', brief: 'assistant-cooking-help', edge: true,
+  id: 'S-781', feature: 'AI assistant', title: 'An appliance with Air Roast and no Air Broil gets answers that use only its own modes', persona: 'assistant-tester', brief: 'assistant-cooking-help', edge: true,
   steps: [
     'Needs the assistant key set on QA (ASSISTANT_API_KEY); a real model answers, so wording varies. Open the Progress tab and press the round assistant button ("Open the assistant"). If the box starting "I agree that my questions" is not ticked, tick it.',
     'In the box "Your question" type "My oven is a French door model with Air Fry and Air Roast and no Air Broil. How should I cook 2 lb of chicken wings?" and press the arrow button ("Send"). Wait for the answer.',

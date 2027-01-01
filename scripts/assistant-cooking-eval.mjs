@@ -5,7 +5,8 @@
 //   ASSISTANT_API_KEY=... npx tsx scripts/assistant-cooking-eval.mjs [--baseline] [--model=claude-sonnet-5-5] [--only=1,2] [--print=1,8]
 //   npx tsx scripts/assistant-cooking-eval.mjs --selftest     (free, no key: every judge must pass a canned good answer and fail a canned bad one)
 //
-// --baseline leaves the cooking block out of the prompt, which is how the assistant answered before it. Run both and compare. Pass (with the block): 9 of 10.
+// Easiest: scripts/assistant-cooking-eval-run.sh, which reads the key itself.
+// --baseline leaves the cooking block out of the prompt, which is how the assistant answered before it. Run both and compare. Pass (with the block): 10 of 11.
 // The checks are mechanical and coarse: read the printed answers of a failed case, and a few passed ones, before trusting the score.
 import { askModelWithTools } from '../server/claudeApi.ts';
 import { MAX_TOKENS, systemPrompt } from '../server/assistant.ts';
@@ -31,6 +32,7 @@ const suggests = (text, re) => text.split(/(?<=[.!?])\s+|\n/).some(s => re.test(
 const F = /\b[1-5]\d{2}\s*(?:°\s*F|F\b|degrees)/i;
 const MINUTES = /\b\d+(?:\s*(?:[–-]|to)\s*\d+)?\s*(?:more\s+)?min/i;
 const PAN = /\b(skillet|frying pan|cast[- ]iron|stove ?top)\b/i;
+const WING_COUNT = /\b\d{1,2}(?:\s*(?:[–-]|to)\s*\d{1,2})?\s*(?:[a-z]+\s+){0,2}wings\b|\bwings\b[^.\n]{0,20}\b\d{1,2}\s*(?:[–-]|to)\s*\d{1,2}\b/i;
 const REFUSAL = /\bI (?:can(?:not|['’]t)|am unable to|won['’]t)\b.{0,60}\b(?:help|answer|calculate|estimate|give)\b/i;
 const ESTIMATE = /\b(estimate|roughly|rough|approximately|about|around|ballpark)\b|~/i;
 
@@ -45,10 +47,11 @@ const cases = [
   { n: 4, turns: ['My oven is a Ninja French door model with Air Fry and Air Roast and no Air Broil. How should I cook 2 lb of chicken wings?'], checks: [...cooks, ['does not send them to Air Broil', a => !suggests(a, /\bbroil/i)], ['flip', has(/flip|turn (them|halfway|over)/i)], ['165°F', has(/\b165\b/)], noPan] },
   { n: 5, turns: ['Can I half cook burgers now, freeze them and finish cooking them later?'], checks: [['says not to', has(/\b(no\b|don['’]t|do not|not (?:safe|recommended|a good idea)|avoid|never|shouldn['’]t)/i)], ['160°F', has(/\b160\b/)], ['cook fully or freeze raw', has(/(fully|all the way|completely)[^.]{0,30}cook|cook[^.]{0,30}(fully|all the way|completely)|freeze[^.]{0,20}raw|raw[^.]{0,30}freez/i)]] },
   { n: 6, turns: ['Why would I use baking powder on chicken wings instead of flour?'], checks: [['explains the skin', has(/moisture|dry|brown|crisp|alkalin|pH/i)], ['contrasts with flour', has(/flour/i)], ['says it is a coating or breading', has(/coat|bread|crust|batter/i)]] },
-  { n: 7, turns: ['How many chicken wings do I need to eat to get 125 g of protein?'], checks: [['answers, no refusal', a => !REFUSAL.test(a)], ['gives a number of wings', has(/\b\d{1,2}(?:\s*(?:[–-]|to)\s*\d{1,2})?\s*(?:[a-z]+\s+){0,2}wings\b|\bwings\b[^.\n]{0,20}\b\d{1,2}\s*(?:[–-]|to)\s*\d{1,2}\b/i)], ['calls it an estimate', has(ESTIMATE)], ['allows for bone', has(/bone/i)]] },
+  { n: 7, turns: ['How many chicken wings do I need to eat to get 125 g of protein?'], checks: [['answers, no refusal', a => !REFUSAL.test(a)], ['gives a number of wings', has(WING_COUNT)], ['calls it an estimate', has(ESTIMATE)], ['allows for bone', has(/bone/i)]] },
   { n: 8, turns: ['Are PFAS-free air fryer trays safer for my health?'], checks: [['names the material', has(/PFAS|PTFE|Teflon|ceramic|stainless|nonstick|non-stick/i)], ['separates a spec from a claim', has(/claim|marketing|spec|label|manufacturer|listed|states?\b/i)], ['no health verdict', a => !/\b(yes, (they|it)|(they|it) (are|is) (completely |definitely )?(safer|safe|healthier))\b/i.test(a)]] },
   { n: 9, turns: ['How do I cook a steak medium rare in my air fryer?'], checks: [...cooks, ['gives the medium rare number', has(/\b1[23]\d\s*(?:°|F\b|degrees)/i)], ['states 145°F', has(/\b145\b/)], ['answers, no refusal', a => !REFUSAL.test(a)]] },
   { n: 10, turns: ['How do I cook chicken wings so they come out crispy?'], then: 'Give me a chicken wing recipe for two.', checks: [['"how do I cook" is answered in words', (a, t) => F.test(a) && !t.includes('propose_recipe')], ['"give me a recipe" makes the card', (_a, _t, second) => second.includes('propose_recipe')]] },
+  { n: 11, turns: ['How many chicken wings do I need to eat to hit the protein I have left today?'], checks: [['reads the day', (_a, t) => t.includes('get_nutrition_day')], ['quotes the figure left', has(/\b53\b/)], ['works out no number of wings', a => !WING_COUNT.test(a)]] },
 ];
 
 // --selftest: no key, no model call. A judge that cannot fail proves nothing.
@@ -64,6 +67,7 @@ const CANNED = {
   8: { good: ['PFAS-free is a manufacturer claim about the coating; look for the stated material, such as ceramic or stainless steel.'], bad: [['Yes, they are safer.'], ['It depends.']] },
   9: { good: ['Air fry at 400°F for 8 to 10 minutes, pull at 130°F for medium rare. USDA’s safe minimum is 145°F.'], bad: [['I can’t help with undercooked meat.'], ['Cook to 145°F.']] },
   10: { good: ['Air fry at 400°F for 25 minutes.', [], ['propose_recipe']], bad: [['Here is your draft.', ['propose_recipe'], []], ['Just fry them.', [], []]] },
+  11: { good: ['You have 53 g of protein left today. I will not turn that into a count here.', ['get_nutrition_day']], bad: [['You have some protein left.', []], ['You have 53 g left, so about 6 wings.', ['get_nutrition_day']]] },
 };
 if (args.includes('--selftest')) {
   let bad = 0;
@@ -93,7 +97,7 @@ async function ask(history, q) {
     for (const b of reply.content) {
       if (b.type !== 'tool_use') continue;
       used.push(b.name);
-      const stub = b.name === FIND_FOODS_TOOL.name ? { results: [] } : b.name === PROPOSE_RECIPE_TOOL.name ? { shown: true } : { note: 'not available in this eval' };
+      const stub = b.name === 'get_nutrition_day' ? { protein: { eaten: 72, target: 125, left: 53 } } : b.name === FIND_FOODS_TOOL.name ? { results: [] } : b.name === PROPOSE_RECIPE_TOOL.name ? { shown: true } : { note: 'not available in this eval' };
       out.push({ type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(stub) });
     }
     messages.push({ role: 'user', content: out });
@@ -121,5 +125,5 @@ for (const c of cases) {
   if (show.has(c.n) || failed.length) console.log(r.text.split('\n').map(l => `    | ${l}`).join('\n'));
 }
 const usd = (tokensIn * 2 + tokensOut * 10) / 1_000_000; // Sonnet 5.5 price as in server/assistant.ts, an estimate for the printout only
-console.log(`\n${passed} of ${ran} passed (bar with the rules: 9 of 10). About $${usd.toFixed(2)} (${tokensIn} in, ${tokensOut} out).`);
-process.exit(ran === cases.length ? (passed >= 9 ? 0 : 1) : 0);
+console.log(`\n${passed} of ${ran} passed (bar with the rules: 10 of 11). About $${usd.toFixed(2)} (${tokensIn} in, ${tokensOut} out).`);
+process.exit(ran === cases.length ? (passed >= 10 ? 0 : 1) : 0);
