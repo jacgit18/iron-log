@@ -11,7 +11,7 @@ import { alignChoices, groupLines, mergeNote, rowAsLine, shareMatches } from '..
 import { ME } from '../../lib/grocerySplit.js';
 import { NO_CHOICES, applyShares, isOwnRow, owedRows, owedText, rowParties, setRow, setWhole, shareForRow, shareWrites, tickedRows, wholeParties, wholeIsSet, type ShareChoices } from '../../lib/receiptShare.js';
 import { unfiledText } from '../../lib/receiptApplyLabel.js';
-import { fullText, leftAlone, repeatText } from '../../lib/receiptSecondPurchase.js';
+import { counted, fullText, leftAlone, matchedCount, repeatText, worthApplying } from '../../lib/receiptSecondPurchase.js';
 import { earlierText, missingIntro, reconcile, untickedText } from '../../lib/receiptReconcile.js';
 import { cleanStoreName } from '../../lib/receiptStoreName.js';
 import { keepMeta, type KeepMeta } from '../../lib/receiptsClient.js';
@@ -249,7 +249,7 @@ export default function ReceiptSheet() {
     void claimResult(claimThenApply(() => onClaim(receipt), doApply, async () => { await onRelease?.(); })).then(r => setClaim(r));
   };
   const unitOf = (i: number) => (receipt.lines[i]!.unit ? ` ${receipt.lines[i]!.unit}` : '');
-  const nothing = plan.steps.length === 0 && plan.untick.length === 0;
+  const nothing = plan.steps.length === 0 && plan.untick.length === 0 && !worthApplying(plan.repeats, Object.keys(renames), !!toLogId);
   const shown = new Set<string>(); // one Was → Now note per item, under the first row that names it
   const moved = (id: string | null) => (id ? plan.moves.find(m => m.id === id) : undefined);
   const words = movesText(plan.moves);
@@ -350,7 +350,7 @@ export default function ReceiptSheet() {
               )}
               {said && <span className="note rcnote rcrepeat">{said}</span>}
               {repeat?.ask && (
-                <label className="rcnote rcsecond"><input type="checkbox" checked={repeat.kind !== 'replace'} aria-label={`Count as a second purchase: ${listed.find(x => x.id === first)?.n ?? l.text}`} onChange={e => setSecond(x => ({ ...x, [first!]: e.target.checked }))} /><span>Count as a second purchase</span></label>
+                <label className="rcnote rcsecond"><input type="checkbox" checked={counted(repeat)} aria-label={`Count as a second purchase: ${listed.find(x => x.id === first)?.n ?? l.text}`} onChange={e => setSecond(x => ({ ...x, [first!]: e.target.checked }))} /><span>Count as a second purchase</span></label>
               )}
               {cmp && repeat?.kind !== 'add' && <span className="note rcnote rcwas"><span className={`rctag${cmp.same ? ' rcsame' : ''}`}>{cmp.label}</span>Was <b>{cmp.was}</b>, now <b>{cmp.now}</b></span>}
               {note && <span className="note rcwarn rcnote">{note}</span>}
@@ -382,7 +382,7 @@ export default function ReceiptSheet() {
       {rec.missing.length > 0 && (
         <div className="rcmiss" role="group" aria-label="Already bought, not on this receipt">
           <h3 className="cond">Already bought, not on this receipt ({rec.missing.length})</h3>
-          <p className="note">{missingIntro(rec, plan.items)}</p>
+          <p className="note">{missingIntro(rec, matchedCount(plan.items, plan.repeats))}</p>
           <details className="rcmissmore">
             <summary>{`Review these ${rec.missing.length} ${rec.missing.length === 1 ? 'item' : 'items'}${unticked.size > 0 ? ` (${unticked.size} moving back)` : ''}`}</summary>
             <ul>

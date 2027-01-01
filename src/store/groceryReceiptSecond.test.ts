@@ -75,7 +75,7 @@ describe('a later receipt for an item already bought this month', () => {
     apply(receipt('2026-11-20', 450), id);
     const before = structuredClone(line(id));
     const again = apply(receipt('2026-11-03', 400), id);
-    expect(again.plan.repeats?.[id]).toMatchObject({ kind: 'skip' });
+    expect(again.plan.repeats?.[id]).toMatchObject({ kind: 'skip', ask: true });
     expect(again.plan.items).toBe(0);
     expect(again.plan.moves).toEqual([]);
     expect(again.done).toBe(0);
@@ -88,6 +88,34 @@ describe('a later receipt for an item already bought this month', () => {
     expect(apply(receipt('2026-11-03', 400), id).done).toBe(0);
     expect(line(id)!.got).toBeUndefined();
     expect(spent()).toBe(400);
+  });
+  it('records a same-day receipt after Ran out when the checkbox is turned on, and Undo takes it back', () => {
+    const id = setup();
+    apply(receipt('2026-11-03', 400), id);
+    st().setGroceryHave(MK, id, false);
+    const before = structuredClone(line(id));
+    expect(planFor(receipt('2026-11-03', 450), id).repeats?.[id]).toEqual({ kind: 'skip', ask: true });
+    const a = apply(receipt('2026-11-03', 450), id, { [id]: true });
+    expect(a.done).toBe(1);
+    expect(line(id)!.buys).toHaveLength(1);
+    expect(line(id)).toMatchObject({ got: true, rc: true, at: '2026-11-03', cents: 450 });
+    expect(spent()).toBe(850);
+    restoreSnapshot(a.snap, st());
+    expect(line(id)).toEqual(before);
+    expect(spent()).toBe(400);
+    apply(receipt('2026-11-03', 450), id, { [id]: true });
+    const ticked = structuredClone(line(id));
+    apply(receipt('2026-11-03', 450), id); // scanned again with the box as it starts
+    expect(line(id)).toEqual(ticked);
+    expect(spent()).toBe(850);
+  });
+  it('closes a purchase of another date and adds this one when the box is on for a date already recorded', () => {
+    const id = setup();
+    apply(receipt('2026-11-03', 400), id);
+    apply(receipt('2026-11-20', 450), id);
+    expect(apply(receipt('2026-11-03', 410), id, { [id]: true }).done).toBe(1);
+    expect(line(id)!.buys).toHaveLength(2);
+    expect(spent()).toBe(1260);
   });
   it('adds an older receipt applied after a newer one, and the newer one again adds nothing', () => {
     const id = setup();

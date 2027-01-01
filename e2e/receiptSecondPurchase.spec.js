@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.js';
 import { photo } from './receiptHelpers.js';
 
 // Receipt: a later receipt is a second purchase (brief receipt-second-purchase). The rule, Apply, Undo and the words are node tests (receiptSecondPurchase.test.ts,
-// groceryReceiptSecond.test.ts); this covers the wiring: the row's note and checkbox, what Apply writes with it on and off, the footer, and a receipt already recorded.
+// groceryReceiptSecond.test.ts); this covers the wiring: the row's note and checkbox, what Apply writes with it on and off, the footer, and a receipt already recorded (left alone, or counted when the box is ticked).
 // The route is stubbed: no photo leaves the test. The fixed date is September 2026 (2026-09).
 const items = [{ id: 'eggs', n: 'Eggs', store: '', qty: 1, cents: null, every: true, out: false }];
 const seed = async (page, lines) => {
@@ -34,8 +34,21 @@ test('a later receipt is counted as a second purchase, and an already recorded o
   expect(await eggs(page)).toMatchObject({ at: '2026-09-20', cents: 450, buys: [{ at: '2026-09-03', cents: 400 }] });
   const again = await scan(page, '2026-09-03', 400);
   await expect(again.locator('.rcrepeat')).toHaveText('Already recorded for 3 Sep, not changed.');
-  await expect(second(again)).toHaveCount(0);
+  await expect(second(again)).not.toBeChecked();
   await expect(again.getByRole('button', { name: /^Apply/ })).toBeDisabled();
+});
+
+test('a second shop on a day already recorded is added when the box is ticked, and Undo takes it back', async ({ page }) => {
+  const ranOut = { buys: [{ at: '2026-09-03', rc: true, qty: 1, cents: 400 }] }; // bought by receipt, then Ran out
+  await seed(page, { eggs: ranOut });
+  const sheet = await scan(page, '2026-09-03', 450);
+  await second(sheet).check();
+  await expect(sheet.locator('.rcrepeat')).toHaveText('Adds another purchase for 3 Sep.');
+  await sheet.getByRole('button', { name: 'Apply 1 item' }).click();
+  await expect(page.getByText('Applied 1 item for September 2026.')).toBeVisible();
+  expect(await eggs(page)).toMatchObject({ got: true, at: '2026-09-03', cents: 450, buys: ranOut.buys });
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => eggs(page)).toEqual(ranOut);
 });
 
 test('a hand tick is replaced unless the box is ticked, and ticking it counts as an edit', async ({ page }) => {
