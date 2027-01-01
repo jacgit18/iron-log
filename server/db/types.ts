@@ -292,25 +292,19 @@ export interface SupplementUpcs {
   upc: string;
 }
 
-export interface UseCounts {
-  feature: string;
-  started_at: Timestamp;
-  user_id: Int8;
-  uses: number;
-}
-
-export interface UseTotals {
-  feature: string;
-  started_at: Timestamp;
-  uses: number;
-}
-
 export interface UsageDays {
   counts: Generated<Json>;
   day: string;
   from_app: Generated<boolean>;
   install_hash: string;
   version: Generated<string>;
+}
+
+export interface UseCounts {
+  feature: string;
+  started_at: Timestamp;
+  user_id: Int8;
+  uses: number;
 }
 
 export interface Users {
@@ -330,6 +324,12 @@ export interface Users {
   suspended_at: Timestamp | null;
   terms_accepted_at: Timestamp | null;
   terms_version: string | null;
+}
+
+export interface UseTotals {
+  feature: string;
+  started_at: Timestamp;
+  uses: number;
 }
 
 export interface Weeks {
