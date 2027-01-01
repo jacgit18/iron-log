@@ -12,7 +12,7 @@ const scenario: Scenario = {
   expected: [
     'Both devices show the same Tax: the starting amount plus receipt A\'s tax plus receipt B\'s tax (neither receipt replaced the other).',
     'The note beside the Tax box reads "From 2 receipts" on both devices more than the starting count (for a start with none, "From 2 receipts").',
-    'Scanning receipt A again on either device now shows the notice "Already applied to <month>: <store>, <receipt date>. Tax and rewards are not added again."',
+    'Scanning receipt A again on either device now shows the notice "Already applied to <month>: <store>, <receipt date>. Tax and discounts are not added again."',
   ],
 };
 
