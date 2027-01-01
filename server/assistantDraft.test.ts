@@ -56,6 +56,23 @@ describe('a draft whose cost cannot be saved', () => {
   });
 });
 
+describe('a cost that could not be saved before a draft', () => {
+  it('pays for no draft call', async () => {
+    const state = { personUsd: 0, personResetSec: 0, serverUsd: 0, serverResetSec: 0 };
+    let failed = false;
+    const ledger = {
+      state: async () => state,
+      hold: async () => ({ held: true, state }),
+      add: async () => { if (!failed) { failed = true; throw new Error('down'); } },
+    };
+    const m = fakeModel(draftTool(), json(goodDraft), chat('Here it is.'));
+    const quiet = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'log')].map(s => s.mockImplementation(() => {}));
+    await answerQuestion(settings(m.fetch), ledger, async () => data(), 'u1', [{ role: 'user', content: 'draft me a program' }], () => {}, new AbortController().signal, '2026-12-20');
+    quiet.forEach(s => s.mockRestore());
+    expect(m.calls()).toBe(1);
+  });
+});
+
 describe('makeDraft', () => {
   const allowed = allowedExercises(data().cfg, []);
   const req = { goal: 'muscle', daysPerWeek: 2, minutes: 45, equipment: [], avoid: '' };

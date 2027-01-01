@@ -503,6 +503,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
     const current = baseDraft ?? (revising ? validateDraft(body.draft, new Set([...lib, ...rows.map(r => r.id)]), DRAFT_LIMITS.maxDays, ctx).draft ?? undefined : undefined); // read against the whole library, not the equipment filter: a change that removes equipment must still reach the draft step
     for (const [id, a] of Object.entries(current?.added ?? {})) if (a.source === 'new') known.set(id, a); // the model may keep a new exercise by its id
     if (revising && !current) return { final: { t: 'answer', text: DRAFT_STALE, tools: used } }; // a change to a draft that cannot be read is never a fresh paid draft
+    if (unsaved > 0) throw new Error('assistant spend not saved'); // no further call is paid for unchecked
     const draftHold = await ledger.hold(DRAFT_RESERVE_USD, DRAFT_RESERVE_USD);
     // When a draft can be asked again: the reset of the window(s) that lack the hold, 60 s if neither has one.
     if (!draftHold.held) return { final: { t: 'error', why: 'cap', retryAfterSec: waitSec(draftHold.state, s.userDailyUsd, s.dailyUsd, DRAFT_RESERVE_USD) || 60 } };

@@ -157,6 +157,22 @@ describe('questions sent at once', () => {
   });
 });
 
+describe('a wait on one account\'s row', () => {
+  it('does not stall anyone else\'s spend', async () => {
+    const [a, b] = [await newUser('a'), await newUser('b')];
+    let waiting: Promise<unknown> | undefined;
+    await owner.transaction().execute(async tx => {
+      await sql`select 1 from users where id = ${a} for update`.execute(tx); // what a sync does
+      waiting = dbLedger(app, a, 1, 5).add(0.1);
+      await new Promise(done => setTimeout(done, 200));
+      await dbLedger(app, b, 1, 5).add(0.2);
+      expect((await dbLedger(app, b, 1, 5).hold(RESERVE_USD, 0)).held).toBe(true);
+    });
+    await waiting;
+    expect(await serverUsd()).toBeCloseTo(0.3 + RESERVE_USD, 8);
+  });
+});
+
 describe('erase and delete', () => {
   it("neither lowers the server total; erase keeps the person's, delete removes it", async () => {
     const s = await start({ fetch: model() });

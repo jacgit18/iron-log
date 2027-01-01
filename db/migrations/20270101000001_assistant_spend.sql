@@ -55,6 +55,8 @@ declare
 begin
   if uid is null then raise exception 'assistant_spend: no signed-in user'; end if;
   if p_usd is null or p_usd = 'NaN'::numeric then raise exception 'assistant_spend: bad amount' using errcode = '22023'; end if;
+  -- The caller's user row is locked before the one lock for all writers, so a wait on that row (a sync holds it) never stalls anyone else.
+  perform 1 from users where id = uid for key share;
   perform pg_advisory_xact_lock(hashtext('assistant_spend'));
   t := clock_timestamp();
   if p_usd < 0 then
@@ -62,9 +64,9 @@ begin
     update assistant_spend_total set usd = greatest(0, usd + p_usd) where started_at > t - interval '24 hours';
     return;
   end if;
-  -- An account deleted while its question was running has no row to write, and its cost still counts for the server. The lock on the user's
-  -- row makes a delete in progress finish first, so the insert cannot fail on it and take the server total down with it.
-  insert into assistant_spend as a (user_id, started_at, usd) select id, t, p_usd from users where id = uid for key share
+  -- An account deleted while its question was running has no row to write, and its cost still counts for the server. The lock taken on the
+  -- user's row above makes a delete in progress finish first, so the insert cannot fail on it and take the server total down with it.
+  insert into assistant_spend as a (user_id, started_at, usd) select id, t, p_usd from users where id = uid
     on conflict (user_id) do update set
       started_at = case when a.started_at > t - interval '24 hours' then a.started_at else t end,
       usd = case when a.started_at > t - interval '24 hours' then a.usd + p_usd else p_usd end;
@@ -80,12 +82,15 @@ $$;
 create function assistant_spend_hold(p_amount numeric, p_need numeric, p_person_max numeric, p_server_max numeric) returns jsonb
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare
+  uid bigint := nullif(current_setting('app.user_id', true), '')::bigint;
   state jsonb;
   ok boolean;
 begin
   if p_amount is null or p_need is null or p_person_max is null or p_server_max is null or p_amount < 0 then
     raise exception 'assistant_spend: bad amount' using errcode = '22023';
   end if;
+  -- The caller's user row is locked before the one lock for all writers, so a wait on that row (a sync holds it) never stalls anyone else.
+  perform 1 from users where id = uid for key share;
   perform pg_advisory_xact_lock(hashtext('assistant_spend'));
   state := assistant_spend_state();
   ok := (state ->> 'personUsd')::numeric < p_person_max and p_person_max - (state ->> 'personUsd')::numeric >= p_need
