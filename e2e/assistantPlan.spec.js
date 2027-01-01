@@ -11,6 +11,8 @@ async function open(page, reply, tab = '') {
   ASKS.length = 0;
   await page.addInitScript(() => {
     localStorage.setItem('ironlog:session/admin', 'true');
+    localStorage.setItem('ironlog:session/known', 'true'); // the button is drawn for a signed-in account only
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1');
   });
   await page.route('**/api/**', json({ ok: false }, 401));

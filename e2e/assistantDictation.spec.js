@@ -31,6 +31,7 @@ async function open(page, { scheme = 'light', reduce = false, supported = true, 
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem('ironlog:' + k, '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
     localStorage.setItem('ironlog:session/known', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   });
   await page.addInitScript(stub, { supported, startThrows });
   await page.route('**/api/**', json({ ok: false }, 401));

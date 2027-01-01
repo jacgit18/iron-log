@@ -186,9 +186,10 @@ const ActionRow = ({ recipe, mine, state, msg, canUndo, fill, onFill, pack, onWh
       {(state === 'add' || state === 'added') && <button type="button" className="btn primary" disabled={state === 'added'} onClick={onAddToday}>{state === 'added' ? 'Added' : 'Log'}</button>}
       {state === 'add' && pack !== null && <button type="button" className="btn" onClick={onWholePack}>Whole pack ({pack})</button>}
       {(state === 'add' || state === 'added') && <button type="button" className="btn" onClick={onPlan}>Plan…</button>}
-      {fill && <button type="button" className="btn" onClick={onFill}>{fill}</button>}
+      {fill && <button type="button" className="btn" aria-describedby="rc-fillnote" onClick={onFill}>{fill}</button>}
       {children}
     </div>
+    {fill && <p className="note" id="rc-fillnote">Ingredient lines are sent to Anthropic, an AI service.</p>}{/* the sheet sends them as it opens, so the notice is here (privacy policy, Fill nutrition) */}
     {state === 'needs-numbers' && <p className="note">Add calories and protein per serving to log this {recipe.cat === 'ready' ? 'food' : 'recipe'}.</p>}
     {mine && <p className="note" role="status">{msg}{canUndo && <> <button type="button" className="btn sm ghost" onClick={onUndo}>Undo</button></>}</p>}
   </div>

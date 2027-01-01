@@ -15,7 +15,7 @@ import { cleanRecipeDraft, type RecipeDraftEvent } from '../src/shared/recipeDra
 import type { BodyEntry, DietEntry, Grocery, GroceryMonth, Recipe } from '../src/types.ts';
 import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, removedByEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
-// The assistant (brief ai-assistant, ADR 162): an admin-only chat over the signed-in person's own workout program, log and exercise library. The model asks for
+// The assistant (brief ai-assistant, ADR 162): a chat, for everyone signed in, over the signed-in person's own workout program, log and exercise library. The model asks for
 // read-only tools (assistantTools.ts); this file runs the loop, keeps a spend cap in dollars and answers as a stream of JSON lines. Nothing is stored: the
 // conversation lives in the browser tab. Numbers come from the tools (code), never from the model (ADR 133). No message text, tool result or key is ever logged.
 

@@ -16,6 +16,7 @@ async function open(page, { scheme = 'light', reply = answer('Your bench is stea
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem('ironlog:' + k, '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
     localStorage.setItem('ironlog:session/known', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
     if (seedKeys) for (const [k, v] of Object.entries(seedKeys)) localStorage.setItem('ironlog:' + k, JSON.stringify(v));
   }, seed ?? null);
   const calls = [];

@@ -22,6 +22,7 @@ async function open(page, body) {
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
     localStorage.setItem('ironlog:session/known', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   });
   await page.route('**/api/**', json({ ok: false }, 401));
   const base = { client_updated_at: '2026-01-05T10:00:00Z', version: 1, deleted_at: null };

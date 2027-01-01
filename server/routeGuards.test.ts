@@ -119,8 +119,8 @@ describe('role guards: a plain signed-in account', () => {
   const plain = { 'x-dev-user': 'plain' };
   it('is refused the admin and paid routes', async () => {
     const url = await listen(createApp({ db }));
-    expect((await fetch(`${url}/api/assistant/status`, { headers: plain })).status).toBe(403);
-    expect((await fetch(`${url}/api/assistant/chat`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
+    expect((await fetch(`${url}/api/assistant/status`, { headers: plain })).status).toBe(200); // open to everyone signed in (2027-01-01): a restored admin check would give 403
+    expect((await fetch(`${url}/api/assistant/chat`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(503); // no key in this app: the route itself answers
     expect((await fetch(`${url}/api/issues`, { headers: plain })).status).toBe(403);
     expect((await fetch(`${url}/api/accounts`, { headers: plain })).status).toBe(403);
     expect((await fetch(`${url}/api/scan/label`, { method: 'POST', headers: { ...plain, 'content-type': 'application/json' }, body: '{}' })).status).toBe(422); // open to everyone signed in (2026-11-08): an empty body reaches the route's own check, a restored admin check would give 403

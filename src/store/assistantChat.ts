@@ -5,6 +5,7 @@ import { ask, getStatus, type ChatMessage, type DraftEvent, type Status } from '
 import { askExtra, countsAsDraft, MESSAGES, readChips, revisingAfter, dropRevising } from '../lib/assistantView.js';
 import { draftChange, type DraftChange } from '../lib/draftChange.js';
 import { namesOf, type CardDay } from '../lib/draftProgram.js';
+import { CONSENT_KEY, consentGiven, consentRecord } from '../lib/assistantConsent.js';
 import { cleanStore, draftsIn, HISTORY_KEY, restoreTurns, toConversation, toStored, upsert, type Conversation, type HistoryStore } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
 import type { MealDraftEvent } from '../shared/mealDraft.js';
@@ -23,6 +24,8 @@ export interface ChatState {
   /** The screen the sheet was opened from (a tab name); display only, never sent. */
   from: string | null;
   status: Status | null;
+  /** This account has agreed on this device that questions and health data go to Anthropic; nothing is sent without it. */
+  consent: boolean;
   turns: Turn[];
   /** What is typed in the question box (kept so a closed sheet resumes with it). */
   text: string;
@@ -43,6 +46,8 @@ export interface ChatState {
   setFrom(tab: string | null): void;
   setReturnFocus(on: boolean): void;
   loadStatus(): Promise<void>;
+  /** Ticking or unticking the box that lets a question be sent (lib/assistantConsent.ts). */
+  agree(on: boolean): void;
   setText(text: string): void;
   setRevising(turn: number | null): void;
   /** `opts.base`: the request form's Start from choice, sent so the server starts the draft from that program. */
@@ -82,6 +87,7 @@ export function writeHistory(items: readonly Conversation[]): boolean {
   useAssistantChat.setState({ keepFailed: !ok });
   return ok;
 }
+const storedConsent = (): boolean => consentGiven(LS.get(CONSENT_KEY), ownerId());
 export const clearHistory = (): void => LS.remove(HISTORY_KEY);
 const newId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 /** Keeps the live conversation (after an answer, and when a card is saved or discarded). */
@@ -97,7 +103,7 @@ function keepLive(): void {
 let abort: AbortController | null = null;
 let seen: string[] = []; // catalog exercise ids the search tool found in this conversation; sent back so a later draft may use them (the server re-reads each)
 
-const initial = () => ({ status: null as Status | null, turns: [] as Turn[], text: '', pending: null as string | null, tools: [] as string[], problem: '', capSec: null as number | null, draftsMade: 0, revising: null as number | null, convId: null as string | null, keepFailed: false });
+const initial = () => ({ status: null as Status | null, consent: false, turns: [] as Turn[], text: '', pending: null as string | null, tools: [] as string[], problem: '', capSec: null as number | null, draftsMade: 0, revising: null as number | null, convId: null as string | null, keepFailed: false });
 
 export const useAssistantChat = create<ChatState>((set, get) => ({
   from: null,
@@ -106,7 +112,12 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   setReturnFocus: returnFocus => set({ returnFocus }),
   setFrom: from => set({ from }),
   // Asked each time the sheet opens. A good answer that says the allowance is back clears the used-up state kept from earlier; a failed call (offline) never replaces a good status, so a working chat stays usable.
+  agree: on => {
+    if (on) LS.set(CONSENT_KEY, consentRecord(ownerId())); else LS.remove(CONSENT_KEY);
+    set({ consent: on });
+  },
   loadStatus: async () => {
+    set({ consent: storedConsent() });
     const s = await getStatus();
     if (s.ok) set(cur => ({ status: s, ...(!s.capped && cur.capSec !== null ? { capSec: null } : {}) }));
     else if (get().status?.ok !== true) set({ status: s });
@@ -117,7 +128,7 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   send: async (text, opts) => {
     const q = text.trim();
     const s0 = get();
-    if (!q || chatBlocked(s0, typeof navigator === 'undefined' || navigator.onLine !== false)) return;
+    if (!q || !(s0.consent || storedConsent()) || chatBlocked(s0, typeof navigator === 'undefined' || navigator.onLine !== false)) return;
     set({ problem: '', tools: [], pending: q, text: '' });
     const ctrl = new AbortController(); abort = ctrl;
     // The card being changed goes back with its request so the assistant can change it ("make Day 3 shorter"); the server checks it again.
@@ -138,12 +149,12 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     if (r.reason === 'cap') { set({ capSec: r.retryAfterSec ?? 0 }); return; }
     set({ problem: r.counted ? MESSAGES.unavailableCounted : r.reason === 'offline' ? MESSAGES.offline : r.reason === 'long' ? MESSAGES.long : r.reason === 'off' ? MESSAGES.off : MESSAGES.unavailable });
   },
-  restart: () => { abort?.abort(); abort = null; seen = []; set({ ...initial(), status: get().status, text: get().text }); },
+  restart: () => { abort?.abort(); abort = null; seen = []; set({ ...initial(), status: get().status, consent: get().consent, text: get().text }); },
   openConversation: c => {
     if (get().pending !== null) return false;
     abort?.abort(); abort = null; seen = [];
     const turns = restoreTurns(c) as Turn[];
-    set({ ...initial(), status: get().status, text: get().text, turns, draftsMade: draftsIn(turns), convId: c.id });
+    set({ ...initial(), status: get().status, consent: get().consent, text: get().text, turns, draftsMade: draftsIn(turns), convId: c.id });
     return true;
   },
   /** A saved card cannot be changed, so its Change tap ends; it keeps what it showed and its Saved line, so reopening the sheet does not offer Save a second time. */

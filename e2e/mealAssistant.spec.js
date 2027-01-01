@@ -17,6 +17,8 @@ const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('iron
 async function open(page) {
   await page.addInitScript(r => {
     localStorage.setItem('ironlog:session/admin', 'true');
+    localStorage.setItem('ironlog:session/known', 'true'); // the button is drawn for a signed-in account only
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1');
     localStorage.setItem('ironlog:recipes/main', JSON.stringify({ schema: 1, items: r }));
   }, RECIPES);

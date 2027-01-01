@@ -31,8 +31,15 @@ test.describe('Fill nutrition', () => {
   test('a recipe with no numbers and no servings: rows, servings required, Save writes the numbers and the mark, Undo puts them back', async ({ page }) => {
     await stub(page);
     await seed(page, [mk('r1', 'Rice bowl')]);
+    let sent = 0;
+    page.on('request', r => { if (r.url().includes('/api/ingredients/resolve')) sent++; });
     await open(page, 'Rice bowl');
-    await page.getByRole('button', { name: 'Fill nutrition' }).click();
+    // Pressing the button sends the lines at once, so who receives them is said beside it, before anything is sent.
+    const fill = page.getByRole('button', { name: 'Fill nutrition' });
+    await expect(page.getByText('Ingredient lines are sent to Anthropic, an AI service.')).toBeVisible();
+    await expect(fill).toHaveAccessibleDescription('Ingredient lines are sent to Anthropic, an AI service.');
+    expect(sent).toBe(0);
+    await fill.click();
     const s = sheet(page);
     await expect(s.getByRole('listitem').filter({ hasText: '200 g rice' })).toContainText('Sure');
     await expect(s.getByRole('listitem').filter({ hasText: '1 tbsp olive oil' })).toContainText('Check');

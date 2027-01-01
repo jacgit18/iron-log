@@ -49,12 +49,12 @@ async function start(assistant: AssistantDeps) {
 }
 
 describe('who may ask, and when it is off', () => {
-  it('refuses an account that is not an admin', async () => {
+  it('answers an account that is not an admin', async () => {
     const m = fakeModel(text('hi'));
     const { ask } = await start({ key: 'k', fetch: m.fetch });
     const r = await ask('hello', 'plain');
-    expect(r.res.status).toBe(403);
-    expect(m.calls()).toBe(0);
+    expect(r.res.status).toBe(200);
+    expect(m.calls()).toBe(1);
   });
   it('answers 503 with a plain message and no model call when there is no key, or ASSISTANT_OFF is set', async () => {
     for (const deps of [{}, { key: 'k', off: true }]) {
@@ -423,14 +423,6 @@ describe('the meal draft (brief meal-assistant-draft, ADR 196)', () => {
     const { ask } = await start({ key: 'k', fetch: m.fetch, foods: async () => saved });
     const r = await ask('milk');
     expect(r.events.at(-1)).toEqual({ t: 'answer', text: 'Here is the meal draft.', tools: ['find_saved_foods', 'propose_meal'] });
-  });
-  it('is the same route, guard and caps: a non-admin is refused before any model call, and the lookup never runs for them', async () => {
-    const reader = vi.fn(async () => saved);
-    const m = fakeModel(text('hi'));
-    const { ask } = await start({ key: 'k', fetch: m.fetch, foods: reader });
-    expect((await ask('milk', 'plain')).res.status).toBe(403);
-    expect(m.calls()).toBe(0);
-    expect(reader).not.toHaveBeenCalled();
   });
 });
 

@@ -15,6 +15,7 @@ async function open(page, account, path, routes = async () => {}) {
     localStorage.setItem('ironlog:hideprogramguide', '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
     localStorage.setItem('ironlog:session/known', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   }, account.isAdmin !== false);
   await page.route('**/api/**', json({ ok: false }, 401));
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
@@ -82,7 +83,7 @@ test('a question that cannot be answered is not counted: it stays in the box wit
   await expect(page.locator('.asst-msg')).toHaveCount(0);
 });
 
-test('a capped day disables the box and says when it comes back; an account that is not an admin sees no button and lands on the Board', async ({ page, browser }) => {
+test('a capped day disables the box and says when it comes back; an account that is not an admin gets the button, and the old address lands on the Board', async ({ page, browser }) => {
   await open(page, {}, '/#/board', () => page.route('**/api/assistant/status', json(status({ capped: true, retryAfterSec: 7200 }))));
   await page.getByRole('button', { name: 'Open the assistant' }).click();
   await expect(page.getByText('Today’s limit is used up. It comes back in about 2 hours.')).toBeVisible();
@@ -91,6 +92,6 @@ test('a capped day disables the box and says when it comes back; an account that
   await open(other, { isAdmin: false }, '/#/assistant'); // a typed old address
   await expect(other.locator('#tab-board')).toHaveAttribute('aria-selected', 'true');
   await other.goto('/#/program');
-  await expect(other.getByRole('button', { name: 'Open the assistant' })).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Open the assistant' })).toBeVisible();
   await other.context().close();
 });
