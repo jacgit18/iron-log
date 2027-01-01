@@ -84,6 +84,10 @@ describe('who may ask, and when it is off', () => {
     const tooLong = await ask('one more', 'boss', long);
     expect(tooLong.res.status).toBe(422);
     expect(tooLong.json).toMatchObject({ why: 'long' });
+    // inside the turn limit, but 40,000 characters in all: the same reply, so the page says to start again
+    const wordy = await ask('one more', 'boss', Array.from({ length: 12 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'x'.repeat(i % 2 ? 7000 : 10) })));
+    expect(wordy.res.status).toBe(422);
+    expect(wordy.json).toMatchObject({ why: 'long' });
     expect(m.calls()).toBe(0);
     const nineteen = await ask('last', 'boss', long.slice(0, 19).slice(0, 18)); // 18 earlier messages and this question: 19, inside the cap
     expect(nineteen.res.status).toBe(200);

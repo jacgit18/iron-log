@@ -162,7 +162,7 @@ export const systemPrompt = (today: string): string => [
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
-/** The browser's messages, checked: 1 to 20, the first and last from the person, a question up to 1,000 characters. Null when they are not. */
+/** The browser's messages, checked: 1 to 20, the first and last from the person, a question up to 1,000 characters. Null when they are not; `tooLong` when there are too many of them, or too much text in all. */
 export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
   if (!Array.isArray(raw) || raw.length < 1) return null;
   if (raw.length > MAX_MESSAGES) return { tooLong: true };
@@ -175,7 +175,7 @@ export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
     if (!text || text.length > (role === 'user' ? MAX_QUESTION : MAX_ANSWER_KEPT)) return null;
     out.push({ role: role as Msg['role'], content: text });
   }
-  if (out.reduce((n, m) => n + m.content.length, 0) > MAX_HISTORY_CHARS) return null;
+  if (out.reduce((n, m) => n + m.content.length, 0) > MAX_HISTORY_CHARS) return { tooLong: true };
   return out[out.length - 1]!.role === 'user' ? out : null;
 }
 
