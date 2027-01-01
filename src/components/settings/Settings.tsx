@@ -102,7 +102,6 @@ function TextSpacingPanel() {
     <section className="panel">
       <h3>Text spacing</h3>
       <label className="inline"><input type="checkbox" checked={roomy} onChange={e => setRoomy(setAppearance({ roomy: e.target.checked }).roomy)} /> Roomier text (more space between lines and paragraphs)</label>
-      <p>Saved on this device only.</p>
     </section>
   );
 }
@@ -120,7 +119,6 @@ function RestAlertPanel() {
     <section className="panel">
       <h3>Rest timer alert</h3>
       <label className="inline"><input type="checkbox" checked={on} onChange={e => void toggle(e.target.checked)} /> Show a notification when a rest or hold ends while Loadbearer is in the background</label>
-      <p>Saved on this device only.</p>
       {note && <p role="status">{note}</p>}
       <More about="the alert"><p>It only shows while the phone still lets Loadbearer run in the background. If the screen has been locked for a while the alert can be late, and the timer is right when you open the app again.</p></More>
     </section>
@@ -160,7 +158,6 @@ function PushPanel() {
           <WaterReminderControls />
         </>
       )}
-      <p>Saved on this device only.</p>
       {note && <p role="status">{note}</p>}
       <More about="these alerts"><p>Alerts are sent by the Loadbearer server, so they do not depend on the app running in the background. They contain only a short message. Turning this off, or signing out, removes this device from the server.</p></More>
     </section>
