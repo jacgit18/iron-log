@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { answerQuestion, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, spendCap, type Event } from './assistant.ts';
+import { answerQuestion, costUsd, DEFAULT_DRAFT_EFFORT, DRAFT_NO_TIME, DRAFT_ONE_PER_QUESTION, DRAFT_STALE, DRAFT_LIMIT_TEXT, DRAFT_RESERVE_USD, DRAFT_TOO_LONG, DRAFT_UNTRUSTED, spendCap, type Event } from './assistant.ts';
 import { DRAFT_MAX_TOKENS, DRAFT_MIN_MS, DRAFT_SYSTEM, makeDraft, REPAIR_MIN_MS } from './assistantDraft.ts';
 import { DRAFT_TOOL, TOOL_NAMES, TOOLS } from './assistantTools.ts';
 import { allowedExercises, removedByEquipment } from '../src/shared/programDraft.ts';
@@ -30,6 +30,48 @@ async function run(m: ReturnType<typeof fakeModel>, o: { cap?: ReturnType<typeof
   await answerQuestion(settings(m.fetch, o.s), cap, async () => o.d ?? data(), 'u1', [{ role: 'user', content: 'draft me a program' }], e => events.push(e), new AbortController().signal, '2026-12-20', o.body);
   return { events, cap };
 }
+
+describe('a draft whose cost cannot be saved', () => {
+  it('gives its hold back only in the same write as the cost, never on its own', async () => {
+    const added: number[] = [];
+    let failed = false;
+    const state = { personUsd: 0, personResetSec: 0, serverUsd: 0, serverResetSec: 0 };
+    const ledger = {
+      state: async () => state,
+      hold: async (amount: number) => { added.push(amount); return { held: true, state }; },
+      add: async (usd: number) => {
+        if (!failed && usd > 0.01) { failed = true; throw new Error('down'); } // the draft's cost is the first write that big
+        added.push(usd);
+      },
+    };
+    const m = fakeModel(draftTool(), json(goodDraft, { input_tokens: 10_000, output_tokens: 4000 }), chat('Here it is.'));
+    const quiet = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'log')].map(s => s.mockImplementation(() => {}));
+    await answerQuestion(settings(m.fetch), ledger, async () => data(), 'u1', [{ role: 'user', content: 'draft me a program' }], () => {}, new AbortController().signal, '2026-12-20');
+    quiet.forEach(s => s.mockRestore());
+    expect(failed).toBe(true);
+    expect(added).not.toContain(-DRAFT_RESERVE_USD);
+    // what the two holds and the writes add up to is what the two calls cost
+    const real = costUsd('claude-sonnet-5-5', { inputTokens: 12_000, outputTokens: 4100, cacheWriteTokens: 0, cacheReadTokens: 0 });
+    expect(added.reduce((sum, usd) => sum + usd, 0)).toBeCloseTo(real, 8);
+  });
+});
+
+describe('a cost that could not be saved before a draft', () => {
+  it('pays for no draft call', async () => {
+    const state = { personUsd: 0, personResetSec: 0, serverUsd: 0, serverResetSec: 0 };
+    let failed = false;
+    const ledger = {
+      state: async () => state,
+      hold: async () => ({ held: true, state }),
+      add: async () => { if (!failed) { failed = true; throw new Error('down'); } },
+    };
+    const m = fakeModel(draftTool(), json(goodDraft), chat('Here it is.'));
+    const quiet = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'log')].map(s => s.mockImplementation(() => {}));
+    await answerQuestion(settings(m.fetch), ledger, async () => data(), 'u1', [{ role: 'user', content: 'draft me a program' }], () => {}, new AbortController().signal, '2026-12-20');
+    quiet.forEach(s => s.mockRestore());
+    expect(m.calls()).toBe(1);
+  });
+});
 
 describe('makeDraft', () => {
   const allowed = allowedExercises(data().cfg, []);

@@ -62,7 +62,7 @@ export interface DraftExtra { /** The person's own last message: the guard reads
 
 /** Makes a draft: one call, then (when a day or exercise was dropped or the day count is wrong, and `msLeft()` is at least REPAIR_MIN_MS and `roomForRepair()` says the caps have room) one repair call. After that what is valid is returned with what was left out;
  *  when fewer than half the asked days survive the answer is `untrusted`. A call that throws on the first try throws (the caller counts it); one that throws on the repair is ignored and the first result stands. */
-export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number, roomForRepair: () => boolean = () => true, extra: DraftExtra = {}): Promise<DraftOutcome> {
+export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: readonly AllowedExercise[], current: ProgramDraft | undefined, msLeft: () => number, roomForRepair: () => boolean | Promise<boolean> = () => true, extra: DraftExtra = {}): Promise<DraftOutcome> {
   const ids = extra.ids ?? new Set(allowed.map(a => a.id));
   // For a change to the person's own program, a removal is what was asked for: the shrink guard (meant for a revision of a draft) must not repair it away.
   const asked = `${req.changes ?? ''} ${extra.said ?? ''}${extra.fromBase && changeRemoves(`${req.changes ?? ''} ${extra.said ?? ''}`) ? ' fewer' : ''}`;
@@ -77,7 +77,7 @@ export async function makeDraft(ask: AskDraft, req: DraftRequest, allowed: reado
   const first = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current, undefined, undefined, undefined, extra.fromBase));
   let check: DraftCheck = await checked(first.text);
   let repaired = false;
-  if (needsRepair(check) && msLeft() >= REPAIR_MIN_MS && roomForRepair()) {
+  if (needsRepair(check) && msLeft() >= REPAIR_MIN_MS && await roomForRepair()) {
     try {
       const again = await ask(DRAFT_SYSTEM, draftUser(req, allowed, current, check.problems, first.text.slice(0, 12_000), check.left, extra.fromBase));
       const second = await checked(again.text);

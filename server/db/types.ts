@@ -35,6 +35,18 @@ export interface AdminActions {
   target_user_id: Int8 | null;
 }
 
+export interface AssistantSpend {
+  started_at: Timestamp;
+  usd: Numeric;
+  user_id: Int8;
+}
+
+export interface AssistantSpendTotal {
+  id: Generated<boolean>;
+  started_at: Timestamp;
+  usd: Numeric;
+}
+
 export interface BackupSnapshots {
   data: Buffer;
   day: string;
@@ -323,6 +335,8 @@ export interface Weeks {
 
 export interface DB {
   admin_actions: AdminActions;
+  assistant_spend: AssistantSpend;
+  assistant_spend_total: AssistantSpendTotal;
   backup_snapshots: BackupSnapshots;
   body_entries: BodyEntries;
   catalog_items: CatalogItems;
