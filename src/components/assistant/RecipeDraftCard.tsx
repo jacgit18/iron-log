@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { unitWord } from '../../lib/foodUnit.js';
-import { canPrice, numbersLine, priceLine, proteinToday, savedLine, suggestUsual, typedUsual } from '../../lib/recipeDraftState.js';
+import { proteinToday } from '../../lib/proteinToday.js';
+import { canPrice, numbersLine, priceLine, savedLine, suggestUsual, typedUsual } from '../../lib/recipeDraftState.js';
 import { ymd } from '../../shared/dates.js';
 import { RECIPE_CATEGORY_LABEL } from '../../shared/recipes.js';
 import type { RecipeCard } from '../../store/assistantChat.js';

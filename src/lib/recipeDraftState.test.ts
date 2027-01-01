@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { cleanRecipeDraft } from '../shared/recipeDraft.js';
 import type { LineMatch } from '../shared/ingredientMatch.js';
 import { normRecipe } from '../shared/recipes.js';
-import { canPrice, proteinToday, suggestUsual, typedUsual, ingredientOf, numbersLine, priceFromResolve, priceLine, recipeFromDraft, savedLine, type Price } from './recipeDraftState.js';
+import { canPrice, suggestUsual, typedUsual, ingredientOf, numbersLine, priceFromResolve, priceLine, recipeFromDraft, savedLine, type Price } from './recipeDraftState.js';
+import { proteinToday } from './proteinToday.js';
 import { fillLines } from './recipeFill.js';
 
 const draft = cleanRecipeDraft({ name: 'Chicken bowl', servings: 2, lines: ['2 chicken breasts, 400 g', '1 1/2 cups rice', '400g broccoli', 'salt to taste', 'olive oil'], steps: ['Cook.'], minutes: 25 }).event!;
