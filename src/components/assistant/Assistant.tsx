@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { CONSENT_LABEL } from '../../lib/assistantConsent.js';
 import { assistantContext } from '../../lib/assistantContext.js';
 import { placeholderFor } from '../../lib/dictation.js';
 import { blocksOf, chatFocus, checkingText, countShown, fieldHeight, MESSAGES, resetText, type Inline } from '../../lib/assistantView.js';
@@ -40,8 +41,8 @@ function fitField(el: HTMLTextAreaElement) {
 }
 
 export default function Assistant({ onClose }: { onClose: () => void }) {
-  const { status, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
-  const { send, restart, setText, setRevising, saveDraft, discardDraft, discardMeal, discardWeek, weekAdded, discardRecipe, recipeSaved, priceRecipe, setDraftOpen } = useAssistantChat.getState();
+  const { status, consent, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
+  const { agree, send, restart, setText, setRevising, saveDraft, discardDraft, discardMeal, discardWeek, weekAdded, discardRecipe, recipeSaved, priceRecipe, setDraftOpen } = useAssistantChat.getState();
   const online = useOnline();
   const [view, setView] = useState<'chat' | 'history'>('chat'); // History is a view inside this sheet, not a screen: closing the sheet resets it, so opening always shows the chat
   const head = useRef<HTMLHeadingElement>(null);
@@ -58,6 +59,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const full = turns.length + 1 >= maxMessages; // the next question and its answer would pass the limit
   const blocked = chatBlocked({ status, turns, pending, capSec }, online);
   const left = max - draft.length;
+  const locked = blocked || !consent; // nothing is sent before the box is ticked (the store refuses it too)
   // Dictation (brief ai-assistant-voice-dictation, ADR 181): the words go into the question box and are never sent. A hold on the floating button starts it (the button is gone once the chat is up, so the
   // hold is read from the store) and the release stops it; the mic button starts and stops it by tap.
   const tab = useAppStore(s => s.tab);
@@ -97,6 +99,14 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
   const reset = () => { restart(); field.current?.focus(); };
 
   const showChat = () => { setView('chat'); setTimeout(focusChat, 0); };
+  // One box, drawn in the scrolling area (the foot does not grow): with the starter questions, else beside the note at the end. Unticking it withdraws the agreement.
+  const consentBox = (
+    <div className="asst-consent">
+      <label><input type="checkbox" checked={consent} onChange={e => agree(e.target.checked)} /> <span>{CONSENT_LABEL}</span></label>
+      <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+    </div>
+  );
+  const emptyChat = on && turns.length === 0 && pending === null;
   const who = (t: string) => <span className="vh">{t}</span>;
   if (view === 'history') {
     return (
@@ -119,15 +129,16 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
         {status && !status.ok && <p className="notice" role="alert">{status.reason === 'offline' ? MESSAGES.offline : MESSAGES.unavailable}</p>}
         {status?.ok && !status.on && <p className="notice" role="status">{status.why === 'off' ? MESSAGES.off : MESSAGES.unavailable}</p>}
         {capped && <p className="notice" role="status">Today’s limit is used up. It comes back {resetText(capSec ?? (status?.ok ? status.retryAfterSec : null))}. You can still read this conversation.</p>}
-        {on && turns.length === 0 && pending === null && (
+        {emptyChat && (
           <div className="asst-empty">
             <span className="asst-avatar asst-avatar-lg" aria-hidden="true"><Icon name="spark" /></span>
             <h3>What do you want to know about your training?</h3>
             <p>It reads your program, training log and exercise library when a question is about you, and answers general fitness and food questions too. It can also draft a new program, or a meal from the foods you saved, for you to check.</p>
+            {consentBox}
             <div className="asst-sugg">
               <span className="asst-sugg-h">Try one of these</span>
-              {ctx.suggestions.map(s => <button type="button" key={s} className="asst-sugg-btn" disabled={blocked} onClick={() => void send(s)}>{s}</button>)}
-              <button type="button" className="asst-sugg-btn" disabled={blocked || draftsMade >= DRAFT_LIMITS.perConversation} onClick={openForm}><Icon name="spark" /> Draft a program</button>
+              {ctx.suggestions.map(s => <button type="button" key={s} className="asst-sugg-btn" disabled={locked} onClick={() => void send(s)}>{s}</button>)}
+              <button type="button" className="asst-sugg-btn" disabled={locked || draftsMade >= DRAFT_LIMITS.perConversation} onClick={openForm}><Icon name="spark" /> Draft a program</button>
             </div>
           </div>
         )}
@@ -140,7 +151,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
                   <div className="asst-reply">
                     {who('Assistant: ')}
                     <Reply text={t.content} />
-                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} revision={t.draft.change} openDays={t.draft.open} onOpenDays={days => setDraftOpen(i, days)} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={blocked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
+                    {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} revision={t.draft.change} openDays={t.draft.open} onOpenDays={days => setDraftOpen(i, days)} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={locked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
                     {t.meal && !t.meal.gone && <MealDraftCard event={t.meal.event} onDiscard={() => { discardMeal(i); focusChat(); }} />}
                     {t.week && !t.week.gone && <WeekDraftCard event={t.week.event} done={!!t.week.done} onAdded={() => weekAdded(i)} onDiscard={() => { discardWeek(i); focusChat(); }} />}
                     {t.recipe && !t.recipe.gone && <RecipeDraftCard turn={t.recipe} onSaved={() => recipeSaved(i)} onDiscard={() => { discardRecipe(i); focusChat(); }} onPrice={() => void priceRecipe(i)} />}
@@ -157,12 +168,14 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
             </>
           )}
         </div>
+        {on && !emptyChat && consentBox}
         {on && <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. To draft a meal it looks up the foods you saved that match your words and sends their names, units and usual amounts, never their calories; it logs nothing, you review the meal in Combine foods and tap Log yourself. To plan a week of meals it looks up your saved foods and reads your plan; it shows a card, and nothing is added to your plan unless you tap Add to plan (you can undo it). It can also write a recipe for you to check: its ingredient lines are sent to work out the numbers from USDA food data, and nothing is saved unless you tap Save to Recipes. It is not medical advice.</p>}
       </section>
       <div className="asst-foot">
         {problem && <p className="notice" role="alert">{problem}</p>}
         {dictation.problem && <p className="notice" role="alert">{dictation.problem}</p>}
         {full && <p className="note">{MESSAGES.long}</p>}
+        {on && !consent && draft.trim() !== '' && <p className="note" role="status">Tick the box about Anthropic to send.</p>}
         <form className="asst-form" onSubmit={onSubmit}>
           {revising !== null && turns[revising]?.draft && !turns[revising]!.draft!.gone && <p className="note" role="status">Changing “{turns[revising]!.draft!.event.draft.title}”: say what to change. <button type="button" className="btn sm" onClick={() => setRevising(null)}>Cancel</button></p>}
           {dictation.listening && <p className="asst-listen" aria-hidden="true">Listening… {dictation.byHold ? 'release to stop' : 'tap the mic to stop'}</p>}
@@ -177,7 +190,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
               <button type="button" className="asst-mic" aria-pressed={dictation.listening} aria-label={dictation.listening ? 'Stop dictating' : 'Dictate'}
                 onClick={() => (dictation.listening ? stopDictation('tap') : startDictation('tap'))}><Icon name="mic" /></button>
             )}
-            <button type="submit" className="asst-send" aria-label="Send" disabled={blocked || !draft.trim()}><Icon name="arrow-up" /></button>
+            <button type="submit" className="asst-send" aria-label="Send" disabled={locked || !draft.trim()}><Icon name="arrow-up" /></button>
           </div>
           <span id="asst-count" className={countShown(left) ? 'asst-count' : 'vh'}>{left} characters left</span>
         </form>

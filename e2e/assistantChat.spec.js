@@ -13,6 +13,7 @@ async function open(page, scheme, theme) {
     if (t) localStorage.setItem('ironlog:appearance', JSON.stringify({ theme: t, roomy: false })); // the Colours setting (src/lib/appearance.ts), read at start
     for (const k of ['session/admin', 'hidetip', 'hidelocal', 'hideprogramguide', 'session/known']) localStorage.setItem('ironlog:' + k, k === 'session/admin' || k === 'session/known' ? 'true' : '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   }, theme);
   await page.route('**/api/**', json({ ok: false }, 401));
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
@@ -118,4 +119,38 @@ test('the question box is measured again when its width changes', async ({ page 
   const wide = (await box.boundingBox()).height;
   await page.setViewportSize({ width: 320, height: 800 });
   await expect.poll(async () => (await box.boundingBox()).height).toBeGreaterThan(wide);
+});
+
+// The one-time agreement before any health data goes to Anthropic. Only a browser can check the wiring: every way of sending is shut until the box is ticked, and the tick lasts a reload.
+test('nothing can be sent until the box is ticked; the tick stays after a reload, and another account is asked again', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+  let chats = 0;
+  await page.addInitScript(() => { for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1'); localStorage.setItem('ironlog:flag:apiSync', 'true'); localStorage.setItem('ironlog:session/known', 'true'); });
+  await page.route('**/api/**', json({ ok: false }, 401));
+  await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));
+  await page.route('**/api/me', json(me));
+  await page.route('**/api/assistant/status', json(status));
+  await page.route('**/api/assistant/chat', route => { chats++; return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: answer }); });
+  const openChat = async () => { await page.goto('/#/board'); await page.getByRole('button', { name: 'Open the assistant' }).click(); };
+  await openChat();
+  const box = page.getByRole('checkbox', { name: /health information/ });
+  await expect(box).not.toBeChecked();
+  await page.getByLabel('Your question').fill('Which exercises have stalled?');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Draft a program' })).toBeDisabled();
+  await page.getByLabel('Your question').press('Control+Enter');
+  await box.check();
+  expect(chats).toBe(0);
+  await page.reload();
+  await openChat();
+  await expect(box).toBeChecked();
+  await page.getByLabel('Your question').fill('Which exercises have stalled?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.asst-msg.assistant')).toBeVisible();
+  expect(chats).toBe(1);
+  await page.evaluate(() => localStorage.setItem('ironlog:assistant-consent', '{"v":1,"owner":"someone-else"}'));
+  await page.reload();
+  await openChat();
+  await expect(box).not.toBeChecked();
+  await page.context().close();
 });

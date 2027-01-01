@@ -19,7 +19,26 @@ const { useAssistantChat, chatBlocked } = await import('./assistantChat.js');
 const st = () => useAssistantChat.getState();
 const draftReply = { ok: true, text: 'Here.', tools: ['draft_program'], draft: { draft: { title: 'P', days: [] }, left: {}, note: '' } };
 
-beforeEach(async () => { statusNow = undefined; calls.length = 0; reply = { ok: true, text: 'Fine.', tools: ['get_program'] }; gate = null; st().restart(); useAssistantChat.setState({ from: null, text: '' }); await st().loadStatus(); });
+beforeEach(async () => { statusNow = undefined; calls.length = 0; reply = { ok: true, text: 'Fine.', tools: ['get_program'] }; gate = null; st().restart(); useAssistantChat.setState({ from: null, text: '' }); await st().loadStatus(); st().agree(true); });
+
+describe('the agreement to send health data', () => {
+  it('stays ticked through New conversation', () => {
+    st().restart();
+    expect(st().consent).toBe(true);
+  });
+
+  it('sends nothing until the box is ticked, and again nothing once it is unticked', async () => {
+    st().agree(false);
+    await st().send('How am I doing?');
+    expect(calls).toHaveLength(0);
+    st().agree(true);
+    await st().send('How am I doing?');
+    expect(calls).toHaveLength(1);
+    st().agree(false);
+    await st().send('And now?');
+    expect(calls).toHaveLength(1);
+  });
+});
 
 describe('the in-memory conversation', () => {
   it('keeps the turns while nothing clears them (the sheet closing does not touch the store)', async () => {

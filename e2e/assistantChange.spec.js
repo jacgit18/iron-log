@@ -36,6 +36,7 @@ async function open(page, program, chat) {
     for (const k of ['hidetip', 'hidelocal', 'hideprogramguide']) localStorage.setItem(`ironlog:${k}`, '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
     localStorage.setItem('ironlog:session/known', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   });
   await page.route('**/api/**', json({ ok: false }, 401));
   const ex = { chestpress: { n: 'Chest Press', eq: 'machine' }, dbpress: { n: 'Dumbbell Press', eq: 'dumbbell' }, latpd: { n: 'Lat Pulldown', eq: 'cable' }, legext: { n: 'Leg Extension ISO hold', eq: 'machine' } };

@@ -15,6 +15,7 @@ async function open(page, account, path, routes = async () => {}) {
     localStorage.setItem('ironlog:hideprogramguide', '1');
     localStorage.setItem('ironlog:flag:apiSync', 'true');
     localStorage.setItem('ironlog:session/known', 'true');
+    localStorage.setItem('ironlog:assistant-consent', '{"v":1}');
   }, account.isAdmin !== false);
   await page.route('**/api/**', json({ ok: false }, 401));
   await page.route('**/api/sync*', json({ rows: [], cursor: '0', more: false }));

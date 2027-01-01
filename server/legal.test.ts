@@ -173,7 +173,9 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('The assistant (optional)');
     expect(text).toContain('It is open to every signed-in account');
     expect(text).not.toContain('not open to most accounts');
-    expect(text).toContain('after the chat has told you what is sent to Anthropic');
+    // Health data goes to Anthropic only after a tick that names it: the policy says so, and the box's label names the data and the provider.
+    expect(text).toContain('given by ticking the box in the assistant before your first question');
+    expect(read('src/lib/assistantConsent.ts')).toMatch(/CONSENT_LABEL = '[^']*health information[^']*training, food, body weight[^']*Anthropic/);
     // Fill nutrition calls the same provider for every signed-in account (server/ingredients.ts), so the policy names it.
     expect(read('server/ingredients.ts')).toContain('askModelJson');
     expect(text).toContain('Fill nutrition (only if you press it)');
