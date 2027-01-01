@@ -263,6 +263,11 @@ describe('the policy and the system agree', () => {
     expect(text).toMatch(/erase your data or delete your account \(removed immediately from the live service; backups within 30 days\)/);
   });
 
+  it("says what is stored for the assistant's spending limit, and that erasing does not reset it", () => {
+    // brief assistant-spend-cap, ADR 207 (privacy 1.23): an amount and a start time per account, and one total with no account.
+    for (const words of ['how much your questions have cost in the current 24 hours', 'no questions or answers', 'Erasing your data does not reset it; deleting your account removes it', 'The assistant’s daily spending total for your account']) expect(policy).toContain(words);
+  });
+
   it('the pages link to each other and carry a date and version', () => {
     expect(policy).toContain('href="terms.html"');
     expect(read('public/terms.html')).toContain('href="privacy.html"');
