@@ -40,6 +40,16 @@ export function groupLines(lines: readonly ReceiptLine[], separate: ReadonlySet<
   return rows;
 }
 
+/** Lines with the same text are the same product: when the scan matched only some of them, and all to one item, the rest take that match. A line the scan could not read is left alone. */
+export function shareMatches(lines: readonly ReceiptLine[]): ReceiptLine[] {
+  const found = new Map<string, Set<string>>();
+  for (const l of lines) if (l.matchId) found.set(textKey(l.text), (found.get(textKey(l.text)) ?? new Set()).add(l.matchId));
+  return lines.map(l => {
+    const ids = found.get(textKey(l.text));
+    return !l.matchId && l.grossCents > 0 && textKey(l.text) !== 'unreadable' && ids?.size === 1 ? { ...l, matchId: [...ids][0]! } : l;
+  });
+}
+
 /** The row as one receipt line, for what reads a line (the Add to list form's starting values): the sums, the first line's text. */
 export const rowAsLine = (row: ReceiptRow, lines: readonly ReceiptLine[]): ReceiptLine => ({ ...lines[row.lines[0]!]!, qty: row.qty, grossCents: row.grossCents, discountCents: row.discountCents });
 

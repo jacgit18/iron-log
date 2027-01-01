@@ -14,7 +14,7 @@ describe('applyLabel', () => {
     expect(applyLabel(plan({ credit: 1727, creditStore: 'Aldi', taxStore: null }))).toBe('Apply 5 items, $21.30'); // a receipt with no tax still takes the credit off
     expect(applyLabel(plan({ credit: 1727, creditStore: null }))).toBe('Apply 5 items, $40.69'); // no store set: no credit written
     expect(applyTotalCents(plan({ credit: 999999, creditStore: 'Aldi' }))).toBe(0);
-    expect(applySummary(plan({ credit: 1727, creditStore: 'Aldi' }), 0, false)).toContain('rewards $17.27');
+    expect(applySummary(plan({ credit: 1727, creditStore: 'Aldi' }), 0, false)).toContain('discounts $17.27');
   });
   it('uses the singular for one item', () => {
     expect(applyLabel(plan({ items: 1, itemsCents: 349, taxStore: null }))).toBe('Apply 1 item, $3.49');
