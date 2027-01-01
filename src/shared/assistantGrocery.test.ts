@@ -43,6 +43,10 @@ describe('groceryFacts', () => {
     expect(ask({ month: '2026-10' })).toEqual({ month: '2026-10', nothingBought: true, latestMonthWithPurchases: '2027-01' });
     expect(ask({ store: 'Whole Foods' })).toEqual({ month: '2027-01', nothingAtStore: true, boughtAtOtherStores: 4 });
   });
+  it('filters items with no store as Anywhere', () => {
+    const g: Grocery = { stores: [], items: [item('salt', { store: '' })] };
+    expect(groceryFacts(g, { '2027-01': month({ salt: { got: true, cents: 99 } }) }, '2027-01-01', { store: 'Anywhere' })).toMatchObject({ pricedSum: '$0.99' });
+  });
   it('takes the latest ticks whatever their store, and from last month when this one has none', () => {
     expect(boughtOf({ latest: 4, store: 'Aldi' }).map(b => b.name)).toEqual(['beef', 'milk', 'eggs', 'rice']);
     const g: Grocery = { stores: [], items: [item('oats')] };

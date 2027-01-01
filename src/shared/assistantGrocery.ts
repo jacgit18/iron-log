@@ -38,7 +38,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
   const inMonth = (key: string) => (months[key] ? boughtIn(grocery.items, key, months[key]!) : []);
   // "The 7 I just ticked": the newest ticks wherever they are (a shop can be on last month's list), and no store filter, which would drop one filed under another store.
   const all = (latest && !named ? Object.keys(months).flatMap(inMonth) : inMonth(month)).sort(newestFirst);
-  const picked = latest ? all.slice(0, latest) : store ? all.filter(p => p.store.toLowerCase() === store) : all;
+  const picked = latest ? all.slice(0, latest) : store ? all.filter(p => (p.store || 'Anywhere').toLowerCase() === store) : all;
   if (!picked.length) {
     if (all.length) return { month, nothingAtStore: true, boughtAtOtherStores: all.length };
     const last = Object.keys(months).sort().reverse().find(key => key !== month && inMonth(key).length); // sort-ok: YYYY-MM keys

@@ -188,7 +188,7 @@ export const GROCERY_TOOL: ToolDef = {
     month: { type: 'string', description: 'YYYY-MM. Leave out for this month.' },
     store: { type: 'string', description: 'Only this store, when the person named one.' },
     latest: { type: 'integer', description: 'Only the most recently ticked N items, when the person says they just bought or ticked N.' },
-    total: { type: 'number', description: 'The total in dollars the person says they paid for these items (for example 32.57), only when they gave one.' },
+    total: { type: 'number', description: 'The total in dollars the person says they paid (for example 32.57). Pass it only together with latest (or when they say it covers the whole month), or it is compared with other shopping trips.' },
   } },
 };
 
