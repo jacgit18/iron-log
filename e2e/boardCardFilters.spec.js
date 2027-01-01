@@ -48,12 +48,12 @@ test('the card changes above 700 px: 700 draws the phone card with the filter ro
   await expect(page.locator('.wsec .bwrow')).toHaveCount(1);
 });
 
-test('phone: Body weight saved from the card shows in the card', async ({ page }) => {
+test('phone: Body weight saved from the card leaves the card', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.locator('.wdc .bwrow input').fill('180');
   await page.locator('.wdc .bwrow').getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.wdc .bwrow b')).toHaveText('180 lb');
+  await expect(page.locator('.wdc .bwrow')).toHaveCount(0);
 });
 
 test('desktop: the filter row and Body weight stay in the week card, none in the phone card', async ({ page }) => {
