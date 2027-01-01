@@ -38,11 +38,23 @@ describe('stillHaveRows', () => {
     const g = cat(item('a'));
     const run = { '2026-06': m({ a: have }), '2026-08': m({ a: have }), [NOW]: m({ a: have }) }; // a skipped calendar month does not break it
     expect(stillHaveRows(g, run, NOW, TODAY)).toEqual([{ id: 'a', n: 'a', text: 'Ticked since Jun 2026, no purchase saved' }]);
-    expect(ids(g, { ...run, '2026-08': m({}) })).toEqual([]); // unticked in between: the run is September only
+    expect(ids(g, { ...run, '2026-08': m({ other: have }) })).toEqual([]); // unticked in between, other things ticked: the run is September only
+  });
+  it('passes over a stored month with no tick on anything, as the new-month carry does', () => {
+    const g = cat(item('a'), item('b'));
+    const months = { '2026-06': m({ a: have }), '2026-08': m({ b: { cents: 200 } }), [NOW]: m({ a: have }) };
+    expect(stillHaveRows(g, months, NOW, TODAY)[0]!.text).toBe('Ticked since Jun 2026, no purchase saved');
+  });
+  it('names the store on a row whose name another store also has', () => {
+    const g = cat(item('a', 'Milk'), item('b', 'milk', { store: '' }), item('c', 'Rice'));
+    const months = { '2026-01': m({ a: have, c: have }), [NOW]: m({ a: have, c: have }) };
+    expect(stillHaveRows(g, months, NOW, TODAY).map(r => r.n)).toEqual(['Milk (Aldi)', 'Rice']);
+    const both = { '2026-01': m({ a: have, b: have }), [NOW]: m({ a: have, b: have }) };
+    expect(stillHaveRows(g, both, NOW, TODAY).map(r => r.n)).toEqual(['Milk (Aldi)', 'milk (Anywhere)']);
   });
   it('is not listed at once when ticked again by hand after an old purchase', () => {
     const g = cat(item('a'));
-    expect(ids(g, { '2026-02': m({ a: bought('2026-02-01') }), '2026-08': m({}), [NOW]: m({ a: have }) })).toEqual([]);
+    expect(ids(g, { '2026-02': m({ a: bought('2026-02-01') }), '2026-08': m({ other: have }), [NOW]: m({ a: have }) })).toEqual([]);
   });
   it('is out for 60 days from Still have it, and a later date reads as today', () => {
     const months = { '2026-01': m({ a: have }), [NOW]: m({ a: have }) };

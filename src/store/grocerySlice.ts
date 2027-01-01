@@ -475,8 +475,10 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       const l = get().groceryMonths[month]?.lines[id];
       if (!it || !l?.have || l.got) return false;
       get().setGroceryHave(month, id, false);
+      const closed = () => get().groceryMonths[month]?.lines[id]?.buys?.length ?? 0; // purchases closed so far: one more means it was bought and ran out again
+      const before = closed();
       get().noteRemoved('grocerystill', it.n, () => {
-        if (get().blocked() || !get().grocery.items.some(i => i.id === id) || get().groceryMonths[month]?.lines[id]?.got) return false; // bought since: leave it
+        if (get().blocked() || !get().grocery.items.some(i => i.id === id) || get().groceryMonths[month]?.lines[id]?.got || closed() !== before) return false; // bought since: leave it
         get().setGroceryHave(month, id, true);
         return true;
       }, { verb: 'Ran out of' });

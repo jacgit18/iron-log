@@ -1,4 +1,4 @@
-import { usedOneTime } from './grocery.js';
+import { ANYWHERE, usedOneTime } from './grocery.js';
 import { buysOf, stampText } from './groceryPurchases.js';
 import { nameCmp } from './sort.js';
 import { MONTH_RE } from '../shared/grocery.js';
@@ -33,10 +33,12 @@ function lastBought(months: Record<string, GroceryMonth>, id: string): { date: s
   return best;
 }
 
-/** The first month of the current run of ticks: back over the stored months up to this one for as long as the item is ticked Have or bought. */
+/** The first month of the current run of ticks: back over the stored months up to this one for as long as the item is ticked Have or bought. A month with no tick
+ *  on any item (only a price or count typed ahead) is passed over, as `carryOver` passes it over. */
 function runStart(months: Record<string, GroceryMonth>, id: string, nowKey: string): string {
   let start = nowKey;
-  for (const k of Object.keys(months).filter(k => MONTH_RE.test(k) && k <= nowKey).sort().reverse()) {
+  const ticked = (k: string) => Object.values(months[k].lines).some(l => l.have || l.got);
+  for (const k of Object.keys(months).filter(k => MONTH_RE.test(k) && k <= nowKey && ticked(k)).sort().reverse()) {
     const l = months[k].lines[id];
     if (!l?.have && !l?.got) break;
     start = k;
@@ -61,5 +63,9 @@ export function stillHaveRows(g: Grocery, months: Record<string, GroceryMonth>, 
     if (now - dayOf(ref) < STILL_HAVE_DAYS) continue;
     due.push({ id: it.id, n: it.n, ref, text: bought ? `Last bought ${bought.text(year)}` : `Ticked since ${monthText(start)}, no purchase saved` });
   }
-  return due.sort((a, b) => (a.ref === b.ref ? byRowName(a, b) : a.ref < b.ref ? -1 : 1)).slice(0, STILL_HAVE_MAX).map(({ id, n, text }) => ({ id, n, text }));
+  // Items with one name in two stores would read, and name their buttons, the same: those rows say which store.
+  const store = new Map(g.items.map(i => [i.id, i.store]));
+  const twin = (id: string, n: string) => g.items.some(i => i.id !== id && !used.has(i.id) && i.n.toLowerCase() === n.toLowerCase() && i.store !== store.get(id));
+  return due.sort((a, b) => (a.ref === b.ref ? byRowName(a, b) : a.ref < b.ref ? -1 : 1)).slice(0, STILL_HAVE_MAX)
+    .map(({ id, n, text }) => ({ id, n: twin(id, n) ? `${n} (${store.get(id) || ANYWHERE})` : n, text }));
 }

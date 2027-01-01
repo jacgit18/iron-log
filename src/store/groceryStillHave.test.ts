@@ -35,6 +35,14 @@ describe('Ran out', () => {
     expect(line(id)).toMatchObject({ got: true });
     expect(line(id)?.have).toBeUndefined();
   });
+  it('Undo leaves an item bought and run out again since', () => {
+    const id = setup();
+    st().ranOutGroceryItem(MK, id);
+    st().setGroceryGot(MK, id, true);
+    st().setGroceryHave(MK, id, false);
+    st().undoRemoved();
+    expect(line(id)?.have).toBeUndefined();
+  });
   it('does nothing for an item that is not ticked Have', () => {
     const id = setup();
     st().setGroceryHave(MK, id, false);
