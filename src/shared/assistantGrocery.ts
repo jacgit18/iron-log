@@ -1,5 +1,5 @@
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { lineCost, lineOf, money, normGrocery, removedBought, storeFor } from '../lib/grocery.js';
+import { lineCost, lineOf, money, normGrocery, own, removedBought, storeFor } from '../lib/grocery.js';
 import { buysOf } from '../lib/groceryPurchases.js';
 import { itemHistory } from '../lib/itemHistory.js';
 import { MAX_CENTS, MONTH_RE } from './grocery.js';
@@ -74,7 +74,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
     const some = there.some(p => picked.includes(p));
     if (!some) return [];
     // As the app's spend does, a credit takes a store no lower than zero. With an unpriced purchase there the store's cost is not known, so the whole credit stands.
-    const cost = there.reduce((a, p) => a + lineCost(p), 0) + (months[key]!.tax?.[s] ?? 0);
+    const cost = there.reduce((a, p) => a + lineCost(p), 0) + (own(months[key]!.tax, s) ?? 0); // own keys only, as the app's spend reads them
     const used = there.some(p => p.state === 'none') ? cents : Math.min(cents, cost);
     return [{ month: key, store: s || 'Anywhere', cents, used, counted: there.every(p => picked.includes(p)) }];
   }));
@@ -88,7 +88,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
     unpricedItems: unpriced,
     pricedSum: money(pricedCents),
     ...(tax.length ? { taxRecorded: tax } : {}),
-    ...(credits.length ? { creditRecorded: credits.map(c => ({ month: c.month, store: c.store, credit: money(c.cents), counted: c.counted })) } : {}),
+    ...(credits.length ? { creditRecorded: credits.map(c => ({ month: c.month, store: c.store, credit: money(c.cents), counted: c.counted, ...(c.counted && c.used < c.cents ? { applied: money(c.used) } : {}) })) } : {}),
     ...(stated == null || paid == null ? {} : paid >= pricedCents
       ? { statedTotal: money(stated), leftAfterPriced: money(paid - pricedCents) }
       : { statedTotal: money(stated), pricedSumIsOverTotalBy: money(pricedCents - paid) }),

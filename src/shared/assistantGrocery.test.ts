@@ -73,6 +73,11 @@ describe('groceryFacts', () => {
     const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('oats'), item('soap', { store: 'Costco' })] };
     const over = jan({ oats: { got: true, cents: 100 }, soap: { got: true, cents: 1000 } }, { credit: { Aldi: 500 } });
     expect(groceryFacts(g, over, '2027-01-01', { total: 10 })).toMatchObject({ leftAfterPriced: '$0.00', creditRecorded: [{ store: 'Aldi', credit: '$5.00', counted: true }] });
+    expect(groceryFacts(g, over, '2027-01-01', { total: 10 })).toMatchObject({ creditRecorded: [{ credit: '$5.00', applied: '$1.00' }] });
+    const taxed = jan({ oats: { got: true, cents: 100 }, soap: { got: true, cents: 1000 } }, { tax: { Aldi: 20 }, credit: { Aldi: 500 } });
+    expect(groceryFacts(g, taxed, '2027-01-01', { total: 10 })).toMatchObject({ leftAfterPriced: '$0.20', creditRecorded: [{ applied: '$1.20' }] }); // the tax is part of what the credit can cover
+    const odd = jan({ oats: { buys: [{ store: 'constructor', cents: 500 }] } }, { tax: { Aldi: 1 }, credit: { constructor: 100 } });
+    expect(groceryFacts(g, odd, '2027-01-01', { total: 4 })).toMatchObject({ leftAfterPriced: '$0.00', creditRecorded: [{ credit: '$1.00' }] });
     const unpriced = jan({ milk: { got: true, unpriced: true } }, { credit: { Aldi: 500 } });
     expect(groceryFacts({ ...g, items: [item('milk')] }, unpriced, '2027-01-01', { total: 10 })).toMatchObject({ leftAfterPriced: '$15.00' });
   });
