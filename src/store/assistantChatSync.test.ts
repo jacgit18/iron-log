@@ -53,6 +53,15 @@ describe('the open chat follows its saved copy', () => {
     expect(saved()[0]!.turns).toHaveLength(6);
   });
 
+  it('takes them when the other device’s clock is behind', async () => {
+    await st().send('First.');
+    const first = saved()[0]!;
+    fromElsewhere([{ ...longer(first, 'From a slow clock.'), at: first.at - 60_000 }]);
+    await st().send('Third.');
+    expect(saved()).toHaveLength(1);
+    expect(saved()[0]!.turns.map(t => t.content)).toContain('From a slow clock.');
+  });
+
   it('keeps both when the other device’s exchanges arrive while an answer is on its way', async () => {
     await st().send('First.');
     const first = saved()[0]!;

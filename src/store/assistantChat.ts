@@ -87,7 +87,7 @@ export function writeHistory(items: readonly Conversation[]): boolean {
 }
 const storedConsent = (): boolean => consentGiven(LS.get(CONSENT_KEY), ownerId());
 const newId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
-/** The `at` of the saved copy the open chat matches, so a newer one from another device is not written over. */
+/** The `at` of the saved copy the open chat matches, so one written by another device is not written over. Compared for equality only: device clocks differ. */
 let keptAt = 0;
 /** Keeps the live conversation (after an answer, and when a card is saved or discarded). */
 function keepLive(): void {
@@ -98,7 +98,7 @@ function keepLive(): void {
   if (synced && convId !== null && history.writable) {
     const saved = history.items.find(x => x.id === convId);
     if (!saved && keptAt) return; // deleted or erased elsewhere: saving would bring its words back
-    if (saved && saved.at > keptAt) id = newId(); // continued on another device meanwhile: keep both
+    if (saved && saved.at !== keptAt) id = newId(); // continued on another device meanwhile: keep both
   }
   const c = toConversation(id, Date.now(), turns);
   if (!c) return;
@@ -114,7 +114,7 @@ function followSaved(before: { id: string }[], after: { id: string; data: unknow
   const now = after.find(x => x.id === convId);
   if (!now) { if (before.some(x => x.id === convId)) restart(); return; }
   const c = pending === null ? cleanConversation(now.data) : null; // while an answer is on its way, keepLive keeps both
-  if (!c || c.at <= keptAt) return;
+  if (!c || c.at === keptAt) return;
   keptAt = c.at;
   const turns = restoreTurns(c) as Turn[];
   useAssistantChat.setState({ turns, draftsMade: draftsIn(turns), revising: null });
