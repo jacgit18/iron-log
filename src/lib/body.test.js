@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { goalStatus } from './body.js';
+import { goalStatus, showBodyRow } from './body.js';
 
 const body = [
   { wk: '2026-09-06', d: '2026-09-06', w: 200 }, { wk: '2026-09-13', d: '2026-09-13', w: 198 },
@@ -24,5 +24,13 @@ describe('body weight goal', () => {
   it('handles no goal and no weigh-ins', () => {
     expect(goalStatus(null, body, today)).toBeNull();
     expect(goalStatus({ w: 180 }, [], today)).toEqual({ target: 180, last: null, by: null });
+  });
+});
+
+describe('the Board body weight row', () => {
+  it('shows only for a week with no weigh-in', () => {
+    expect(showBodyRow(body, '2026-09-27')).toBe(false);
+    expect(showBodyRow(body, '2026-10-04')).toBe(true);
+    expect(showBodyRow([], '2026-09-27')).toBe(true);
   });
 });

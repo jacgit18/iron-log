@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { flag, useAppStore } from '../store/useAppStore.js';
 import { ymd } from '../shared/dates.js';
 import Notice, { UNDO_MS } from './Notice.jsx';
@@ -28,6 +29,19 @@ export default function Toaster({ info }: { info: string }) {
   );
 }
 
+// A saved weigh-in took its row with it, so focus goes to this Undo, once. Not tied to the week on screen: it undoes the week it saved.
+let focusedAt = '';
+function BodyWeightNotice() {
+  const note = useAppStore(s => (s.bwNote && s.body.some(e => e.wk === s.bwNote!.week && e.updatedAt === s.bwNote!.at) ? s.bwNote : null));
+  const undoRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (note && note.at !== focusedAt) { focusedAt = note.at; undoRef.current?.focus(); } }, [note]);
+  if (!note) return null;
+  const st = useAppStore.getState();
+  return (
+    <Notice kind="undo" expire={{ ms: UNDO_MS, onExpire: st.dismissBodyWeight, key: note }} actions={[{ label: 'Undo', name: 'Undo body weight', onClick: st.undoBodyWeight, btnRef: undoRef }, { label: 'Dismiss', onClick: st.dismissBodyWeight, ghost: true }]}>Body weight saved</Notice>
+  );
+}
+
 // In priority order: the stack shows two (Toaster.css) and the rest wait behind them. Removed leads (it has the focus), then the
 // ones that ask for an answer, then the ones that only report.
 function BoardNotices() {
@@ -48,6 +62,7 @@ function BoardNotices() {
       {/* First, so it is always one of the two that show: the delete button that had focus went with its row, and focus goes to this Undo
           (ADR 023), which a queued (hidden) notice could not take. */}
       <RemovedNotice scope={'board:' + wk} expires />
+      <BodyWeightNotice />
       {showMove && (
         <Notice kind="warning" actions={[
           !!moveNote.alt && { label: `Move to Day ${moveNote.alt} instead`, onClick: () => st.moveSlot(moveNote.slot!, moveNote.alt!) },

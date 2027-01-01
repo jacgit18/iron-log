@@ -3,6 +3,7 @@ import { Fragment, useCallback, useRef, useState, type DragEvent, type TouchEven
 import type { MuscleKey } from '../../types.ts';
 import { useAppStore } from '../../store/useAppStore.js';
 import { useToday } from '../../store/useToday.js';
+import { showBodyRow } from '../../lib/body.js';
 import { exInfo } from '../../lib/data.js';
 import { eqOptions } from '../../lib/equipment.js';
 import { MUSCLES, M_KEYS, matchesFilter, muscleRank } from '../../lib/muscles.js';
@@ -14,7 +15,7 @@ import { boardFilterCount, boardFilterSummary } from '../../lib/boardFilter.js';
 import { LS } from '../../lib/storage.js';
 import { motionOK } from '../../lib/motion.js';
 import Card from './Card.jsx';
-import BodyWeightRow, { type BodyWeightDraft } from './BodyWeightRow.jsx';
+import BodyWeightRow from './BodyWeightRow.jsx';
 import HiddenWeekNote from './HiddenWeekNote.jsx';
 import TipOfDay from './TipOfDay.jsx';
 import IdeasToTry from './IdeasToTry.jsx';
@@ -85,7 +86,7 @@ function SwapArrows({ d }: { d: number }) {
   );
 }
 
-export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
+export default function Board() {
   const wide = useWide(); // a wide screen draws the body weight next to the mode menu (BoardTab.tsx); a phone keeps it under the notices, here
   const cfg = useAppStore(s => s.cfg);
   const week = useAppStore(s => s.week);
@@ -108,6 +109,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
   const rest = restsOf(week);
   const restDates = restDatesOf(week);
   const wk = ymd(weekStart);
+  const askWeight = useAppStore(s => showBodyRow(s.body, ymd(s.weekStart))); // no row, and no empty slot for it, once the week is weighed
 
   // Phones show one day; default to the first day that still has open work.
   let day = mDay;
@@ -277,7 +279,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
               <div className="wsec-end">
                 <ProgramSwitch />
                 <ModeSelect />
-                <BodyWeightRow draft={bodyWeight} />
+                {askWeight && <BodyWeightRow />}
               </div>
             </div>
             {filterbar}
@@ -290,7 +292,7 @@ export default function Board({ bodyWeight }: { bodyWeight: BodyWeightDraft }) {
         <>
           {missingNotice}
           {firstRun}
-          <WeekDayCard header={cardHead} caption={<ModeSelect caption />} under={<BodyWeightRow draft={bodyWeight} />} tabs={tabs} selected={String(day)} idPrefix="daytab-" controls={id => `col-${id}`} onPick={id => st.setMDay(Number(id))} afterClick={() => window.scrollTo({ top: 0, behavior: motionOK() ? 'auto' : 'instant' })}>{weekRow}</WeekDayCard>
+          <WeekDayCard header={cardHead} caption={<ModeSelect caption />} under={askWeight && <BodyWeightRow />} tabs={tabs} selected={String(day)} idPrefix="daytab-" controls={id => `col-${id}`} onPick={id => st.setMDay(Number(id))} afterClick={() => window.scrollTo({ top: 0, behavior: motionOK() ? 'auto' : 'instant' })}>{weekRow}</WeekDayCard>
           {notices}
         </>
       )}
