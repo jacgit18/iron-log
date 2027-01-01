@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import express from 'express';
 import { askModel } from './claudeApi.ts';
-import { dayCap } from './dayCap.ts';
+import { memoryUseCaps, type Caps, type Take, type UseCaps } from './useCaps.ts';
 import { cleanItemRefs, MAX_RECEIPT_BASE64, receiptFromReply, type ItemRef, type ReceiptResult } from '../src/shared/receipt.ts';
 import { MICRO_UNIT } from '../src/shared/foodMicro.ts';
 import { NUTRIENT_KEYS } from '../src/shared/nutrientKeys.ts';
@@ -85,7 +85,7 @@ export interface ScanDeps {
   key?: string;
   /** SCAN_MODEL. Unset: DEFAULT_MODEL. */
   model?: string;
-  /** SCAN_DAILY_MAX: label calls a day for the whole server, over every account (one instance's memory). */
+  /** SCAN_DAILY_MAX: label calls a day for the whole server, over every account. */
   dailyMax?: number;
   /** SCAN_RECEIPT_MODEL. Unset: DEFAULT_RECEIPT_MODEL (a receipt is dense text with discount lines, so it gets the larger model). */
   receiptModel?: string;
@@ -101,7 +101,10 @@ export interface ScanDeps {
   supplementDailyMax?: number;
   /** One signed-in person's bottle scans a day. */
   supplementUserDailyMax?: number;
+  /** Where the daily counts live. The app passes the saved ones (`dbUseCaps`); without it they are in this instance's memory (unit tests). */
+  caps?: UseCaps;
   fetch?: typeof fetch;
+  /** The clock of the in-memory counts. */
   now?: () => number;
 }
 
@@ -121,11 +124,17 @@ export async function readReceipt(ask: typeof fetch, key: string, model: string,
   return receiptFromReply(await askModel(ask, key, model, image, { system: RECEIPT_SYSTEM, text, maxTokens: RECEIPT_MAX_TOKENS }), new Set(items.map(i => i.id)));
 }
 
-export function scanRoutes({ key, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAILY_MAX, receiptModel = DEFAULT_RECEIPT_MODEL, receiptDailyMax = DEFAULT_RECEIPT_DAILY_MAX, userDailyMax = DEFAULT_USER_DAILY_MAX, receiptUserDailyMax = DEFAULT_RECEIPT_USER_DAILY_MAX, supplementModel = DEFAULT_SUPPLEMENT_MODEL, supplementDailyMax = DEFAULT_SUPPLEMENT_DAILY_MAX, supplementUserDailyMax = DEFAULT_SUPPLEMENT_USER_DAILY_MAX, fetch: ask = fetch, now = Date.now }: ScanDeps = {}): Router {
+export function scanRoutes({ key, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAILY_MAX, receiptModel = DEFAULT_RECEIPT_MODEL, receiptDailyMax = DEFAULT_RECEIPT_DAILY_MAX, userDailyMax = DEFAULT_USER_DAILY_MAX, receiptUserDailyMax = DEFAULT_RECEIPT_USER_DAILY_MAX, supplementModel = DEFAULT_SUPPLEMENT_MODEL, supplementDailyMax = DEFAULT_SUPPLEMENT_DAILY_MAX, supplementUserDailyMax = DEFAULT_SUPPLEMENT_USER_DAILY_MAX, fetch: ask = fetch, now = Date.now, caps = memoryUseCaps(now) }: ScanDeps = {}): Router {
   const router = Router();
-  const daily = dayCap(now);
-  if (key) console.warn(JSON.stringify({ msg: 'label scan is on', note: 'the daily cap is per instance and restarts with it; the spend limit set on the key in the Anthropic console is the real ceiling' }));
+  if (key) console.warn(JSON.stringify({ msg: 'label scan is on', note: 'the spend limit set on the key in the Anthropic console is the real ceiling' }));
   let saidNoKey = false;
+  /** Counts one scan before the model call, so a loop cannot run past the caps. Null when the counts cannot be read: nothing is sent then. */
+  const take = async (c: Caps): Promise<Take | null> => {
+    try { return await caps.take(c); } catch (err) {
+      console.error(JSON.stringify({ msg: 'scan cap not read', reason: err instanceof Error ? err.name : 'unknown' }));
+      return null;
+    }
+  };
 
   router.post('/label', express.json({ limit: BODY_LIMIT }), async (req, res) => {
     const image = (req.body as { image?: unknown } | undefined)?.image;
@@ -134,15 +143,13 @@ export function scanRoutes({ key, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAIL
       if (!saidNoKey) { saidNoKey = true; console.warn(JSON.stringify({ msg: 'label scan is off: ANTHROPIC_API_KEY is not set' })); }
       return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'no-key' });
     }
-    // Two daily ceilings, counted before the call so a loop cannot run past them: one per person (so one account cannot use up everyone's), then one for the whole server (dayCap.ts: per instance, so the spend limit on the key is the real ceiling).
-    const who = `label:${String(res.locals.userId)}`;
-    const mine = daily.take(who, userDailyMax);
-    if (!mine.ok) return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'cap', retryAfterSec: mine.retryAfterSec });
-    const taken = daily.take('all', dailyMax);
+    // Two daily ceilings, counted together before the call: one per person (so one account cannot use up everyone's), then one for the whole server.
+    const taken = await take({ feature: 'label', userId: String(res.locals.userId), person: userDailyMax, server: dailyMax });
+    if (!taken) return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'upstream' });
     if (!taken.ok) return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'cap', retryAfterSec: taken.retryAfterSec });
     try {
       const result = await readLabel(ask, key, model, image);
-      res.json({ ok: true, result, left: Math.min(daily.left(who, userDailyMax), daily.left('all', dailyMax)), max: userDailyMax }); // this person's count (or the server's when that is lower), so the sheet can say how many are left (brief barcode-miss-ladder)
+      res.json({ ok: true, result, left: taken.left, max: userDailyMax }); // this person's count (or the server's when that is lower), so the sheet can say how many are left (brief barcode-miss-ladder)
     } catch (err) {
       // Never log the photo, the key or the reply: the error name or status is enough.
       console.warn(JSON.stringify({ msg: 'label scan failed', reason: err instanceof Error ? (err.name === 'Error' ? err.message : err.name) : 'unknown' }));
@@ -163,10 +170,10 @@ export function scanRoutes({ key, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAIL
     // This person's allowance (an admin account is exempt: owner, 2026-11-17), then the server's, which stays the spend backstop for everyone.
     const isAdmin = (res.locals.account as { isAdmin?: unknown } | undefined)?.isAdmin === true;
     // `scope` says which ceiling stopped it, so the app can tell a person who used their own five from one the whole server's 100 stopped (PR 1027 review).
-    // The server's ceiling is looked at first and counts nothing, so a scan it refuses does not use up the person's own allowance.
-    if (daily.left('receipt', receiptDailyMax) <= 0) return void res.status(503).json({ ok: false, error: RECEIPT_UNAVAILABLE, why: 'cap', scope: 'server' });
-    if (!isAdmin && !daily.take(`receipt:${String(res.locals.userId)}`, receiptUserDailyMax).ok) return void res.status(503).json({ ok: false, error: RECEIPT_UNAVAILABLE, why: 'cap', scope: 'person' });
-    daily.take('receipt', receiptDailyMax); // counted now: nothing can have used the last one since the check above (one thread)
+    // A scan either ceiling refuses counts against neither.
+    const taken = await take({ feature: 'receipt', userId: String(res.locals.userId), person: isAdmin ? null : receiptUserDailyMax, server: receiptDailyMax });
+    if (!taken) return void res.status(503).json({ ok: false, error: RECEIPT_UNAVAILABLE, why: 'upstream' });
+    if (!taken.ok) return void res.status(503).json({ ok: false, error: RECEIPT_UNAVAILABLE, why: 'cap', scope: taken.scope });
     try {
       res.json({ ok: true, result: await readReceipt(ask, key, receiptModel, body!.image as string, items) });
     } catch (err) {
@@ -184,14 +191,12 @@ export function scanRoutes({ key, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAIL
       if (!saidNoKey) { saidNoKey = true; console.warn(JSON.stringify({ msg: 'scan is off: ANTHROPIC_API_KEY is not set' })); }
       return void res.status(503).json({ ok: false, error: SUPPLEMENT_UNAVAILABLE, why: 'no-key' });
     }
-    const who = `supp:${String(res.locals.userId)}`;
-    const mine = daily.take(who, supplementUserDailyMax);
-    if (!mine.ok) return void res.status(503).json({ ok: false, error: SUPPLEMENT_UNAVAILABLE, why: 'cap', retryAfterSec: mine.retryAfterSec });
-    const taken = daily.take('supp', supplementDailyMax);
+    const taken = await take({ feature: 'supp', userId: String(res.locals.userId), person: supplementUserDailyMax, server: supplementDailyMax });
+    if (!taken) return void res.status(503).json({ ok: false, error: SUPPLEMENT_UNAVAILABLE, why: 'upstream' });
     if (!taken.ok) return void res.status(503).json({ ok: false, error: SUPPLEMENT_UNAVAILABLE, why: 'cap', retryAfterSec: taken.retryAfterSec });
     try {
       const result = await readSupplement(ask, key, supplementModel, image);
-      res.json({ ok: true, result, left: Math.min(daily.left(who, supplementUserDailyMax), daily.left('supp', supplementDailyMax)), max: supplementUserDailyMax });
+      res.json({ ok: true, result, left: taken.left, max: supplementUserDailyMax });
     } catch (err) {
       // Never log the photo, the key, the reply or the ingredient text: the error name or status is enough.
       console.warn(JSON.stringify({ msg: 'bottle scan failed', reason: err instanceof Error ? (err.name === 'Error' ? err.message : err.name) : 'unknown' }));

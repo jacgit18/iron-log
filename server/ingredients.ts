@@ -3,9 +3,9 @@ import { Router } from 'express';
 import type { Kysely } from 'kysely';
 import { askModelJson } from './claudeApi.ts';
 import { inUserTransaction } from './auth.ts';
-import { dayCap } from './dayCap.ts';
 import type { DB } from './db/types.ts';
 import { askPlainFoods } from './foodSearch.ts';
+import { dbUseCaps, type Caps } from './useCaps.ts';
 import { jsonFromReply } from '../src/shared/scan.ts';
 import { cleanLineMatch, cleanLines, cleanPicks, cleanPlan, confidenceOf, isSaltOnly, normalizeLine, hasAmount, rankForTerm, statesOwnAmount, termMatchesLine, textGrams, textVolumeMl, MAX_LINE, MAX_LINES, type LineMatch } from '../src/shared/ingredientMatch.ts';
 import type { FoodHit } from '../src/shared/foods.ts';
@@ -70,8 +70,9 @@ export interface ResolveDeps {
   model: string;
   cache: MatchCache;
   /** Called once, before the first model call, only when at least one line is not cached. Returning `ok: false` stops the request. */
-  gate?: () => { ok: true } | { ok: false; retryAfterSec: number };
+  gate?: () => Gate | Promise<Gate>;
 }
+export type Gate = { ok: true } | { ok: false; retryAfterSec: number };
 export type Resolved = { ok: true; lines: LineMatch[]; usage: Usage; cached: number } | { ok: false; retryAfterSec: number };
 
 /** Added to the plan prompt for the second try after a wrong-length answer. */
@@ -119,7 +120,7 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
   const todo = [...todoByKey].map(([key, line]) => ({ key, line }));
   const cached = results.size; // distinct lines answered from the cache
   if (todo.length > 0) {
-    const gate = deps.gate?.();
+    const gate = await deps.gate?.();
     if (gate && !gate.ok) return { ok: false, retryAfterSec: gate.retryAfterSec };
     const planUser = JSON.stringify(todo.map((t, i) => ({ i, line: t.line })));
     const askPlan = async (system: string) => cleanPlan(await call(deps, system, planUser, PLAN_SCHEMA, planTokens(todo.length), usage), todo.length);
@@ -206,19 +207,18 @@ export interface IngredientDeps {
   usdaKey?: string;
   /** INGREDIENTS_MODEL. Unset: DEFAULT_MODEL. */
   model?: string;
-  /** INGREDIENTS_DAILY_MAX: model-backed fills a day for the whole server (one instance's memory); 0 switches Fill off. Unset: DEFAULT_DAILY_MAX. */
+  /** INGREDIENTS_DAILY_MAX: model-backed fills a day for the whole server; 0 switches Fill off. Unset: DEFAULT_DAILY_MAX. */
   dailyMax?: number;
   /** One signed-in person's model-backed fills a day (no env var). */
   userDailyMax?: number;
   fetch?: typeof fetch;
-  now?: () => number;
   /** Tests and scripts: a stand-in for the Postgres cache. */
   cache?: (userId: string) => MatchCache;
 }
 
-export function ingredientRoutes(db: Kysely<DB>, { key, usdaKey, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAILY_MAX, userDailyMax = DEFAULT_USER_DAILY_MAX, fetch: ask = fetch, now = Date.now, cache }: IngredientDeps = {}): Router {
+export function ingredientRoutes(db: Kysely<DB>, { key, usdaKey, model = DEFAULT_MODEL, dailyMax = DEFAULT_DAILY_MAX, userDailyMax = DEFAULT_USER_DAILY_MAX, fetch: ask = fetch, cache }: IngredientDeps = {}): Router {
   const router = Router();
-  const daily = dayCap(now);
+  const caps = dbUseCaps(db);
   let saidOff = false;
 
   router.post('/resolve', async (req, res) => {
@@ -229,19 +229,20 @@ export function ingredientRoutes(db: Kysely<DB>, { key, usdaKey, model = DEFAULT
       return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: dailyMax <= 0 ? 'off' : 'no-key' });
     }
     const userId = String(res.locals.userId);
-    const who = `ingredients:${userId}`;
-    // Counted before the model call, and only when something is not cached: person first, then the whole server (dayCap.ts: per instance, so the spend limit on the key is the real ceiling).
-    const gate = () => {
-      // The server's ceiling is looked at first, so a request it refuses does not cost this person one of their fills.
-      if (daily.left('ingredients', dailyMax) <= 0) return daily.take('ingredients', dailyMax);
-      const mine = daily.take(who, userDailyMax);
-      if (!mine.ok) return mine;
-      return daily.take('ingredients', dailyMax);
+    const cap: Caps = { feature: 'ingredients', userId, person: userDailyMax, server: dailyMax };
+    let left: number | null = null;
+    // Counted before the model call, and only when something is not cached: the person and the server together (useCaps.ts).
+    const gate = async () => {
+      const taken = await caps.take(cap);
+      if (taken.ok) left = taken.left;
+      return taken;
     };
     try {
       const out = await resolveLines(lines, { ask, key, usdaKey, model, cache: (cache ?? (id => postgresCache(db, id)))(userId), gate });
       if (!out.ok) return void res.status(503).json({ ok: false, error: UNAVAILABLE, why: 'cap', retryAfterSec: out.retryAfterSec });
-      res.json({ ok: true, lines: out.lines, left: Math.min(daily.left(who, userDailyMax), daily.left('ingredients', dailyMax)), max: userDailyMax });
+      // A fill answered from the cache counted nothing, so the number is read now; an answer that cost nothing is not refused when it cannot be.
+      left ??= await caps.left(cap).catch(() => null);
+      res.json({ ok: true, lines: out.lines, left, max: userDailyMax });
     } catch (err) {
       // Never log a line, the key or a reply: the error name or status is enough.
       console.warn(JSON.stringify({ msg: 'fill nutrition failed', reason: err instanceof Error ? (err.name === 'Error' ? err.message : err.name) : 'unknown' }));
