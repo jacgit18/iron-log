@@ -219,7 +219,7 @@ describe('proposeItem and tidyName', () => {
     expect(tidyName('')).toBe('');
   });
   it('fills a plain count line with the receipt store when it is on the list', () => {
-    expect(proposeItem(line(), 'BJS WHOLESALE CLUB', ["BJ's", 'Aldi'])).toEqual({ n: 'Zevia soda 12pk', store: "BJ's", qty: '1', price: '8.99', unit: '', raw: 'ZEVIA SODA 12PK' });
+    expect(proposeItem(line(), 'BJS WHOLESALE CLUB', ["BJ's", 'Aldi'])).toEqual({ n: 'Zevia soda 12pk', store: "BJ's", qty: '1', price: '8.99', unit: '', follow: true, raw: 'ZEVIA SODA 12PK' });
   });
   it('pre-ticks Not a food from the name only: dish soap yes, a soda no', () => {
     expect(proposeItem(line({ text: 'DAWN DISH SOAP' }), undefined, []).nonFood).toBe(true);

@@ -28,11 +28,13 @@ describe('stageAllUnmatched', () => {
     const r = run(lines, { choices, listItems: [item('Eggs'), item('Rice')] });
     expect(r.added.map(x => x.n)).toEqual(['Milk']);
   });
-  it('skips a row with no price, a name already on the list and a name staged by hand or earlier in the same press', () => {
+  it('skips a row with no price, and points a name already on the list or staged by hand at that item', () => {
     const lines = [line('RETURN', 0), line('EGGS', 500), line('MILK', 400), line('milk', 410, { qty: 1 }), line('RICE', 300)];
     const r = run(lines, { listItems: [item('Eggs')], staged: [{ id: 'new:9', n: 'Rice', store: '', qty: 1, cents: 300 }] });
     expect(r.added.map(x => x.n)).toEqual(['Milk']);
-    expect(r.skipped.map(s => [s.text, s.reason])).toEqual([['RETURN', 'no price'], ['EGGS', 'already on your list'], ['RICE', 'already on your list']]);
+    expect(r.skipped.map(s => [s.text, s.reason])).toEqual([['RETURN', 'no price']]);
+    expect(r.picks.map(p => [p.id, p.lines])).toEqual([['i-Eggs', [1]], ['new:1', [2, 3]], ['new:9', [4]]]);
+    expect(r.attached).toEqual([{ line: 1, id: 'i-Eggs' }, { line: 4, id: 'new:9' }]);
   });
   it('makes one item for a merged row', () => {
     const r = run([line('EGGS', 500), line('EGGS', 500), line('MILK', 400)]);
@@ -42,7 +44,7 @@ describe('stageAllUnmatched', () => {
   it('puts a row on the new store and marks it, or on Anywhere when there is none', () => {
     const lines = [line('EGGS', 500), line('MILK', 400)];
     expect(run(lines, { receiptStore: 'Aldi', newStore: 'Aldi' }).added.every(x => x.store === 'Aldi' && x.atNew === true)).toBe(true);
-    expect(run(lines).added.every(x => x.store === '' && x.atNew === undefined)).toBe(true);
+    expect(run(lines).added.every(x => x.store === '' && x.atNew === true)).toBe(true);
     expect(run(lines, { receiptStore: 'Costco', stores: ['Costco'] }).added.every(x => x.store === 'Costco')).toBe(true);
     expect(NEW_STORE).toBeTruthy();
   });
@@ -75,12 +77,22 @@ describe('undoAddAll', () => {
   });
 });
 
+describe('undoAddAll on lines matched to an item already there', () => {
+  it('frees only the lines this press matched', () => {
+    const choices: Choice[] = [{ itemId: 'i-Eggs', include: true }, { itemId: 'i-Eggs', include: true }, { itemId: 'i-Rice', include: true }];
+    const attached = [{ line: 1, id: 'i-Eggs' }, { line: 2, id: 'i-Eggs' }]; // line 2 was re-pointed since
+    expect(undoAddAll([], [], choices, attached).choices).toEqual([choices[0], { itemId: null, include: false }, choices[2]]);
+  });
+});
+
 describe('addAllText', () => {
   it('counts what was added and each reason for a skip', () => {
     expect(addAllText({ added: [], skipped: [] })).toBe('Nothing was added.');
     const a = [{ id: 'n', n: 'x', store: '', qty: 1, cents: 1 }];
     expect(addAllText({ added: a, skipped: [] })).toBe('Added 1 new item (saved when you press Apply).');
-    expect(addAllText({ added: [...a, ...a], skipped: [{ text: 'a', reason: 'no price' }, { text: 'b', reason: 'already on your list' }, { text: 'c', reason: 'already on your list' }] }))
-      .toBe('Added 2 new items (saved when you press Apply). 3 skipped: 1 with no price, 2 already on your list.');
+    expect(addAllText({ added: [...a, ...a], skipped: [{ text: 'a', reason: 'no price' }, { text: 'b', reason: 'list full' }, { text: 'c', reason: 'list full' }] }))
+      .toBe('Added 2 new items (saved when you press Apply). 3 skipped: 1 with no price, 2 left out because the list is full.');
+    expect(addAllText({ added: [], skipped: [], attached: [{ line: 1, id: 'i' }, { line: 4, id: 'j' }] })).toBe('Matched 2 lines to items already on your list.');
+    expect(addAllText({ added: a, skipped: [], attached: [{ line: 1, id: 'n' }] })).toBe('Added 1 new item (saved when you press Apply).');
   });
 });

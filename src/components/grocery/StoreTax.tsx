@@ -5,10 +5,10 @@ import { receiptsText } from '../../lib/groceryLedger.js';
 import { taxPercentText } from '../../lib/groceryTax.js';
 import './StoreTax.css';
 
-// The sales tax a store's receipt shows for this month, typed in dollars (Tax checkbox, then the amount), and beside it the rewards credit the receipt took off (Rewards
-// checkbox, then the amount; brief receipt-rewards-credit). Tax is added to what you spent there and Rewards taken off, so the totals match what the card was charged.
+// The sales tax a store's receipt shows for this month, typed in dollars (Tax checkbox, then the amount), and beside it the discounts the receipt took off (Discounts
+// checkbox, then the amount; brief receipt-rewards-credit). Tax is added to what you spent there and Discounts taken off, so the totals match what the card was charged.
 // The percent beside the tax is only what the amount comes to on the ticked items, to show it looks right.
-interface BoxProps { label: 'Tax' | 'Rewards'; store: string; cents: number | undefined; write: (c: number | null) => void; bad: string; onError?: (msg: string | null) => void; note?: string | null; receipts?: number }
+interface BoxProps { label: 'Tax' | 'Discounts'; store: string; cents: number | undefined; write: (c: number | null) => void; bad: string; onError?: (msg: string | null) => void; note?: string | null; receipts?: number }
 
 function MoneyBox({ label, store, cents, write, bad, onError, note, receipts = 0 }: BoxProps) {
   const [on, setOn] = useState(!!cents);
@@ -50,7 +50,7 @@ export default function StoreTax({ mk, store, cents, credit, taxReceipts = 0, cr
   return (
     <div className="gtaxrow">
       <MoneyBox label="Tax" store={store} cents={cents} bad="Tax is dollars, like 2.22." onError={onError} write={c => useAppStore.getState().setGroceryTax(mk, store, c)} note={pct ? `${pct} of ${money(subtotal)}` : null} receipts={taxReceipts} />
-      <MoneyBox label="Rewards" store={store} cents={credit} bad="Rewards is dollars, like 17.27." onError={onError} write={c => useAppStore.getState().setGroceryCredit(mk, store, c)} receipts={creditReceipts} />
+      <MoneyBox label="Discounts" store={store} cents={credit} bad="Discounts are dollars, like 17.27." onError={onError} write={c => useAppStore.getState().setGroceryCredit(mk, store, c)} receipts={creditReceipts} />
     </div>
   );
 }

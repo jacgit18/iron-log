@@ -247,9 +247,9 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('Scan label');
     expect(text).toContain('Scan the bottle’s label');
     expect(text).toContain('Scan receipt');
-    // the per-account scan count (brief: scans open to everyone, PR 804): the policy says it is open to every signed-in account and the count is in memory only.
+    // the per-account scan count (brief: scans open to everyone, PR 804): the policy says it is open to every signed-in account and what is counted (saved since ADR 209).
     expect(text).toContain('open to every signed-in account');
-    expect(text).toContain('never written to the database');
+    expect(text).toContain('That count is saved with your account');
     // "we do not keep a label photo": the scan route's own header promises the photo is never written, logged or cached.
     expect(scan).toMatch(/never written to disk or the database, never logged, never cached/);
     expect(text).toContain('we do not keep a label photo');
@@ -269,6 +269,12 @@ describe('the policy and the system agree', () => {
   it("says what is stored for the assistant's spending limit, and that erasing does not reset it", () => {
     // brief assistant-spend-cap, ADR 207 (privacy 1.23): an amount and a start time per account, and one total with no account.
     for (const words of ['how much your questions have cost in the current 24 hours', 'no questions or answers', 'Erasing your data does not reset it; deleting your account removes it', 'The assistant’s daily spending total for your account']) expect(policy).toContain(words);
+  });
+
+  it("says that the scan and fill counts are saved, and that erasing does not reset them", () => {
+    // brief saved-day-caps, ADR 209 (privacy 1.25).
+    for (const words of ['That count is saved with your account', 'how many fills your account has used in the last 24 hours', 'How many scans and fills your account has used today']) expect(policy).toContain(words);
+    expect(policy).not.toContain('is never written to the database');
   });
 
   it('the pages link to each other and carry a date and version', () => {

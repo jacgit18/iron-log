@@ -12,7 +12,11 @@ let db: Kysely<DB>; let stop: () => Promise<void>; let server: Server | undefine
 beforeAll(async () => { ({ db, stop } = await startTestDatabase()); }, 120_000);
 afterEach(() => { vi.restoreAllMocks(); return new Promise<void>(done => (server ? server.close(() => done()) : done())); });
 afterAll(async () => { await stop?.(); });
-beforeEach(async () => { await db.deleteFrom('ingredient_matches').execute(); });
+beforeEach(async () => {
+  await db.deleteFrom('ingredient_matches').execute();
+  await db.deleteFrom('use_counts').execute(); // the saved fill counts would carry from test to test (useCaps.ts)
+  await db.deleteFrom('use_totals').execute();
+});
 
 const usdaFood = (fdcId: number, description: string, kcal: number) => ({ fdcId, description, foodNutrients: [{ nutrientNumber: '208', value: kcal }, { nutrientNumber: '203', value: 10 }, { nutrientNumber: '205', value: 70 }, { nutrientNumber: '204', value: 1 }, { nutrientNumber: '303', value: 4.6 }] });
 const FOODS: Record<string, ReturnType<typeof usdaFood>[]> = {
