@@ -5,12 +5,12 @@ const scenario: Scenario = {
   steps: [
     'In Recipes, save a recipe of your own named "Green marinade seasoning" in Seasonings.',
     'Ask the assistant for chicken wings seasoned with salt, black pepper and your green marinade seasoning.',
-    'Tap Save to Recipes and open the saved recipe to edit it.',
+    'Tap Save to Recipes and open the saved recipe.',
   ],
   expected: [
     'The saved food is listed under the saved seasonings by name.',
     'The line on the card ends with "your saved Green marinade seasoning"; the assistant does not say it cannot see saved foods.',
-    'That ingredient line is linked to the saved seasoning.',
+    'That ingredient line shows Green marinade seasoning as a link that opens it.',
   ],
 };
 

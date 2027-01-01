@@ -5,7 +5,7 @@ const scenario: Scenario = {
   steps: [
     'On the Progress tab press the round assistant button, tick the box about Anthropic and ask: "Honey Sriracha chicken wings, 2 lb bone-in, and a separate glaze recipe under sauces".',
     'On the first card tap Save to Recipes, on the second tap Discard.',
-    'Open Nutrition, then Manage, and look at Recipes.',
+    'Open Daily, then Foods, and look under Recipes.',
   ],
   expected: [
     'Two cards appear in one answer, one for the wings and one for the glaze, each working out its own numbers.',
