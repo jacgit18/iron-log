@@ -7,6 +7,14 @@ import { buysOf } from './groceryPurchases.js';
 export interface Purchase { month: string; at?: string; store: string; qty: number; cents: number | null; prices?: number[]; each: number | null }
 export interface ItemHistory { purchases: Purchase[]; cheapestEach: number | null; averageEach: number | null; topStore: string; priced: number }
 
+/** Newest first by date (a later receipt can be the older one); a purchase with no date stays where it was. */
+function byDate(list: Purchase[]): Purchase[] {
+  // sort-ok: ISO date strings, not names
+  const dated = list.filter(p => p.at).sort((a, b) => b.at!.slice(0, 10).localeCompare(a.at!.slice(0, 10)));
+  let i = 0;
+  return list.map(p => (p.at ? dated[i++]! : p));
+}
+
 const eachOf = (cents: number | null, prices?: number[]) => (prices ? Math.round(prices.reduce((a, c) => a + c, 0) / prices.length) : cents);
 
 export function itemHistory(item: GroceryItem, months: Readonly<Record<string, GroceryMonth>>): ItemHistory {
@@ -14,7 +22,7 @@ export function itemHistory(item: GroceryItem, months: Readonly<Record<string, G
     const m = months[month]!; const raw = m.lines[item.id];
     const open: Purchase[] = raw?.got === true ? (() => { const l = lineOf(item, m); return [{ month, ...(raw.at ? { at: raw.at } : {}), store: raw.store ?? item.store, qty: l.qty, cents: l.cents, ...(l.prices ? { prices: l.prices } : {}), each: eachOf(l.cents, l.prices) }]; })() : [];
     const closed: Purchase[] = buysOf(raw).map(b => ({ month, ...(b.at ? { at: b.at } : {}), store: b.store ?? item.store, qty: b.prices ? b.prices.length : b.qty ?? 1, cents: b.cents ?? null, ...(b.prices ? { prices: b.prices } : {}), each: eachOf(b.cents ?? null, b.prices) }));
-    return [...open, ...closed.reverse()]; // the open one is the latest; closed ones follow, newest first
+    return byDate([...open, ...closed.reverse()]); // the open one first, then closed ones newest first, then ordered by date
   });
   const prices = purchases.flatMap(p => (p.each == null ? [] : [p.each]));
   const counts = new Map<string, number>();
