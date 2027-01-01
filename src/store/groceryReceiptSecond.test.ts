@@ -94,6 +94,7 @@ describe('a later receipt for an item already bought this month', () => {
     apply(receipt('2026-11-03', 400), id);
     st().setGroceryHave(MK, id, false);
     const before = structuredClone(line(id));
+    expect(Object.keys(before!)).toEqual(['buys']); // Ran out leaves no open stamp, so the row has nothing to name as kept
     expect(planFor(receipt('2026-11-03', 450), id).repeats?.[id]).toEqual({ kind: 'skip', ask: true });
     const a = apply(receipt('2026-11-03', 450), id, { [id]: true });
     expect(a.done).toBe(1);

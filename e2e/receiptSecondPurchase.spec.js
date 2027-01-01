@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { photo } from './receiptHelpers.js';
+import { PNG, photo } from './receiptHelpers.js';
 
 // Receipt: a later receipt is a second purchase (brief receipt-second-purchase). The rule, Apply, Undo and the words are node tests (receiptSecondPurchase.test.ts,
 // groceryReceiptSecond.test.ts); this covers the wiring: the row's note and checkbox, what Apply writes with it on and off, the footer, and a receipt already recorded (left alone, or counted when the box is ticked).
@@ -81,4 +81,27 @@ test('a name typed on a row Apply leaves alone is still saved', async ({ page })
   await sheet.getByRole('button', { name: 'Apply 1 item' }).click();
   const names = await page.evaluate(() => JSON.parse(localStorage.getItem('ironlog:grocery/main')).items.map(i => i.n));
   expect(names).toContain('Brown eggs');
+});
+
+test('a To log receipt with nothing to write is marked logged, says so, and Undo puts it back', async ({ page }) => {
+  const row = { id: '1', savedAt: '2026-09-20T15:00:00.000Z', month: '2026-09', receiptDate: null, store: '', totalCents: null, note: '', sizeBytes: 1000, status: 'to_log' };
+  const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/api/receipts**', async route => {
+    const req = route.request();
+    if (req.url().endsWith('/photo')) return route.fulfill({ status: 200, contentType: 'image/jpeg', body: PNG });
+    if (req.method() === 'PATCH') { const { ifStatus: _, ...change } = req.postDataJSON(); Object.assign(row, change); return json(route, { ok: true, receipt: row }); }
+    return json(route, { ok: true, receipts: [row], count: 1, bytes: 1000, maxReceipts: 200, maxBytes: 62914560 });
+  });
+  await page.route('**/api/scan/receipt', route => json(route, { ok: true, result: { kind: 'ok', receipt: { date: '2026-09-03', lines: [{ text: 'ORG EGGS', qty: 1, grossCents: 400, discountCents: 0, matchId: 'eggs' }] } } }));
+  const ranOut = { buys: [{ at: '2026-09-03', rc: true, qty: 1, cents: 400 }] };
+  await seed(page, { eggs: ranOut });
+  await page.locator('#groc-tolog').getByRole('button', { name: 'Open' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Read this receipt' }).click();
+  await sheet.getByRole('button', { name: 'Apply, prices unchanged' }).click();
+  await expect(page.getByText('Logged the receipt for September 2026. No prices changed.')).toBeVisible();
+  expect(row.status).toBe('logged');
+  expect(await eggs(page)).toEqual(ranOut);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => row.status).toBe('to_log');
 });
