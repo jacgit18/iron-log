@@ -8,6 +8,7 @@ import {
 } from '../lib/grocery.js';
 import { addReceiptMoney, removeReceiptMoney } from '../lib/groceryLedger.js';
 import { MAX_RCPT_KEY, MAX_STORE, cleanAliases, cleanShare } from '../shared/grocery.js';
+import { ymd } from '../shared/dates.js';
 import { validGroceryBudget } from '../shared/validate.js';
 import { storeStatus } from '../lib/grocerySettle.js';
 import type { Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare } from '../types.ts';
@@ -72,6 +73,13 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
     if (err) return err;
     set({ grocery: g }); saveMain(g); return null;
   };
+  // "Still have it" (brief grocery-still-have) writes its one field itself: updateGroceryItem would refuse an item whose name a twin shares (two devices can make one).
+  const setKeptAt = (id: string, day: string | undefined) => mutateCatalogue(g => {
+    const it = g.items.find(i => i.id === id);
+    if (!it) return 'That item is gone.';
+    if (day) it.keptAt = day; else delete it.keptAt;
+    return null;
+  });
   const mutateMonth = (key: string, fn: (m: GroceryMonth) => void) => {
     if (!MONTH_RE.test(key) || get().blocked()) return;
     const m = structuredClone(get().groceryMonths[key] || emptyMonth());
@@ -458,6 +466,36 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
         if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
       });
       return !refused;
+    },
+
+    // The "Still have these?" list on Shopping (brief grocery-still-have). Both act only on a Have tick (a bought line is never listed), so no purchase is closed.
+    ranOutGroceryItem(month, id) {
+      if (!MONTH_RE.test(month) || get().blocked()) return false;
+      const it = get().grocery.items.find(i => i.id === id);
+      const l = get().groceryMonths[month]?.lines[id];
+      if (!it || !l?.have || l.got) return false;
+      get().setGroceryHave(month, id, false);
+      const closed = () => get().groceryMonths[month]?.lines[id]?.buys?.length ?? 0; // purchases closed so far: one more means it was bought and ran out again
+      const before = closed();
+      get().noteRemoved('grocerystill', it.n, () => {
+        if (get().blocked() || !get().grocery.items.some(i => i.id === id) || get().groceryMonths[month]?.lines[id]?.got || closed() !== before) return false; // bought since: leave it
+        get().setGroceryHave(month, id, true);
+        return true;
+      }, { verb: 'Ran out of' });
+      return true;
+    },
+    keepGroceryItem(month, id) {
+      if (!MONTH_RE.test(month) || get().blocked()) return false;
+      const it = get().grocery.items.find(i => i.id === id);
+      const l = get().groceryMonths[month]?.lines[id];
+      if (!it || !l?.have || l.got) return false;
+      const before = it.keptAt, today = ymd(new Date());
+      if (setKeptAt(id, today) !== null) return false;
+      get().noteRemoved('grocerystill', it.n, () => {
+        if (get().blocked() || get().grocery.items.find(i => i.id === id)?.keptAt !== today) return false; // changed since: leave it
+        return setKeptAt(id, before) === null;
+      }, { verb: 'Kept' });
+      return true;
     },
 
     setGroceryQty(month, id, qty) {
