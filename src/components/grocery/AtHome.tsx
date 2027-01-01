@@ -87,7 +87,7 @@ export default function AtHome({ g: all, months, nowKey }: { g: GroceryT; months
     <div className={editing ? 'gathome editing' : 'gathome'}>
       <div className="ghomehead gsharehead">
         {editing && <b className="geditbadge">Editing</b>}
-        <p className="note">{editing ? 'Add, rename, move or remove what you buy.' : 'Ticks carry into next month. Untick an item when you run out, and it comes back to Shopping. The purchase is kept with its date.'}</p>
+        {editing && <p className="note">Add, rename, move or remove what you buy.</p>}
         <div className="ghomebtns">
           <button type="button" className="btn sm ghost" id="groc-sharing" aria-pressed={sharingOpen} onClick={() => { setSharingSaved(false); setSharingOpen(v => !v); }}>{sharingOpen ? 'Close sharing groups' : 'Sharing groups'}</button>
           <button type="button" className="btn sm ghost" id="groc-edit" aria-pressed={editing} onClick={() => setEditMode(!editing)}>{editing ? 'Done' : 'Edit'}</button>
