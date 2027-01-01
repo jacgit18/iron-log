@@ -172,6 +172,16 @@ describe('erase and delete', () => {
   });
 });
 
+describe('ended rows', () => {
+  it('are cleared by a refused request too', async () => {
+    const [a, b] = [await newUser('a'), await newUser('b')];
+    await dbLedger(app, a, 1, 5).add(0.1);
+    await owner.updateTable('assistant_spend').set({ started_at: dayAgo }).execute();
+    expect((await dbLedger(app, b, 1, 0.01).hold(RESERVE_USD, 0)).held).toBe(false);
+    expect(await owner.selectFrom('assistant_spend').selectAll().execute()).toEqual([]);
+  });
+});
+
 describe('an account deleted while its question runs', () => {
   it('still counts the cost against the server total', async () => {
     let release = () => {};
