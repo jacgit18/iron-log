@@ -172,6 +172,36 @@ describe('erase and delete', () => {
   });
 });
 
+describe('an account deleted while its question runs', () => {
+  it('still counts the cost against the server total', async () => {
+    let release = () => {};
+    const gate = new Promise<void>(done => { release = done; });
+    const fn = vi.fn(async () => { await gate; return answer(); });
+    const s = await start({ fetch: fn as unknown as typeof fetch });
+    const asked = s.ask('ana');
+    await vi.waitFor(() => expect(fn).toHaveBeenCalled());
+    expect(await s.account('ana', 'delete', 'DELETE')).toBe(200);
+    release();
+    expect((await asked).status).toBe(200);
+    expect(await serverUsd()).toBeCloseTo(COST, 8);
+    expect(await owner.selectFrom('assistant_spend').selectAll().execute()).toEqual([]);
+  });
+});
+
+describe('a person who leaves before a model call is sent', () => {
+  it('is not charged the hold', async () => {
+    const left = new AbortController();
+    left.abort();
+    const a = await newUser('a');
+    const ask = model();
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await answerQuestion({ key: 'k', model: 'claude-sonnet-5-5', userDailyUsd: 1, dailyUsd: 5, ask, now: () => 0 }, dbLedger(app, a, 1, 5), async () => data, a, [{ role: 'user', content: 'hi' }], () => {}, left.signal);
+    quiet.mockRestore();
+    expect(ask).not.toHaveBeenCalled();
+    expect(await serverUsd()).toBe(0);
+  });
+});
+
 describe('one account cannot reach another, or the tables', () => {
   it('an account that has spent nothing reads all zeros', async () => {
     expect(await dbLedger(app, await newUser('a'), 1, 5).state()).toEqual({ personUsd: 0, personResetSec: 0, serverUsd: 0, serverResetSec: 0 });

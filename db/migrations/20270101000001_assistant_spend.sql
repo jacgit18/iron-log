@@ -62,7 +62,9 @@ begin
     update assistant_spend_total set usd = greatest(0, usd + p_usd) where started_at > t - interval '24 hours';
     return;
   end if;
-  insert into assistant_spend as a (user_id, started_at, usd) values (uid, t, p_usd)
+  -- An account deleted while its question was running has no row to write, and its cost still counts for the server. The lock on the user's
+  -- row makes a delete in progress finish first, so the insert cannot fail on it and take the server total down with it.
+  insert into assistant_spend as a (user_id, started_at, usd) select id, t, p_usd from users where id = uid for key share
     on conflict (user_id) do update set
       started_at = case when a.started_at > t - interval '24 hours' then a.started_at else t end,
       usd = case when a.started_at > t - interval '24 hours' then a.usd + p_usd else p_usd end;
@@ -74,7 +76,7 @@ end
 $$;
 
 -- The check and the hold in one step: holds p_amount against both totals only when both are under their cap and have at least p_need left.
--- Answers assistant_spend_state() as it was before the hold, plus "held". Also removes other accounts' ended rows, a few at a time.
+-- Answers assistant_spend_state() as it was before the hold, plus "held". Also removes ended rows, a few at a time.
 create function assistant_spend_hold(p_amount numeric, p_need numeric, p_person_max numeric, p_server_max numeric) returns jsonb
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -88,8 +90,8 @@ begin
   state := assistant_spend_state();
   ok := (state ->> 'personUsd')::numeric < p_person_max and p_person_max - (state ->> 'personUsd')::numeric >= p_need
     and (state ->> 'serverUsd')::numeric < p_server_max and p_server_max - (state ->> 'serverUsd')::numeric >= p_need;
+  delete from assistant_spend where user_id in (select user_id from assistant_spend where started_at <= clock_timestamp() - interval '24 hours' limit 200);
   if ok then
-    delete from assistant_spend where user_id in (select user_id from assistant_spend where started_at <= clock_timestamp() - interval '24 hours' limit 200);
     perform assistant_spend_add(p_amount);
   end if;
   return state || jsonb_build_object('held', ok);

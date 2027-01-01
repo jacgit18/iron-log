@@ -294,6 +294,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   const total: ModelUsage = { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 };
   let usd = 0;
   let unsaved = 0; // cost the ledger could not take yet: settled with the hold at the end
+  let giveBack = 0; // a draft hold left standing while a cost is unsaved: given back in the same write as that cost
   let budget = MAX_RESULT_CHARS;
   let rounds = 0;
   let keep = false; // the hold stands as the cost of a call that was cut off
@@ -326,6 +327,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
     try { return hasRoom(await ledger.state(), s.userDailyUsd, s.dailyUsd, REPAIR_RESERVE_USD); } catch { return false; }
   };
   const askDraft: AskDraft = async (system, user) => {
+    signal.throwIfAborted(); // gone during a database wait: nothing is sent, so no hold is kept for it
     inFlight = true;
     try {
       const r = await askModelJson(s.ask, s.key, s.model, { system, user, schema: DRAFT_SCHEMA, maxTokens: DRAFT_MAX_TOKENS, timeoutMs: Math.max(1000, msLeft() + 500), signal, ...(takesEffort(s.model) ? { effort: s.draftEffort ?? DEFAULT_DRAFT_EFFORT } : {}) });
@@ -517,8 +519,12 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
       if (err instanceof Error && err.message === 'stopped: max_tokens') return { final: { t: 'answer', text: DRAFT_TOO_LONG, tools: used } };
       throw err;
     } finally {
-      // Given back, except for a call cut off with no reply to measure: that hold stands as its cost.
-      if (!(inFlight && signal.aborted)) await ledger.add(-DRAFT_RESERVE_USD).catch(spendFailed);
+      // Given back, except for a call cut off with no reply to measure: that hold stands as its cost. While a cost is unsaved it is not
+      // given back on its own, or a database that stays down would lose the draft from both totals.
+      if (!(inFlight && signal.aborted)) {
+        if (unsaved > 0) giveBack += DRAFT_RESERVE_USD;
+        else await ledger.add(-DRAFT_RESERVE_USD).catch(spendFailed);
+      }
     }
   };
   if (!s.held) {
@@ -537,6 +543,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
         if (unsaved > 0) throw new Error('assistant spend not saved');
         if (!hasRoom(st, s.userDailyUsd, s.dailyUsd)) return finish({ t: 'error', why: 'cap', retryAfterSec: waitSec(st, s.userDailyUsd, s.dailyUsd) });
       }
+      signal.throwIfAborted(); // gone during a database wait: nothing is sent, so no hold is kept for it
       rounds++; inFlight = true;
       const reply = await askModelWithTools(s.ask, s.key, s.model, { system: systemPrompt(today), messages, tools, maxTokens: MAX_TOKENS, signal }).catch(async (err: unknown) => {
         const spent = (err as { spent?: ModelUsage } | null)?.spent;
@@ -629,7 +636,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   } finally {
     // Give the hold back, except for a call cut off with no reply to measure (timeout, the person leaving): that was paid for in part, so the hold stands as its cost.
     // A cost that could not be saved comes out of the same write; if that fails too, the hold stands.
-    const settle = unsaved - (keep ? 0 : RESERVE_USD);
+    const settle = unsaved - giveBack - (keep ? 0 : RESERVE_USD);
     if (settle) await ledger.add(settle).catch(spendFailed);
   }
 }
