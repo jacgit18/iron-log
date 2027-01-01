@@ -5,14 +5,14 @@
 
 // Says the bone is already gone, or the line is not the cut at all.
 const NOT_BONE = /\b(?:boneless|deboned|meat only|bones? removed|ground|minced|shredded|broth|stock|bouillon)\b/i;
-// A cut's word followed by one of these is a seasoning or a sauce for it, not the cut.
-const FOR_IT = String.raw`(?![-\s]+(?:sauce|seasoning|rub|spice|marinade|glaze|mix)\b)`;
+// A cut's word followed, directly or a word or two on, by one of these is a seasoning or sauce for it, or its meat alone. "with", "and" and the like start something else ("wings with dry rub").
+const FOR_IT = /\b(?:wings?|drumettes|drumsticks?|legs?|thighs?|ribs)(?:[-\s]+(?!(?:with|and|in|for|plus)\b)[a-z]+){0,2}?[-\s]+(?:sauce|seasoning|rub|spice|marinade|glaze|mix|meat)\b/i;
 const chicken = (line: string) => /\bchicken\b/i.test(line);
 const boneIn = (line: string) => /\bbone[-\s]?in\b/i.test(line);
 
 const CUTS: { share: number; has: (line: string) => boolean }[] = [
   { share: 0.68, has: l => /\bwhole (?:(?:raw|roasting|fryer|frying) )?chicken\b(?![-\s]*(?:wings?|breasts?|thighs?|legs?|drumsticks?))/i.test(l) },
-  { share: 0.62, has: l => new RegExp(String.raw`\b(?:wings?|drumettes)\b${FOR_IT}`, 'i').test(l) && !/\bturkey\b/i.test(l) },
+  { share: 0.62, has: l => /\b(?:wings?|drumettes)\b/i.test(l) && !/\bturkey\b/i.test(l) },
   { share: 0.66, has: l => /\bdrumsticks?\b/i.test(l) && chicken(l) },
   { share: 0.73, has: l => /\bleg quarters?\b|\bchicken legs?\b/i.test(l) && chicken(l) },
   { share: 0.84, has: l => /\bthighs?\b/i.test(l) && chicken(l) && boneIn(l) },
@@ -22,6 +22,6 @@ const CUTS: { share: number; has: (line: string) => boolean }[] = [
 
 /** The share of a stated weight that is food, for a bone-in cut; null when the weight is already all food or the cut is not one we have a figure for. */
 export function edibleShare(line: string): number | null {
-  if (NOT_BONE.test(line)) return null;
+  if (NOT_BONE.test(line) || FOR_IT.test(line)) return null;
   return CUTS.find(c => c.has(line))?.share ?? null;
 }
