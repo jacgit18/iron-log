@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askExtra, chatFocus, checkingText, countsAsDraft, dropRevising, draftMessage, equipmentChoices, MESSAGES, revisingAfter, toolWords } from './assistantView.js';
+import { askExtra, chatFocus, checkingText, countsAsDraft, DRAFT_FORM, dropRevising, draftMessage, equipmentChoices, MESSAGES, revisingAfter, toolWords } from './assistantView.js';
 import { cardDays, namesOf } from './draftProgram.js';
 import { DEFAULT_CFG } from './logic.js';
 import type { DraftEvent } from './assistantClient.js';
@@ -109,4 +109,9 @@ describe('dropRevising and chatFocus', () => {
     expect(chatFocus(true)).toBe('box');
     expect(chatFocus(false)).toBe('heading');
   });
+});
+
+it('the draft form lists what is sent and says the chat is kept', () => {
+  for (const part of ['this conversation so far', 'names, equipment and muscles', 'anything saved under My kitchen', 'Program A or B', 'kept in History']) expect(DRAFT_FORM.sent).toContain(part);
+  expect(DRAFT_FORM.sent).not.toContain('Nothing is stored');
 });
