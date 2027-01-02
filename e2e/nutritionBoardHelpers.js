@@ -6,12 +6,22 @@ export const openNutrition = async page => {
   await page.click('#daily-supplements');
   await expect(page.locator('#nb-h')).toBeVisible();
 };
-// The add sheet for the board's selected day (today unless a day was picked); `flow` is a way of adding by its name ("One-off food", "Find food", "Quick add", "Saved meals", "Recipes", "Copy yesterday", "Save as a meal"). Returns the dialog.
+// Opens a way of adding by its name in an open Add food sheet, opening More first when the way is folded under it (brief add-food-menu).
+export const openWay = async (sheet, name) => {
+  const way = sheet.getByRole('button', { name: new RegExp(`^${name}`) });
+  const more = sheet.locator('#nb-more[aria-expanded="false"]');
+  await expect(way.or(more).first()).toBeVisible();
+  if (!(await way.count())) await more.click();
+  await way.click();
+};
+// Opens More in the Add food sheet, so a check that a way is absent cannot pass just because More is closed.
+export const openMore = async sheet => { await sheet.locator('#nb-more').click(); await expect(sheet.locator('#nb-more')).toHaveAttribute('aria-expanded', 'true'); };
+// The add sheet for the board's selected day (today unless a day was picked); `flow` is a way of adding by its name ("One-off food", "Find food", "Saved meals", "Recipes", "Copy yesterday", "Save as a meal"). Returns the dialog.
 export const openAdd = async (page, flow) => {
   await page.locator('#nb-add').click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toBeVisible();
-  if (flow) await sheet.getByRole('button', { name: new RegExp(`^${flow}`) }).click();
+  if (flow) await openWay(sheet, flow);
   return sheet;
 };
 // The barcode reader and the camera stubbed, so a photo upload "scans" 016000275287; call it before page.reload() and the route stub for /api/foods/barcode/*.

@@ -3,7 +3,7 @@ import { amountText, usualStart } from './foodUnit.js';
 import { ateEntry, ateDayError, entryFromFood, fmtNum, hasMacros, servingNumbers } from './dietLog.js';
 import { logEntry, type Made, type Ports } from './logOrPlan.js';
 
-/* ---------- One tap logs at the usual portion (brief nutrition-log-first-portion-row, PR b): Quick add, Log in the Recipes way and a food picked in Find food. Pure: the store is passed in as `Ports`. A day ahead is not handled here: it plans through the portion sheet. ---------- */
+/* ---------- One tap logs at the usual portion (brief nutrition-log-first-portion-row, PR b): a recent food, Log in the Recipes way and a food picked in Find food. Pure: the store is passed in as `Ports`. A day ahead is not handled here: it plans through the portion sheet. ---------- */
 
 type Logger = Pick<Ports, 'addDietEntry' | 'removeDietEntry'>;
 type Food = Pick<Recipe, 'n' | 'kcal' | 'p' | 'c' | 'f' | 'micro' | 'cat' | 'servings' | 'usual' | 'unit' | 'plural'>;

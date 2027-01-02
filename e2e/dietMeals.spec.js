@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js';
-import { closeSheet, openAdd, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, openAdd, openMore, openNutrition, openWay, todayCol } from './nutritionBoardHelpers.js';
 
-// Saved meals (briefs diet-saved-meals, saved-meals-into-recipes). Save meal now makes a meal in Recipes and Quick add lists the Recipes meals; the rules are node tests (dietMeals.test.ts,
+// Saved meals (briefs diet-saved-meals, saved-meals-into-recipes). Save meal now makes a meal in Recipes and Saved meals lists the Recipes meals; the rules are node tests (dietMeals.test.ts,
 // quickMeals.test.ts, savedMealToRecipe.test.ts, dietSlice.test.ts). This covers the wiring: tick logged foods and name a meal, tap it to log it, a refused name, and the 20 a day limit.
 // Food is logged and meals are saved and tapped in the add sheet (ways: One-off food, Save as a meal, Saved meals); the day's Eaten list is on today's column of the Nutrition board.
 const nutrition = openNutrition;
@@ -10,7 +10,7 @@ const eaten = page => todayCol(page).locator('.nb-eat');
 const way = async (sheet, name) => {
   const back = sheet.getByRole('button', { name: 'Back to ways of adding' });
   if (await back.isVisible()) await back.click();
-  await sheet.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await openWay(sheet, name);
 };
 const log = async (sheet, name, kcal, p) => {
   await way(sheet, 'One-off food');
@@ -30,6 +30,7 @@ const save = async (sheet, name, foods) => {
 test('save two logged foods as a meal, tap it to log it again, and it survives a reload', async ({ page }) => {
   await nutrition(page);
   let sheet = await openAdd(page);
+  await openMore(sheet);
   await expect(sheet.getByRole('button', { name: /^Save as a meal/ })).toHaveCount(0); // nothing logged: the way to save is not offered (specs mealDoors)
   await log(sheet, 'Oats', 350, 12);
   await log(sheet, 'Banana', 100, 1);
@@ -70,7 +71,7 @@ test('a blank name, nothing ticked and a name a recipe already has are refused',
   await expect(sheet.getByRole('alert')).toContainText('already have a recipe or meal');
 });
 
-test('Quick add says meals are renamed and edited in Recipes', async ({ page }) => {
+test('Saved meals says meals are renamed and edited in Recipes', async ({ page }) => {
   await nutrition(page);
   const sheet = await openAdd(page);
   await log(sheet, 'Oats', 350, 12);

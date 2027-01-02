@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DietEntry, Recipe, Supplements } from '../types.ts';
-import { addFlows, addMode, addGroups, addingTo, mealAddShown, mealFlows, mealGroups, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival } from './nutritionBoard.js';
+import { addFlows, addMode, addMenu, addingTo, mealAddShown, mealFlows, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival } from './nutritionBoard.js';
 
 const TODAY = '2026-11-08'; // a Sunday
 const supp = (over: Partial<Supplements> = {}): Supplements => ({ waterGoal: 64, waterMode: 'weight', water: {}, boost: {}, items: [], taken: {}, ...over });
@@ -143,9 +143,9 @@ describe('the toolbar and what can be added', () => {
     expect(foodEditable(TODAY, TODAY)).toBe(true);
     expect(addFlows('2026-11-10', TODAY, 0)).toEqual(['meals', 'recipes']);
     expect(addFlows('2026-11-10', TODAY, 3)).toEqual(['meals', 'recipes']); // a day ahead never had the save row
-    expect(addFlows(TODAY, TODAY, 1)).toEqual(expect.arrayContaining(['quick', 'barcode', 'oneoff', 'find', 'meals', 'recipes']));
+    expect(addFlows(TODAY, TODAY, 1)).toEqual(expect.arrayContaining(['barcode', 'oneoff', 'find', 'meals', 'recipes']));
   });
-  it('the toolbar shortcuts follow the day: today and an earlier day log (scan only: Quick add and One-off food are in the Add food menu), a day ahead plans, and each is a way the add sheet offers', () => {
+  it('the toolbar shortcuts follow the day: today and an earlier day log (scan only: Find food and One-off food are in the Add food menu), a day ahead plans, and each is a way the add sheet offers', () => {
     expect(toolbarFlows(TODAY, TODAY)).toEqual(['barcode']);
     expect(toolbarFlows('2026-11-12', TODAY)).toEqual(['recipes', 'meals']);
     expect(toolbarFlows('2026-11-07', TODAY)).toEqual(['barcode']);
@@ -307,32 +307,30 @@ describe('windowDays', () => {
   });
 });
 
-describe('addGroups', () => {
-  it('today lists every way in three labelled groups, each way once', () => {
-    const g = addGroups(TODAY, TODAY, 2);
-    expect(g.map(x => x.label)).toEqual(['Fastest', 'From what you have', 'Whole days and meals']);
-    expect(g.flatMap(x => x.flows).sort()).toEqual([...addFlows(TODAY, TODAY, 2)].sort());
-  });
-  it('a day with nothing eaten has no Save as a meal row and keeps every other row', () => {
+describe('addMenu', () => {
+  const ways = (m: ReturnType<typeof addMenu>) => [...m.groups.flatMap(g => g.flows), ...m.more];
+  it('today and an earlier day show Find food, Scan and log and One-off food, with the rest under More', () => {
     for (const d of [TODAY, '2026-11-01']) {
-      const g = addGroups(d, TODAY, 0);
-      expect(g.flatMap(x => x.flows)).not.toContain('savemeal');
-      expect(g.flatMap(x => x.flows).sort()).toEqual(['barcode', 'combine', 'copy', 'find', 'meals', 'oneoff', 'quick', 'recipes']);
-      expect(g.find(x => x.label === 'Whole days and meals')?.flows).toEqual(['meals', 'copy']);
+      const m = addMenu(d, TODAY, 2);
+      expect(m.groups).toEqual([{ label: null, flows: ['find', 'barcode', 'oneoff'] }]);
+      expect(m.more).toEqual(['meals', 'recipes', 'combine', 'copy', 'savemeal']);
     }
-    expect(addFlows(TODAY, TODAY, 0)).not.toContain('savemeal');
-    expect(addFlows(TODAY, TODAY, 1)).toContain('savemeal');
   });
-  it('one eaten food brings the row back, in the same group', () => {
-    expect(addGroups(TODAY, TODAY, 1).find(x => x.label === 'Whole days and meals')?.flows).toEqual(['meals', 'copy', 'savemeal']);
+  it('every way the day offers is on the menu or under More, once', () => {
+    for (const d of [TODAY, '2026-11-01']) for (const eaten of [0, 1]) expect(ways(addMenu(d, TODAY, eaten)).sort()).toEqual([...addFlows(d, TODAY, eaten)].sort());
+    expect(ways(addMenu(TODAY, TODAY, 1, true)).sort()).toEqual([...mealFlows(addFlows(TODAY, TODAY, 1))].sort());
   });
-  it('a day ahead keeps only the groups that hold a way to plan', () => {
-    const g = addGroups('2026-11-10', TODAY, 0);
-    expect(g.map(x => x.label)).toEqual(['From what you have', 'Whole days and meals']);
-    expect(g.flatMap(x => x.flows)).toEqual(['recipes', 'meals']);
+  it('a day with nothing eaten has no Save as a meal', () => {
+    expect(addMenu(TODAY, TODAY, 0).more).toEqual(['meals', 'recipes', 'combine', 'copy']);
+    expect(addMenu(TODAY, TODAY, 1).more).toContain('savemeal');
   });
-  it('an earlier day lists the same ways as today', () => {
-    expect(addGroups('2026-11-01', TODAY, 2)).toEqual(addGroups(TODAY, TODAY, 2));
+  it("a meal's own Add has no Scan and log, Copy yesterday or Save as a meal", () => {
+    const m = addMenu(TODAY, TODAY, 3, true);
+    expect(m.groups).toEqual([{ label: null, flows: ['find', 'oneoff'] }]);
+    expect(m.more).toEqual(['meals', 'recipes', 'combine']);
+  });
+  it('a day ahead keeps its two groups and has no More', () => {
+    expect(addMenu('2026-11-10', TODAY, 0)).toEqual({ groups: [{ label: 'From what you have', flows: ['recipes'] }, { label: 'Whole days and meals', flows: ['meals'] }], more: [] });
   });
 });
 
@@ -481,19 +479,10 @@ describe('supplements taken through the Add button', () => {
   });
 });
 
-describe('mealGroups: the menu of a pressed meal', () => {
-  it('moves Saved meals into "From what you have" and drops the now-empty whole-days group', () => {
-    const groups = addGroups('2026-09-24', '2026-09-24', 3).map(g => ({ ...g, flows: g.flows.filter(f => mealFlows([f]).length > 0) })).filter(g => g.flows.length > 0);
-    expect(groups.map(g => g.label)).toEqual(['Fastest', 'From what you have', 'Whole days and meals']);
-    const merged = mealGroups(groups);
-    expect(merged.map(g => g.label)).toEqual(['Fastest', 'From what you have']);
-    expect(merged[1]!.flows).toEqual(['combine', 'find', 'recipes', 'meals']);
-  });
-});
 
 describe('mealFlows: the ways that log into a pressed meal', () => {
-  it('keeps Quick add, One-off, Find food, Saved meals and Recipes; leaves out the scan, Copy yesterday and Save as a meal', () => {
-    expect(mealFlows(addFlows('2026-09-24', '2026-09-24', 3))).toEqual(['quick', 'oneoff', 'combine', 'find', 'meals', 'recipes']);
+  it('keeps One-off, Combine foods, Find food, Saved meals and Recipes; leaves out the scan, Copy yesterday and Save as a meal', () => {
+    expect(mealFlows(addFlows('2026-09-24', '2026-09-24', 3))).toEqual(['oneoff', 'combine', 'find', 'meals', 'recipes']);
   });
 });
 

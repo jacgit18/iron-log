@@ -18,10 +18,10 @@ const row = (page, name, day = TODAY) => col(page, day).locator('.nb-eat', { has
 const calories = (page, day = TODAY) => col(page, day).getByRole('img', { name: /^Calories / });
 
 test.describe('one tap logs at the usual portion', () => {
-  test('Quick add: the chip logs at the usual, the sheet stays open, and Undo removes exactly that entry', async ({ page }) => {
+  test('Find food: the recent chip logs at the usual, the sheet stays open, and Undo removes exactly that entry', async ({ page }) => {
     await seed(page, [{ ...OATS, usual: 1.5 }], [{ id: 'old', d: TUE, n: 'Oats', kcal: 300, p: 10, from: 'o1' }, { id: 'k1', d: TODAY, n: 'Kept', kcal: 100, p: 5 }]);
     await openNutrition(page);
-    const sheet = await openAdd(page, 'Quick add');
+    const sheet = await openAdd(page, 'Find food');
     await sheet.getByRole('list', { name: 'Recent and favorites' }).getByRole('button', { name: 'Oats' }).click();
     await expect(sheet).toBeVisible(); // the sheet stays open: no portion sheet in between
     await expect(sheet.getByRole('status').last()).toContainText('Logged Oats, 1.5 portions.');

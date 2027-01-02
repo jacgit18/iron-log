@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { closeSheet, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, openMore, openNutrition, openWay, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief nutrition-meal-add-today (button review N8, stage 2): a meal's own Add on today logs into that meal, and the entry carries it (`s`). The rules (the stamped port, which ways are offered, where an entry is placed) are node tests
 // (stampMeal.test.ts, nutritionBoard.test.ts); this covers the wiring: the header button, the ways offered, an entry landing in the pressed meal ahead of the hour, and a reload keeping it.
@@ -23,7 +23,8 @@ test('today\'s meals each have an Add; its sheet says which meal and offers only
   await slot(page, 'Breakfast').getByRole('button', { name: 'Add to Breakfast' }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('Adding to Thu 24 · today · into Breakfast');
-  await expect(sheet.locator('.nb-menu .btn b')).toHaveText(['Quick add', 'One-off food', 'Combine foods', 'Find food', 'Recipes', 'Saved meals']); // no scan, no Copy yesterday, no Save as a meal
+  await openMore(sheet);
+  await expect(sheet.locator('.nb-menu .btn b')).toHaveText(['Find food', 'One-off food', 'More', 'Saved meals', 'Recipes', 'Combine foods']); // no scan, no Copy yesterday, no Save as a meal
   await expect(sheet.getByRole('group', { name: 'Which meal' })).toHaveCount(0); // today asks no meal: the one pressed is the meal
 });
 
@@ -51,10 +52,24 @@ test('a recipe logged from a meal\'s Add goes into that meal, not its usual meal
   await openNutrition(page);
   await slot(page, 'Snack').getByRole('button', { name: 'Add to Snack' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: /^Recipes/ }).click();
+  await openWay(sheet, 'Recipes');
   await sheet.getByRole('button', { name: 'Log Chili' }).click();
   await expect(sheet.getByRole('status').last()).toContainText('Logged Chili');
   await closeSheet(page);
   await expect(slot(page, 'Snack')).toContainText('Chili'); // its usual meal is Dinner
+  expect((await stored(page)).find(e => e.n === 'Chili')).toMatchObject({ s: 'snack' });
+});
+
+test('a recent food tapped in Find food from a meal\'s Add goes into that meal', async ({ page }) => {
+  await openNutrition(page);
+  await seedRecipes(page, [{ ...mk('chili', 'Chili'), fav: true, meal: 'dinner' }]);
+  await openNutrition(page);
+  await slot(page, 'Snack').getByRole('button', { name: 'Add to Snack' }).click();
+  const sheet = page.getByRole('dialog');
+  await openWay(sheet, 'Find food');
+  await sheet.getByRole('list', { name: 'Recent and favorites' }).getByRole('button', { name: 'Chili, favorite' }).click();
+  await expect(sheet.getByRole('status').last()).toContainText('Logged Chili');
+  await closeSheet(page);
+  await expect(slot(page, 'Snack')).toContainText('Chili');
   expect((await stored(page)).find(e => e.n === 'Chili')).toMatchObject({ s: 'snack' });
 });

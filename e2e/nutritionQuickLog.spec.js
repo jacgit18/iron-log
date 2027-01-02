@@ -8,8 +8,8 @@ import { closeSheet, openAdd, openNutrition, stubReader } from './nutritionBoard
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const photo = { name: 'barcode.png', mimeType: 'image/png', buffer: PNG };
 const eaten = page => page.locator('.nb-col.today .nb-eat'); // today's Eaten list on the Nutrition board
-// The Recent and favorites chips are in the add sheet's Quick add way (brief nutrition-board); the sheet is closed again before the next step.
-const chips = async page => (await openAdd(page, 'Quick add'));
+// The Recent and favorites chips are in the add sheet's Find food way, listed before any typing (brief add-food-menu); the sheet is closed again before the next step.
+const chips = async page => (await openAdd(page, 'Find food'));
 const openRecipes = async page => { await page.click('#tab-daily'); await page.click('#daily-recipes'); };
 const openDiet = openNutrition;
 const make = async (page, name = 'Boiled egg', kcal = '70', protein = '6') => {

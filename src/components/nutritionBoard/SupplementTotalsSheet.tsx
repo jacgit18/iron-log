@@ -97,7 +97,7 @@ export default function SupplementTotalsSheet({ day }: { day: string }) {
           <p className="note" id="stt-ing-note">{INGREDIENT_NOTE}</p>
         </section>
       )}
-      <p className="note stt-foot">Food counts only where the foods you logged list vitamins or minerals (a barcode scan, Find food, a label photo, or a recipe, ready-made food or meal built from those; Quick add and foods typed by hand add nothing), so a total can be low, and a total under a limit is not proof of safety. A supplement you also log as a food counts twice. {INTAKE_DISCLAIMER}</p>
+      <p className="note stt-foot">Food counts only where the foods you logged list vitamins or minerals (a barcode scan, Find food, a label photo, or a recipe, ready-made food or meal built from those; foods typed by hand add nothing), so a total can be low, and a total under a limit is not proof of safety. A supplement you also log as a food counts twice. {INTAKE_DISCLAIMER}</p>
       <div className="actions"><button type="button" className="btn primary" id="stt-done" onClick={() => st().closeModal()}>Done</button></div>
     </Sheet>
   );

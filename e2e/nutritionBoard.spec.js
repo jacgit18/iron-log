@@ -55,14 +55,14 @@ test('the toolbar names its day, starts on today and follows the day you tap; an
   await openNutrition(page);
   await expect(page.locator('.nb-target')).toHaveText('Adding to Thu 24 · today');
   await expect(page.locator('.nb-toolbar').getByRole('button', { name: 'Scan and log', exact: true })).toBeVisible(); // today logs eaten food
-  for (const f of ['Quick add', 'One-off food']) await expect(page.locator('.nb-toolbar').getByRole('button', { name: f, exact: true })).toHaveCount(0); // they are in the Add food menu
+  for (const f of ['Find food', 'One-off food']) await expect(page.locator('.nb-toolbar').getByRole('button', { name: f, exact: true })).toHaveCount(0); // they are in the Add food menu
   await expect(page.locator('.nb-toolbar').getByRole('button', { name: 'Recipes', exact: true })).toHaveCount(0);
   await col(page, '2026-09-26').getByRole('button', { name: /^Sat 26/ }).click();
   await expect(page.locator('.nb-target')).toHaveText('Adding to Sat 26');
   const bar = page.locator('.nb-toolbar');
   await expect(bar.getByRole('button', { name: 'Recipes', exact: true })).toBeVisible(); // a day ahead plans: its own shortcuts, so the toolbar keeps its shape
   await expect(bar.getByRole('button', { name: 'Saved meals', exact: true })).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Quick add' })).toHaveCount(0);
+  await expect(bar.getByRole('button', { name: 'Find food' })).toHaveCount(0);
   await expect(bar.getByRole('button', { name: 'Scan and log', exact: true })).toHaveCount(0);
   const edge = sel => page.locator(sel).evaluate(e => { const c = getComputedStyle(e); return { border: c.borderColor, ring: c.boxShadow }; });
   const picked = await edge('.nb-col[data-day="2026-09-26"]'), todayEdge = await edge('.nb-col.today');
@@ -141,7 +141,7 @@ test('a day ahead plans recipes into the picked meal, and shows the plan as a li
   await openNutrition(page);
   await col(page, '2026-09-25').getByRole('button', { name: /^Fri 25/ }).click();
   const sheet = await openAdd(page);
-  await expect(sheet.getByRole('button', { name: /^(Quick add|One-off food|Scan and log)/ })).toHaveCount(0); // food is eaten on the day; ahead only plans
+  await expect(sheet.getByRole('button', { name: /^(Find food|One-off food|Scan and log)/ })).toHaveCount(0); // food is eaten on the day; ahead only plans
   await sheet.getByRole('button', { name: 'Lunch' }).click();
   await sheet.getByRole('button', { name: /^Recipes/ }).click();
   await sheet.getByRole('button', { name: 'Plan Chili for Lunch' }).click();

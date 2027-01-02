@@ -2,9 +2,11 @@ import type { DietEntry, FoodType, Recipe } from '../types.ts';
 import { cleanGrams as cleanDietGrams, cleanKcal, cleanProtein } from '../shared/diet.js';
 import { withMicro } from '../shared/foodMicro.js';
 import { cleanGrams, scaleFood, type FoodHit } from '../shared/foods.js';
-import { hasMacros } from './dietLog.js';
+import { hasMacros, roomOn } from './dietLog.js';
+import { suggestNow } from './dietSuggest.js';
+import type { Food } from './foodMacros.js';
 
-/* ---------- Recent and favorites in Quick add (brief nutrition-quick-log): the foods you reach for most, as chips. Pure; the strip calls this. ---------- */
+/* ---------- Recent and favorites before a Find food search (briefs nutrition-quick-log, add-food-menu): the foods you reach for most, as chips. Pure; the strip calls this. ---------- */
 
 /** The most chips the strip shows. */
 export const QUICK_MAX = 8;
@@ -19,6 +21,12 @@ export function quickItems(entries: readonly DietEntry[], recipes: readonly Reci
   const ok = recipes.filter(r => hasMacros(r) && !r.from?.startsWith('c:') && (r.fav || last.has(r.id)));
   const byRecent = (a: Recipe, b: Recipe) => (last.get(b.id) ?? '').localeCompare(last.get(a.id) ?? '') || a.n.localeCompare(b.n);
   return [...ok.filter(r => r.fav).sort(byRecent), ...ok.filter(r => !r.fav).sort(byRecent)].slice(0, limit).map(r => ({ id: r.id, n: r.n, fav: !!r.fav }));
+}
+
+/** What the list before any typing shows (brief add-food-menu): the foods suggested for this hour, then recent and favorites. `full` is a day with no room left. Suggestions are for today only: 'now' means today's clock, so an earlier day gets none. */
+export function findStart(entries: DietEntry[], recipes: readonly Recipe[], day: string, today: string, hour: number): { full: boolean; suggested: Food[]; items: QuickItem[] } {
+  if (!roomOn(entries, day)) return { full: true, suggested: [], items: [] };
+  return { full: false, suggested: day === today ? suggestNow(entries, hour, today) : [], items: quickItems(entries, recipes) };
 }
 
 /** A scanned product eaten as `grams` of it, as the ready-made food to create (its numbers are for that amount: one portion) and the numbers to log; null for grams outside 1 to 5000 or numbers

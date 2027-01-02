@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DietEntry, Recipe } from '../types.ts';
-import { QUICK_MAX, existingReady, quickItems } from './dietRecent.js';
+import { QUICK_MAX, existingReady, findStart, quickItems } from './dietRecent.js';
 
 const rec = (id: string, n: string, extra: Partial<Recipe> = {}): Recipe => ({ id, n, cat: 'ready', ing: [], steps: [], kcal: 100, p: 5, ...extra });
 const ate = (id: string, d: string, from: string): DietEntry => ({ id, d, n: from, kcal: 100, p: 5, from });
@@ -34,5 +34,26 @@ describe('existingReady', () => {
     const list = [rec('a', 'Oats (Brand)'), rec('b', 'Chili', { cat: 'protein' })];
     expect(existingReady(list, ' oats (brand) ')?.id).toBe('a');
     expect(existingReady(list, 'Chili')).toBeUndefined();
+  });
+});
+
+describe('findStart', () => {
+  const recipes = [rec('a', 'Apple'), rec('b', 'Bread', { fav: true })];
+  const entries: DietEntry[] = [{ ...ate('1', '2026-11-07', 'a'), t: 12 }];
+  it('today has suggestions for the hour and the recent and favorite foods', () => {
+    const s = findStart(entries, recipes, '2026-11-08', '2026-11-08', 12);
+    expect(s.full).toBe(false);
+    expect(s.suggested.map(f => f.n)).toEqual(['a']);
+    expect(s.items.map(i => i.id)).toEqual(['b', 'a']);
+  });
+  it('an earlier day has recent and favorite foods and no suggestions', () => {
+    const s = findStart(entries, recipes, '2026-11-07', '2026-11-08', 12);
+    expect(s.suggested).toEqual([]);
+    expect(s.items.map(i => i.id)).toEqual(['b', 'a']);
+  });
+  it('is empty with no history, and full on a day with 20 foods', () => {
+    expect(findStart([], [], '2026-11-08', '2026-11-08', 12)).toEqual({ full: false, suggested: [], items: [] });
+    const day = Array.from({ length: 20 }, (_, i) => ate(`d${i}`, '2026-11-08', 'a'));
+    expect(findStart(day, recipes, '2026-11-08', '2026-11-08', 12)).toEqual({ full: true, suggested: [], items: [] });
   });
 });

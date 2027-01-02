@@ -8,7 +8,7 @@ import { useLegacyMeals } from '../../store/useLegacyMeals.js';
 import type { PlanSlot } from '../../types.ts';
 import './Diet.css';
 
-// Your meals in Quick add (briefs diet-saved-meals, saved-meals-into-recipes): the meals in Recipes (built from foods, or saved from what you logged, or moved here from the old saved-meals list; the old list is read only for a meal that could not move yet). One tap logs each food of a meal as its own entry
+// Your meals in Saved meals (briefs diet-saved-meals, saved-meals-into-recipes): the meals in Recipes (built from foods, or saved from what you logged, or moved here from the old saved-meals list; the old list is read only for a meal that could not move yet). One tap logs each food of a meal as its own entry
 // on the day shown. They are renamed, edited and deleted in Recipes. `full` is a day with no room left: logging one is off.
 export default function SavedMeals({ day, slot, full, onAdded }: { day: string; slot?: PlanSlot; full: boolean; onAdded: (text: string) => void }) { // `slot`: the meal pressed on today, which every entry is logged into
   const recipes = useAppStore(s => s.recipes);

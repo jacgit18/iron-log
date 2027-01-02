@@ -90,7 +90,7 @@ test('quick add logs a food, the meters move, it is offered again, Delete has Un
   await expect(todayCol(page).getByRole('img', { name: /Calories eaten so far: 200 \/ 2,800 kcal/ })).toBeVisible();
   await expect(todayCol(page).getByRole('img', { name: /Protein eaten so far: 4 \/ 150 g/ })).toBeVisible();
   await expect(todayCol(page).getByRole('img', { name: /Fat eaten so far: 0.5 \/ 80 g/ })).toBeVisible();
-  const quick = await openAdd(page, 'Quick add');
+  const quick = await openAdd(page, 'Find food');
   await quick.getByRole('button', { name: 'Rice · 200 kcal' }).click(); // offered again in one tap
   await closeSheet(page);
   await expect(eaten(page)).toHaveCount(2);

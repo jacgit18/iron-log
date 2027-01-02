@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.js';
 import { closeSheet, openAdd, openNutrition } from './nutritionBoardHelpers.js';
 
 // Saved meals move into Recipes (brief saved-meals-into-recipes, part 2). The move, its once-only record and the plan remap are node tests
-// (quickMeals.test.ts, dietSlice.test.ts); this covers what they cannot: a real load with old saved meals, the meals showing in Recipes and Quick add, and no second copy after a reload.
+// (quickMeals.test.ts, dietSlice.test.ts); this covers what they cannot: a real load with old saved meals, the meals showing in Recipes and Saved meals, and no second copy after a reload.
 const seedOld = async page => {
   await page.evaluate(() => {
     const cfg = JSON.parse(localStorage.getItem('ironlog:config/main') || '{}');
@@ -12,7 +12,7 @@ const seedOld = async page => {
   await page.reload();
 };
 
-test('old saved meals appear in Recipes and Quick add once, with their saved numbers, and a reload does not copy them again', async ({ page }) => {
+test('old saved meals appear in Recipes and Saved meals once, with their saved numbers, and a reload does not copy them again', async ({ page }) => {
   await seedOld(page);
   await openNutrition(page);
   const list = (await openAdd(page, 'Saved meals')).getByRole('list', { name: 'Saved meals' }); // the add sheet's Saved meals way
@@ -42,7 +42,7 @@ test('with 300 recipes a saved meal that cannot move stays listed with a note to
   await expect(page.locator('.rc-row', { hasText: 'Usual breakfast' })).toHaveCount(0);
 });
 
-test('once every saved meal has moved, Quick add shows each once and no waiting note', async ({ page }) => {
+test('once every saved meal has moved, Saved meals shows each once and no waiting note', async ({ page }) => {
   await seedOld(page);
   await openNutrition(page);
   const sheet = await openAdd(page, 'Saved meals');
