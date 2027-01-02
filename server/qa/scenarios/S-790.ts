@@ -9,7 +9,7 @@ const scenario: Scenario = {
     'In "Anything else (optional)" type: one large nonstick pan, and press Enter. Then reload the page and go back to the panel.',
   ],
   expected: [
-    'Step 1: the panel says the assistant uses this when you ask how to cook something, that what you type in the chat wins, and that it is sent with every assistant question.',
+    'Step 1: the panel reads "The assistant uses this when you ask how to cook something, so you need not say it each time. What you type in the chat wins. It is sent to the assistant with every question you ask it."',
     'Step 2: each of the three mode buttons shows as on; the other seven (Air Roast, Air Broil, Broil, Toast, Dehydrate, Pressure cook, Slow cook) show as off.',
     'Step 4: both appliances are listed, Air fryer oven with the same three modes on, Rice cooker with none, and "Anything else (optional)" still reads "one large nonstick pan".',
   ],
