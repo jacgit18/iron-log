@@ -156,6 +156,7 @@ export function cleanBuys(v: unknown): GroceryBuy[] | null {
     const prices = cleanPrices(o.prices); if (prices) b.prices = prices;
     const qty = cleanQty(o.qty); if (qty != null && !prices) b.qty = qty;
     const cents = cleanCents(o.cents); if (cents != null && !prices) b.cents = cents;
+    if (o.est === true && b.cents !== undefined) b.est = true; // only a price can be an estimate (ADR 216)
     if (o.unpriced === true && b.cents === undefined && !prices) b.unpriced = true;
     const share = cleanShare(o.share); if (share) b.share = share;
     if (typeof o.store === 'string' && o.store !== '__proto__') b.store = str(o.store, MAX_STORE);
@@ -185,6 +186,7 @@ export function normGroceryMonth(d: unknown): GroceryMonth {
       const qty = cleanQty(o.qty); if (qty != null) line.qty = qty;
       const cents = cleanCents(o.cents); if (cents != null) line.cents = cents;
       const prices = cleanPrices(o.prices); if (prices) line.prices = prices;
+      if (o.est === true && line.cents !== undefined && !prices) line.est = true; // an estimated price (ADR 216): only a single price can be one
       if (o.unpriced === true && o.got === true && line.cents === undefined && !prices) line.unpriced = true; // only a bought line with no price of its own
       const share = cleanShare(o.share); if (share) line.share = share;
       if (typeof o.store === 'string' && o.store !== '__proto__') line.store = str(o.store, MAX_STORE); // this month's store for the item ('' is Anywhere)

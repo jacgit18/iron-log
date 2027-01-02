@@ -105,7 +105,7 @@ export function normGrocery(d: unknown): Grocery {
 export function lineOf(item: GroceryItem, m: GroceryMonth) {
   const l = m.lines[item.id] || {};
   const prices = l.prices?.length ? l.prices : undefined; // priced one by one: the count is how many, the total their sum
-  return { got: l.got === true, have: l.have === true, qty: prices ? prices.length : l.qty ?? item.qty, cents: l.cents ?? (l.unpriced ? null : item.cents), prices }; // bought with no price stays unpriced
+  return { got: l.got === true, have: l.have === true, qty: prices ? prices.length : l.qty ?? item.qty, cents: l.cents ?? (l.unpriced ? null : item.cents), prices, ...(l.est && l.cents !== undefined && !prices ? { est: true as const } : {}) }; // bought with no price stays unpriced
 }
 /** The words around a count and a price: by weight (lb, kg, oz) the count is a weight and the price is per unit; otherwise each. */
 export const unitWords = (unit?: GroceryUnit) => ({

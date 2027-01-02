@@ -156,6 +156,14 @@ export function mergeGroceryMonth3(baseIn: unknown, oursIn: unknown, theirsIn: u
       if (from?.prices) l.prices = from.prices;
       if (from?.packShares) l.packShares = from.packShares;
     }
+    // The estimate mark belongs to the price it was written with (ADR 216), so the two travel together too: merged field by field, one side's typed price could take the other's mark.
+    const priceOf = (x: GroceryLine | undefined) => JSON.stringify([x?.cents, x?.est]);
+    if (priceOf(o) !== priceOf(t)) {
+      const from = base ? (priceOf(o) !== priceOf(b) ? o : t) : o?.cents !== undefined ? o : t;
+      delete l.cents; delete l.est;
+      if (from?.cents !== undefined) l.cents = from.cents;
+      if (from?.est) l.est = true;
+    }
     if (Object.keys(l).length) lines[id] = l as GroceryLine;
   }
   const pulled = base ? Object.keys(mergeMap(flags(base.pulled), flags(ours.pulled), flags(theirs.pulled))) : [...new Set([...ours.pulled, ...theirs.pulled])];

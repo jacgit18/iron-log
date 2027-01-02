@@ -42,7 +42,7 @@ export function partiesFor(g: Grocery, item: GroceryItem, line?: GroceryLine, pa
 export const shareText = (parties: readonly string[]): string =>
   !parties.includes(ME) ? 'Not mine' : parties.length === 1 ? 'Just me' : `Me +${parties.length - 1}`;
 
-export interface MonthPurchase extends Purchase { store: string; itemId: string }
+export interface MonthPurchase extends Purchase { store: string; itemId: string; est?: true }
 
 /** Every bought line of a month as purchases: a line priced pack by pack is one purchase per pack (each with its own share, else the line's,
  *  else the item's, else the store's group); any other line is one purchase for its whole cost. A line for an item that was removed counts
@@ -56,7 +56,7 @@ export function purchasesOf(g: Grocery, m: GroceryMonth): MonthPurchase[] {
     buysOf(raw).forEach(b => {
       const store = b.store ?? storeFor(g, was, m);
       if (b.prices) b.prices.forEach((cents, i) => out.push({ store, itemId: id, cents, parties: partiesOf(b.packShares?.[i] ?? b.share, undefined, known) }));
-      else out.push({ store, itemId: id, cents: buyCost(b), parties: partiesOf(b.share, undefined, known) });
+      else out.push({ store, itemId: id, cents: buyCost(b), parties: partiesOf(b.share, undefined, known), ...(b.est ? { est: true as const } : {}) });
     });
     if (!raw.got) return;
     // An item removed from the catalogue is read from its line alone: its own price and count, and the store and split pinned on the line when it was removed.
@@ -65,7 +65,7 @@ export function purchasesOf(g: Grocery, m: GroceryMonth): MonthPurchase[] {
     const it = store !== base.store ? { ...base, store } : base; // the store's group is the default split for it
     const l = lineOf(it, m);
     if (l.prices) l.prices.forEach((cents, i) => out.push({ store, itemId: id, cents, parties: partiesFor(g, it, raw, i) }));
-    else out.push({ store, itemId: id, cents: lineCost(l), parties: partiesFor(g, it, raw) });
+    else out.push({ store, itemId: id, cents: lineCost(l), parties: partiesFor(g, it, raw), ...(l.est ? { est: true as const } : {}) });
   });
   return out;
 }
@@ -88,7 +88,7 @@ export function storeSettlement(g: Grocery, m: GroceryMonth, store: string, purc
 
 /** One owed amount of a store's card with whether it has been settled outside the app: `usual` is the default (someone marked Share already paid starts as paid, and "you owe"
  *  never does), `paid` is what the card shows (a mark in the month's `paid`, else the default), `auto` says it is paid by default, and `key` is where a mark is kept. */
-export interface RowStatus extends SettleRow { paid: boolean; usual: boolean; auto: boolean; key: string }
+export interface RowStatus extends SettleRow { paid: boolean; usual: boolean; auto: boolean; key: string; /** The amount includes an estimated price (ADR 216). */ est?: true }
 const coveredIds = (g: Grocery): Set<string> => new Set((g.groups ?? []).flatMap(x => x.people.filter(p => p.covered).map(p => p.id)));
 
 /** A store's settle-up with each owed row marked settled or not, and what is still outstanding: `owed` is what others still owe you, `youOwe` what you still owe.
@@ -100,7 +100,9 @@ export function storeStatus(g: Grocery, m: GroceryMonth, store: string, purchase
     const usual = r.kind === 'covered' || (r.kind === 'owesPayer' && covered.has(r.id));
     // A mark holds the cents that were settled: the row is paid only while it is not above that (a later purchase that raises it is owed again); false is "not paid".
     const paid = set === undefined ? usual : set !== false && r.cents <= set;
-    return { ...r, key, usual, paid, auto: set === undefined && usual };
+    const who = r.kind === 'youOwe' ? ME : r.id; // a "you owe" row carries the payer as its id, and its money is your share
+    const est = purchases.some(p => p.store === store && p.est && p.cents > 0 && p.parties.includes(who));
+    return { ...r, key, usual, paid, auto: set === undefined && usual, ...(est ? { est: true as const } : {}) };
   });
   const sum = (kinds: SettleRow['kind'][]) => rows.filter(r => kinds.includes(r.kind) && !r.paid).reduce((a, r) => a + r.cents, 0);
   const owed = sum(['owesYou', 'covered']); const youOwe = sum(['youOwe']);
