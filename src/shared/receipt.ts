@@ -35,9 +35,10 @@ const CODE_RE = /^\d{4,14}$/;
 
 /** A count checked against the "2 @ 7.99" price under the item: when they disagree with the line total, the count the total allows (a whole number of packs), else 1. No unit price: the count stands. */
 function checkedQty(qty: number, each: number | null, gross: number): number {
-  if (each === null || Math.abs(Math.round(qty * each) - gross) <= 1) return qty;
+  const fits = (n: number) => Math.abs(Math.round(n * each!) - gross) <= Math.ceil(n / 2); // the unit price is rounded to a cent ("6 @ 1.67" for 10.00)
+  if (each === null || fits(qty)) return qty;
   const n = Math.round(gross / each);
-  return n >= 1 && n <= 999 && n * each === gross ? n : 1;
+  return n >= 1 && n <= 999 && fits(n) ? n : 1;
 }
 
 /** Checks one parsed answer against the item ids the app sent. At least one usable line is required. */
@@ -56,7 +57,8 @@ export function cleanReceipt(raw: unknown, known: ReadonlySet<string>): ReceiptR
     const discountCents = Math.min(disc, Math.max(gross, 0));
     const unit = typeof l.unit === 'string' && UNITS.includes(l.unit) ? (l.unit as ReceiptUnit) : undefined;
     const qty = unit ? read : checkedQty(read, cents(l.each, 1), gross); // a weighed line's count is a weight, and its price is per unit of it
-    const code = typeof l.code === 'string' && CODE_RE.test(l.code) ? l.code : undefined;
+    const digits = typeof l.code === 'number' && Number.isSafeInteger(l.code) ? String(l.code) : l.code;
+    const code = typeof digits === 'string' && CODE_RE.test(digits) ? digits : undefined;
     const matchId = gross > 0 && typeof l.match === 'string' && known.has(l.match) ? l.match : null;
     lines.push({ text: t, qty, ...(unit ? { unit } : {}), grossCents: gross, discountCents, matchId, ...(code ? { code } : {}) });
   }

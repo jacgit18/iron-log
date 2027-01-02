@@ -21,6 +21,18 @@ describe('item codes', () => {
     expect(groupLines([line('BEEF CHUCK', 100, '980081'), line('BEEF CHUCK', 200, '20008100000')])).toHaveLength(1);
     expect(groupLines([line('unreadable', 100), line('unreadable', 200)])).toHaveLength(2);
   });
+  it('keeps two names under one code apart, and gives an unreadable line neither', () => {
+    const two = [line('APPLES', 100, '4000'), line('PEARS', 200, '4000', 'p'), line('unreadable', 300, '4000')];
+    expect(groupLines(two).map(r => r.text)).toEqual(['APPLES', 'PEARS', 'unreadable']);
+    expect(shareMatches(two).map(l => l.matchId)).toEqual([null, 'p', null]);
+  });
+  it('does not lend its name to an unreadable line matched to another item', () => {
+    expect(groupLines([line('WINGS', 100, '4000', 'a'), line('unreadable', 200, '4000', 'b')]).map(r => r.text)).toEqual(['WINGS', 'unreadable']);
+  });
+  it('gives every unreadable row a key of its own', () => {
+    const keys = groupLines([line('unreadable', 100), line('unreadable', 200)]).map(r => r.key);
+    expect(new Set(keys).size).toBe(2);
+  });
   it('splits the row back when asked', () => expect(groupLines(lines, new Set(['wf chckn wng']))).toHaveLength(3));
 });
 
@@ -34,6 +46,11 @@ describe('the count', () => {
   it('is set right when it contradicts the unit price', () => {
     expect(read({ qty: 1, each: 799, total: 1598 })!.qty).toBe(2);
     expect(read({ qty: 2, each: 799, total: 1950 })!.qty).toBe(1); // another item's "2 @" row
+  });
+  it('allows for a unit price rounded to the cent, and reads a code sent as a number', () => {
+    expect(read({ qty: 6, each: 167, total: 1000 })!.qty).toBe(6);
+    expect(read({ qty: 1, each: 167, total: 500 })!.qty).toBe(3);
+    expect(read({ total: 100, code: 20619400000 })!.code).toBe('20619400000');
   });
   it('keeps a code that is digits and it survives the app\u2019s second check', () => {
     expect(read({ total: 100, code: '20619400000' })!.code).toBe('20619400000');

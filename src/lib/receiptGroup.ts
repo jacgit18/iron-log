@@ -20,38 +20,35 @@ const mergeable = (l: ReceiptLine) => !l.unit && l.grossCents > 0;
 
 const readable = (l: ReceiptLine) => textKey(l.text) !== 'unreadable';
 
-/** For each line, the index of the first line that is the same product: the same receipt text, or the same item code. A line whose name could not be read joins by code only. */
+/** For each line, the index of the first line that is the same product: the same receipt text, or, for a line whose name could not be read, the same item code as exactly one
+ *  readable name. Two different names under one code stay apart: a code can be misread or shared (variable-weight items), and joining them would teach one item the other's name. */
 function products(lines: readonly ReceiptLine[]): number[] {
-  const up = lines.map((_, i) => i);
-  const root = (i: number): number => (up[i] === i ? i : (up[i] = root(up[i]!)));
-  const first = new Map<string, number>();
-  lines.forEach((l, i) => {
-    for (const key of [readable(l) ? `t:${textKey(l.text)}` : '', l.code ? `c:${l.code}` : '']) {
-      if (!key) continue;
-      const j = first.get(key);
-      if (j === undefined) { first.set(key, i); continue; }
-      const a = root(i), b = root(j);
-      up[Math.max(a, b)] = Math.min(a, b);
-    }
+  const names = new Map<string, Set<string>>(), first = new Map<string, number>();
+  for (const l of lines) if (l.code && readable(l)) names.set(l.code, (names.get(l.code) ?? new Set()).add(textKey(l.text)));
+  const key = (l: ReceiptLine, i: number): string => {
+    if (readable(l)) return `t:${textKey(l.text)}`;
+    const own = l.code ? names.get(l.code) : undefined;
+    return own?.size === 1 ? `t:${[...own][0]!}` : l.code && !own ? `c:${l.code}` : `i:${i}`;
+  };
+  return lines.map((l, i) => {
+    const k = key(l, i);
+    if (!first.has(k)) first.set(k, i);
+    return first.get(k)!;
   });
-  return lines.map((_, i) => root(i));
 }
-
-/** The name a product goes by: the first of its lines that could be read. */
-const namesOf = (lines: readonly ReceiptLine[], of: readonly number[]): Map<number, string> => {
-  const out = new Map<number, string>();
-  lines.forEach((l, i) => { if (readable(l) && !out.has(of[i]!)) out.set(of[i]!, l.text); });
-  return out;
-};
 
 /** The receipt's lines as rows, in receipt order: mergeable lines of one product and the same match (not the same price) become one row at the place of the first; a row's text key listed in `separate` stays as its lines. */
 export function groupLines(lines: readonly ReceiptLine[], separate: ReadonlySet<string> = new Set()): ReceiptRow[] {
   const rows: ReceiptRow[] = [];
   const open = new Map<string, ReceiptRow>();
-  const of = products(lines), names = namesOf(lines, of);
+  const of = products(lines);
+  // lines the scan matched to different items (or one matched, one not) are not the same item: they stay rows of their own
+  const groups = lines.map((l, i) => `${of[i]}\u0000${l.matchId ?? ''}`);
+  // a row goes by a name one of its own lines prints, never by another row's, and a row with no readable name has a key of its own
+  const names = new Map<string, string>(), firsts = new Map<string, number>();
+  lines.forEach((l, i) => { const g = groups[i]!; if (!firsts.has(g)) firsts.set(g, i); if (readable(l) && !names.has(g)) names.set(g, l.text); });
   lines.forEach((l, i) => {
-    const name = names.get(of[i]!) ?? l.text, key = textKey(name);
-    const group = `${of[i]}\u0000${l.matchId ?? ''}`; // lines the scan matched to different items (or one matched, one not) are not the same item: they stay rows of their own
+    const group = groups[i]!, own = names.get(group), name = own ?? l.text, key = own === undefined ? `unreadable#${firsts.get(group)}` : textKey(own);
     const into = mergeable(l) && !separate.has(key) ? open.get(group) : undefined;
     if (into) {
       into.lines.push(i);
