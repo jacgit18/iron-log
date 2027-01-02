@@ -43,6 +43,8 @@ test('ran out keeps the purchase, buying again adds a second one, and both are l
 
   await page.reload();
   await open(page, 'bought');
+  await expect(page.getByText('1 bought · $8.00')).toBeVisible(); // both purchases, on the line above the list and on the row
+  await expect(page.getByRole('button', { name: '$8.00 paid, count and price of Milk' })).toBeVisible();
   await page.getByRole('button', { name: /Milk/ }).first().click(); // open the row's details
   const buys = page.getByRole('list', { name: 'Purchases of Milk this month' }).locator('li');
   await expect(buys).toHaveCount(2);
