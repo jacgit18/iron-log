@@ -114,3 +114,31 @@ test('an empty account takes the device list with the one-time upload of everyth
   await expect(page.locator('#groc-kale')).toBeChecked();
   await a.close();
 });
+
+// Brief assistant-price-estimates: the server cleans every saved month, so only the whole stack shows it keeps the mark on an estimated price.
+test('an estimated price keeps its mark through the account to a second phone, and a price typed there clears it on both', async ({ browser, user }) => {
+  await server.seedPrograms(user);
+  const a = await newPhone(browser, user, {
+    'grocery/main': { stores: ['Aldi'], items: [item('kale', 'Kale', { store: 'Aldi' })] },
+    [`grocery/${MONTH}`]: { lines: { kale: { got: true, qty: 1, cents: 349, est: true } }, pulled: [] },
+  });
+  const page = await a.open();
+  await expect.poll(async () => (await server.grocery(user)).months[MONTH]?.lines.kale).toEqual({ got: true, qty: 1, cents: 349, est: true });
+
+  const b = await newPhone(browser, user);
+  const second = await b.open();
+  await openGroceries(second);
+  await second.click('#groc-view-bought');
+  await expect(second.getByRole('button', { name: /^1 × \$3\.49 est\. estimated/ })).toBeVisible(); // rows are open by default at this width
+  const price = second.getByRole('textbox', { name: 'Price each of Kale, dollars' });
+  await price.fill('4.00');
+  await price.press('Enter');
+  await expect.poll(async () => (await server.grocery(user)).months[MONTH]?.lines.kale).toEqual({ got: true, qty: 1, cents: 400 });
+
+  await reload(page);
+  await openGroceries(page);
+  await page.click('#groc-view-bought');
+  await expect(page.getByRole('button', { name: /^1 × \$4\.00, count and price of Kale/ })).toBeVisible();
+  await a.close();
+  await b.close();
+});

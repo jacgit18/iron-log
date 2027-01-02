@@ -53,7 +53,7 @@ export function groceryFacts(grocery: Grocery, months: Readonly<Record<string, G
   const unpriced = picked.length - priced.length;
   const bought = picked.slice(0, MAX_BOUGHT).map(p => {
     // Purchases of the same item made before this one, priced ones only.
-    const past = itemHistory(p.item, months).purchases.filter(h => h.each != null && (h.month < p.month || (h.month === p.month && (h.at ?? '') < (p.at ?? '')))).slice(0, MAX_PAST).map(h => ({ month: h.month, store: h.store || 'Anywhere', price: perUnit(p.item, h.each!) }));
+    const past = itemHistory(p.item, months).purchases.filter(h => h.each != null && !h.est && (h.month < p.month || (h.month === p.month && (h.at ?? '') < (p.at ?? '')))).slice(0, MAX_PAST).map(h => ({ month: h.month, store: h.store || 'Anywhere', price: perUnit(p.item, h.each!) }));
     return {
       name: p.item.n || 'A removed item',
       ...(p.month === month ? {} : { month: p.month }),

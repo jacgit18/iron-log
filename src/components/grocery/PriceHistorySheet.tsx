@@ -4,6 +4,7 @@ import { stampText } from '../../lib/groceryPurchases.js';
 import { itemHistory, shortMonth, type Purchase } from '../../lib/itemHistory.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Sheet from '../Sheet.js';
+import EstTag from './EstTag.js';
 import './PriceHistory.css';
 
 // The price and place history of one At home item (brief grocery-price-history): average and most-used store, a small price line from three priced purchases,
@@ -33,18 +34,18 @@ export default function PriceHistorySheet() {
         <PriceLine purchases={h.purchases} now={now} />
         <ul className="phlist">
           {rows.map((p, n) => {
-            const cheapest = p.each != null && p.each === h.cheapestEach && h.priced > 1;
+            const cheapest = p.each != null && !p.est && p.each === h.cheapestEach && h.priced > 1;
             return (
               <li key={`${p.month}-${n}`} className="phrow">
                 <span className="phmo">{p.at ? stampText(p.at, Number(now.slice(0, 4))) : shortMonth(p.month, now)}</span>
                 <span className="phwhere">{p.store || 'Anywhere'}<small>{detail(p, w.per, w.qty)}</small></span>
-                <span className="phprice">{p.each == null ? '' : money(p.each) + w.per}{cheapest && <span className="phcheap">Cheapest</span>}</span>
+                <span className="phprice">{p.each == null ? '' : money(p.each) + w.per}{p.est && <EstTag />}{cheapest && <span className="phcheap">Cheapest</span>}</span>
               </li>
             );
           })}
         </ul>
         {!older && h.purchases.length > SHOWN && <button type="button" className="btn" id="ph-older" onClick={() => setOlder(true)}>Show older ({h.purchases.length - SHOWN})</button>}
-        <p className="note">Price {w.per ? `per ${item.unit}` : 'each'}; packs use their average. Months with no price are listed but not counted.</p>
+        <p className="note">Price {w.per ? `per ${item.unit}` : 'each'}; packs use their average. Months with no price are listed but not counted.{h.purchases.some(p => p.est) && ' Estimated prices are listed but not counted.'}</p>
       </>)}
       <div className="actions"><button type="button" className="btn" id="ph-close" onClick={closeModal}>Close</button></div>
     </Sheet>
@@ -59,7 +60,7 @@ function detail(p: Purchase, per: string, qty: (q: number) => string): string {
 
 /** A small line of the last 12 priced purchases, oldest to newest; drawn only from three. The text below it says the same in words for a screen reader. */
 function PriceLine({ purchases, now }: { purchases: readonly Purchase[]; now: string }) {
-  const pts = purchases.filter(p => p.each != null).slice(0, SHOWN).reverse();
+  const pts = purchases.filter(p => p.each != null && !p.est).slice(0, SHOWN).reverse();
   if (pts.length < 3) return null;
   const v = pts.map(p => p.each as number), lo = Math.min(...v), hi = Math.max(...v), W = 300, H = 56, pad = 6;
   const xy = v.map((c, i) => [pad + (i * (W - 2 * pad)) / (v.length - 1), H - pad - (hi === lo ? 0.5 : (c - lo) / (hi - lo)) * (H - 2 * pad)] as const);
