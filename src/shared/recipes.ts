@@ -75,7 +75,7 @@ export function cleanPairs(v: unknown, selfId: string): string[] | null {
 }
 
 const cleanCategory = (v: unknown): RecipeCategory => RECIPE_CATEGORIES.find(c => c === v) ?? 'other';
-/** A unit name or plural for a ready-made food (brief usual-amount-and-unit): letters first, then letters, spaces, hyphens or apostrophes, 1 to MAX_UNIT characters. */
+/** A unit name or plural for a food or recipe (briefs usual-amount-and-unit, assistant-recipe-gaps): letters first, then letters, spaces, hyphens or apostrophes, 1 to MAX_UNIT characters. */
 export const MAX_UNIT = 20;
 export const UNIT_RE = /^\p{L}[\p{L} '-]*$/u;
 export const isUnit = (s: string): boolean => s.length >= 1 && s.length <= MAX_UNIT && UNIT_RE.test(s);
@@ -118,13 +118,13 @@ export function normRecipe(x: unknown): Recipe | null {
   const note = str(o.note, MAX_NOTE), from = str(o.from, MAX_FROM), fromMealText = typeof o.fromMeal === 'string' ? o.fromMeal.trim() : '', fromMeal = fromMealText.length <= MAX_RECIPE_ID ? fromMealText : ''; // fromMeal: the saved meal this was moved from (brief saved-meals-removal); an id is dropped, never cut
   const urlText = typeof o.url === 'string' ? o.url.trim() : '', url = urlText.length <= MAX_URL && /^https?:\/\/\S+$/i.test(urlText) ? urlText : ''; // only a web link, cut never (a cut address would not open): a script or file address never becomes a link
   const library = from.startsWith('c:');
-  const ready = cleanCategory(o.cat) === 'ready'; // a unit name belongs to a ready-made food only; a usual amount may sit on any recipe
+  const ready = cleanCategory(o.cat) === 'ready'; // a type and an At home pin belong to a ready-made food only; a usual amount and a unit name may sit on any recipe
   const uses = cleanUses(o.uses); // any recipe may carry them; unknown labels are dropped
   const meal = cleanMeal(o.meal); // the usual meal (brief nutrition-meal-labels-year-repeat); an unknown value is dropped
   const counts = cleanCounts(o.counts); // what it covers on a plate, set by the person
   const pairs = cleanPairs(o.pairs, id); // recipes it goes with; ids of recipes that no longer exist are dropped by the app, not here (the server sees one list at a time)
   const type = ready ? cleanType(o.type) : null; // a type belongs to a ready-made food only; an unknown value is dropped (the food stays untyped)
-  const usual = cleanUsual(o.usual), unitText = ready ? str(o.unit, MAX_UNIT) : '', unit = isUnit(unitText) ? unitText : '';
+  const usual = cleanUsual(o.usual), unitText = str(o.unit, MAX_UNIT), unit = isUnit(unitText) ? unitText : '';
   const pluralText = unit ? str(o.plural, MAX_UNIT) : '', plural = isUnit(pluralText) ? pluralText : '';
   const tags = normTags(o.tags);
   const homeText = typeof o.home === 'string' ? o.home.trim() : '', home = homeText && homeText.length <= MAX_RECIPE_ID && (homeText === '-' || !reservedId(homeText)) ? homeText : ''; // the At home item a ready-made food is pinned to, or '-' for Not tracked (brief ready-made-have-gate); an id is dropped, never cut

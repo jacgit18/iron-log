@@ -85,7 +85,7 @@ export const recipesSlice = (set: StoreSet, get: StoreGet): RecipesSlice => ({
     return null;
   },
 
-  addRecipeDraft(draft, price) { return get().saveRecipe(recipeFromDraft(draft, price)); },
+  addRecipeDraft(draft, price, usual) { return get().saveRecipe(recipeFromDraft(draft, price, { usual, recipes: get().recipes })); },
 
   toggleRecipeFav(id) {
     const list = get().recipes;

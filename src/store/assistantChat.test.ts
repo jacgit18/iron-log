@@ -201,6 +201,18 @@ describe('a recipe draft turn (brief recipe-draft, ADR 205)', () => {
     expect(price.s === 'done' && price.filled.kcal).toBe(300); // 2 x 150 x 2 over 2 servings
     expect(st().turns[1]!.recipe!.tried).toBe(true);
   });
+  it('two cards of one answer are each priced, saved and discarded on their own (brief assistant-recipe-gaps)', async () => {
+    resolveNow = { ok: true, lines: event.lines.map(matched), left: 3, max: 5 };
+    reply = { ...recipeReply, recipeAlso: { ...event, name: 'Glaze' } };
+    await st().send('wings and a glaze');
+    await vi.waitFor(() => expect(st().turns[1]!.recipe!.also!.price?.s).toBe('done'));
+    expect(resolved).toHaveLength(2);
+    st().setRecipeUsual(1, 1, 3);
+    st().recipeSaved(1, 1);
+    st().discardRecipe(1);
+    expect(st().turns[1]!.recipe).toMatchObject({ gone: true, also: { usual: 3, saved: true, event: { name: 'Glaze' } } });
+    expect(st().turns[1]!.recipe!.also!.gone).toBeUndefined();
+  });
   it('shows working-out while the fill is out, and a failed or capped fill leaves a card with no numbers and no second fill', async () => {
     let open!: () => void; resolveGate = new Promise(r => { open = r; });
     resolveNow = { ok: false, reason: 'cap', retryAfterSec: 3600 };
