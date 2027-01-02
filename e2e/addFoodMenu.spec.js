@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openAdd, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { openAdd, openNutrition, stubReader, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief add-food-menu: three ways on today and earlier days, the rest under More, and Find food lists recent foods before any typing. Which way goes where and what the list holds are node tests
 // (nutritionBoard.test.ts, dietRecent.test.ts); this covers the wiring: the fold, the list under the box and a tap logging. The fixed clock is Thursday 2026-09-24.
@@ -53,4 +53,45 @@ test('with no history Find food says nothing is there yet', async ({ page }) => 
   await openNutrition(page);
   const sheet = await openAdd(page, 'Find food');
   await expect(sheet).toContainText('Nothing here yet.');
+});
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const photo = { name: 'barcode.png', mimeType: 'image/png', buffer: PNG };
+// A scan from Find food closes the sheet and comes back to it with the product picked; the list is out of the way only while that pick is on screen.
+test('after a scanned product is handed back, the recent list returns once the pick is gone', async ({ page }) => {
+  await stubReader(page);
+  await page.route('**/api/foods/barcode/*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, hit: { id: 2, name: 'Almond milk', brand: 'Silk', kcal: 30, p: 1, c: 1, f: 2.5, serving: 240 } }) }));
+  await page.reload();
+  await openNutrition(page);
+  await seed(page, [chili]);
+  await openNutrition(page);
+  const sheet = await openAdd(page, 'Find food');
+  const recent = sheet.getByRole('list', { name: 'Recent and favorites' });
+  await expect(recent).toBeVisible();
+  await page.locator('#dt-scan-barcode').click();
+  await page.getByLabel('Barcode photo').setInputFiles(photo);
+  await expect(sheet.locator('#dt-find-log')).toBeVisible();
+  await expect(recent).toHaveCount(0);
+  await sheet.locator('#dt-find-log').click();
+  await expect(sheet.getByRole('status').last()).toContainText('Logged');
+  await expect(recent).toBeVisible();
+});
+
+test('back from a scan miss to photo the label, the recent list is under that button', async ({ page }) => {
+  await stubReader(page);
+  await page.route('**/api/foods/barcode/*', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'no product has that barcode', why: 'not-found' }) }));
+  await page.addInitScript(() => localStorage.setItem('ironlog:session/admin', 'true'));
+  await page.reload();
+  await openNutrition(page);
+  await seed(page, [chili]);
+  await openNutrition(page);
+  const sheet = await openAdd(page, 'Find food');
+  await page.locator('#dt-scan-barcode').click();
+  await page.getByLabel('Barcode photo').setInputFiles(photo);
+  await page.getByRole('button', { name: 'Photo the label' }).click();
+  const button = sheet.locator('#dt-label-photo');
+  await expect(button).toBeVisible();
+  const recent = sheet.getByRole('list', { name: 'Recent and favorites' });
+  await expect(recent).toBeVisible();
+  expect((await recent.boundingBox()).y).toBeGreaterThan((await button.boundingBox()).y);
 });

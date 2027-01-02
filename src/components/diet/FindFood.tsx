@@ -19,6 +19,7 @@ export default function FindFood({ day, today, slot, onFood, onMsg, reopen, resu
   const recipes = useAppStore(s => s.recipes);
   const [q, setQ] = useState('');
   const found = findFoods(diet, recipes, q);
+  const [scanned, setScanned] = useState(Boolean(resume?.hit)); // a found product or a label read is on screen below: the suggested and recent foods make room for it
   const st = () => useAppStore.getState();
   // Today or an earlier day: one tap logs at the usual portion (brief nutrition-log-first-portion-row), the sheet stays open and the status line says what was logged with Undo. A day ahead opens the portion sheet, which plans.
   const pick = (f: (typeof found)[number], rec: (typeof recipes)[number] | undefined) => {
@@ -33,12 +34,13 @@ export default function FindFood({ day, today, slot, onFood, onMsg, reopen, resu
     setQ(''); onMsg(m.text, m.undo);
     return true;
   };
+  const start = q.trim() === '' && day <= today && !scanned && <FindStart day={day} today={today} {...(slot ? { slot } : {})} onMsg={onMsg} />; // back from a scan miss to photo the label, it sits under that button
   return (
     <div className="dt-find">
       <label className="field" htmlFor="dt-find-q">Search your past meals and recipes
         <input id="dt-find-q" type="search" autoFocus={Boolean(resume && !resume.hit && !resume.label)} value={q} maxLength={80} autoComplete="off" onChange={e => setQ(e.target.value)} />
       </label>
-      {q.trim() === '' && day <= today && !resume?.hit && !resume?.label && <FindStart day={day} today={today} {...(slot ? { slot } : {})} onMsg={onMsg} />}
+      {!resume?.label && start}
       {found.length > 0 && (
         <ul className="dt-recents" aria-label="Matches">
           {found.map(f => {
@@ -53,7 +55,8 @@ export default function FindFood({ day, today, slot, onFood, onMsg, reopen, resu
         </ul>
       )}
       {q.trim() !== '' && found.length === 0 && <p className="note">Nothing in your meals or recipes matches.</p>}
-      <FoodSearch text={q} onUse={f => { setQ(''); onFood(f); }} {...(day <= today ? { onLog: logGrams } : {})} {...(reopen ? { reopen } : {})} {...(resume ? { resume } : {})} />
+      <FoodSearch text={q} onBusy={setScanned} onUse={f => { setQ(''); onFood(f); }} {...(day <= today ? { onLog: logGrams } : {})} {...(reopen ? { reopen } : {})} {...(resume ? { resume } : {})} />
+      {resume?.label && start}
     </div>
   );
 }

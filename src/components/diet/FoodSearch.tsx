@@ -23,7 +23,7 @@ export interface FoodFill { n: string; kcal: number; p: number; c?: number; f?: 
 // With `text` given, the words come from another box (the "Search your past meals and recipes" box) and this shows only the results and the grams step.
 export interface ScanResume { hit?: FoodHit; label?: boolean }
 // `reopen` is for a caller whose own sheet the barcode sheet replaces (the nutrition board's add sheet): the scan hands its result back through it, and the caller shows this box again with `resume` set (a found product picked, or a Photo the label button ready).
-export default function FoodSearch({ onUse, onLog, text: given, onLabelPhoto, reopen, resume }: { onUse: (fill: FoodFill) => void; onLog?: (fill: FoodFill, grams: number) => boolean; text?: string; onLabelPhoto?: () => void; reopen?: (r: ScanResume) => void; resume?: ScanResume }) {
+export default function FoodSearch({ onUse, onLog, text: given, onLabelPhoto, reopen, resume, onBusy }: { onUse: (fill: FoodFill) => void; onLog?: (fill: FoodFill, grams: number) => boolean; text?: string; onLabelPhoto?: () => void; reopen?: (r: ScanResume) => void; resume?: ScanResume; /** True while a found product or a label read is on screen, so the caller can move its own lists out of the way. */ onBusy?: (busy: boolean) => void }) {
   const [own, setText] = useState('');
   const text = given ?? own;
   const { hits, note } = useFoodHits(text);
@@ -40,6 +40,9 @@ export default function FoodSearch({ onUse, onLog, text: given, onLabelPhoto, re
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const firstGiven = useRef(true);
   useEffect(() => { if (firstGiven.current) { firstGiven.current = false; return; } if (given !== undefined) { setPick(null); setAi(null); setAiNote(''); } }, [given]); // new words in the other box drop a pick or a label read made for the old ones
+
+  const busy = Boolean(pick || ai || reading);
+  useEffect(() => { onBusy?.(busy); }, [busy, onBusy]);
 
   const g = cleanGrams(grams);
   const scaled = pick && g !== null ? scaleFood(pick, g) : null;
