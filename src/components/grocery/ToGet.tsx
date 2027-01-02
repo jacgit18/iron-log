@@ -74,10 +74,10 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
   const taxRow = (store: string) => {
     if (!store) return null;
     const mine = everBought.filter(i => i.store === store); const cents = own(month.tax, store); const credit = own(month.credit, store);
-    if (!cents && !credit && !mine.some(i => lineOf(i, month).got)) return null;
+    if (!cents && !credit && !boughtRows(mine, month).length) return null;
     return <StoreTax key={`${mk}:${store}`} mk={mk} store={store} cents={cents} credit={credit} taxReceipts={receiptCount(month, store, 'tax')} creditReceipts={receiptCount(month, store, 'credit')} subtotal={tally(mine, { ...month, tax: undefined, credit: undefined }).spent} />;
   };
-  const goneOnly = onBought && chip === ALL_CHIP ? goneOnlyStores(removed, bought) : [];
+  const goneOnly = onBought && chip === ALL_CHIP && !q.trim() ? goneOnlyStores(removed, bought) : [];
   // A ticked row leaves this view for the other one (Shopping to Bought and back), which would drop keyboard focus to the top. Put it on the next row here (or the
   // one before), else on the other view's tab; an Undo of a tick on Shopping lands the row back in the list, so focus follows it there.
   // The count and price panels' open state lives here, not in the row. `ToGet` is keyed by the view, so switching views remounts it and every panel starts shut:
@@ -165,7 +165,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
       {current && carried > 0 && !onBought && <p className="note" id="groc-carried">{`Carried over ${carried} ${carried === 1 ? 'item' : 'items'} you still have from ${monthLabel(month.carried!)}.`}</p>}
       {!onBought && <StillHave g={g} months={months} nowKey={nowKey} off={!current || !!q.trim() || selecting} />}
       {!t.count && off === 0 && !onBought && <p className="note">Your list comes from <b>Inventory</b>, where you keep what you buy every month. <button type="button" className="btn sm ghost" id="groc-open-inventory" onClick={() => navigate('daily/grocery/inventory', 'push')}>Open Inventory</button></p>}
-      {onBought && !bought.length && !q.trim() && <p className="note" id="groc-boughtnone">Nothing bought yet this month. Tick an item on Shopping and it shows up here.</p>}
+      {onBought && !bought.length && !goneOnly.length && !q.trim() && <p className="note" id="groc-boughtnone">Nothing bought yet this month. Tick an item on Shopping and it shows up here.</p>}
       {phoneShop
         ? <GroceryPhoneBar q={q} onQ={setQ} options={GET_SORTS} sort={sort} onSort={setSort} searchOn={list.length > 0} select={selectBtn}
           more={<GroceryMore phone><ReceiptMenu />{detailsBtns}{skipBtn}</GroceryMore>} />

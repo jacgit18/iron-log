@@ -68,6 +68,21 @@ test('the tax box shows for a removed item\'s store when nothing still listed th
   await seed(page, { stores: ['Aldi'], items: [item('rice', 'Rice', 'Aldi')] }, { '2026-09': { lines: { gone: { got: true, qty: 1, cents: 300, store: 'Aldi' } }, pulled: [] } });
   await page.click('#groc-view-bought');
   await expect(page.getByLabel('Tax at Aldi this month')).toBeVisible();
+  await expect(page.locator('#groc-boughtnone')).toHaveCount(0); // not "Nothing bought yet" above a purchase
+});
+
+test('a store where the only purchase was run out of keeps its tax box', async ({ page }) => {
+  await seed(page, { stores: ['Aldi'], items: [item('rice', 'Rice', 'Aldi')] }, { '2026-09': { lines: { rice: { buys: [{ qty: 1, cents: 300, store: 'Aldi' }] } }, pulled: [] } });
+  await page.click('#groc-view-bought');
+  await expect(page.getByLabel('Tax at Aldi this month')).toBeVisible();
+});
+
+test('a search on Bought hides the sections for removed items', async ({ page }) => {
+  await seed(page, { stores: ['Aldi', 'Costco'], items: [item('rice', 'Rice', 'Costco')] }, { '2026-09': { lines: { gone: { got: true, qty: 1, cents: 300, store: 'Aldi' }, rice: { got: true } }, pulled: [] } });
+  await page.click('#groc-view-bought');
+  await expect(page.getByLabel('Tax at Aldi this month')).toBeVisible();
+  await page.getByRole('searchbox').fill('zzz');
+  await expect(page.getByLabel('Tax at Aldi this month')).toHaveCount(0);
 });
 
 test('Y-8: the split header does not say All settled while people still owe each other', async ({ page }) => {
