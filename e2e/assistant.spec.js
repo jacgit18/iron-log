@@ -57,6 +57,7 @@ test('the empty state and the small print say it also answers general fitness an
   await expect(page.getByText('answers general fitness and food questions too')).toBeVisible();
   await expect(page.getByText('Anything you type, such as what you ate, is sent too. For a nutrition question it sends only day totals and targets, never the names of what you ate.')).toBeVisible();
   await expect(page.getByText('your name and email are not')).toBeVisible();
+  await expect(page.getByText('A kitchen saved under My kitchen in Settings is sent with every question.')).toBeVisible(); // brief assistant-my-kitchen
 });
 
 test('the chat opens over Program, Progress and the Board, the context line names the screen, and an old #/assistant address opens the Board', async ({ page }) => {

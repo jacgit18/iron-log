@@ -1,0 +1,36 @@
+@layer base, components;
+@layer components {
+/* Settings, My kitchen (KitchenRow.tsx): one block per appliance (name, mode pills, Remove) and the notes line, each control 44 px. */
+.kt-app {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-8);
+  margin: var(--sp-10) 0 0;
+  padding: var(--sp-10) 0 0;
+  border-top: 1px solid var(--line);
+}
+.kt-field {
+  display: grid;
+  justify-self: stretch;
+  gap: var(--sp-6);
+  margin: var(--sp-10) 0 0;
+  min-width: 0;
+}
+.kt-app .kt-field {
+  margin: 0;
+}
+.kt-field input {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+}
+.kt-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}
+.kt-btn {
+  min-height: 44px;
+}
+}

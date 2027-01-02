@@ -1,6 +1,7 @@
 import type { DailySnack, DietCfg, DietEntry, DietPart, PlanItem, PlanSlot, RepeatItem, SavedItem, SavedMeal } from '../types.ts';
 import { addDays, parseDate, ymd } from './dates.js';
 import { cleanMicro } from './foodMicro.js';
+import { cleanKitchen } from './kitchen.js';
 import { same } from './same.js';
 import { str } from './stretchWeek.js';
 import { keepUnknownKeys } from './unknownKeys.js';
@@ -312,7 +313,7 @@ export const MIN_RATE = 0.1, MAX_RATE = 3; // lb a week you may type for Custom 
 export const rateError = (v: number | null): string | null => (v !== null && Number.isFinite(v) && v >= MIN_RATE && v <= MAX_RATE ? null : `Pace must be ${MIN_RATE} to ${MAX_RATE} lb a week.`);
 
 /** Every key `normDietCfg` cleans itself; a key it adds must be listed here (a test fails otherwise), or a bad value of it would pass through as an unknown key. */
-export const DIET_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'pace', 'rate', 'meals', 'mealsMoved', 'plan', 'snacks', 'snackSkips', 'repeats', 'repeatSkips', 'hintsOff', 'hintSkips'] as const;
+export const DIET_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'pace', 'rate', 'meals', 'mealsMoved', 'plan', 'snacks', 'snackSkips', 'repeats', 'repeatSkips', 'hintsOff', 'hintSkips', 'kitchen'] as const;
 
 /** The targets you typed and your pace pick (`cfg.diet`): only the keys that are in range survive; undefined when none do. Keys this build does not know are kept when they are safe bounded JSON (ADR 122), so an older build does not erase a newer one's. */
 export function normDietCfg(v: unknown, today?: string): DietCfg | undefined {
@@ -340,6 +341,8 @@ export function normDietCfg(v: unknown, today?: string): DietCfg | undefined {
   if (hintsOff.length) out.hintsOff = hintsOff;
   const hintSkips = normHintSkips(o.hintSkips, today);
   if (Object.keys(hintSkips).length) out.hintSkips = hintSkips;
+  const kitchen = cleanKitchen(o.kitchen);
+  if (kitchen) out.kitchen = kitchen;
   Object.assign(out, keepUnknownKeys(o, DIET_KEYS));
   return Object.keys(out).length ? out : undefined;
 }
