@@ -4,7 +4,7 @@ const scenario: Scenario = {
   id: 'S-695', feature: 'AI assistant', title: 'Offline, a recipe draft without numbers says so and still saves', persona: 'assistant-tester', brief: 'recipe-draft', edge: true,
   steps: [
     'Ask the assistant for a recipe (for example: A chicken and rice bowl for two) and wait for the Recipe draft card.',
-    'Reload the page and open the assistant again so the conversation comes back.',
+    'Reload the page, open the assistant, tap History and open the conversation.',
     'Turn the phone or browser offline (airplane mode) and tap Work out the numbers on the card.',
     'Tap Save to Recipes, then open Recipes.',
   ],
