@@ -7,8 +7,8 @@ import type { DB } from './db/types.ts';
 import { cleanMessages, COULD_NOT_CHECK, costUsd, DEFAULT_MODEL, MAX_ROUNDS, pickToday, spendCap, systemPrompt, type AssistantDeps, type Event } from './assistant.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
-import type { Recipe } from '../src/types.ts';
 import { kitchenPrompt } from '../src/shared/kitchen.ts';
+import type { Recipe } from '../src/types.ts';
 
 // The assistant's route and loop (brief ai-assistant, ADR 162). No real model call: `fetch` is a stand-in that answers as the Messages API does.
 let db: Kysely<DB>;
