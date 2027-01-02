@@ -119,6 +119,13 @@ describe('what the board shows besides stored items (review fixes)', () => {
     expect(f.prep[0]).toMatchObject({ name: 'Pasta', portions: 1 });
     expect(f.days[0]).toMatchObject({ plannedKcal: 600 });
   });
+  it('leaves a Keep handy food out of the days, prep and toBuy (the assistant\'s board rules say so)', () => {
+    const diet = { repeats: [{ rid: 'rp1', k: 'r' as const, id: 'r2', days: [0, 1, 2, 3, 4, 5, 6], from: '2026-12-01', h: true as const }] };
+    const f = planFacts(input({ diet }), 7);
+    expect(f.days).toEqual([]);
+    expect(f.prep).toEqual([]);
+    expect(f.toBuy.names).toEqual([]);
+  });
   it('never sends the name of an eaten item anywhere (item, prep, or toBuy), recipe or saved meal', () => {
     const diet = { plan: { [today]: [{ k: 'r' as const, id: 'r2', p: true as const, e: ['x1'] }, { k: 'm' as const, id: 'm1', p: true as const, e: ['x2'] }, { k: 'r' as const, id: 'r1', p: true as const }] }, meals: [{ id: 'm1', n: 'Secret saved lunch', items: [{ n: 'a', kcal: 100, p: 1 }] }] };
     const text = JSON.stringify(planFacts(input({ diet: diet as never, entries: [entry('x1', today), entry('x2', today)] }), 3));
