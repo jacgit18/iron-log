@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineTotal } from '../lib/grocery.js';
-import { draftPrices, fitPrices, readPriceEvent, type PriceSet } from './priceDraft.js';
+import { draftPrices, fitPrices, priceResult, readPriceEvent, type PriceSet } from './priceDraft.js';
 
 const total = (items: readonly { qty: number }[], cents: readonly number[]) => items.reduce((a, i, k) => a + lineTotal(i.qty, cents[k]!), 0);
 const offer = (n: number, extra: Partial<PriceSet['items'][number]> = {}) => ({ n, month: '2027-01', id: `i${n}`, name: `item ${n}`, qty: 1, save: true, ...extra });
@@ -66,7 +66,45 @@ describe('draftPrices', () => {
   });
 });
 
+describe('priceResult', () => {
+  const told = (extra: Partial<PriceSet>, raw: unknown = guesses) => priceResult(draftPrices(set(extra), raw));
+  it('asks the model to call again for a missing or unknown number', () => {
+    expect(told({}, { prices: guesses.prices.slice(0, 3) })).toMatchObject({ ok: false, body: { missing: [4] } });
+    expect(told({}, { prices: [{ n: 9, price: 1 }] })).toMatchObject({ ok: false, body: { error: expect.stringContaining('latest get_grocery_prices') } });
+  });
+  it('says why no card was shown', () => {
+    expect(told({ refuse: 'total-too-low' })).toMatchObject({ ok: true, body: { shown: false, note: expect.stringContaining('not enough') } });
+  });
+  it('gives counts and the amount fitted to, never a price', () => {
+    expect(told({})).toEqual({ ok: true, body: { shown: true, items: 4, fitted: true, fittedTo: '$9.61' } });
+    expect(told({ statedCents: null, fitCents: null })).toEqual({ ok: true, body: { shown: true, items: 4, fitted: false } });
+  });
+  it('counts purchases left off the card and passes the notes on', () => {
+    expect(told({ items: [offer(1), offer(2, { save: false })], fitCents: 600, notes: ['tax'] }, { prices: guesses.prices.slice(0, 2) }).body).toMatchObject({ items: 1, notOnCard: 1, notes: ['tax'] });
+  });
+  it('says by how much the card is over or under what it was fitted to', () => {
+    expect(told({ items: [offer(1, { qty: 2 })], fitCents: 301 }, { prices: [{ n: 1, price: 1 }] }).body).toMatchObject({ overBy: '$0.01' });
+    expect(told({ items: [offer(1, { qty: 3 })], fitCents: 100 }, { prices: [{ n: 1, price: 1 }] }).body).toMatchObject({ underBy: '$0.01' });
+  });
+});
+
+describe('draftPrices with input it cannot read', () => {
+  it('treats it as no guess', () => {
+    expect(draftPrices(set(), null)).toMatchObject({ why: 'missing' });
+    expect(draftPrices(set(), { prices: [null] })).toEqual({ ok: false, why: 'unknown' });
+  });
+  it('fits items whose guesses are worth nothing at a cent each', () => {
+    expect(fitPrices([{ qty: 2, guess: 0 }], 100)).toEqual([1]);
+  });
+});
+
 describe('readPriceEvent', () => {
+  it('keeps the totals and the count of purchases left off', () => {
+    const lines = [{ month: '2027-01', id: 'eggs', name: 'Eggs', cents: 300 }];
+    expect(readPriceEvent({ lines, statedCents: 3257, fitCents: 961, others: 2 })).toEqual({ lines, statedCents: 3257, fitCents: 961, others: 2, notes: [] });
+    expect(readPriceEvent({ lines, statedCents: -1, fitCents: 1.5 })).toEqual({ lines, others: 0, notes: [] });
+    expect(readPriceEvent({ lines: 'x' })).toBeNull();
+  });
   it('keeps only well-formed lines', () => {
     const line = { month: '2027-01', id: 'eggs', name: 'Eggs', cents: 300 };
     expect(readPriceEvent({ lines: [line, { ...line, cents: 0 }, { ...line, month: 'x' }, null], others: 0, notes: ['tax', 'nonsense'] })).toEqual({ lines: [line], others: 0, notes: ['tax'] });

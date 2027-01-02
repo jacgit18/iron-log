@@ -164,6 +164,21 @@ describe('groceryAnswer for a price draft', () => {
     expect(set!.items.map(i => [i.n, i.save]).sort()).toEqual([[1, false], [2, false], [3, true]]); // newest first: the closed purchases have dates
     expect(((facts as { bought: unknown }).bought as { canSave?: boolean }[]).filter(b => b.canSave === false)).toHaveLength(2);
   });
+  it('notes a credit or tax that may belong to another trip, and purchases past the limit', () => {
+    const two = { a: { got: true, cents: 100, at: '2027-01-01T08:00' }, b: { got: true, unpriced: true, at: '2027-01-01T09:00' } };
+    expect(draftOf(g, m(two, { tax: { Aldi: 10 }, credit: { Aldi: 50 } }), { latest: 1, total: 20 }).set!.notes).toEqual(['credit', 'tax']);
+    const ids = Array.from({ length: MAX_BOUGHT + 1 }, (_, i) => `i${i}`);
+    const many = draftOf({ stores: [], items: ids.map(id => item(id)) }, m(Object.fromEntries(ids.map(id => [id, { got: true, unpriced: true }]))), { total: 100 });
+    expect(many.set).toMatchObject({ notes: ['more'], fitCents: null });
+  });
+  it('names a removed item with no name, and gives its pack prices and a past store of Anywhere', () => {
+    const grocery: Grocery = { stores: [], items: [item('a', { store: '' })] };
+    const months = { '2026-11': month({ a: { got: true, cents: 90, at: '2026-11-01T08:00' } }), ...m({ a: { got: true, prices: [100, 120] }, gone: { got: true, unpriced: true } }) };
+    const { facts } = draftOf(grocery, months, {});
+    const bought = (facts as { bought: unknown }).bought as { name: string }[];
+    expect(bought.find(b => b.name === 'a')).toMatchObject({ priceState: 'saved', lineCost: '$2.20', past: [{ store: 'Anywhere' }] });
+    expect(bought).toHaveLength(2);
+  });
   it('leaves no draft when every purchase has a price', () => {
     expect(draftOf(g, m({ a: { got: true, cents: 100 } }), {}).set).toBeUndefined();
   });
