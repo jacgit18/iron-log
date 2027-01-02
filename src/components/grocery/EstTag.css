@@ -1,0 +1,13 @@
+@layer base, components;
+@layer components {
+/* The "est." tag after an estimated price. */
+.gest {
+  display: inline-block;
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-pill);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+}
+}

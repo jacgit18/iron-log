@@ -12,7 +12,7 @@ import { ymd } from '../shared/dates.js';
 import { validGroceryBudget } from '../shared/validate.js';
 import { storeStatus } from '../lib/grocerySettle.js';
 import type { Grocery, GroceryData, GroceryItem, GroceryLine, GroceryMonth, GroceryShare } from '../types.ts';
-import type { GrocerySlice, StoreGet, StoreSet } from './types.ts';
+import type { GroceryEstimate, GrocerySlice, StoreGet, StoreSet } from './types.ts';
 import { activePeople, knownPeople, partiesFor } from '../lib/grocerySettle.js';
 import { ME } from '../lib/grocerySplit.js';
 
@@ -520,7 +520,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       const list = prices === null ? null : cleanPrices(prices);
       if ((prices !== null && !list) || !get().grocery.items.some(i => i.id === id)) return;
       mutateMonth(month, m => {
-        const { prices: _p, qty: _q, cents: _c, unpriced: _u, packShares: ps, ...l } = m.lines[id] || {};
+        const { prices: _p, qty: _q, cents: _c, est: _e, unpriced: _u, packShares: ps, ...l } = m.lines[id] || {};
         const fit = ps && list ? list.map((_, i) => ps[i] ?? null) : null; // each pack keeps its share while the count changes
         const next: GroceryLine = list ? { ...l, prices: list, ...(fit?.some(Boolean) ? { packShares: fit } : {}) } : l.got ? { ...l, unpriced: true } : l; // back to one price with none typed: a bought line stays unpriced
         if (Object.keys(next).length) m.lines[id] = next; else delete m.lines[id];
@@ -535,11 +535,44 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
       mutateMonth(month, m => {
         const l = { ...(m.lines[id] || {}) };
         delete l.prices; delete l.packShares; // one price for all
+        delete l.est; // a typed or scanned price is not an estimate
         if (cents === null) { delete l.cents; if (l.got) l.unpriced = true; } else { l.cents = cents; delete l.unpriced; }
         if (Object.keys(l).length) m.lines[id] = l; else delete m.lines[id];
       });
       // Clearing the price this month clears the usual price too; otherwise the item falls back to it and still shows a price.
       if (month === monthKey(new Date()) && it.cents !== cents) get().updateGroceryItem(id, { cents });
+    },
+
+    // Saves estimated prices to month lines only (ADR 216): never the item's usual price, and the tick, receipt mark and date are left alone. A line that is no longer
+    // bought and unpriced (priced, unticked or removed since the draft was made) is skipped. One Undo takes back every price that still reads as it was written.
+    saveGroceryEstimates(estimates) {
+      const saved: GroceryEstimate[] = []; const skipped: GroceryEstimate[] = [];
+      if (get().blocked()) return { saved, skipped: [...estimates] };
+      const wrote: (GroceryEstimate & { unpriced: boolean })[] = [];
+      for (const e of estimates) {
+        const { month, id, cents } = e;
+        const it = get().grocery.items.find(i => i.id === id);
+        const m = get().groceryMonths[month];
+        const raw = m?.lines[id];
+        const l = it && m ? lineOf(it, m) : null;
+        if (!MONTH_RE.test(month) || cleanCents(cents) == null || cents <= 0 || !raw || !l?.got || l.cents !== null || l.prices) { skipped.push(e); continue; }
+        mutateMonth(month, mm => { const { unpriced: _u, ...rest } = mm.lines[id]!; mm.lines[id] = { ...rest, cents, est: true }; });
+        saved.push(e); wrote.push({ ...e, unpriced: raw.unpriced === true });
+      }
+      if (wrote.length) {
+        get().noteRemoved('groceryest', `${wrote.length} estimated ${wrote.length === 1 ? 'price' : 'prices'}`, () => {
+          if (get().blocked()) return false;
+          let back = 0;
+          for (const w of wrote) {
+            const now = get().groceryMonths[w.month]?.lines[w.id];
+            if (!now?.est || now.cents !== w.cents) continue; // a price typed or scanned since stays
+            mutateMonth(w.month, mm => { const { cents: _c, est: _e, ...rest } = mm.lines[w.id]!; mm.lines[w.id] = { ...rest, ...(w.unpriced && rest.got ? { unpriced: true as const } : {}) }; }); // unticked since: an unbought line carries no unpriced mark
+            back++;
+          }
+          return back > 0;
+        }, { verb: 'Saved', undone: 'Estimated prices removed' });
+      }
+      return { saved, skipped };
     },
 
     // "Take off the list": you don't need it this month. It is marked as had, so it is off that month's list, and its other lines stay.
