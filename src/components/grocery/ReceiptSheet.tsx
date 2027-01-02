@@ -7,7 +7,7 @@ import { madeFoodsText } from '../../lib/foodFromItem.js';
 import { MAX_STORES, RESERVED_STORE, centsText, isReservedName, money, monthLabel, withoutUsed } from '../../lib/grocery.js';
 import { duplicateOf, freshKey } from '../../lib/groceryLedger.js';
 import { allPeople, hasSharing } from '../../lib/grocerySettle.js';
-import { alignChoices, groupLines, mergeNote, rowAsLine, shareMatches } from '../../lib/receiptGroup.js';
+import { alignChoices, groupLines, mergeNote, rowAsLine, shareMatches, textKey } from '../../lib/receiptGroup.js';
 import { ME } from '../../lib/grocerySplit.js';
 import { NO_CHOICES, applyShares, isOwnRow, owedRows, owedText, rowParties, setRow, setWhole, shareForRow, shareWrites, tickedRows, wholeParties, wholeIsSet, type ShareChoices } from '../../lib/receiptShare.js';
 import { unfiledText } from '../../lib/receiptApplyLabel.js';
@@ -228,7 +228,7 @@ export default function ReceiptSheet() {
     const used = new Set(real.steps.flatMap(x => (x.kind === 'tax' ? [] : [x.id])));
     if (sharing) applyShares(shareWrites(shareChoices, shareRows, new Map(Object.entries(made.ids))).filter(w => used.has(w.id)), mk, useAppStore.getState()); // after the plan; Undo restores the lines as they were
     const named = new Set([...used, ...Object.keys(real.repeats ?? {})]); // a row left alone still takes a typed name
-    const edits: RowEdit[] = rows.map(r => { const c = picks[r.lines[0]!]!; return { text: r.text, itemId: c.itemId, include: c.include, touched: touched.has(r.key), remember: !noRemember.has(r.key) }; });
+    const edits: RowEdit[] = rows.map(r => { const c = picks[r.lines[0]!]!; return { text: r.text, itemId: c.itemId, include: c.include, touched: touched.has(r.key), remember: !noRemember.has(r.key) && textKey(r.text) !== 'unreadable' }; });
     const nm = applyNames({ items: () => useAppStore.getState().grocery.items, updateGroceryItem: st.updateGroceryItem }, Object.fromEntries(Object.entries(renames).filter(([id]) => named.has(id))), aliasAddsFor(edits, named, made.ids)); // after the plan: the plan works by id, so a rename cannot disturb it
     if (Object.keys(nm.names).length) snap.names = nm.names;
     if (Object.keys(nm.aliases).length) snap.aliases = nm.aliases;
