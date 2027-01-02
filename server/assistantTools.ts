@@ -9,7 +9,8 @@ import { DRAFT_CATEGORIES, MAX_DRAFT_INGREDIENTS, MAX_DRAFT_SERVINGS, MAX_RECIPE
 import { foodsWithBudget, nutritionDay, nutritionWeek, type NutritionInput, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { MAX_DIET_ENTRIES, normDietCfg, normDietEntries } from '../src/shared/diet.ts';
 import { normGroceryItem, normGroceryMonth, normGroceryStore } from '../src/shared/grocery.ts';
-import { asLoaded, groceryFacts, type GroceryQuestion } from '../src/shared/assistantGrocery.ts';
+import { asLoaded, groceryAnswer, type GroceryQuestion } from '../src/shared/assistantGrocery.ts';
+import type { PriceSet } from '../src/shared/priceDraft.ts';
 import { planFacts, type PlanInput } from '../src/shared/assistantPlan.ts';
 import { normRecipe } from '../src/shared/recipes.ts';
 import { normLibrary } from '../src/shared/validate.ts';
@@ -187,7 +188,7 @@ export function runPlanTool(input: unknown, d: AssistantData, recipes: readonly 
 /** The tool that reads what groceries cost (brief assistant-grocery-prices). It runs in assistant.ts through `runGroceryTool`; read-only, no user id, and no sharing group, person, payer or note. */
 export const GROCERY_TOOL: ToolDef = {
   name: 'get_grocery_prices',
-  description: 'The groceries the person ticked bought on their Shopping list, newest tick first, worked out by the app: name, store, when, count, line cost and priceState (saved: a price is on the purchase; ticking an item copies its last known price, so it may not be what they paid this time; none: no price), with up to 3 earlier prices in past; a purchase with none may carry currentPrice, the price on the item now, which is in no sum. creditRecorded is a receipt discount or rewards credit; counted true means leftAfterPriced already allows for it, and applied, when present, is the part of the credit it used (a store goes no lower than zero), so quote that too. Also pricedSum and, when you pass total, leftAfterPriced (the total less the priced items) or pricedSumIsOverTotalBy. With latest it takes the newest ticks and ignores store, and with no month it looks across months. When the result has latestMonthWithPurchases and the person named no month, call again with that month. Quote every figure exactly and never add or subtract them yourself.',
+  description: 'The groceries the person ticked bought on their Shopping list, newest tick first, worked out by the app: name, store, when, count, line cost and priceState (saved: a price is on the purchase; ticking an item copies its last known price, so it may not be what they paid this time; estimate: a guess saved earlier, counted in the sums; none: no price; a purchase with none has a number n for propose_prices, and canSave false when the price card cannot write it), with up to 3 earlier prices in past; a purchase with none may carry currentPrice, the price on the item now, which is in no sum. creditRecorded is a receipt discount or rewards credit; counted true means leftAfterPriced already allows for it, and applied, when present, is the part of the credit it used (a store goes no lower than zero), so quote that too. Also pricedSum (estimatedSum is the part of it that is estimates) and, when you pass total, leftAfterPriced (the total less the priced items) or pricedSumIsOverTotalBy. With latest it takes the newest ticks and ignores store, and with no month it looks across months. When the result has latestMonthWithPurchases and the person named no month, call again with that month. Quote every figure exactly and never add or subtract them yourself.',
   input_schema: { type: 'object', additionalProperties: false, properties: {
     month: { type: 'string', description: 'YYYY-MM. Leave out for this month.' },
     store: { type: 'string', description: 'Only this store, when the person named one.' },
@@ -209,10 +210,20 @@ export async function loadGroceryHistory(db: Kysely<DB>, userId: string): Promis
 }
 const MAX_GROCERY_MONTHS = 24;
 
-export function runGroceryTool(input: unknown, today: string, history: { grocery: Grocery; months: Record<string, GroceryMonth> }): ToolResult {
+export function runGroceryTool(input: unknown, today: string, history: { grocery: Grocery; months: Record<string, GroceryMonth> }, numberOf: (key: string) => number): ToolResult & { set?: PriceSet } {
   const q = input && typeof input === 'object' && !Array.isArray(input) ? (input as GroceryQuestion) : {};
-  return { ok: true, text: capResult(groceryFacts(history.grocery, history.months, today, q)) };
+  const { facts, set } = groceryAnswer(history.grocery, history.months, today, q, numberOf);
+  return { ok: true, text: capResult(facts), ...(set ? { set } : {}) };
 }
+
+/** The tool that makes a price draft (brief assistant-price-estimates, ADR 217): it only asks the server for a card to show; nothing is written. It has no run function here: assistant.ts fits the guesses with `draftPrices` against the last grocery read of the question and sends the page a `prices` event. The person's tap on Save prices is the only write, and it marks each price as an estimate. */
+export const PROPOSE_PRICES_TOOL: ToolDef = {
+  name: 'propose_prices',
+  description: 'Show the person a card of estimated prices for the groceries they bought that have none, to check, edit and save. It writes nothing: only their tap on Save prices writes, and each saved price is marked as an estimate. Call get_grocery_prices first in the same question (with total and latest when they stated a total), then give one rough guess for EVERY purchase that has a number n, including any with canSave false: price is dollars for one of the counted thing (one item, or one lb, oz or other unit when the count has one). The app scales your guesses so they add up to what is left of their total, so only the proportions matter then: never calculate a total or scale them yourself. The result says whether a card was shown and what it is fitted to, never the fitted prices. Call it once per question.',
+  input_schema: { type: 'object', additionalProperties: false, required: ['prices'], properties: {
+    prices: { type: 'array', minItems: 1, maxItems: 60, items: { type: 'object', additionalProperties: false, required: ['n', 'price'], properties: { n: { type: 'integer' }, price: { type: 'number' } } } },
+  } },
+};
 
 /** The signed-in person's saved foods, read once for a question that looks one up. Own rows only: `list_items` rows with `list = 'recipe'`, an explicit user filter inside their own database transaction (row-level security); a row that does not clean is skipped. No food log, no number is sent on from here (`findSavedFoods` keeps only id, name, unit and usual amount). */
 export async function loadSavedFoods(db: Kysely<DB>, userId: string): Promise<Recipe[]> {

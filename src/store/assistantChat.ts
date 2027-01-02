@@ -9,6 +9,7 @@ import { CONSENT_KEY, consentGiven, consentRecord } from '../lib/assistantConsen
 import { cleanConversation, draftsIn, fitForSync, restoreTurns, SYNCED_MAX_BYTES, toConversation, upsert, type Conversation, type StoredRecipeCard } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
 import type { MealDraftEvent } from '../shared/mealDraft.js';
+import type { PriceDraftEvent } from '../shared/priceDraft.js';
 import type { RecipeDraftEvent } from '../shared/recipeDraft.js';
 import type { WeekDraftEvent } from '../shared/weekDraft.js';
 import { DRAFT_LIMITS } from '../shared/programDraft.js';
@@ -24,7 +25,11 @@ export interface RecipeCard extends StoredRecipeCard { price?: Price }
 /** Which of a turn's two recipe cards an action is for. */
 export type RecipeAt = 0 | 1;
 export const recipeAt = (r: (RecipeCard & { also?: RecipeCard }) | undefined, at: RecipeAt): RecipeCard | undefined => (at === 0 ? r : r?.also);
-export interface Turn extends ChatMessage { read?: string[]; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; /** A week draft card (ADR 203): ids, days, meals and portions; `done` once Add to plan was tapped (the card is not offered again, also after a reload). */ week?: { event: WeekDraftEvent; gone?: boolean; done?: boolean }; /** A recipe draft card (ADR 205): the event has no number; `price` is what Fill nutrition found (kept in memory only), `tried` that the numbers were asked for once (kept, so a reopened conversation never asks again by itself), `saved` that Save to Recipes was tapped. */ recipe?: RecipeCard & { also?: RecipeCard }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
+/** A price draft card (ADR 217). Held in memory only: it is not in History, so no item name or price is kept there as a card. `saved` once Save prices was tapped. */
+export interface PriceCard { event: PriceDraftEvent; gone?: boolean; saved?: SavedPrices }
+/** `notice`: the id of the store's Undo for this save (null when nothing was written). */
+export interface SavedPrices { count: number; skipped: string[]; notice: number | null; undone?: boolean }
+export interface Turn extends ChatMessage { read?: string[]; prices?: PriceCard; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; /** A week draft card (ADR 203): ids, days, meals and portions; `done` once Add to plan was tapped (the card is not offered again, also after a reload). */ week?: { event: WeekDraftEvent; gone?: boolean; done?: boolean }; /** A recipe draft card (ADR 205): the event has no number; `price` is what Fill nutrition found (kept in memory only), `tried` that the numbers were asked for once (kept, so a reopened conversation never asks again by itself), `saved` that Save to Recipes was tapped. */ recipe?: RecipeCard & { also?: RecipeCard }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
 
 export interface ChatState {
   /** The screen the sheet was opened from (a tab name); display only, never sent. */
@@ -68,6 +73,8 @@ export interface ChatState {
   discardMeal(turn: number): void;
   discardWeek(turn: number): void;
   weekAdded(turn: number): void;
+  discardPrices(turn: number): void;
+  pricesSaved(turn: number, saved: SavedPrices): void;
   discardRecipe(turn: number, at?: RecipeAt): void;
   recipeSaved(turn: number, at?: RecipeAt): void;
   /** The usual amount typed on a recipe card. */
@@ -174,7 +181,7 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     set(s => ({ revising: revisingAfter(s.revising, { ok: r.ok, aborted }), ...(countsAsDraft({ ok: r.ok, hasDraft: r.ok && !!r.draft, aborted }) ? { draftsMade: s.draftsMade + 1 } : {}), pending: null }));
     if (r.ok) {
       const draft = r.draft ? { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg), ...(shownEvent ? { change: draftChange(shownEvent.draft, r.draft.draft) } : {}) } : undefined;
-      set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}), ...(r.meal ? { meal: { event: r.meal } } : {}), ...(r.week ? { week: { event: r.week } } : {}), ...(r.recipe ? { recipe: { event: r.recipe, ...(r.recipeAlso ? { also: { event: r.recipeAlso } } : {}) } } : {}) }] }));
+      set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}), ...(r.meal ? { meal: { event: r.meal } } : {}), ...(r.week ? { week: { event: r.week } } : {}), ...(r.recipe ? { recipe: { event: r.recipe, ...(r.recipeAlso ? { also: { event: r.recipeAlso } } : {}) } } : {}), ...(r.prices ? { prices: { event: r.prices } } : {}) }] }));
       keepLive();
       const last = get().turns.length - 1; // each card prices itself once, automatically (owner pick, brief recipe-draft): one fill each
       if (r.recipe) void get().priceRecipe(last);
@@ -196,6 +203,8 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   /** A saved card cannot be changed, so its Change tap ends; it keeps what it showed and its Saved line, so reopening the sheet does not offer Save a second time. */
   saveDraft: (turn, saved, frozen) => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, saved, frozen } } : t)), revising: dropRevising(s.revising, turn) })); keepLive(); },
   setDraftOpen: (turn, open) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, open } } : t)) })),
+  discardPrices: turn => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.prices ? { ...t, prices: { ...t.prices, gone: true } } : t)) })),
+  pricesSaved: (turn, saved) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.prices ? { ...t, prices: { ...t.prices, saved } } : t)) })),
   discardWeek: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.week ? { ...t, week: { ...t.week, gone: true } } : t)) })); keepLive(); },
   weekAdded: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.week ? { ...t, week: { ...t.week, done: true } } : t)) })); keepLive(); },
   discardRecipe: (turn, at = 0) => { set(s => ({ turns: patchRecipe(s.turns, turn, at, { gone: true }) })); keepLive(); },

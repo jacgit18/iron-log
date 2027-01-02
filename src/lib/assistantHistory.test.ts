@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardDays } from './draftProgram.js';
-import { capItems, cleanStore, draftsIn, groupOf, hasDraft, HISTORY_MAX_ITEMS, matches, removeItem, restoreTurns, sections, snippetOf, timeLabel, titleOf, toConversation, toStored, upsert, type Conversation } from './assistantHistory.js';
+import { capItems, cleanStore, draftsIn, fitForSync, groupOf, hasDraft, HISTORY_MAX_ITEMS, matches, removeItem, restoreTurns, sections, snippetOf, timeLabel, titleOf, toConversation, toStored, upsert, type Conversation } from './assistantHistory.js';
 
 const LEFT = { unknown: 0, repeats: 0, invalid: 0, extraNew: 0, emptyDays: 0, extraDays: 0, missingDays: 0 };
 const event = { draft: { title: 'Upper', days: [{ title: 'Day 1', items: [{ ex: 'bench', sets: 3, reps: 5, phase: 'strength' }] }] }, left: LEFT, note: '' };
@@ -210,5 +210,14 @@ describe('a recipe draft card is kept with its turn (brief recipe-draft, ADR 205
     expect(bad.content).toBe('a');
     const user = cleanStore({ v: 1, items: [{ id: 'a', at: 1, title: 'q', turns: [{ role: 'user', content: 'q', recipe: { event: recipe } }, { role: 'assistant', content: 'a' }] }] }, null).items[0]!.turns[0]!;
     expect(user.recipe).toBeUndefined();
+  });
+});
+
+describe('a price draft card', () => {
+  it('is not kept in History (brief assistant-price-estimates)', () => {
+    const prices = { event: { lines: [{ month: '2027-01', id: 'eggs', name: 'Eggs', cents: 300 }], others: 0, notes: [] } };
+    const kept = toConversation('c1', 1, [{ role: 'user', content: 'fill the prices' }, { role: 'assistant', content: 'Check the card.', prices } as never])!;
+    expect(kept.turns[1]).toEqual({ role: 'assistant', content: 'Check the card.' });
+    expect(fitForSync(kept).turns[1]).toEqual({ role: 'assistant', content: 'Check the card.' });
   });
 });

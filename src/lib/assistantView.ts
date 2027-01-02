@@ -45,6 +45,7 @@ const TOOL_WORDS: Record<string, string> = {
   get_grocery_prices: 'your grocery prices',
   foods_for_remaining: 'foods that fit what is left',
   propose_meal: 'a meal draft',
+  propose_prices: 'a price draft',
   propose_week: 'a week draft',
   propose_recipe: 'a recipe draft',
   draft_program: 'a draft program',
