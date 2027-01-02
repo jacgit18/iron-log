@@ -1,5 +1,19 @@
 @layer base, components;
 @layer components {
+.npdescribe {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  margin-bottom: var(--sp-12);
+  padding: var(--sp-10) var(--sp-12);
+  gap: var(--sp-4);
+  text-align: left;
+}
+.npdescribe .note {
+  color: inherit;
+  font-weight: 400;
+}
 .npstart {
   border: 0;
   margin: 0;
