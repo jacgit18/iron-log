@@ -12,7 +12,7 @@ import './AssistantButton.css';
 
 /** The round assistant button (brief ai-assistant-floating-button, ADR 179, 180): one entry point on every screen but Settings for a signed-in account, hidden while a sheet is open. It opens the chat as a sheet or
  *  side panel over the screen (the `assistant` Modal type), so the screen behind keeps its place and its address. While drawn it sets body.asst, which moves the Rest timer button
- *  pill 52px left (TimerBar.css), the way body.timing is set; a sheet hides only the button. The button is not drawn while the sheet is up, so it takes focus back the moment it is drawn again. */
+ *  52px left (TimerBar.css), the way body.timing is set; a sheet hides only the button. The button is not drawn while the sheet is up, so it takes focus back the moment it is drawn again. */
 const openChat = (tab: string) => {
   useAssistantChat.getState().setFrom(tab);
   useAssistantChat.getState().setReturnFocus(true);
