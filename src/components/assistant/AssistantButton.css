@@ -1,6 +1,6 @@
 @layer base, components;
 @layer components {
-/* The round assistant button (AssistantButton.tsx): the same corner and layer as the gold .fab pills (TimerBar.css), 44px, dark with a gold star so it does not read as a second timer pill.
+/* The round assistant button (AssistantButton.tsx): the same corner and layer as the gold .fab timer button (TimerBar.css), 44px, dark with a gold star so it does not read as a second timer button.
    --timerbar-h is the running timer bar's measured height (TimerBar.tsx), so the button floats above the bar and covers none of its buttons. */
 .asstbtn {
   position: fixed;

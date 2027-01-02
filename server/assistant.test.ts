@@ -7,6 +7,7 @@ import type { DB } from './db/types.ts';
 import { cleanMessages, COULD_NOT_CHECK, costUsd, DEFAULT_MODEL, MAX_ROUNDS, pickToday, spendCap, systemPrompt, type AssistantDeps, type Event } from './assistant.ts';
 import { startTestDatabase } from './test/postgres.ts';
 import { cfgFrom, type AssistantData } from '../src/shared/assistantFacts.ts';
+import { kitchenPrompt } from '../src/shared/kitchen.ts';
 import type { Recipe } from '../src/types.ts';
 
 // The assistant's route and loop (brief ai-assistant, ADR 162). No real model call: `fetch` is a stand-in that answers as the Messages API does.
@@ -701,5 +702,52 @@ describe('the recipe draft (brief recipe-draft, ADR 205)', () => {
   it('the prompt carries the recipe rules: only the tap saves, no figure of its own, not from a website, ask when vague, medical topics, two short sentences', () => {
     const p = systemPrompt('2026-12-30');
     for (const w of ['propose_recipe', 'Save to Recipes', 'is the only thing that saves anything', 'Never state or estimate calories, protein, carbohydrates, fat', 'not one from a website or a book', 'ask one short question and do not call propose_recipe', 'not medical advice', 'at most two short sentences', 'marked Estimated', 'find_saved_foods', 'set that line\'s food_id', 'call propose_recipe a second time', 'Never say you cannot see their saved foods', 'Set usual only when they said how many they eat']) expect(p, w).toContain(w);
+  });
+});
+
+describe('the saved kitchen (brief assistant-my-kitchen)', () => {
+  const kitchen = { appliances: [{ n: 'Ninja French Door', m: ['Air Fry', 'Air Roast'] }], note: 'One sheet pan.' };
+  const settingsWith = (cfg: object) => async () => ({ cfg: cfgFrom(cfg), programs: {}, logs: {}, today: '2026-12-20' }) as AssistantData;
+  const sentFor = async (deps: Partial<AssistantDeps>) => {
+    const m = fakeModel(text('ok'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, ...deps });
+    const r = await ask('how do I cook wings');
+    expect(r.events.at(-1)).toMatchObject({ t: 'answer' });
+    await new Promise<void>(done => server!.close(() => done()));
+    server = undefined;
+    return m.sent[0]!;
+  };
+  it('goes as a second system block after the cached one, and leaves that one and the tools as they were', async () => {
+    const without = await sentFor({});
+    const sent = await sentFor({ config: settingsWith({ diet: { kitchen } }) });
+    expect(sent.system).toHaveLength(2);
+    expect(sent.system[0]).toEqual(without.system[0]);
+    expect(sent.system[1]).toEqual({ type: 'text', text: kitchenPrompt(kitchen) });
+    expect(sent.tools).toEqual(without.tools);
+  });
+  it('changes nothing in the request when nothing is saved, the saved value cleans to nothing, or the read fails', async () => {
+    const today = await sentFor({});
+    expect(today.system).toEqual([{ type: 'text', text: systemPrompt(pickToday(undefined, Date.now())), cache_control: { type: 'ephemeral' } }]);
+    for (const config of [settingsWith({}), settingsWith({ diet: { kcal: 2000 } }), settingsWith({ diet: { kitchen: { appliances: [{ n: ' ' }] } } }), async () => { throw new Error('db down'); }]) {
+      const sent = await sentFor({ config });
+      expect({ system: sent.system, tools: sent.tools }).toEqual({ system: today.system, tools: today.tools });
+    }
+  });
+  it('is read once for a question, and goes with every model call of it', async () => {
+    const config = vi.fn(settingsWith({ diet: { kitchen } }));
+    const m = fakeModel(toolUse('get_nutrition_day'), text('ok'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, config, foods: async () => [], diet: async () => ({ entries: [], body: [] }) });
+    await ask('what is left, and how do I cook wings');
+    expect(config).toHaveBeenCalledTimes(1);
+    expect(m.sent.map(x => x.system[1]?.text)).toEqual([kitchenPrompt(kitchen), kitchenPrompt(kitchen)]);
+  });
+  it('is read from the person\'s own stored settings when nothing stands in', async () => {
+    const m = fakeModel(text('ok'));
+    const { ask, call } = await start({ key: 'k', fetch: m.fetch, load: undefined });
+    await call('cook', 'GET', '/status'); // the account is made by its first request
+    const { id } = await db.selectFrom('users').select('id').where('auth_user_id', '=', 'dev:cook').executeTakeFirstOrThrow();
+    await db.insertInto('config').values({ user_id: String(id), data: JSON.stringify({ diet: { kitchen } }), seq: 1 }).execute();
+    await ask('how do I cook wings', 'cook');
+    expect(m.sent[0]!.system[1]).toEqual({ type: 'text', text: kitchenPrompt(kitchen) });
   });
 });

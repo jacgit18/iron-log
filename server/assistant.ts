@@ -11,6 +11,7 @@ import { withShownPrograms } from '../src/shared/shownPrograms.ts';
 import type { AssistantData } from '../src/shared/assistantFacts.ts';
 import { capDraftKcal, type RemainingBudget } from '../src/shared/assistantNutrition.ts';
 import { normDietCfg } from '../src/shared/diet.ts';
+import { kitchenPrompt } from '../src/shared/kitchen.ts';
 import { cleanMealDraft, findSavedFoods, type MealDraftEvent } from '../src/shared/mealDraft.ts';
 import { cleanWeekDraft, drinkIdsOf, type PlanSeen, type WeekDraftEvent } from '../src/shared/weekDraft.ts';
 import { cleanRecipeDraft, MAX_RECIPE_DRAFTS, type RecipeDraftEvent } from '../src/shared/recipeDraft.ts';
@@ -244,6 +245,8 @@ export interface AssistantDeps {
   now?: () => number;
   /** Tests: a stand-in for the database read. */
   load?: (userId: string, today: string) => Promise<AssistantData>;
+  /** Tests: a stand-in for the settings read (default: `loadAssistantConfig`; none when `load` is a stand-in and this is not). */
+  config?: (userId: string, today: string) => Promise<AssistantData>;
   /** Tests: a stand-in for the exercise catalog (default: the `catalog_items` table through server/catalog.ts). */
   catalog?: CatalogReader;
   /** Tests: a stand-in for the saved foods read (default: the person's `list_items` recipe rows, `loadSavedFoods`). */
@@ -309,6 +312,9 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   const ledger = 'hold' in cap ? cap : memoryLedger(cap, userId, s.userDailyUsd, s.dailyUsd);
   const today = pickToday(localToday, s.now());
   let data: Promise<AssistantData> | undefined;
+  /** The settings, read once for the question and shared by the saved kitchen and the food tools. A failed read is forgotten, so a later tool may try again. */
+  let settings: Promise<AssistantData> | undefined;
+  const readSettings = (): Promise<AssistantData> => (settings ??= s.config!(today).catch((err: unknown) => { settings = undefined; throw err; }));
   const requestMs = s.requestMs ?? REQUEST_MS;
   const startedAt = Date.now();
   const msLeft = () => requestMs - (Date.now() - startedAt);
@@ -405,7 +411,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   const runNutrition = async (name: string, input: unknown): Promise<{ ok: boolean; text: string }> => {
     if (!s.foods || !s.diet) return { ok: false, text: JSON.stringify({ error: 'nutrition is not available' }) };
     try {
-      const base = data ? await data : s.config ? await s.config(today) : await (data ??= load(today)); // settings only: no workout log read for a food question
+      const base = data ? await data : s.config ? await readSettings() : await (data ??= load(today)); // settings only: no workout log read for a food question
       foods ??= s.foods();
       diet ??= s.diet();
       const out = runNutritionTool(name, input, { ...base, diet: await diet }, await foods);
@@ -422,7 +428,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   const runPlan = async (input: unknown): Promise<{ ok: boolean; text: string }> => {
     if (!s.foods || !s.diet || !s.shopping) return { ok: false, text: JSON.stringify({ error: 'the plan is not available' }) };
     try {
-      const base = data ? await data : s.config ? await s.config(today) : await (data ??= load(today));
+      const base = data ? await data : s.config ? await readSettings() : await (data ??= load(today));
       foods ??= s.foods(); diet ??= s.diet(); shopping ??= s.shopping(today.slice(0, 7));
       return runPlanTool(input, base, await foods, await diet, await shopping);
     } catch {
@@ -463,7 +469,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
     if (weeksDone >= 1) return { ok: false, text: JSON.stringify({ error: 'one week draft at a time' }) };
     let seen: PlanSeen | undefined;
     try {
-      const base = data ? await data : s.config ? await s.config(today) : await (data ??= load(today));
+      const base = data ? await data : s.config ? await readSettings() : await (data ??= load(today));
       const d = normDietCfg(base.cfg.diet, today);
       seen = { plan: d?.plan ?? {}, snacks: d?.snacks, drinks: foods ? drinkIdsOf(await foods) : undefined }; // the foods the lookup already read: a drink never counts towards a day's 8
     } catch { seen = undefined; }
@@ -573,6 +579,11 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
     }
   }
   try {
+    // The saved kitchen goes with every question (brief assistant-my-kitchen). A read that fails answers without it.
+    let kitchen: string | undefined;
+    if (s.config) {
+      try { kitchen = kitchenPrompt((await readSettings()).cfg.diet?.kitchen); } catch (err) { logSpend('assistant kitchen not read', err); }
+    }
     for (; rounds < MAX_ROUNDS;) {
       if (rounds > 0) {
         const st = await ledger.state(); // a failed read ends the question: no further call is paid for unchecked
@@ -581,7 +592,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
       }
       signal.throwIfAborted(); // gone during a database wait: nothing is sent, so no hold is kept for it
       rounds++; inFlight = true;
-      const reply = await askModelWithTools(s.ask, s.key, s.model, { system: systemPrompt(today), messages, tools, maxTokens: MAX_TOKENS, signal }).catch(async (err: unknown) => {
+      const reply = await askModelWithTools(s.ask, s.key, s.model, { system: systemPrompt(today), ...(kitchen ? { extra: kitchen } : {}), messages, tools, maxTokens: MAX_TOKENS, signal }).catch(async (err: unknown) => {
         const spent = (err as { spent?: ModelUsage } | null)?.spent;
         if (spent) { inFlight = false; await count(spent); } // a reply that came back was paid for, usable or not
         throw err;
@@ -680,7 +691,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
 }
 
 export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Router {
-  const { key, model = DEFAULT_MODEL, off = false, userDailyUsd = DEFAULT_USER_DAILY_USD, dailyUsd = DEFAULT_DAILY_USD, draftEffort, requestMs, fetch: ask = fetch, now = Date.now, load, catalog = dbCatalog(db), foods: loadFoods, diet: loadDiet, shopping: loadShop, groceries: loadGroceries } = deps;
+  const { key, model = DEFAULT_MODEL, off = false, userDailyUsd = DEFAULT_USER_DAILY_USD, dailyUsd = DEFAULT_DAILY_USD, draftEffort, requestMs, fetch: ask = fetch, now = Date.now, load, config: loadConfig, catalog = dbCatalog(db), foods: loadFoods, diet: loadDiet, shopping: loadShop, groceries: loadGroceries } = deps;
   const router = Router();
   let saidOff = false;
   const why = (): 'off' | 'no-key' | null => (off || dailyUsd <= 0 || userDailyUsd <= 0 ? 'off' : !key ? 'no-key' : null);
@@ -725,7 +736,7 @@ export function assistantRoutes(db: Kysely<DB>, deps: AssistantDeps = {}): Route
     res.flushHeaders();
     const emit = (e: Event) => { if (!res.writableEnded) res.write(`${JSON.stringify(e)}\n`); };
     await answerQuestion(
-      { held: true, key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog, foods: () => (loadFoods ? loadFoods(userId) : loadSavedFoods(db, userId)), diet: () => (loadDiet ? loadDiet(userId) : loadDietData(db, userId)), shopping: m => (loadShop ? loadShop(userId, m) : loadShopping(db, userId, m)), groceries: () => (loadGroceries ? loadGroceries(userId) : loadGroceryHistory(db, userId)), ...(load ? {} : { config: t => loadAssistantConfig(db, userId, t) }) }, ledger,
+      { held: true, key, model, userDailyUsd, dailyUsd, ask, now, draftEffort, requestMs, catalog, foods: () => (loadFoods ? loadFoods(userId) : loadSavedFoods(db, userId)), diet: () => (loadDiet ? loadDiet(userId) : loadDietData(db, userId)), shopping: m => (loadShop ? loadShop(userId, m) : loadShopping(db, userId, m)), groceries: () => (loadGroceries ? loadGroceries(userId) : loadGroceryHistory(db, userId)), ...(loadConfig ? { config: (t: string) => loadConfig(userId, t) } : load ? {} : { config: (t: string) => loadAssistantConfig(db, userId, t) }) }, ledger,
       // Program A and B as the person sees them (sled card added), for the draft base and both program tools alike.
       async today => withShownPrograms(await (load ? load(userId, today) : loadAssistantData(db, userId, today))),
       userId, history, emit, ctrl.signal, (req.body as { today?: unknown } | undefined)?.today as string | undefined,

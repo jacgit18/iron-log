@@ -1,10 +1,12 @@
 import type { ProgKey } from '../../types.ts';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore.js';
 import { progName } from '../../lib/logic.js';
 import { daysChoices, loadEffect, parseStart, START_VALUES, suggestName } from '../../lib/programStart.js';
 import { sameProg } from '../../lib/entryMerge.js';
 import { starterById } from '../../lib/starterPrograms.js';
+import { openAssistant, useAssistantOn } from '../assistant/openAssistant.js';
+import Icon from '../Icon.jsx';
 import Sheet from '../Sheet.jsx';
 import './NewProgramSheet.css';
 
@@ -12,6 +14,10 @@ import './NewProgramSheet.css';
 export default function NewProgramSheet() {
   const cfg = useAppStore(s => s.cfg); const programs = useAppStore(s => s.programs); const library = useAppStore(s => s.library);
   const st = useAppStore.getState();
+  const assistant = useAssistantOn(); const tab = useAppStore(s => s.tab);
+  // The sheet starts on its first control, which is now the assistant entry: move to the picked start, so Enter right after opening still creates. (Runs after Sheet's own focus.)
+  const startBox = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => { startBox.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true }); }, []);
   const [start, setStart] = useState(START_VALUES[0]!);
   const [days, setDays] = useState<number | null>(null);
   const [typed, setTyped] = useState<string | null>(null); // null: the name is still the suggestion
@@ -66,7 +72,13 @@ export default function NewProgramSheet() {
   return (
     <Sheet as="form" noValidate onSubmit={submit}>
       <h2 className="cond">Create a program</h2>
-      <fieldset className="npstart">
+      {assistant && (
+        <button type="button" className="btn primary npdescribe" onClick={() => openAssistant(tab)}>
+          <span><Icon name="spark" /> Describe what you want</span>
+          <span className="note">The assistant drafts it. You review, then save.</span>
+        </button>
+      )}
+      <fieldset className="npstart" ref={startBox}>
         <legend>Start from</legend>
         {START_VALUES.map(v => {
           const s = parseStart(v)!;
