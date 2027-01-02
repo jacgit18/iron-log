@@ -111,6 +111,7 @@ describe('dropRevising and chatFocus', () => {
   });
 });
 
-it('the draft form says a saved kitchen is sent too', () => {
-  expect(DRAFT_FORM.sent).toContain('anything saved under My kitchen');
+it('the draft form lists what is sent and says the chat is kept', () => {
+  for (const part of ['this conversation so far', 'names, equipment and muscles', 'anything saved under My kitchen', 'Program A or B', 'kept in History']) expect(DRAFT_FORM.sent).toContain(part);
+  expect(DRAFT_FORM.sent).not.toContain('Nothing is stored');
 });

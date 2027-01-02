@@ -67,7 +67,7 @@ export function resetText(sec: number | null | undefined): string {
 export const SUGGESTIONS = ['Which exercises have stalled?', 'Is my weekly volume balanced?', 'How many sets did I do for back last month?', 'What did I lift for my last three sessions of leg extension?'] as const;
 
 /** The request form's limits and words (brief ai-assistant-phase-2). */
-export const DRAFT_FORM = { startFrom: [{ id: '', label: 'New program' }, { id: 'A', label: 'Program A' }, { id: 'B', label: 'Program B' }], avoidMax: 200, goalMax: 120, changeMax: 300, days: [2, 3, 4, 5, 6], minutes: [30, 45, 60, 75, 90], cost: 'about $0.10', sent: 'Sent to Anthropic with this request: the names of the exercises in your library, your answers here, the note below and anything saved under My kitchen. Nothing is stored.' } as const;
+export const DRAFT_FORM = { startFrom: [{ id: '', label: 'New program' }, { id: 'A', label: 'Program A' }, { id: 'B', label: 'Program B' }], avoidMax: 200, goalMax: 120, changeMax: 300, days: [2, 3, 4, 5, 6], minutes: [30, 45, 60, 75, 90], cost: 'about $0.10', sent: 'Sent to Anthropic with this request: your answers here, this conversation so far, your library\'s exercises (names, equipment and muscles), anything saved under My kitchen and, if you start from Program A or B, that program\'s days, exercises, sets and reps. The request and reply are kept in History.' } as const;
 
 export interface DraftForm { goal: string; days: number; minutes: number; equipment: string[]; equipmentNames: string[]; avoid: string; /** Start from Program A or B: the goal then says what should change, and days, minutes and equipment are not asked. */ base?: 'A' | 'B' }
 
