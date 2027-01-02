@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { allIds, allPicked, boughtLineTotal, boughtRows, boughtTotal, paidCost, paidPill, paidSort, storeIds } from './groceryBought.js';
+import { allIds, allPicked, boughtRows, boughtTotal, paidCost, paidLine, paidPill, paidSort, storeIds } from './groceryBought.js';
 
 const item = (id: string, store: string): GroceryItem => ({ id, n: id, store, qty: 1, cents: 100, every: true, out: false });
 const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('a', 'Aldi'), item('b', 'Aldi'), item('c', 'Costco'), item('d', 'Costco')] };
@@ -53,9 +53,21 @@ describe('what the Bought view says was paid', () => {
 });
 
 describe('the Bought line and price sort', () => {
-  it('adds the rows on screen and removed items of the same stores only', () => {
-    const m = month({ a: { got: true }, b: { got: true }, c: { got: true } });
-    expect(boughtLineTotal([{ store: 'Aldi', items: [g.items[0]!] }], [g.items[1]!, g.items[2]!], m)).toBe(200);
+  const shown = [{ store: 'Aldi', items: [g.items[0]!] }];
+  const gone = [g.items[1]!, g.items[2]!]; // b at Aldi, c at Costco, both removed since
+  const m = month({ a: { got: true }, b: { got: true }, c: { got: true } });
+  it('with a store chip or search, adds the rows on screen and removed items of the same stores', () => {
+    expect(paidLine(shown, gone, false, m)).toEqual({ count: 2, got: 2, paid: 200 });
+  });
+  it('adds every removed item with the whole view on screen, whether or not its store has a row on screen', () => {
+    // Costco has no row on screen here: it may still have listed items that were not bought
+    expect(paidLine(shown, gone, true, m)).toEqual({ count: 3, got: 3, paid: 300 });
+    expect(paidLine(shown, gone, false, m)).toEqual({ count: 2, got: 2, paid: 200 });
+    expect(paidLine([], [g.items[2]!], true, m)).toEqual({ count: 1, got: 1, paid: 100 });
+  });
+  it('counts what was paid, not the list price, for rows not bought', () => {
+    const past = month({ a: { buys: [{ qty: 1, cents: 400 }] } });
+    expect(paidLine([{ store: 'Aldi', items: [g.items[0]!, g.items[1]!] }], [], true, past)).toEqual({ count: 2, got: 1, paid: 400 }); // run out since is still bought
   });
   it('sorts a free purchase by its price and an unpriced one as having none', () => {
     expect(paidSort(g.items[0]!, month({ a: { got: true, cents: 0 } }))).toBe(0);

@@ -194,7 +194,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           </div>
           <span id="asst-count" className={countShown(left) ? 'asst-count' : 'vh'}>{left} characters left</span>
         </form>
-        <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not. Anything you type, such as what you ate, is sent too. For a nutrition question it sends only day totals and targets, never the names of what you ate.</p>
+        <p className="asst-fine">Your questions and the data each answer needs are sent to Anthropic; your name and email are not. Anything you type, such as what you ate, is sent too. For a nutrition question it sends only day totals and targets, never the names of what you ate. A kitchen saved under My kitchen in Settings is sent with every question.</p>
         {dictation.supported && <p className="asst-fine">The mic uses your browser’s own speech service (for example Google in Chrome and Apple in Safari), which hears your voice; this app never receives or stores the audio.</p>}
       </div>
     </div>

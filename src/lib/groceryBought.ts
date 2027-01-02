@@ -10,9 +10,14 @@ export const boughtRows = (list: GroceryItem[], m: GroceryMonth): GroceryItem[] 
 /** What was paid for an item this month: the ticked purchase and every one closed by Ran out or a second receipt, each at its own price. */
 export const paidCost = (i: GroceryItem, m: GroceryMonth): number => { const l = lineOf(i, m); return (l.got ? lineCost(l) : 0) + closedCost(m.lines[i.id]); };
 export const boughtTotal = (items: GroceryItem[], m: GroceryMonth): number => items.reduce((a, i) => a + paidCost(i, m), 0);
-/** What the Bought line adds up: the rows on screen, plus lines of items removed since (`gone`) at the same stores. */
-export const boughtLineTotal = (shown: { store: string; items: GroceryItem[] }[], gone: GroceryItem[], m: GroceryMonth): number =>
-  shown.reduce((a, grp) => a + boughtTotal([...grp.items, ...gone.filter(i => i.store === grp.store)], m), 0);
+/** The line above a month's rows, saying what was paid (Bought, and a past month's Shopping): the rows on screen, items removed since (`gone`) at the same
+ *  stores. With the whole view on screen (`all`: no store chip, no search) every removed item counts. */
+export function paidLine(shown: { store: string; items: GroceryItem[] }[], gone: GroceryItem[], all: boolean, m: GroceryMonth): { count: number; got: number; paid: number } {
+  const stores = new Set(shown.map(grp => grp.store));
+  const rows = [...shown.flatMap(grp => grp.items), ...gone.filter(i => all || stores.has(i.store))];
+  const got = rows.filter(i => lineOf(i, m).got || buysOf(m.lines[i.id]).length).length; // bought, even if run out since
+  return { count: rows.length, got, paid: boughtTotal(rows, m) };
+}
 /** What a Bought row sorts by when sorting by price: what was paid, or null (last, as unpriced) when nothing it bought had a price. $0.00 is a price. */
 export const paidSort = (i: GroceryItem, m: GroceryMonth): number | null => {
   const l = lineOf(i, m);

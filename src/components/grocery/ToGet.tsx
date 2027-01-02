@@ -5,9 +5,9 @@ import { receiptCount } from '../../lib/groceryLedger.js';
 import { DEFAULT_GROCERY_SORT, GET_SORTS, filterGroceryItems, sortGroceryItems } from '../../lib/grocerySort.js';
 import { hasSharing } from '../../lib/grocerySettle.js';
 import { removedBoughtByStore } from '../../lib/groceryRemoved.js';
-import { allIds, allPicked, boughtLineTotal, boughtRows, paidSort, storeIds } from '../../lib/groceryBought.js';
+import { allIds, allPicked, boughtRows, paidLine, paidSort, storeIds } from '../../lib/groceryBought.js';
 import { ALL_CHIP, DETAILS_CHOICES, chipGroups, chipsOf, detailsStartOpen, hasNoPrice, resolveChip, showChips } from '../../lib/groceryChips.js';
-import { boughtSummaryText, getSummaryText } from '../../lib/groceryListSummary.js';
+import { monthSummaryText } from '../../lib/groceryListSummary.js';
 import { quickAddNotice } from '../../lib/groceryQuickAdd.js';
 import ArmedButton from '../ArmedButton.jsx';
 import { navigate } from '../useRoute.js';
@@ -149,9 +149,9 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
     if (gone && (onBought || !current)) { gt.got += gone.count; gt.count += gone.count; gt.planned += gone.cents; }
     return { count: a.count + gt.count, got: a.got + gt.got, cents: a.cents + gt.planned };
   }, { count: 0, got: 0, cents: 0 });
-  // Bought says what was paid, every purchase of the month counted; `sum.cents` is what the open rows are priced at.
-  const paid = onBought ? boughtLineTotal(shown, everBought.filter(i => !list.includes(i)), month) : 0;
-  const summaryText = onBought ? boughtSummaryText(sum.count, paid) : current ? getSummaryText(sum.count, sum.cents) : `${sum.got}/${sum.count} bought${sum.cents ? ` · ${money(sum.cents)}` : ''}`;
+  // Bought and a past month say what was paid, every purchase of the month counted; `sum` is what the rows are priced at, for the list still ahead.
+  const done = paidLine(shown, removedBought(g, month), chip === ALL_CHIP && !q.trim(), month);
+  const summaryText = monthSummaryText(onBought, off, sum, done);
   const main = (
     <div className="gmain">
       {onBought && split && <SplitSection g={g} month={month} mk={mk} open={splitOpen === mk} onToggle={on => setSplitOpen(on ? mk : null)} />}

@@ -9,8 +9,8 @@ import { useWide } from './useWide.js';
 import './ProgramHeader.css';
 
 // The top of the Program tab, one card: a tab row (Programs, Saved, Compare) with Tips and + New program at its right, then which program you are editing (and that it is on your Board)
-// and the A | B switch (layout B, brief program-header-tabs-in-card). A phone has one view, so no tab row and no top band: its Tips button sits at the right of the 'You are editing' row
-// (owner picked option A, 2026-12-31), and Create is the floating pill (ProgramFab). The Tips button is drawn once, in whichever row the screen asks for, never a hidden copy.
+// and the A | B switch (layout B, brief program-header-tabs-in-card). A phone has one view, so no tab row and no top band: Tips and + New program sit at the right of the
+// 'You are editing' row (owner picked option A for Tips, 2026-12-31; + New program moved up from a floating pill, brief floating-buttons). Each button is drawn once, in whichever row the screen asks for, never a hidden copy.
 export default function ProgramHeader({ k, name, prog, lib, tabs, view, onView }: { k: string; name: string; prog: Pick<Program, 'days'>; lib: boolean; tabs: readonly ProgramTab[]; view: string; onView: (v: string) => void }) {
   const cfg = useAppStore(s => s.cfg);
   const st = useAppStore.getState();
@@ -18,6 +18,7 @@ export default function ProgramHeader({ k, name, prog, lib, tabs, view, onView }
   const wide = useWide();
   const tabRow = showTabRow(tabs);
   const inIdRow = tipsInIdentityRow(wide, tabRow);
+  const create = <button type="button" className="btn primary createprog" aria-label="+ New program" onClick={() => { if (!st.blocked()) st.openModal({ type: 'newprog' }); }}><span>+ New<span className="createprog-long"> program</span></span></button>;
   const tips = <button type="button" className="btn tipsbtn" onClick={() => navigate('program/tips', 'push')}>{tipsButtonLabel(tipCount)}</button>;
   return (
     <section className="panel proghead" aria-label="Program header">
@@ -31,12 +32,12 @@ export default function ProgramHeader({ k, name, prog, lib, tabs, view, onView }
         )}
         <div className="ph-actions">
           {tips}
-          <button type="button" className="btn primary createprog" onClick={() => { if (!st.blocked()) st.openModal({ type: 'newprog' }); }}>+ New program</button>
+          {create}
         </div>
       </div>}
       <div className="ph-id">
         <div className="ph-main">
-          {inIdRow ? <span className="ph-eyerow"><span className="ph-eyebrow">You are editing</span>{tips}</span> : <span className="ph-eyebrow">You are editing</span>}
+          {inIdRow ? <span className="ph-eyerow"><span className="ph-eyebrow">You are editing</span><span className="ph-actions">{tips}{create}</span></span> : <span className="ph-eyebrow">You are editing</span>}
           <span className="ph-name cond" role="heading" aria-level={2}>{name}</span>
           <span className="ph-sub">
             <span className={`pill ph-pill${lib ? '' : ' onboard'}`}>{lib ? 'Saved program' : 'On your Board'}</span>

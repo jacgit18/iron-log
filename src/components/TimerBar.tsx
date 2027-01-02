@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { liftAboveTimerBar } from '../lib/assistantButton.js';
 import { useTimerStore, mmss } from '../store/useTimerStore.js';
 import { useAppStore } from '../store/useAppStore.js';
+import Icon from './Icon.js';
 import './TimerBar.css';
 
 export default function TimerBar() {
@@ -25,7 +26,7 @@ export default function TimerBar() {
 
   if (!t.mode) {
     if (tab !== 'board') return null;
-    return <button type="button" className="fab" onClick={t.startRest}>Rest timer</button>;
+    return <button type="button" className="fab" aria-label="Rest timer" title="Rest timer" onClick={t.startRest}><Icon name="timer" /></button>;
   }
   const r = t.remaining();
   const label = t.mode === 'hold' && t.sets ? `Hold ${t.set}/${t.sets} · ${t.exName}` : t.label;

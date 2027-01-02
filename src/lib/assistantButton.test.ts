@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUTTON_PX, liftAboveTimerBar, PILL_SHIFT_PX, showAssistantButton } from './assistantButton.js';
+import { assistantOffered, BUTTON_PX, liftAboveTimerBar, PILL_SHIFT_PX, showAssistantButton } from './assistantButton.js';
 
 describe('showAssistantButton', () => {
   const base = { on: true, tab: 'board', sheetOpen: false };
@@ -10,6 +10,16 @@ describe('showAssistantButton', () => {
   it('is not drawn without an account or while a sheet is open', () => {
     expect(showAssistantButton({ ...base, on: false })).toBe(false);
     expect(showAssistantButton({ ...base, sheetOpen: true })).toBe(false);
+  });
+});
+
+describe('assistantOffered', () => {
+  const ok = { known: true, expired: false, suspended: false };
+  it('is offered to a signed-in session', () => { expect(assistantOffered(ok)).toBe(true); });
+  it('is not offered when signed out, expired or suspended', () => {
+    expect(assistantOffered({ ...ok, known: false })).toBe(false);
+    expect(assistantOffered({ ...ok, expired: true })).toBe(false);
+    expect(assistantOffered({ ...ok, suspended: true })).toBe(false);
   });
 });
 

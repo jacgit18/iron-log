@@ -15,7 +15,7 @@ test('Create a program is at the top, in the header card, and still opens the sh
   await openPrograms(page);
   const create = page.getByRole('button', { name: '+ New program' });
   await expect(page.getByRole('heading', { name: 'Saved programs' })).toHaveCount(0); // on a computer Saved programs has its own tab
-  await expect(page.locator('.proghead').getByRole('button', { name: '+ New program' })).toBeVisible(); // the header card (a phone has the floating pill: `programWide.spec.js`)
+  await expect(page.locator('.proghead').getByRole('button', { name: '+ New program' })).toBeVisible(); // the header card
   await create.click();
   await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
 });
@@ -57,7 +57,7 @@ test('the Copy row fits a phone at large text, with 44px controls', async ({ pag
   await page.getByRole('button', { name: 'Copy day…' }).click(); // a phone folds the Copy row behind this button
   const m = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, w: innerWidth }));
   expect(m.scroll).toBeLessThanOrEqual(m.w);
-  const hs = await page.locator('.copyday select, .copyday button, .programfab').evaluateAll(es => es.map(e => e.getBoundingClientRect().height));
+  const hs = await page.locator('.copyday select, .copyday button, .createprog').evaluateAll(es => es.map(e => e.getBoundingClientRect().height));
   expect(hs.length).toBe(3);
   for (const h of hs) expect(h).toBeGreaterThanOrEqual(44);
 });

@@ -23,20 +23,15 @@ for (const w of [1280, 1920, 2560]) {
 }
 
 for (const w of [375, 768, 1024, 1279]) {
-  test(`at ${w}px nothing is new: one column, no Day at a glance, Create a program in the header card from 701px and the floating pill below it`, async ({ page }) => {
+  test(`at ${w}px nothing is new: one column, no Day at a glance, Create a program is in the header card, with no floating pill`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 1000 });
     await open(page);
     const { ed, lib } = await boxes(page);
     if (w > 700) expect(lib).toBeNull();
     else { expect(lib.y).toBeGreaterThan(ed.y + 100); expect(Math.abs(lib.x - ed.x)).toBeLessThan(2); }
     await expect(page.locator('.daysum')).toBeHidden();
-    if (w > 700) {
-      await expect(page.locator('.proghead .createprog')).toBeVisible();
-      await expect(page.locator('.programfab')).toBeHidden();
-    } else {
-      await expect(page.locator('.proghead .createprog')).toBeHidden();
-      await expect(page.locator('.programfab')).toBeVisible();
-    }
+    await expect(page.locator('.proghead .createprog')).toBeVisible();
+    await expect(page.locator('.fab')).toHaveCount(0);
   });
 }
 

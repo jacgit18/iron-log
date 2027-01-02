@@ -17,7 +17,6 @@ import Icon from '../Icon.jsx';
 import TipsLibrary from './TipsLibrary.jsx';
 import ProgramCompare from './ProgramCompare.jsx';
 import SavedPrograms from './SavedPrograms.jsx';
-import ProgramFab from './ProgramFab.jsx';
 import ProgramGuide from './ProgramGuide.jsx';
 import ProgramHeader from './ProgramHeader.jsx';
 import { shiftOf, useDragReorder } from './useDragReorder.js';
@@ -283,7 +282,6 @@ function ProgramEditor() {
       {!wide && <ProgramCompare />}
       {!wide && !lib && <SavedPrograms k={k} custom={custom} />}
       </div>
-      <ProgramFab />
     </>
   );
 }
