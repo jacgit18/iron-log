@@ -3,7 +3,6 @@
 /* The "est." tag after an estimated price. */
 .gest {
   display: inline-block;
-  margin-left: var(--sp-4);
   padding: 0 var(--sp-6);
   border-radius: var(--r-pill);
   background: var(--warn-bg);

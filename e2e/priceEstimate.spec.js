@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // The est. tag on a saved price estimate (brief assistant-price-estimates). The rules are node tests (lib/ and store/groceryEstimates.test.ts); this covers what
@@ -23,7 +24,8 @@ test('an estimated price reads est. on the row, in the settle-up and in the hist
   await page.click('#groc-bought-month');
   await page.getByRole('button', { name: /^Who owes who/ }).click();
   const owes = page.locator('.gsplitrows li', { hasText: 'Sam owes you' });
-  await expect(owes).toContainText('$1.75est. estimated');
+  await expect(owes).toContainText('$1.75 est. estimated');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); // the row pill and the settle-up tag are both on screen
 
   await page.click('#groc-view-inventory');
   await page.locator('#groc-have-yog').uncheck(); // Ran out
@@ -36,7 +38,7 @@ test('an estimated price reads est. on the row, in the settle-up and in the hist
   await open(page, 'inventory');
   await page.click('#groc-history-yog');
   const row = page.getByRole('dialog').locator('.phrow');
-  await expect(row).toContainText('$3.50est. estimated');
+  await expect(row).toContainText('$3.50 est. estimated');
   await expect(page.getByRole('dialog')).toContainText('Estimated prices are listed but not counted.');
   await expect(page.getByRole('dialog')).toContainText('No prices saved');
 });

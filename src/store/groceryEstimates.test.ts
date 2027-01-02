@@ -69,6 +69,14 @@ describe('saveGroceryEstimates', () => {
     useAppStore.setState({ blocked });
     expect(line(id)?.cents).toBeUndefined();
   });
+  it('Undo after the line was unticked takes the estimate back without marking it unpriced', () => {
+    const id = bought('Bananas');
+    st().saveGroceryEstimates([{ month: MK, id, cents: 180 }]);
+    st().setGroceryGot(MK, id, false);
+    expect(line(id)).toMatchObject({ cents: 180, est: true });
+    st().undoRemoved();
+    expect(line(id)).toEqual({ qty: 2 });
+  });
   it('Undo leaves a price typed since', () => {
     const id = bought('Bananas');
     st().saveGroceryEstimates([{ month: MK, id, cents: 180 }]);

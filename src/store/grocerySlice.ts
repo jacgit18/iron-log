@@ -566,7 +566,7 @@ export const grocerySlice = (set: StoreSet, get: StoreGet): GrocerySlice => {
           for (const w of wrote) {
             const now = get().groceryMonths[w.month]?.lines[w.id];
             if (!now?.est || now.cents !== w.cents) continue; // a price typed or scanned since stays
-            mutateMonth(w.month, mm => { const { cents: _c, est: _e, ...rest } = mm.lines[w.id]!; mm.lines[w.id] = { ...rest, ...(w.unpriced ? { unpriced: true as const } : {}) }; });
+            mutateMonth(w.month, mm => { const { cents: _c, est: _e, ...rest } = mm.lines[w.id]!; mm.lines[w.id] = { ...rest, ...(w.unpriced && rest.got ? { unpriced: true as const } : {}) }; }); // unticked since: an unbought line carries no unpriced mark
             back++;
           }
           return back > 0;
