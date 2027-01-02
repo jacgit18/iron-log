@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-800', feature: 'Program tab clarity', title: 'On a phone + New program sits in the header card beside Tips, with no floating button', persona: 'new-user', brief: 'floating-buttons',
+  id: 'S-804', feature: 'Program tab clarity', title: 'On a phone + New program sits in the header card beside Tips, with no floating button', persona: 'new-user', brief: 'floating-buttons',
   steps: [
     'On a phone at least 390 px wide (or a 390 px window), open the Program tab.',
     'Look at the top card, on the "You are editing" line, and then at the bottom of the screen above the tab bar.',

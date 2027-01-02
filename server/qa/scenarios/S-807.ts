@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-803', feature: 'Assistant button', title: 'The idle Rest timer is a small round button with a timer icon and starts a rest', persona: 'superset-builder', brief: 'floating-buttons',
+  id: 'S-807', feature: 'Assistant button', title: 'The idle Rest timer is a small round button with a timer icon and starts a rest', persona: 'superset-builder', brief: 'floating-buttons',
   steps: [
     'On a phone (or a window below 700 px), open the Board and look at the bottom-right corner.',
     'Press the gold round button with the timer icon (named "Rest timer").',

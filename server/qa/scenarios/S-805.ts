@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-801', feature: 'Program tab clarity', title: 'On a 320 px screen the header buttons fit with a very long program name', persona: 'new-user', brief: 'floating-buttons', edge: true,
+  id: 'S-805', feature: 'Program tab clarity', title: 'On a 320 px screen the header buttons fit with a very long program name', persona: 'new-user', brief: 'floating-buttons', edge: true,
   steps: [
     'In a 320 px wide window (or on the narrowest phone you have), open the Program tab and look at the top card.',
     'Press "+ New" in the card, choose "A blank program", type "Supercalifragilisticexpialidocious strength block 60c here" in "Name" and press "Create".',
