@@ -6,6 +6,7 @@ import DeleteMyData from './DeleteMyData.js';
 import FeedbackPanel from './FeedbackPanel.js';
 import IssuesPanel from './IssuesPanel.js';
 import ExportUpload from './ExportUpload.js';
+import KitchenRow from './KitchenRow.js';
 import MaxHrRow from './MaxHrRow.js';
 import ProfileRow from './ProfileRow.js';
 import UsageAdminPanel from './UsageAdminPanel.js';
@@ -519,6 +520,7 @@ export default function Settings() {
               <RestAlertPanel />
               <PushPanel />
               <ProfileRow />
+              <KitchenRow />
               <MaxHrRow />
             </div>
             <div className="scol">

@@ -95,7 +95,7 @@ const usageOf = (body: { usage?: Record<string, unknown> }): ModelUsage => {
 /** One turn of a conversation that may call tools (the assistant, ADR 162): `messages` in the API's own shape, `tools` as definitions. Returns the reply's content blocks to be sent back as they are
  *  (thinking blocks carry a signature) and why it stopped: `tool_use` (run the tools, ask again) or `end_turn`. Throws on any failure or a refusal; a reply cut off at `max_tokens` comes back as such (the caller shows its text as "cut short" or fails it); an error for a reply
  *  that did come back has `spent` (its tokens, paid for even when unusable). The system prompt is cached (a five-minute prefix); effort is `low` where the model takes it. */
-export async function askModelWithTools(ask: typeof fetch, key: string, model: string, p: { system: string; messages: unknown[]; tools: unknown[]; maxTokens: number; signal: AbortSignal }): Promise<ToolsReply> {
+export async function askModelWithTools(ask: typeof fetch, key: string, model: string, p: { system: string; /** A second system block after the cached one (the person's saved kitchen), so the shared cache is untouched. */ extra?: string; messages: unknown[]; tools: unknown[]; maxTokens: number; signal: AbortSignal }): Promise<ToolsReply> {
   const r = await ask(API_URL, {
     method: 'POST',
     signal: p.signal,
@@ -103,7 +103,7 @@ export async function askModelWithTools(ask: typeof fetch, key: string, model: s
     body: JSON.stringify({
       model,
       max_tokens: p.maxTokens,
-      system: [{ type: 'text', text: p.system, cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: p.system, cache_control: { type: 'ephemeral' } }, ...(p.extra ? [{ type: 'text', text: p.extra }] : [])],
       ...(takesEffort(model) ? { output_config: { effort: 'low' } } : {}),
       tools: p.tools,
       messages: p.messages,
