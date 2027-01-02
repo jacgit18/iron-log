@@ -49,13 +49,13 @@ test('X-8: a store whose only bought item was removed still shows its tax box, a
   const gone = { got: true, qty: 1, cents: 300, store: 'Aldi' };
   await seed(page, { stores: ['Aldi'], items: [item('soap', 'Soap'), item('rice', 'Rice', 'Aldi')] }, {
     '2026-09': { lines: { gone, soap: { got: true } }, pulled: [] }, // Aldi has Rice on the list but gone was bought there
-    '2026-08': { lines: { gone, rice: { got: true } }, pulled: [] },
+    '2026-08': { lines: { gone, rice: { got: true, buys: [{ qty: 1, cents: 200, store: 'Aldi' }] }, jam: { got: true, qty: 1, cents: 200, store: 'Costco' } }, pulled: [] }, // Rice twice; jam is from a store with no other row
   });
   await page.click('#groc-view-bought'); // a purchase of a removed item shows on Bought
   await expect(page.getByLabel('Tax at Aldi this month')).toBeVisible(); // something was bought at Aldi, even though that item is gone
   await page.click('#groc-view-shopping');
   await page.click('#groc-prev');
-  await expect(page.locator('#groc-listsum')).toHaveText('2/2 bought · $6.00');
+  await expect(page.locator('#groc-listsum')).toHaveText('3/3 bought · $10.00'); // what was paid: Rice twice and both removed items
 });
 
 test('X-8: the tax box shows for a store that has no items left at all', async ({ page }) => {
