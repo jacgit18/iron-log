@@ -3,6 +3,7 @@ import { useAssistantChat, type SavedDraft } from '../../store/assistantChat.js'
 import { addLine, addedNames, cardDays, type CardDay, changeView, draftIssue, SOURCE_PILL, sourcesText, undoLine } from '../../lib/draftProgram.js';
 import type { DraftEvent } from '../../lib/assistantClient.js';
 import { changeText, type DraftChange } from '../../lib/draftChange.js';
+import { leaveSheet } from '../../lib/backNav.js';
 import { MESSAGES } from '../../lib/assistantView.js';
 import { exIdsInUse } from '../../lib/exerciseLibrary.js';
 import { useAppStore } from '../../store/useAppStore.js';
@@ -35,8 +36,15 @@ export default function DraftCard({ event, names, saved = null, frozen, revision
     const made = useAppStore.getState().library.at(-1);
     setProblem(''); if (made) onSaved?.({ id: made.id, name: made.name, added: adds.length }, live); // a saved card cannot be changed, so its Change tap ends
   };
-  // The sheet closes and the tab changes in one store update, so the sheet's history entry becomes Program's (backNav.ts); Back then returns to the screen the sheet was opened over.
-  const edit = () => { if (saved) { useAppStore.getState().setEdProg('L:' + saved.id); useAppStore.getState().setEdDay(1); } useAssistantChat.getState().setReturnFocus(false); useAppStore.setState({ modal: null, tab: 'program' }); navigate('program', 'replace'); };
+  // From another tab the sheet closes and the tab changes in one store update, so the sheet's history entry becomes Program's (backNav.ts); Back then returns to the screen the sheet was opened over.
+  // Already on Program, closing the sheet steps Back instead, which restores the address from before it (#/program/a) and would open A over the draft: the editor is pointed at the draft once that Back has landed.
+  const edit = () => {
+    const st = useAppStore.getState();
+    const show = () => { if (saved) { st.setEdProg('L:' + saved.id); st.setEdDay(1); } navigate('program', 'replace'); };
+    useAssistantChat.getState().setReturnFocus(false);
+    if (st.tab === 'program') { leaveSheet(window.history, window, show, st.closeModal); return; }
+    useAppStore.setState({ modal: null, tab: 'program' }); show();
+  };
   return (
     <section className="draftcard" aria-label={`Draft program: ${event.draft.title}`}>
       <h3 className="draftcard-h" ref={heading} tabIndex={-1}>{event.draft.title}</h3>
