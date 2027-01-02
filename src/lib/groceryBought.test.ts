@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { allIds, allPicked, boughtRows, boughtTotal, paidCost, paidPill, storeIds } from './groceryBought.js';
+import { allIds, allPicked, boughtLineTotal, boughtRows, boughtTotal, paidCost, paidPill, paidSort, storeIds } from './groceryBought.js';
 
 const item = (id: string, store: string): GroceryItem => ({ id, n: id, store, qty: 1, cents: 100, every: true, out: false });
 const g: Grocery = { stores: ['Aldi', 'Costco'], items: [item('a', 'Aldi'), item('b', 'Aldi'), item('c', 'Costco'), item('d', 'Costco')] };
@@ -49,5 +49,17 @@ describe('what the Bought view says was paid', () => {
   it('leaves a row with one purchase, or no prices at all, as it was', () => {
     expect(paidPill(g.items[0]!, month({ a: { got: true } }))).toBeNull();
     expect(paidPill(g.items[0]!, month({ a: { buys: [{ qty: 1, unpriced: true }] } }))).toBeNull();
+  });
+});
+
+describe('the Bought line and price sort', () => {
+  it('adds the rows on screen and removed items of the same stores only', () => {
+    const m = month({ a: { got: true }, b: { got: true }, c: { got: true } });
+    expect(boughtLineTotal([{ store: 'Aldi', items: [g.items[0]!] }], [g.items[1]!, g.items[2]!], m)).toBe(200);
+  });
+  it('sorts a free purchase by its price and an unpriced one as having none', () => {
+    expect(paidSort(g.items[0]!, month({ a: { got: true, cents: 0 } }))).toBe(0);
+    expect(paidSort(g.items[0]!, month({ a: { buys: [{ qty: 1, unpriced: true }] } }))).toBeNull();
+    expect(paidSort(g.items[0]!, month({ a: { buys: [{ qty: 1, cents: 400 }] } }))).toBe(400);
   });
 });

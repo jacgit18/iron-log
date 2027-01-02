@@ -10,6 +10,15 @@ export const boughtRows = (list: GroceryItem[], m: GroceryMonth): GroceryItem[] 
 /** What was paid for an item this month: the ticked purchase and every one closed by Ran out or a second receipt, each at its own price. */
 export const paidCost = (i: GroceryItem, m: GroceryMonth): number => { const l = lineOf(i, m); return (l.got ? lineCost(l) : 0) + closedCost(m.lines[i.id]); };
 export const boughtTotal = (items: GroceryItem[], m: GroceryMonth): number => items.reduce((a, i) => a + paidCost(i, m), 0);
+/** What the Bought line adds up: the rows on screen, plus lines of items removed since (`gone`) at the same stores. */
+export const boughtLineTotal = (shown: { store: string; items: GroceryItem[] }[], gone: GroceryItem[], m: GroceryMonth): number =>
+  shown.reduce((a, grp) => a + boughtTotal([...grp.items, ...gone.filter(i => i.store === grp.store)], m), 0);
+/** What a Bought row sorts by when sorting by price: what was paid, or null (last, as unpriced) when nothing it bought had a price. $0.00 is a price. */
+export const paidSort = (i: GroceryItem, m: GroceryMonth): number | null => {
+  const l = lineOf(i, m);
+  const priced = (l.got && (l.cents != null || !!l.prices)) || buysOf(m.lines[i.id]).some(b => b.cents != null || !!b.prices);
+  return priced ? paidCost(i, m) : null;
+};
 /** The words on a Bought row that has earlier purchases: what they all came to. Null leaves the row's count and price (one purchase, or nothing priced). */
 export const paidPill = (i: GroceryItem, m: GroceryMonth): string | null => { const paid = paidCost(i, m); return buysOf(m.lines[i.id]).length && paid ? `${money(paid)} paid` : null; };
 
