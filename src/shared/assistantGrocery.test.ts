@@ -165,7 +165,7 @@ describe('groceryAnswer for a price draft', () => {
     expect(((facts as { bought: unknown }).bought as { canSave?: boolean }[]).filter(b => b.canSave === false)).toHaveLength(2);
   });
   it('notes a credit or tax that may belong to another trip, and purchases past the limit', () => {
-    const two = { a: { got: true, cents: 100, at: '2027-01-01T08:00' }, b: { got: true, unpriced: true, at: '2027-01-01T09:00' } };
+    const two: GroceryMonth['lines'] = { a: { got: true, cents: 100, at: '2027-01-01T08:00' }, b: { got: true, unpriced: true, at: '2027-01-01T09:00' } };
     expect(draftOf(g, m(two, { tax: { Aldi: 10 }, credit: { Aldi: 50 } }), { latest: 1, total: 20 }).set!.notes).toEqual(['credit', 'tax']);
     const ids = Array.from({ length: MAX_BOUGHT + 1 }, (_, i) => `i${i}`);
     const many = draftOf({ stores: [], items: ids.map(id => item(id)) }, m(Object.fromEntries(ids.map(id => [id, { got: true, unpriced: true }]))), { total: 100 });
