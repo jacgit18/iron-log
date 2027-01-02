@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { closeSheet, openAdd, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, openAdd, openDayCol, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief nutrition-any-day-add: tap a day's column to add to that day. The day-to-log rule (an earlier day and today log, a day ahead plans) is a node test (src/lib/nutritionBoard.test.ts); this covers the wiring.
 // The fixed clock is Thursday 2026-09-24, 18:30.
@@ -59,6 +59,7 @@ test('a day ahead still offers only Saved meals and Recipes (plan items)', async
 test('food added to a past day can be corrected: its row opens the row sheet, and Delete removes it', async ({ page }) => {
   await seedDiet(page, [{ id: 'p1', d: MON, n: 'Pasta', kcal: 500, p: 20 }]);
   await openNutrition(page);
+  await openDayCol(page, MON);
   await col(page, MON).locator('.nb-eatrow').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete Pasta' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Tap again to delete/ }).click();

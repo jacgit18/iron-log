@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { openDayCol, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief nutrition-move-copy-eaten: the eaten row sheet's Move to and Copy to. The rule (day rules, the hour and numbers that carry, no entry lost or twice) is a node test
 // (src/lib/moveCopyEaten.test.ts); this covers the wiring: the day picker (brief nutrition-multi-day-picker), the one sentence, Undo, the 20 a day limit. The fixed clock is Thursday 2026-09-24, 18:30.
@@ -11,7 +11,7 @@ const ENTRIES = [
   { id: 'soup', d: TODAY, n: 'Soup', kcal: 200, p: 10, c: 20, f: 5, t: 12, micro: { calcium: 100 } },
   { id: 'old', d: YESTERDAY, n: 'Pasta', kcal: 500, p: 20 },
 ];
-const open = (page, name, day = TODAY) => page.locator(`.nb-col[data-day="${day}"] .nb-eatrow`, { hasText: name }).first().click();
+const open = async (page, name, day = TODAY) => { await openDayCol(page, day); await page.locator(`.nb-col[data-day="${day}"] .nb-eatrow`, { hasText: name }).first().click(); };
 const sheet = page => page.getByRole('dialog');
 // Ticks one day in the open sheet's picker by its name ("Tue 22", "Thu 24 · today"), then presses the Copy or Move button.
 const pickDay = (page, verb, day, name) => sheet(page).getByRole('group', { name: `${verb} to day` }).getByRole('button', { name: day, exact: true }).click().then(() => sheet(page).getByRole('button', { name }).click());
@@ -29,6 +29,7 @@ test('Copy to day adds the same food on that day with its numbers and hour; the 
   expect(all).toHaveLength(3);
   expect(all.find(e => e.id === 'soup')).toMatchObject({ d: TODAY, n: 'Soup' });
   expect(all.find(e => e.id !== 'soup' && e.n === 'Soup')).toMatchObject({ d: '2026-09-22', kcal: 200, p: 10, c: 20, f: 5, t: 12, micro: { calcium: 100 } });
+  await openDayCol(page, '2026-09-22'); // copying into a folded past day only changes its summary line
   await expect(page.locator('.nb-col[data-day="2026-09-22"] .nb-eat')).toContainText('Soup');
 });
 
@@ -40,6 +41,7 @@ test('Move to day removes the original, says so, and Undo puts it back with no c
   await pickDay(page, 'Move', 'Wed 23', 'Move to Wed 23');
   await expect(page.locator('.nb-msg')).toHaveText('Moved to Wed 23.');
   await expect(todayCol(page).locator('.nb-eat')).toHaveCount(0);
+  await openDayCol(page, YESTERDAY);
   await expect(page.locator(`.nb-col[data-day="${YESTERDAY}"] .nb-eat`)).toHaveCount(2);
   expect((await stored(page)).filter(e => e.n === 'Soup').map(e => e.d)).toEqual([YESTERDAY]);
   await page.getByRole('button', { name: 'Undo' }).click();

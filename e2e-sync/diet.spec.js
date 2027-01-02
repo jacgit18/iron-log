@@ -10,6 +10,7 @@ const dietRows = async user => (await pool.query(
 const nutrition = async page => { await page.click('#tab-daily'); await page.click('#daily-supplements'); };
 // Today's column of the Nutrition week board (brief nutrition-board): food is added from the add sheet's One-off food, and eaten food is listed in `.nb-eat` rows.
 const diet = page => page.locator('.nb-col.today');
+const openWed = page => page.getByRole('button', { name: 'Open day, Wed 23' }).click();
 const addFood = async (page, name, kcal, protein) => {
   await page.locator('#nb-add').click();
   const sheet = page.getByRole('dialog');
@@ -95,9 +96,11 @@ test('Copy to day and Move to day sync: the copy keeps its hour and numbers in t
   const b = await newPhone(browser, user);
   const second = await b.open();
   await nutrition(second);
+  await openWed(second); // a past day is folded on the seven-column board (brief quiet-past-days)
   await expect(second.locator('.nb-eat', { hasText: 'Rice' })).toHaveCount(2);
   await reload(page);
   await nutrition(page);
+  await openWed(page);
   await expect(page.locator('.nb-eat', { hasText: 'Rice' })).toHaveCount(2);
   expect((await dietRows(user)).find(r => r.client_id === copyRow.client_id).data.t).toBe(orig.data.t);
 

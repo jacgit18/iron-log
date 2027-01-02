@@ -152,6 +152,16 @@
 .nb-col.past {
   background: var(--surface);
 }
+/* A folded past day on the seven-column board (brief quiet-past-days): one summary line and Open day. */
+.nb-pastsum {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.nb-openday {
+  justify-self: start;
+  min-height: 44px;
+}
 /* Calories, Protein and Fat fills: DayMeters.tsx names its bars `nb-<key>`, and the week board's `.wb-meter.kcal/.prot/.fat` rules never matched them, so the bars were empty. `:not(.over)` leaves a bar past its target to the rust `.wb-meter.over i` rule in WeekBoard.css. */
 .wb-meter.nb-kcal:not(.over) i {
   background-color: var(--wb-kcal);

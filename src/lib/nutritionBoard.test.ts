@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DietEntry, Recipe, Supplements } from '../types.ts';
-import { addFlows, addMode, addMenu, addingTo, mealAddShown, mealFlows, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival } from './nutritionBoard.js';
+import { addFlows, addMode, addMenu, addingTo, mealAddShown, mealFlows, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival, pastSummary } from './nutritionBoard.js';
 
 const TODAY = '2026-11-08'; // a Sunday
 const supp = (over: Partial<Supplements> = {}): Supplements => ({ waterGoal: 64, waterMode: 'weight', water: {}, boost: {}, items: [], taken: {}, ...over });
@@ -498,5 +498,16 @@ describe('mealAddShown: a meal\'s own Add button', () => {
   it('is off for the "Not set" group (no meal)', () => {
     expect(mealAddShown(null, '2026-09-25', today)).toBe(false);
     expect(mealAddShown(undefined, '2026-09-25', today)).toBe(false);
+  });
+});
+
+describe('pastSummary', () => {
+  const past = '2026-11-03';
+  it('says the calories and protein eaten that day', () => {
+    expect(pastSummary(view(past, { diet: [entry(past, 1500, 90), entry(past, 600, 70), entry(TODAY, 999, 99)] }))).toBe('2,100 kcal · 160 g protein');
+  });
+  it('says no food logged only when the day has no entries', () => {
+    expect(pastSummary(view(past, { diet: [entry(TODAY, 999, 99)] }))).toBe('No food logged');
+    expect(pastSummary(view(past, { diet: [entry(past, 0, 0)] }))).toBe('0 kcal · 0 g protein');
   });
 });
