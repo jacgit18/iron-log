@@ -24,6 +24,7 @@ test('S-01: read today, add a one-off food, edit and delete it, then look at yes
   await deleteInRowSheet(page, await openRow(page, 'Rice'), 'Rice');
   await expect(meter(todayCol(page), 'Calories', '1,440 / 2,400')).toBeVisible();
   const yesterday = dayCol(page, '2026-09-23');
+  await yesterday.getByRole('button', { name: 'Open day, Wed 23' }).click(); // a past day is folded on the seven-column board
   await expect(yesterday.locator('.nb-eat')).toHaveCount(5);
   await yesterday.locator('.nb-eat').first().locator('.nb-eatrow').click(); // an earlier day's row opens its sheet too (food added there can be corrected)
   await expect(page.getByRole('dialog')).toBeVisible();

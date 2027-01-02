@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { openDayCol, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Briefs ready-made-have-gate and nutrition-planned-available-tray: the Nutrition board no longer hides a ready-made food that Groceries says you Need; it flags it "Need to buy" (planned, it stays planned and counts; in the tray it carries the flag; either way its tick waits until Have). The rules (what hides, totals, repeats, handy rows) are node tests (src/lib/haveOnly.test.ts, weekBoard.test.ts, repeats.test.ts); this covers the wiring: the flag, the held tick, I have it, the tray, a tick on Groceries bringing it back, and what never hides.
 // The fixed clock is Thursday 2026-09-24.
@@ -106,5 +106,7 @@ test('a past day is never flagged: its column has no cards, pills or Need line',
   await openNutrition(page);
   const past = page.locator('.nb-col.past').first();
   await expect(past).toHaveCount(1); // the fixed clock is a Thursday, so earlier days of the week are past columns
+  await openDayCol(page, '2026-09-20');
+  await expect(past.locator('.nb-meters')).toBeVisible();
   await expect(past.locator('.wb-card, .nf-line, .wb-stock')).toHaveCount(0); // no plan cards and no stock pills
 });

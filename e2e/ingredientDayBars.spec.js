@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
-import { closeSupplementEditor, openNutrition, openSupplementEditor, todayCol, openDayTotals } from './nutritionBoardHelpers.js';
+import { closeSupplementEditor, openDayCol, openDayTotals, openNutrition, openSupplementEditor, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief ingredient-day-bars (layout A): the line under a day's Supplements for the ingredient limits you set. Which ingredients appear, the percentages and the words are node tests
 // (dayIngredientMeter.test.ts); this covers the wiring: the line on the Board, the tap that opens the bars, Open Totals, a day with nothing ticked, axe at 375 px. The fixed clock is Thursday 2026-09-24.
@@ -37,6 +37,7 @@ async function setUp(page, cap, epaTarget) {
 test('no line without a limit; with a cap the closed line names it and a tap opens its bar', async ({ page }) => {
   const col = await setUp(page);
   await expect(line(col)).toHaveCount(0); // an ingredient with no limit has no bar here
+  await openDayCol(page, '2026-09-23');
   await expect(page.locator('.nb-col[data-day="2026-09-23"]').getByText('Active ingredients')).toHaveCount(0); // an earlier day with nothing ticked and no limits has no line
   await openDayTotals(col);
   await dialog(page).getByRole('button', { name: 'Set your limit for Omega-3' }).click();
@@ -61,6 +62,7 @@ test('a cap passed reads over in words, and an untick says nothing ticked yet', 
   await col.getByLabel('Fish oil', { exact: false }).first().uncheck();
   await expect(line(col)).toHaveCount(0);
   await expect(col.getByText('Active ingredients: nothing ticked yet')).toBeVisible();
+  await openDayCol(page, '2026-09-23');
   await expect(page.locator('.nb-col[data-day="2026-09-23"]').getByText('Active ingredients: nothing ticked yet')).toBeVisible(); // limits are yours for every day, so an earlier day with no ticks reads the same
 });
 
