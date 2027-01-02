@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearStorage } from '../test/browserStubs.js';
 import { effectivePlan } from '../lib/dailySnacks.js';
+import { handyOn } from '../lib/repeats.js';
 import { shiftDay } from '../lib/dietLog.js';
 import { MAX_DAY_ITEMS, MAX_DIET_PER_DAY } from '../shared/diet.js';
 import { ymd } from '../shared/dates.js';
@@ -824,6 +825,19 @@ describe('repeats (brief nutrition-meal-labels-year-repeat)', () => {
     st().removePlanItem(d, at);
     expect(st().cfg.diet!.plan).toBeUndefined();
     expect(st().cfg.diet!.repeatSkips).toBeUndefined(); // back in the tray
+  });
+  it('keep handy set from a planned card: the card stays planned until Remove, then the food waits in that day\'s tray (the assistant\'s steps)', () => {
+    const d = week(1), item = { k: 'r' as const, id: 'r1', s: 'breakfast' as const };
+    expect(st().addPlanItem(d, 'r', 'r1', 'breakfast')).toBeNull();
+    expect(st().saveRepeat(d, item, [], undefined, true)).toBeNull();
+    const repeats = () => st().cfg.diet!.repeats, skips = () => st().cfg.diet!.repeatSkips;
+    expect(st().cfg.diet!.plan![d]).toHaveLength(1); // Keep handy leaves the card where it was
+    expect(handyOn(d, st().cfg.diet!.plan ?? {}, repeats(), skips(), today)).toHaveLength(0);
+    st().removePlanItem(d, 0);
+    expect(st().cfg.diet!.plan).toBeUndefined();
+    expect(handyOn(d, {}, repeats(), skips(), today)).toHaveLength(1);
+    expect(handyOn(week(2), {}, repeats(), skips(), today)).toHaveLength(1);
+    expect(handyOn(today, {}, repeats(), skips(), today)).toHaveLength(1); // kept handy from today, not from the card's day
   });
   it('keep handy: change to Every day and back; Stop repeating removes it with its skips', () => {
     st().saveRepeat(today, { k: 'r', id: 'r1', s: 'breakfast' }, [], undefined, true);
