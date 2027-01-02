@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 import { openAdd, openNutrition } from './nutritionBoardHelpers.js';
 
@@ -27,17 +28,32 @@ test('Open day shows the whole column and Close day folds it, with focus staying
   await seed(page);
   const button = col(page, TUE).locator('.nb-openday');
   await button.focus();
+  const at = await button.boundingBox();
   await page.keyboard.press('Enter');
   await expect(button).toHaveText('Close day');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect(button).toBeFocused();
   for (const part of ['.nb-meters', '.nb-eat', '.nb-supps', '.nb-hydration']) await expect(col(page, TUE).locator(part)).toBeVisible();
-  await expect(col(page, TUE).locator('.nb-pastsum')).toHaveCount(0);
+  const { x, y } = await button.boundingBox();
+  expect({ x, y }).toEqual({ x: at.x, y: at.y }); // it does not move out from under the pointer (the two labels differ in width)
   await expect(col(page, WED).locator('.nb-meters')).toHaveCount(0); // only that day
   await page.keyboard.press('Enter');
   await expect(button).toHaveText('Open day');
   await expect(button).toBeFocused();
   await expect(col(page, TUE).locator('.nb-meters')).toHaveCount(0);
+});
+
+test('the folded and opened board has no axe violations, light and dark', async ({ page }) => {
+  test.slow(); // four axe passes over seven columns
+  await seed(page);
+  const axe = async () => (await new AxeBuilder({ page }).include('.nb-board').analyze()).violations;
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    expect(await axe()).toEqual([]);
+    await col(page, TUE).locator('.nb-openday').click();
+    expect(await axe()).toEqual([]);
+    await col(page, TUE).locator('.nb-openday').click();
+  }
 });
 
 test('a tap on the name opens a past day, and so does adding food to it; a past week starts as seven summaries', async ({ page }) => {

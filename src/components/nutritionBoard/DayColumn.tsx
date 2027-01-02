@@ -20,8 +20,8 @@ export default function DayColumn({ v, today, selected, fold, onPick, onLog, onM
       <div className="wb-colhd">
         <button type="button" className="nb-dayname" aria-pressed={selected} aria-label={`${shortDay(v.day)}${v.day === today ? ' · today' : ''}, add food here`} onClick={onPick}><b>{shortDay(v.day)}{v.day === today ? ' · today' : ''}</b></button>
       </div>
-      {folded && <p className="nb-pastsum">{pastSummary(v)}</p>}
-      {/* One element open and closed, above the day's content, so focus stays on it and it does not move. */}
+      {/* The summary line stays when the day is open, and the button is one element above the day's content, so it keeps focus and does not move. */}
+      {fold && <p className="nb-pastsum">{pastSummary(v)}</p>}
       {fold && <button type="button" className="btn sm nb-openday" aria-expanded={!folded} aria-label={`${folded ? 'Open' : 'Close'} day, ${shortDay(v.day)}`} onClick={fold.toggle}>{folded ? 'Open day' : 'Close day'}</button>}
       {!folded && (
         <>

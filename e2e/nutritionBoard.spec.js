@@ -223,6 +223,7 @@ test('a meal on a day ahead has an Add control that opens the add sheet on that 
   await closeSheet(page);
   await expect(todayCol(page).getByRole('button', { name: /^Add to / })).toHaveCount(4); // today logs into the meal pressed (button review N8)
   await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+  for (const b of await page.locator('.nb-openday').all()) await b.click(); // opened, so the absence is not just the fold
   await expect(page.getByRole('button', { name: /^Add to / })).toHaveCount(0); // the week cannot be changed
 });
 
