@@ -1,23 +1,12 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { showAssistantButton } from '../../lib/assistantButton.js';
-import { KNOWN_KEY } from '../../lib/gate.js';
-import { LS } from '../../lib/storage.js';
 import { HOLD_MS, IDLE, stepHold, type HoldState } from '../../lib/holdGesture.js';
 import { useAssistantChat } from '../../store/assistantChat.js';
 import { useAssistantHold } from '../../store/assistantHold.js';
-import { useSuspended } from '../../sync/suspendedState.js';
 import { useAppStore } from '../../store/useAppStore.js';
 import Icon from '../Icon.jsx';
+import { openAssistant, useAssistantOn } from './openAssistant.js';
 import './AssistantButton.css';
-
-/** The round assistant button (brief ai-assistant-floating-button, ADR 179, 180): one entry point on every screen but Settings for a signed-in account, hidden while a sheet is open. It opens the chat as a sheet or
- *  side panel over the screen (the `assistant` Modal type), so the screen behind keeps its place and its address. While drawn it sets body.asst, which moves the Rest timer button
- *  52px left (TimerBar.css), the way body.timing is set; a sheet hides only the button. The button is not drawn while the sheet is up, so it takes focus back the moment it is drawn again. */
-const openChat = (tab: string) => {
-  useAssistantChat.getState().setFrom(tab);
-  useAssistantChat.getState().setReturnFocus(true);
-  useAppStore.getState().openModal({ type: 'assistant' });
-};
 
 /** Press and hold (brief ai-assistant-voice-dictation, ADR 181): the pure state machine in lib/holdGesture.ts decides; this wires pointer events to it. The chat opens at the hold and the button is then
  *  not drawn, so the release is read by window listeners set up here (they outlive the button), and the click or text-select or context menu a long press may bring is swallowed. */
@@ -32,7 +21,7 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
       held = true;
       swallowClick();
       useAssistantHold.getState().set(true);
-      openChat(tab);
+      openAssistant(tab);
     }
     if (r.effect === 'release') useAssistantHold.getState().set(false);
   };
@@ -66,11 +55,11 @@ function trackHold(e: ReactPointerEvent<HTMLButtonElement>, tab: string, swallow
   window.addEventListener('selectstart', quiet);
 }
 
+/** The round assistant button (brief ai-assistant-floating-button, ADR 179, 180): one entry point on every screen but Settings for a signed-in account, hidden while a sheet is open. It opens the chat as a sheet or
+ *  side panel over the screen (the `assistant` Modal type), so the screen behind keeps its place and its address. While drawn it sets body.asst, which moves the Rest timer button
+ *  52px left (TimerBar.css), the way body.timing is set; a sheet hides only the button. The button is not drawn while the sheet is up, so it takes focus back the moment it is drawn again. */
 export default function AssistantButton() {
-  // A signed-in session has been seen and not signed out (lib/gate.ts). An expired one pauses sync for auth, and a suspended account is refused by the server: the chat could only fail then, so no button.
-  const expired = useAppStore(s => s.sync?.state === 'paused' && s.sync.pausedBecause === 'auth');
-  const suspended = useSuspended();
-  const on = LS.get(KNOWN_KEY) === true && !expired && !suspended;
+  const on = useAssistantOn();
   const tab = useAppStore(s => s.tab);
   const sheetOpen = useAppStore(s => s.modal !== null);
   const shown = showAssistantButton({ on, tab, sheetOpen });
@@ -93,7 +82,7 @@ export default function AssistantButton() {
       onPointerDown={e => { if (e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0)) { ignoreClick.current = false; trackHold(e, tab, swallowClick, () => { ignoreClick.current = false; }); } }}
       onClick={() => {
         if (ignoreClick.current) { ignoreClick.current = false; return; }
-        openChat(tab);
+        openAssistant(tab);
       }}><Icon name="spark" /></button>
   );
 }
