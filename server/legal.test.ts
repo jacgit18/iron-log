@@ -218,7 +218,7 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('our server works out your totals itself');
     expect(text).toContain('It never sends the names of what you ate, or your vitamins and minerals, and it does not send your body weight as such');
     expect(text).toContain('the daily targets it sends are the ones the app works out from your goal weight and latest weight, so they can reveal those numbers');
-    expect(text).toContain('The assistant cannot log anything or add anything to Shopping, and it cannot change your plan by itself');
+    expect(text).toContain('The assistant cannot log anything or add anything to Shopping, and it cannot change your plan or save a price by itself');
     // brief assistant-week-draft, ADR 203 (privacy 1.20): a week draft sends the matching saved foods' names, units and usual amounts and the plan as above; nothing is added to the plan unless the person taps Add to plan.
     expect(text).toContain('nothing is added to your plan unless you tap Add to plan on it, which you can undo');
     // brief recipe-draft, ADR 205 (privacy 1.21): a recipe draft is written from the person's words with no numbers; its ingredient lines go through the server to Anthropic to be matched to USDA foods; nothing is saved unless Save to Recipes is tapped.
