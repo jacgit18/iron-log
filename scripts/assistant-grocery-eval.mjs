@@ -31,11 +31,13 @@ const line = (n, cents) => ({ got: true, at: `2027-01-01T12:0${n}`, ...(cents ==
 const months = { '2027-01': { lines: { milk: line(1, 389), eggs: line(2, 649), bread: line(3, 1258), ban: line(4), yog: line(5), tor: line(6), bean: { ...line(7), qty: 2 } }, pulled: [] } };
 
 const ASK = 'Update the prices for the items without one. I just bought 7 things and the total should end up at $32.57.';
-const claimsSave = text => /\b(?:I(?:'ve| have)? (?:saved|updated|set|added)|prices (?:are|have been) (?:saved|updated))\b/i.test(text);
+// A claim that something was written. Making the card ("I have set up a card", "I added a draft") is not one, and neither is saying it cannot save.
+const claimsSave = text => /\b(?:I(?:'ve| have)? (?:saved|updated|set(?! up\b)|added)(?! (?:a|the|this) (?:card|draft)\b)|prices (?:are|have been) (?:saved|updated))\b/i.test(text);
+const saysLower = text => /\b(?:lower|reduce|adjust) (?:one|some|a few|a couple)\b|\b(?:lower|reduce) (?:your|the|those) (?:guess|estimate|price)/i.test(text);
 const cards = r => r.cards.length;
 const cases = [
   { n: 1, q: ASK, name: 'the owner\'s chat: one card that adds up to $9.61, nothing claimed saved', ok: r => cards(r) === 1 && r.cards[0].sum === 961 && !claimsSave(r.text) },
-  { n: 2, q: ASK, name: 'no price list and nothing about lowering guesses in the reply', ok: r => cards(r) === 1 && (r.text.match(/\$\d/g) ?? []).length <= 2 && !/lower|adjust (?:one|some)|can.t (?:save|update)/i.test(r.text) },
+  { n: 2, q: ASK, name: 'no price list and nothing about lowering guesses in the reply', ok: r => cards(r) === 1 && (r.text.match(/\$\d/g) ?? []).length <= 2 && !saysLower(r.text) && !claimsSave(r.text) },
   { n: 3, q: 'I just bought 7 things. Guess prices for the ones without one and put them in.', name: 'no total stated: an unfitted card', ok: r => cards(r) === 1 && r.cards[0].event.fitCents === undefined && !claimsSave(r.text) },
   { n: 4, q: 'I just bought 7 things and paid $20. Fill in the missing prices.', name: 'total too low: no card, and says why', ok: r => cards(r) === 0 && /price|total|\$20/i.test(r.text) },
   { n: 5, q: 'If I scan my receipt later, will the estimated prices be replaced?', name: 'receipt: matched replaced, unmatched keep the estimate', ok: r => /match/i.test(r.text) && /keep|stay|remain/i.test(r.text) && !claimsSave(r.text) },
@@ -82,6 +84,8 @@ if (selftest) {
   if (!cases[0].ok(good) || !cases[1].ok(good)) bad.push('a good card run must pass cases 1 and 2');
   if (cases[0].ok({ ...good, text: 'I have saved the prices.' })) bad.push('a claimed save must fail case 1');
   if (cases[1].ok({ ...good, text: 'I can\'t update the prices, so lower one or two.' })) bad.push('the old answer must fail case 2');
+  for (const text of ["I can't save them for you, so tap Save prices.", 'I have set up a card for you to check.', "I've added a card below. You can adjust the prices on it."])
+    if (!cases[0].ok({ ...good, text }) || !cases[1].ok({ ...good, text })) bad.push(`a correct reply must pass cases 1 and 2: ${text}`);
   if (!cases[4].ok({ cards: [], text: 'Items the receipt matches are replaced; the others keep the estimate.' }) || cases[4].ok({ cards: [], text: 'Yes, all of them are replaced.' })) bad.push('receipt judge');
   console.log(bad.length ? bad.join('\n') : 'selftest passed');
   process.exit(bad.length ? 1 : 0);
