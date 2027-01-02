@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { openDayCol, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief nutrition-items-row-sheet-and-more: eaten food sits in its meal with an eaten mark (or in "Not in a meal"), and a row opens a sheet with Edit and a two-tap Delete. The rules (the hour that picks the meal, the meal totals) are node tests
 // (src/lib/nutritionBoard.test.ts); this covers the wiring: where a row shows, the sheet, the two taps, an earlier day's rows, the kept day. The fixed clock is Thursday 2026-09-24, 18:30.
@@ -54,6 +54,7 @@ test('tapping an eaten row opens a sheet: Edit saves a change, Delete needs two 
 test('an earlier day lists its food in "Not in a meal"; a tap opens the same sheet, so Edit and Delete work there too', async ({ page }) => {
   await seedDiet(page, ENTRIES);
   await openNutrition(page);
+  await openDayCol(page, YESTERDAY);
   const past = page.locator(`.nb-col[data-day="${YESTERDAY}"]`);
   await expect(past.locator('.nb-eat')).toContainText('Pasta');
   await expect(past.locator('.wb-slothd b', { hasText: 'Not in a meal' })).toBeVisible();

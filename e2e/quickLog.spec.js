@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { openDayCol, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief quick-water-supplement-log: one-tap water chips on the Hydration card and Take all per time of day in Supplements, each with an Undo notice.
 // The rules (chip list, Take all label and ids, Undo check) are node tests (quickWater.test.ts, quickSupp.test.ts); this covers the wiring. The fixed clock is Thursday 2026-09-24.
@@ -49,6 +49,7 @@ test('a day ahead has no water chips, but Take all still works there; a past day
   await expect(ahead.locator('.ql-now')).toHaveCount(0);
   await takeAll(ahead, 'Morning').click();
   await expect(takeAll(ahead, 'Morning')).toHaveText('Undo all');
+  await openDayCol(page, '2026-09-23');
   const past = page.locator('.nb-col[data-day="2026-09-23"]'); // Wednesday: its supplements stay one folded line, so Take all is not drawn until it is opened
   await expect(past.locator('.nb-fold')).toHaveAttribute('aria-expanded', 'false');
   await expect(past.locator('.ql-all:visible')).toHaveCount(0);

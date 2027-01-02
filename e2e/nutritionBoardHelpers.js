@@ -37,6 +37,13 @@ export const openDrink = async (page, day) => {
   await expect(sheet).toBeVisible();
   return sheet;
 };
+// A past day on the seven-column board is folded to one line (brief quiet-past-days): open it before looking inside. Does nothing on an open day or a narrower board.
+export const openDayCol = async (page, day) => {
+  const col = page.locator(`.nb-col[data-day="${day}"]`);
+  await expect(col).toBeVisible();
+  const folded = col.locator('.nb-openday[aria-expanded="false"]');
+  if (await folded.count()) await folded.click();
+};
 // Today's column on the board (the fixed clock in fixtures.js is Thursday 2026-09-24).
 export const todayCol = page => page.locator('.nb-col.today');
 // An eaten row opens a sheet (brief nutrition-items-row-sheet-and-more). `editEaten` opens it from today's row (or uses the sheet that is already open) and starts Edit; `deleteEaten` taps the sheet's two-tap Delete.
