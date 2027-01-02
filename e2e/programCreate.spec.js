@@ -5,7 +5,7 @@ import { test, expect } from './fixtures.js';
 // What a unit test cannot see: the sheet's two steps, the days-a-week choice appearing only for a starter, and the Board's program really changing on Load.
 const openCreate = async page => {
   await page.click('#tab-program');
-  await page.getByRole('button', { name: /^(Create a program|\+ New program)$/ }).click(); // a phone has the floating pill instead of the header button
+  await page.getByRole('button', { name: /^(Create a program|\+ New program)$/ }).click();
   await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
 };
 const name = page => page.getByLabel('Name');

@@ -25,7 +25,7 @@ const GLOSSARY = [
   ['Explosive', 'Light weight moved as fast as possible, for power (about 45% of your 1RM).'],
   ['Target', 'The weight suggested for today: the weight you last logged in that phase, or else the program weight.'],
   ['Same as last', 'On a card: logs your last session of that exercise again at once. In the Log sheet, Fill last copies it into the rows so you can change it first.'],
-  ['Rest timer', 'The Rest timer button on the Board starts a countdown between sets (−15, +15, Pause, Stop). Settings, App, Rest timer alert can show a notification when it ends while the app is in the background.'],
+  ['Rest timer', 'The round timer button at the bottom right of the Board starts a countdown between sets (−15, +15, Pause, Stop). Settings, App, Rest timer alert can show a notification when it ends while the app is in the background.'],
   ['Stalled', 'A lift is judged on its best session of each week, so lighter days in the same week don’t count against it. Stalled means your last 3 weeks of it didn’t go up in weight or reps. Check sleep and other lifts that hit the same muscles before pushing harder. Explosive and Mobility are never flagged: power work progresses on speed, not weight.'],
   ['Back off', 'Strength: a set fell to 2 or more reps under the target (4 or fewer on 4 × 6) in 2 sessions in a row, so drop 5–10% and build back up. Isometric: a hold fell short of the bottom of the range (15 s) in 2 sessions in a row, so drop one weight step.'],
   ['Superset (A → B)', 'Two exercises done back to back. Each has its own checkbox.'],
