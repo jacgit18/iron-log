@@ -1,13 +1,13 @@
 @layer base, components;
 @layer components {
 /* The Programs view's header card (ProgramHeader.tsx). Three columns (what you are editing, the A | B switch, Create) from 701px; one stacked column on a phone,
-   where Create is the floating pill instead. The name is user data (up to 60 characters), so it wraps inside the card. */
+   with Tips and + New program in the eyebrow row. The name is user data (up to 60 characters), so it wraps inside the card. */
 .proghead {
   gap: var(--sp-12);
   margin-bottom: var(--sp-12);
   max-width: none;
 }
-/* The top row: the tab row (Programs, Saved, Compare) at the left, Tips and + New program at the right, a hairline under. A phone with no tab row draws no top band: Tips sits in the eyebrow row (.ph-eyerow) instead. */
+/* The top row: the tab row (Programs, Saved, Compare) at the left, Tips and + New program at the right, a hairline under. A phone with no tab row draws no top band: Tips and + New program sit in the eyebrow row (.ph-eyerow) instead. */
 .ph-top {
   display: flex;
   flex-wrap: wrap;
@@ -84,15 +84,19 @@
 }
 .ph-eyerow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-8);
 }
+/* The 64px basis keeps the two buttons on the eyebrow's line (the eyebrow takes two lines there); only with very large text do they move below it. */
 .ph-eyerow .ph-eyebrow {
+  flex: 1 1 64px;
   min-width: 0;
 }
-.ph-eyerow .tipsbtn {
+.ph-eyerow .ph-actions {
   flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 .ph-eyebrow {
   font-size: var(--h-label);
@@ -143,11 +147,14 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  .proghead .createprog {
-    display: none;
-  }
   .ph-name {
     font-size: var(--fs-4xl);
+  }
+}
+/* A narrow phone: the button reads "+ New" so it fits beside Tips; its accessible name stays "+ New program". */
+@media (max-width:380px) {
+  .createprog-long {
+    display: none;
   }
 }
 }
