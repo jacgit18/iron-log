@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { closeSheet, openAdd, openDrink, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, openAdd, openDayCol, openDrink, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Nutrition as one week board (brief nutrition-board). The rules (which days a week holds, the four meters (eaten only, the plan as a line on a day ahead), the meal pick by time, the hydration lines) are node tests (src/lib/nutritionBoard.test.ts);
 // this covers the wiring and layout: the board and its week switcher, the toolbar's target day, the add sheet, the drink sheet, supplements on any day, the phone stepper, Back. The fixed clock is Thursday 2026-09-24, 18:30.
@@ -199,6 +199,7 @@ test('supplements tick on today, last week and a day ahead, each with its own co
   await col(page, '2026-09-26').getByRole('group', { name: 'Supplements' }).getByLabel(/Magnesium/).check();
   await expect(col(page, '2026-09-26')).toContainText('1 of 2 taken');
   await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+  await openDayCol(page, '2026-09-19');
   const fold = col(page, '2026-09-19').getByRole('button', { name: /Supplements/ });
   await expect(fold).toHaveAttribute('aria-expanded', 'false'); // a past day shows one summary line
   await expect(col(page, '2026-09-19')).toContainText('0 of 2 taken');
@@ -222,6 +223,7 @@ test('a meal on a day ahead has an Add control that opens the add sheet on that 
   await closeSheet(page);
   await expect(todayCol(page).getByRole('button', { name: /^Add to / })).toHaveCount(4); // today logs into the meal pressed (button review N8)
   await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+  for (const b of await page.locator('.nb-openday').all()) await b.click(); // opened, so the absence is not just the fold
   await expect(page.getByRole('button', { name: /^Add to / })).toHaveCount(0); // the week cannot be changed
 });
 
