@@ -40,6 +40,8 @@ test('Supplements and Water keep every control at least 44px and never scroll si
 test('each day name and + Drink button on the board is named with the text it shows', async ({ page }) => {
   await page.goto('/?open=daily');
   await expect(page.locator('#nb-h')).toBeVisible();
+  await expect(page.locator('.nb-openday')).toHaveCount(4); // the fixed clock is a Thursday; a folded past day has no + Drink until opened
+  for (const b of await page.locator('.nb-openday').all()) await b.click();
   for (const sel of ['.nb-dayname', '.nb-drink']) {
     const btns = page.locator(`.nb-col ${sel}`);
     const n = await btns.count();

@@ -3,6 +3,7 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { centsText, lineCost, lineOf, money, unitWords } from '../../lib/grocery.js';
 import { allPeople, hasSharing, partiesFor, shareText } from '../../lib/grocerySettle.js';
 import { hasNoPrice } from '../../lib/groceryChips.js';
+import { paidPill } from '../../lib/groceryBought.js';
 import { buyCost, buysOf, stampText } from '../../lib/groceryPurchases.js';
 import Icon from '../Icon.jsx';
 import { COUNT_ERROR, PRICE_ERROR } from './groceryMessages.js';
@@ -14,7 +15,7 @@ import type { Grocery as GroceryT, GroceryItem, GroceryMonth } from '../../types
 
 /* ---------- To get ---------- */
 // One line of the shopping list: the whole row ticks it, and the trailing "2 × $3.49" opens the count and price for this month.
-export default function GetRow({ g, item, month, mk, future, carries, onGot, open, onOpen, onMove, pick }: { g: GroceryT; item: GroceryItem; month: GroceryMonth; mk: string; future: boolean; carries: boolean; onGot: (on: boolean) => void; open: boolean; onOpen: (on: boolean) => void; onMove: (id: string) => void; pick?: { on: boolean; set: (on: boolean) => void } }) {
+export default function GetRow({ g, item, month, mk, bought, future, carries, onGot, open, onOpen, onMove, pick }: { g: GroceryT; item: GroceryItem; month: GroceryMonth; mk: string; bought?: boolean; future: boolean; carries: boolean; onGot: (on: boolean) => void; open: boolean; onOpen: (on: boolean) => void; onMove: (id: string) => void; pick?: { on: boolean; set: (on: boolean) => void } }) {
   const s = useAppStore.getState();
   const l = lineOf(item, month); const total = lineCost(l); const w = unitWords(item.unit);
   const moreId = `groc-more-${item.id}`; const year = Number(mk.slice(0, 4)); // the month being looked at, so a stamp in another year shows its year
@@ -23,7 +24,8 @@ export default function GetRow({ g, item, month, mk, future, carries, onGot, ope
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) { setWasOpen(open); if (!open) setMoveErr(null); } // a Move to message does not wait for the next time the row opens
   const split = hasSharing(g); const raw = month.lines[item.id]; const people = allPeople(g);
-  const pill = l.prices ? `${l.prices.length} × avg ${money(Math.round(total / l.prices.length))}` : l.got && hasNoPrice(l) ? 'Add price' : `${w.qty(l.qty)} × ${l.cents == null ? 'no price' : `${money(l.cents)}${w.per}`}`; // the visible words of the count and price button; its accessible name starts with them
+  const paid = bought && !(l.got && hasNoPrice(l)) ? paidPill(item, month) : null; // an open purchase with no price still asks for one
+  const pill = paid ?? (l.prices ? `${l.prices.length} × avg ${money(Math.round(total / l.prices.length))}` : l.got && hasNoPrice(l) ? 'Add price' : `${w.qty(l.qty)} × ${l.cents == null ? 'no price' : `${money(l.cents)}${w.per}`}`); // the visible words of the count and price button; its accessible name starts with them
   // Said on every row that is not plain "Just me": the store's group split shows by default, not only after the row is changed (ADR 059 amended 2026-10-23).
   const parties = partiesFor(g, item, raw); // always computed: with no groups it reads Just me, never Not mine
   const customSplit = raw?.packShares?.some(Boolean) ? 'Packs split' : raw?.share || item.share || (split && shareText(parties) !== 'Just me') ? shareText(parties) : '';
@@ -42,7 +44,7 @@ export default function GetRow({ g, item, month, mk, future, carries, onGot, ope
           {split && customSplit && <span className="gsplittag gsplitunder">{customSplit}</span>}
         </button>
         <button type="button" className="gqty" aria-expanded={open} aria-controls={moreId} aria-label={`${pill}, ${w.count.toLowerCase()} and price of ${item.n}`} onClick={() => onOpen(!open)}>
-          <span className={`gpill${l.cents == null && !l.prices ? ' noprice' : ''}`}>{pill}</span>
+          <span className={`gpill${!paid && l.cents == null && !l.prices ? ' noprice' : ''}`}>{pill}</span>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} />
         </button>
       </div>

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { closeSheet, moveCard, openAdd, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, moveCard, openAdd, openDayCol, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Log first, portion on the row (brief nutrition-log-first-portion-row, PR b). The rules (which rows step, where a step lands, the usual a step saves, what a one-tap log writes) are node tests
 // (eatenStep.test.ts, logAtUsual.test.ts, usualPortion.test.ts, portionBasis.test.ts); this covers the wiring: one tap logs and the sheet stays open, Undo, Less and More on the row and on a ticked plan card, the usual saved, the row's name still opening its sheet.
@@ -136,6 +136,7 @@ test.describe('Less and More on an eaten row', () => {
     await status.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await storedRecipes(page))[0].usual).toBeUndefined();
     await expect(row(page, 'Oats').locator('.nb-stepamt')).toHaveText('1.5 portions'); // Undo takes back the usual, not the eaten amount
+    await openDayCol(page, TUE);
     await row(page, 'Oats', TUE).getByRole('button', { name: 'More Oats' }).click(); // an earlier day
     await expect(row(page, 'Oats', TUE).locator('.nb-stepamt')).toHaveText('1.5 portions');
     expect((await storedRecipes(page))[0].usual).toBeUndefined();
