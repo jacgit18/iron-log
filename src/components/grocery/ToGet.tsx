@@ -5,7 +5,7 @@ import { receiptCount } from '../../lib/groceryLedger.js';
 import { DEFAULT_GROCERY_SORT, GET_SORTS, filterGroceryItems, sortGroceryItems } from '../../lib/grocerySort.js';
 import { hasSharing } from '../../lib/grocerySettle.js';
 import { removedBoughtByStore } from '../../lib/groceryRemoved.js';
-import { allIds, allPicked, boughtRows, storeIds } from '../../lib/groceryBought.js';
+import { allIds, allPicked, boughtRows, boughtTotal, paidCost, storeIds } from '../../lib/groceryBought.js';
 import { ALL_CHIP, DETAILS_CHOICES, chipGroups, chipsOf, detailsStartOpen, hasNoPrice, resolveChip, showChips } from '../../lib/groceryChips.js';
 import { boughtSummaryText, getSummaryText } from '../../lib/groceryListSummary.js';
 import { quickAddNotice } from '../../lib/groceryQuickAdd.js';
@@ -57,7 +57,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
   // Search and Sort change only what is shown: the stored list, the tallies and Skip all still see the whole month.
   const [q, setQ] = useState('');
   const [sort, setSort] = useSortChoice('grocery-get', GET_SORTS, DEFAULT_GROCERY_SORT);
-  const facts = { cents: (i: GroceryItem) => { const l = lineOf(i, month); return l.cents == null && !l.prices ? null : lineCost(l); }, ticked: (i: GroceryItem) => lineOf(i, month).got };
+  const facts = { cents: (i: GroceryItem) => { const l = lineOf(i, month); return onBought ? paidCost(i, month) || null : l.cents == null && !l.prices ? null : lineCost(l); }, ticked: (i: GroceryItem) => lineOf(i, month).got };
   const shape = (items: GroceryItem[]) => byStore(g, filterGroceryItems(items, q), split).map(grp => ({ ...grp, items: sortGroceryItems(grp.items, sort, facts) }));
   const shownTodo = shape(todo); const shownBought = shape(bought);
   // Store chips (Shopping and Bought): All, and one per store with rows to get (Shopping) or bought rows (Bought). Their counts ignore the search; a chip whose store has nothing left falls back to All.
@@ -149,7 +149,9 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
     if (gone && (onBought || !current)) { gt.got += gone.count; gt.count += gone.count; gt.planned += gone.cents; }
     return { count: a.count + gt.count, got: a.got + gt.got, cents: a.cents + gt.planned };
   }, { count: 0, got: 0, cents: 0 });
-  const summaryText = onBought ? boughtSummaryText(sum.count, sum.cents) : current ? getSummaryText(sum.count, sum.cents) : `${sum.got}/${sum.count} bought${sum.cents ? ` · ${money(sum.cents)}` : ''}`;
+  // Bought says what was paid, every purchase of the month counted; `sum.cents` is what the open rows are priced at.
+  const paid = onBought ? shown.reduce((a, grp) => a + boughtTotal([...grp.items, ...everBought.filter(i => i.store === grp.store && !list.includes(i))], month), 0) : 0;
+  const summaryText = onBought ? boughtSummaryText(sum.count, paid) : current ? getSummaryText(sum.count, sum.cents) : `${sum.got}/${sum.count} bought${sum.cents ? ` · ${money(sum.cents)}` : ''}`;
   const main = (
     <div className="gmain">
       {onBought && split && <SplitSection g={g} month={month} mk={mk} open={splitOpen === mk} onToggle={on => setSplitOpen(on ? mk : null)} />}
@@ -194,7 +196,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
             </div>
             {split && grp.group && <StoreMoney g={g} month={month} store={grp.store} />}
             {taxRow(grp.store)}
-            <ul className="glist">{(onBought ? grp.items : gotLast(grp.items, month)).map(it => <GetRow key={it.id} g={g} item={it} month={month} mk={mk} future={onBought ? false : off > 0} carries={off >= 0} onGot={on => tick(it.id, on)} open={isOpen(it.id)} onOpen={on => setPanel(it.id, on)} onMove={id => { focusAfter.current = `groc-store-${id}`; setChipPick(ALL_CHIP); }} pick={selecting ? { on: picked.has(it.id), set: on => pickSome([it.id], on) } : undefined} />)}</ul>
+            <ul className="glist">{(onBought ? grp.items : gotLast(grp.items, month)).map(it => <GetRow key={it.id} g={g} item={it} month={month} mk={mk} bought={onBought} future={onBought ? false : off > 0} carries={off >= 0} onGot={on => tick(it.id, on)} open={isOpen(it.id)} onOpen={on => setPanel(it.id, on)} onMove={id => { focusAfter.current = `groc-store-${id}`; setChipPick(ALL_CHIP); }} pick={selecting ? { on: picked.has(it.id), set: on => pickSome([it.id], on) } : undefined} />)}</ul>
             {!onBought && current && <GroceryQuickAdd idKey={String(gi)} label={grp.label} store={grp.store} onAdded={a => setQuick({ ...a, label: grp.label, t: Date.now() })} />}
           </section>
         );
