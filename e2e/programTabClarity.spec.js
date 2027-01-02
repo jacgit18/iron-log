@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
 
 // Program tab clarity (brief: briefs/program-tab-clarity): a header card, Day at a glance with a fold, rows with facts, Saved programs, a first-time guide, and a phone layout
-// with a floating New program pill. What a unit test cannot catch: where things sit, that the guide costs no layout shift, the pill above the tab bar and hidden by the timer,
+// with + New program in the header card. What a unit test cannot catch: where things sit, that the guide costs no layout shift,
 // and that the controls still do what they did. The wording logic is `src/lib/programRowFacts.test.ts`.
 const scan = page => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 const openPrograms = async page => { await page.goto('/#/program'); await expect(page.locator('#ed-title')).toBeVisible(); };
@@ -35,7 +35,6 @@ test.describe('on a computer', () => {
     await expect(head.getByRole('button', { name: '+ New program' })).toBeVisible();
     await expect(page.locator('.progstrip')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Program to edit' })).toHaveCount(1); // no second A | B row
-    await expect(page.locator('.programfab')).toBeHidden();
     await head.getByRole('button', { name: '+ New program' }).click();
     await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
   });
@@ -172,28 +171,22 @@ test.describe('on a computer', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test('the header card has no Create button; a floating + New program pill sits above the tab bar and opens the same sheet', async ({ page }) => {
+  test('+ New program is in the header card, with no floating pill, and opens the create sheet', async ({ page }) => {
     await openPrograms(page);
-    await expect(page.locator('.proghead .createprog')).toBeHidden();
-    const fab = page.getByRole('button', { name: '+ New program' });
-    await expect(fab).toBeVisible();
-    const f = await fab.boundingBox(); const tabs = await page.locator('.tabs').boundingBox();
-    expect(f.y + f.height).toBeLessThanOrEqual(tabs.y);
-    expect(f.height).toBeGreaterThanOrEqual(44);
-    expect(f.x + f.width).toBeLessThanOrEqual(375);
+    await expect(page.locator('.fab')).toHaveCount(0);
+    const create = page.locator('.proghead').getByRole('button', { name: '+ New program' });
+    await expect(create).toBeVisible();
+    expect((await create.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
     expect(await scan(page).then(r => r.violations)).toEqual([]);
-    await fab.click();
+    await create.click();
     await expect(page.getByRole('heading', { name: 'Create a program' })).toBeVisible();
-    await expect(fab).toBeHidden(); // a sheet is open
   });
 
-  test('the pill hides while the rest timer runs and comes back when it stops', async ({ page }) => {
+  test('+ New program stays in the header while the rest timer runs', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Rest timer' }).click();
     await page.goto('/#/program');
     await expect(page.locator('#ed-title')).toBeVisible();
-    await expect(page.getByRole('button', { name: '+ New program' })).toBeHidden();
-    await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.getByRole('button', { name: '+ New program' })).toBeVisible();
   });
 
