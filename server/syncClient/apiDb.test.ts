@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Kysely } from 'kysely';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApiDb } from '../../src/sync/apiDb.ts';
 import { createTransport, type Transport } from '../../src/sync/transport.ts';
 
@@ -42,9 +42,27 @@ const realTransport = (user = 'owner') => createTransport({ clientVersion: 'test
 const quickSleep = (ms: number) => new Promise<void>(r => setTimeout(r, Math.min(ms, 5)));
 
 // A phone: an adapter on its own storage. `transport` can be swapped for one that fails, to go offline.
+// `close` is the app being shut: `api.stop()` only ends the timers, so a retry loop left waiting would go on and send
+// into a later test's database (seen 2027-01-01 as an extra row in the reconciliation invariant). A closed phone's
+// calls never answer, and the ones already on their way are waited for.
+const opened: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map(close => close()));
+});
 function phone(user = 'owner', storage = memory(), transport: Wire = realTransport(user)) {
-  const api = createApiDb({ transport, storage, sleep: quickSleep, pollMs: 0, random: () => 0.5 });
-  return { api, storage, get: async (path: string) => (await api.doc(path).get()).data() as any, set: (path: string, doc: unknown) => api.doc(path).set(doc) };
+  let closed = false;
+  const sending = new Set<Promise<unknown>>();
+  const through = <T>(send: () => Promise<T>): Promise<T> => {
+    if (closed) return new Promise<T>(() => {});
+    const call = send();
+    sending.add(call);
+    return call.finally(() => sending.delete(call));
+  };
+  const wire: Wire = { command: (name, env) => through(() => transport.command(name, env)), pull: (since, limit) => through(() => transport.pull(since, limit)) };
+  const api = createApiDb({ transport: wire, storage, sleep: quickSleep, pollMs: 0, random: () => 0.5 });
+  const close = () => { closed = true; api.stop(); return Promise.allSettled([...sending]); };
+  opened.push(close);
+  return { api, storage, close, get: async (path: string) => (await api.doc(path).get()).data() as any, set: (path: string, doc: unknown) => api.doc(path).set(doc) };
 }
 const offline = (real: Wire, failures: { n: number }): Wire => ({
   command: async (name, env) => (failures.n-- > 0 ? { ok: false, class: 'network', status: 0, retryAfterMs: null, message: 'offline' } : real.command(name, env)),
@@ -155,7 +173,7 @@ describe('going offline and coming back', () => {
     const before = phone('owner', storage, offline(realTransport(), failures));
     await before.set('logs/squat', logs(entry('S1'), entry('S2')));
     await before.set('weeks/2026-10-04', { prog: 'B', done: {}, skipped: {}, moved: {}, ph: {}, warm: {} });
-    before.api.stop();
+    await before.close();
     // later: a new session on the same storage, with the server reachable
     const after = phone('owner', storage);
     expect(ids(await after.get('logs/squat'))).toEqual([]); // not pulled yet, and the app is told nothing until it is
@@ -173,13 +191,23 @@ describe('going offline and coming back', () => {
     const dies: Wire = { pull: real.pull, command: async (name, env) => (++calls > 1 ? { ok: false, class: 'network', status: 0, retryAfterMs: null, message: 'killed' } : real.command(name, env)) };
     const before = phone('owner', storage, dies);
     await before.set('logs/squat', logs(entry('S1'), entry('S2'), entry('S3')));
-    before.api.stop(); // the browser is closed after the first command was accepted
+    await before.close(); // the browser is closed after the first command was accepted
     expect((await serverEntries()).map(r => r.client_id)).toEqual(['S1']);
     const after = phone('owner', storage);
     after.api.start();
     await eventually(() => expect(after.api.status().pendingPaths).toEqual([]));
     expect((await serverEntries()).map(r => r.client_id)).toEqual(['S1', 'S2', 'S3']);
     expect(await db.selectFrom('log_entries').select('version').execute()).toEqual([{ version: 1 }, { version: 1 }, { version: 1 }]);
+  });
+
+  it('a closed phone sends nothing more, so it cannot write into a later test', async () => {
+    const failures = { n: 1000 }; // offline until 1000 tries have failed, then its write would get through
+    const a = phone('owner', memory(), offline(realTransport(), failures));
+    await a.set('logs/squat', logs(entry('S1')));
+    await a.close();
+    const left = failures.n;
+    await new Promise(done => setTimeout(done, 200)); // its retries are 5 ms apart
+    expect(failures.n).toBe(left); // not one more try reached the network
   });
 
   it('a save whose answer was lost is not sent twice', async () => {
