@@ -4,7 +4,7 @@ import { byStore, carriedCount, emptyMonth, gotLast, groupTag, inMonth, lineCost
 import { receiptCount } from '../../lib/groceryLedger.js';
 import { DEFAULT_GROCERY_SORT, GET_SORTS, filterGroceryItems, sortGroceryItems } from '../../lib/grocerySort.js';
 import { hasSharing } from '../../lib/grocerySettle.js';
-import { removedBoughtByStore } from '../../lib/groceryRemoved.js';
+import { goneOnlyStores, removedBoughtByStore } from '../../lib/groceryRemoved.js';
 import { allIds, allPicked, boughtRows, paidLine, paidSort, storeIds } from '../../lib/groceryBought.js';
 import { ALL_CHIP, DETAILS_CHOICES, chipGroups, chipsOf, detailsStartOpen, hasNoPrice, resolveChip, showChips } from '../../lib/groceryChips.js';
 import { monthSummaryText } from '../../lib/groceryListSummary.js';
@@ -77,8 +77,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
     if (!cents && !credit && !mine.some(i => lineOf(i, month).got)) return null;
     return <StoreTax key={`${mk}:${store}`} mk={mk} store={store} cents={cents} credit={credit} taxReceipts={receiptCount(month, store, 'tax')} creditReceipts={receiptCount(month, store, 'credit')} subtotal={tally(mine, { ...month, tax: undefined, credit: undefined }).spent} />;
   };
-  const listStores = new Set(list.map(i => i.store));
-  const goneOnly = onBought && chip === ALL_CHIP ? Object.keys(removed).filter(store => store && !listStores.has(store)) : [];
+  const goneOnly = onBought && chip === ALL_CHIP ? goneOnlyStores(removed, bought) : [];
   // A ticked row leaves this view for the other one (Shopping to Bought and back), which would drop keyboard focus to the top. Put it on the next row here (or the
   // one before), else on the other view's tab; an Undo of a tick on Shopping lands the row back in the list, so focus follows it there.
   // The count and price panels' open state lives here, not in the row. `ToGet` is keyed by the view, so switching views remounts it and every panel starts shut:
