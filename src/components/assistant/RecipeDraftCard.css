@@ -64,4 +64,21 @@
 .rdcard-err {
   font-weight: 600;
 }
+.rdcard-usual {
+  align-items: center;
+  display: flex;
+  gap: var(--sp-8);
+  justify-content: space-between;
+}
+.rdcard-usual input {
+  background: var(--bg);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-md);
+  color: var(--ink);
+  font-size: var(--fs-lg);
+  min-height: 44px;
+  padding: var(--sp-8);
+  text-align: right;
+  width: 6em;
+}
 }

@@ -1,5 +1,6 @@
 import type { GroceryBuy, GroceryGroup, GroceryItem, GroceryLine, GroceryMonth, GroceryPerson, GroceryShare, GroceryStore, GroceryUnit, RcptEntry } from '../types.ts';
 import { str } from './stretchWeek.js';
+import { validDate } from './validate.js';
 
 /* ---------- Grocery list shapes: one item, one store, one month ----------
    The cleaning rules for the grocery list, shared by the app and the API (ADR 015), so the server holds what the app would.
@@ -75,7 +76,7 @@ export function normGroceryItem(x: unknown): GroceryItem | null {
   const every = o.every === true || (o.every === undefined && o.once !== true);
   const qty = cleanQty(o.qty);
   const note = str(o.note, MAX_NOTE); const unit = cleanUnit(o.unit); const share = cleanShare(o.share); const aliases = cleanAliases(o.aliases);
-  return { id, n, store: str(o.store, MAX_STORE), qty: qty && qty > 0 ? qty : 1, cents: cleanCents(o.cents), every, out: !every && o.out === true, ...(note ? { note } : {}), ...(unit ? { unit } : {}), ...(share ? { share } : {}), ...(aliases ? { aliases } : {}), ...(typeof o.oneTime === 'string' && MONTH_RE.test(o.oneTime) ? { oneTime: o.oneTime } : {}), ...(o.nonFood === true ? { nonFood: true as const } : {}), ...(o.tidy === 'receipt' ? { tidy: 'receipt' as const } : {}) };
+  return { id, n, store: str(o.store, MAX_STORE), qty: qty && qty > 0 ? qty : 1, cents: cleanCents(o.cents), every, out: !every && o.out === true, ...(note ? { note } : {}), ...(unit ? { unit } : {}), ...(share ? { share } : {}), ...(aliases ? { aliases } : {}), ...(typeof o.oneTime === 'string' && MONTH_RE.test(o.oneTime) ? { oneTime: o.oneTime } : {}), ...(o.nonFood === true ? { nonFood: true as const } : {}), ...(o.tidy === 'receipt' ? { tidy: 'receipt' as const } : {}), ...(validDate(o.keptAt) ? { keptAt: o.keptAt } : {}) };
 }
 
 /** One store, as a row of its own: the name is its id. */
@@ -131,6 +132,7 @@ export function validGroceryItem(x: unknown): x is GroceryItem {
   if (o.oneTime !== undefined && !(typeof o.oneTime === 'string' && MONTH_RE.test(o.oneTime))) return false; // `once` is older data (an occasional item); `oneTime` is the quick-add item that leaves after it is bought
   if (o.tidy !== undefined && o.tidy !== 'receipt') return false; // `tidy` is written only as `'receipt'` (brief receipt-tidy-names); absent means the person named it
   if (o.nonFood !== undefined && o.nonFood !== true) return false; // `nonFood` is written only as `true` (brief grocery-not-food); absent means food
+  if (o.keptAt !== undefined && !validDate(o.keptAt)) return false; // a real calendar day; one later than the server's today is fine (the device's date can be ahead)
   if (typeof o.every !== 'boolean' || typeof o.out !== 'boolean' || (o.every && o.out)) return false;
   return true;
 }

@@ -12,7 +12,7 @@ import RecipeDraftCard from './RecipeDraftCard.js';
 import WeekDraftCard from './WeekDraftCard.js';
 import { useOnline } from '../settings/useOnline.js';
 import { useAppStore } from '../../store/useAppStore.js';
-import { chatBlocked, useAssistantChat } from '../../store/assistantChat.js';
+import { chatBlocked, useAssistantChat, type RecipeAt } from '../../store/assistantChat.js';
 import { useAssistantHold } from '../../store/assistantHold.js';
 import './Assistant.css';
 
@@ -42,7 +42,7 @@ function fitField(el: HTMLTextAreaElement) {
 
 export default function Assistant({ onClose }: { onClose: () => void }) {
   const { status, consent, turns, text: draft, pending, tools, problem, capSec, draftsMade, revising, from } = useAssistantChat();
-  const { agree, send, restart, setText, setRevising, saveDraft, discardDraft, discardMeal, discardWeek, weekAdded, discardRecipe, recipeSaved, priceRecipe, setDraftOpen } = useAssistantChat.getState();
+  const { agree, send, restart, setText, setRevising, saveDraft, discardDraft, discardMeal, discardWeek, weekAdded, discardRecipe, recipeSaved, setRecipeUsual, priceRecipe, setDraftOpen } = useAssistantChat.getState();
   const online = useOnline();
   const [view, setView] = useState<'chat' | 'history'>('chat'); // History is a view inside this sheet, not a screen: closing the sheet resets it, so opening always shows the chat
   const head = useRef<HTMLHeadingElement>(null);
@@ -154,7 +154,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
                     {t.draft && !t.draft.gone && <DraftCard event={t.draft.event} names={t.draft.names} saved={t.draft.saved ?? null} frozen={t.draft.frozen} revision={t.draft.change} openDays={t.draft.open} onOpenDays={days => setDraftOpen(i, days)} onSaved={(saved, shown) => saveDraft(i, saved, shown)} onChange={locked ? undefined : () => { setRevising(i); field.current?.focus(); }} onDiscard={() => { discardDraft(i); focusChat(); }} />}
                     {t.meal && !t.meal.gone && <MealDraftCard event={t.meal.event} onDiscard={() => { discardMeal(i); focusChat(); }} />}
                     {t.week && !t.week.gone && <WeekDraftCard event={t.week.event} done={!!t.week.done} onAdded={() => weekAdded(i)} onDiscard={() => { discardWeek(i); focusChat(); }} />}
-                    {t.recipe && !t.recipe.gone && <RecipeDraftCard turn={t.recipe} onSaved={() => recipeSaved(i)} onDiscard={() => { discardRecipe(i); focusChat(); }} onPrice={() => void priceRecipe(i)} />}
+                    {([t.recipe, t.recipe?.also] as const).map((card, n) => card && !card.gone && <RecipeDraftCard key={n} turn={card} onSaved={() => recipeSaved(i, n as RecipeAt)} onDiscard={() => { discardRecipe(i, n as RecipeAt); focusChat(); }} onPrice={() => void priceRecipe(i, n as RecipeAt)} onUsual={usual => setRecipeUsual(i, n as RecipeAt, usual)} />)}
                     {t.read && t.read.length > 0 && <div className="asst-read"><span>Read</span>{t.read.map(r => <span key={r} className="pill">{r}</span>)}</div>}
                   </div>
                 </>
@@ -169,7 +169,7 @@ export default function Assistant({ onClose }: { onClose: () => void }) {
           )}
         </div>
         {on && !emptyChat && consentBox}
-        {on && <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. To draft a meal it looks up the foods you saved that match your words and sends their names, units and usual amounts, never their calories; it logs nothing, you review the meal in Combine foods and tap Log yourself. To plan a week of meals it looks up your saved foods and reads your plan; it shows a card, and nothing is added to your plan unless you tap Add to plan (you can undo it). It can also write a recipe for you to check: its ingredient lines are sent to work out the numbers from USDA food data, and nothing is saved unless you tap Save to Recipes. It is not medical advice.</p>}
+        {on && <p className="asst-note">It can draft a program using your library, the exercise catalog and a few new exercises it proposes; you may save or discard it, and it changes nothing by itself. Save adds the catalog and new exercises to your library. A draft request sends your library’s exercise names, the words it searches the catalog for and the answers you give. To draft a meal it looks up the foods you saved that match your words and sends their names, units and usual amounts, never their calories; it logs nothing, you review the meal in Combine foods and tap Log yourself. To plan a week of meals it looks up your saved foods and reads your plan; it shows a card, and nothing is added to your plan unless you tap Add to plan (you can undo it). It can also write a recipe, or a recipe and its sauce, for you to check: it looks up the saved foods you mention, and its ingredient lines are sent to work out the numbers from USDA food data, and nothing is saved unless you tap Save to Recipes. It is not medical advice.</p>}
       </section>
       <div className="asst-foot">
         {problem && <p className="notice" role="alert">{problem}</p>}

@@ -6,6 +6,7 @@ import { inUserTransaction } from './auth.ts';
 import type { DB } from './db/types.ts';
 import { askPlainFoods } from './foodSearch.ts';
 import { dbUseCaps, type Caps } from './useCaps.ts';
+import { edibleShare } from '../src/shared/boneWeight.ts';
 import { jsonFromReply } from '../src/shared/scan.ts';
 import { cleanLineMatch, cleanLines, cleanPicks, cleanPlan, confidenceOf, isSaltOnly, normalizeLine, hasAmount, rankForTerm, statesOwnAmount, termMatchesLine, textGrams, textVolumeMl, MAX_LINE, MAX_LINES, type LineMatch } from '../src/shared/ingredientMatch.ts';
 import type { FoodHit } from '../src/shared/foods.ts';
@@ -17,7 +18,7 @@ import type { FoodHit } from '../src/shared/foods.ts';
 // version and the normalised line, with no user id and no text. Line text is data in the user turn and is never logged.
 
 /** Bump to retire every cached result (a better prompt or rule): the version is part of every cache key. */
-export const RESOLVER_VERSION = 3; // 3 (2026-12-31): a salt line is skipped and a line at the 5000 g cap with no stated weight is not counted. 2 (2026-11-16): everyday-form terms, a guess for a line with no amount, foods ordered by `rankForTerm`
+export const RESOLVER_VERSION = 4; // 4 (2027-01-01): a stated weight of a bone-in cut counts only its meat (`edibleShare`). 3 (2026-12-31): a salt line is skipped and a line at the 5000 g cap with no stated weight is not counted. 2 (2026-11-16): everyday-form terms, a guess for a line with no amount, foods ordered by `rankForTerm`
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_DAILY_MAX = 200;
 export const DEFAULT_USER_DAILY_MAX = 5; // one person's model-backed fills a day
@@ -169,9 +170,11 @@ async function resolveInner(lines: string[], deps: ResolveDeps, usage: Usage): P
         const food = pick?.id != null ? shown.get(i)?.get(pick.id) : undefined;
         // Grams the text states are read by code and win; a model claim of "text" the code cannot confirm counts as a conversion.
         const fromText = textGrams(t.line);
-        const grams = fromText ?? p.grams;
+        // A stated weight of a bone-in cut is the bought weight; the USDA row is per 100 g of meat, so only the edible share counts.
+        const share = fromText === null ? null : edibleShare(t.line);
+        const grams = share === null ? fromText ?? p.grams : Math.round(fromText! * share * 10) / 10;
         // A line with no amount at all can only be a guess, whatever the model says: confidence must not rest on its word.
-        const gramsFrom = fromText !== null ? 'text' : !hasAmount(t.line) ? 'guess' : p.gramsFrom === 'text' ? 'converted' : p.gramsFrom;
+        const gramsFrom = fromText !== null ? (share === null ? 'text' : 'converted') : !hasAmount(t.line) ? 'guess' : p.gramsFrom === 'text' ? 'converted' : p.gramsFrom;
         if (shown.has(i) && !pick) { m = { status: 'none', retry: true }; keep = false; why.noPick++; }
         else if (pick && food && grams === null) { m = { status: 'none', retry: true }; keep = false; why.noGrams++; }
         else if (pick && food && grams !== null) m = { status: 'matched', fdcId: food.id, food: food.name, grams, gramsFrom, confidence: confidenceOf(gramsFrom, pick.approximate), per100: food };

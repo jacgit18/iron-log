@@ -29,6 +29,7 @@ import RemovedNotice from '../RemovedNotice.jsx';
 import ReceiptScan, { ReceiptMenu, useReceiptScan } from './ReceiptScan.js';
 import SplitSection from './SplitSection.js';
 import StoreTax from './StoreTax.js';
+import StillHave from './StillHave.js';
 import { StoreMoney } from './StoreMoney.js';
 import { useSortChoice } from '../useSortChoice.js';
 import type { Grocery as GroceryT, GroceryItem, GroceryMonth } from '../../types.ts';
@@ -161,6 +162,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
       {summary}
       <GroceryBudget spent={t.spent} planned={t.planned} />
       {current && carried > 0 && !onBought && <p className="note" id="groc-carried">{`Carried over ${carried} ${carried === 1 ? 'item' : 'items'} you still have from ${monthLabel(month.carried!)}.`}</p>}
+      {!onBought && <StillHave g={g} months={months} nowKey={nowKey} off={!current || !!q.trim() || selecting} />}
       {!t.count && off === 0 && !onBought && <p className="note">Your list comes from <b>Inventory</b>, where you keep what you buy every month. <button type="button" className="btn sm ghost" id="groc-open-inventory" onClick={() => navigate('daily/grocery/inventory', 'push')}>Open Inventory</button></p>}
       {onBought && !bought.length && !q.trim() && <p className="note" id="groc-boughtnone">Nothing bought yet this month. Tick an item on Shopping and it shows up here.</p>}
       {phoneShop
