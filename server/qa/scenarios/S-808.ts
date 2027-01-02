@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-791', feature: 'Groceries views', title: 'A past month says what was paid, removed items included', persona: 'grocery-shopper', brief: 'grocery-purchase-log', edge: true,
+  id: 'S-808', feature: 'Groceries views', title: 'A past month says what was paid, removed items included', persona: 'grocery-shopper', brief: 'grocery-purchase-log', edge: true,
   steps: [
     'Open Groceries, then Bought, and go back to a month with purchases (or buy an item twice this month and come back next month).',
     'Open Shopping on that past month and read the line above the list.',
