@@ -74,7 +74,8 @@ export default function AddFoodSheet() {
   // Combine foods is its own sheet: it logs one entry and says so on the board's status line
   const choose = (f: AddFlow) => { if (f === 'barcode') { scan(); return; } if (f === 'combine') { useAppStore.getState().openModal({ type: 'nbplate', day, ...(intoMeal ? { meal: intoMeal } : {}), onMsg: modal?.onMsg }); return; } setFlow(f); setMore(false); setMsg(''); setUndo(null); };
   const said: Say = (t, u) => { setMsg(t); setUndo(u ? () => u : null); (modal?.onMsg as Say | undefined)?.(t, u); };
-  const resume = modal?.resume as ScanResume | undefined;
+  const [left, setLeft] = useState(false); // true once the person went back to the ways: what a scan handed back was used, and Find food opens clean
+  const resume = left ? undefined : (modal?.resume as ScanResume | undefined);
   const reopen = (r: ScanResume) => useAppStore.getState().openModal({ ...(modal ?? { type: 'nbadd' }), type: 'nbadd', day, flow: 'find', resume: r });
   const body = flow && <FlowBody flow={flow} day={day} today={today} intoMeal={intoMeal} meal={meal} explicit={explicit} scope={scope} targets={targets} fill={fill} reopen={reopen} {...(resume ? { resume } : {})} onFill={f => { setFill(o => ({ key: o.key + 1, food: f })); setFlow('oneoff'); }} onMsg={said} />;
   return (
@@ -119,7 +120,7 @@ export default function AddFoodSheet() {
       {body}
       <p className="note" role="status">{msg}{undo && <UndoButton onUndo={() => { undo(); said('Undone.'); }} />}</p>
       <div className="actions">
-        {flow && <button type="button" className="btn" onClick={() => { setFlow(null); setMsg(''); setUndo(null); }}>Back to ways of adding</button>}
+        {flow && <button type="button" className="btn" onClick={() => { setFlow(null); setLeft(true); setMsg(''); setUndo(null); }}>Back to ways of adding</button>}
         <button type="button" className="btn primary" onClick={closeModal}>Done</button>
       </div>
     </Sheet>

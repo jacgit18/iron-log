@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { openAdd, openNutrition, stubReader, todayCol } from './nutritionBoardHelpers.js';
+import { openAdd, openNutrition, openWay, stubReader, todayCol } from './nutritionBoardHelpers.js';
 
 // Brief add-food-menu: three ways on today and earlier days, the rest under More, and Find food lists recent foods before any typing. Which way goes where and what the list holds are node tests
 // (nutritionBoard.test.ts, dietRecent.test.ts); this covers the wiring: the fold, the list under the box and a tap logging. The fixed clock is Thursday 2026-09-24.
@@ -75,6 +75,11 @@ test('after a scanned product is handed back, the recent list returns once the p
   await sheet.locator('#dt-find-log').click();
   await expect(sheet.getByRole('status').last()).toContainText('Logged');
   await expect(recent).toBeVisible();
+  // The handed-back product is used once: opening Find food again does not bring it back.
+  await sheet.getByRole('button', { name: 'Back to ways of adding' }).click();
+  await openWay(sheet, 'Find food');
+  await expect(recent).toBeVisible();
+  await expect(sheet.locator('#dt-find-log')).toHaveCount(0);
 });
 
 test('back from a scan miss to photo the label, the recent list is under that button', async ({ page }) => {

@@ -7,9 +7,9 @@ import { savedMealToRecipe } from './savedMealToRecipe.js';
 import { usesOf } from './recipeUses.js';
 import { sortByName } from './sort.js';
 
-/* ---------- Meals in Quick add and the move of saved meals into Recipes (brief saved-meals-into-recipes, part 2). Pure; the store and the Quick add row call these. ---------- */
+/* ---------- Meals in Saved meals and the move of saved meals into Recipes (brief saved-meals-into-recipes, part 2). Pure; the store and the Saved meals list call these. ---------- */
 
-/** The meals Quick add offers: a recipe built from linked foods, or a plain meal (Other, used as a meal) that has calories and protein. A to Z. */
+/** The meals Saved meals offers: a recipe built from linked foods, or a plain meal (Other, used as a meal) that has calories and protein. A to Z. */
 export function quickMeals(recipes: readonly Recipe[]): Recipe[] {
   const isMeal = (r: Recipe) => hasParts(r) || (r.cat === 'other' && usesOf(r).includes('meal') && r.kcal !== undefined && r.p !== undefined);
   return sortByName(recipes.filter(isMeal), r => r.n, r => r.id);
@@ -41,7 +41,7 @@ export const savedMealsNote = (held: readonly SavedMeal[], recipeCount: number):
   return 'Some saved meals could not move into Recipes, so they are kept here and still work. Rename or edit a meal in Recipes.';
 };
 
-/** What Quick add lists: the Recipes meals, then any saved meal held back by the gate, A to Z, each with the foods one tap logs. Ids are prefixed so a recipe and a saved meal never share one. */
+/** What Saved meals lists: the Recipes meals, then any saved meal held back by the gate, A to Z, each with the foods one tap logs. Ids are prefixed so a recipe and a saved meal never share one. */
 export function quickRows(recipes: readonly Recipe[], held: readonly SavedMeal[]): { id: string; n: string; items: SavedItem[] }[] {
   const own = quickMeals(recipes).map(r => ({ id: `r:${r.id}`, n: r.n, items: mealItems(r, recipes) }));
   const old = held.map(m => ({ id: `s:${m.id}`, n: m.n, items: m.items }));

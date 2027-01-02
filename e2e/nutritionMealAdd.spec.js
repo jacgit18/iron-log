@@ -59,3 +59,17 @@ test('a recipe logged from a meal\'s Add goes into that meal, not its usual meal
   await expect(slot(page, 'Snack')).toContainText('Chili'); // its usual meal is Dinner
   expect((await stored(page)).find(e => e.n === 'Chili')).toMatchObject({ s: 'snack' });
 });
+
+test('a recent food tapped in Find food from a meal\'s Add goes into that meal', async ({ page }) => {
+  await openNutrition(page);
+  await seedRecipes(page, [{ ...mk('chili', 'Chili'), fav: true, meal: 'dinner' }]);
+  await openNutrition(page);
+  await slot(page, 'Snack').getByRole('button', { name: 'Add to Snack' }).click();
+  const sheet = page.getByRole('dialog');
+  await openWay(sheet, 'Find food');
+  await sheet.getByRole('list', { name: 'Recent and favorites' }).getByRole('button', { name: 'Chili, favorite' }).click();
+  await expect(sheet.getByRole('status').last()).toContainText('Logged Chili');
+  await closeSheet(page);
+  await expect(slot(page, 'Snack')).toContainText('Chili');
+  expect((await stored(page)).find(e => e.n === 'Chili')).toMatchObject({ s: 'snack' });
+});
