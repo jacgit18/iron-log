@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-552', feature: 'AI assistant', title: 'Open a past conversation from History, read it and keep chatting; the one you left stays in History', persona: 'assistant-tester', brief: 'ai-assistant-chat-restyle-history',
   steps: [
-    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the assistant, ask "Which exercises have stalled?" and wait for the answer. Press "New conversation", then ask "How many sets did I do for chest this month?" and wait for the answer.',
+    'Needs the assistant key set on QA (ASSISTANT_API_KEY). Open the assistant. History syncs with the account, so chats from earlier runs may be there: first press "History", and if "Clear all" is shown press it, then "Clear all history", then "Back to the chat". Then ask "Which exercises have stalled?" and wait for the answer. Press "New conversation", then ask "How many sets did I do for chest this month?" and wait for the answer.',
     'Press "History" and press the row "Which exercises have stalled?".',
     'Look at the chat.',
     'Type "Thanks, and which one is closest to moving?" in the box "Your question" and press "Send". Wait for the answer.',

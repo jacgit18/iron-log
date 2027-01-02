@@ -1,17 +1,16 @@
 import type { Scenario } from '../scenarios.ts';
 
 const scenario: Scenario = {
-  id: 'S-790', feature: 'AI assistant', title: 'My kitchen: appliances, their modes and "Anything else (optional)" are still there after a reload', persona: 'lifetime', brief: 'assistant-my-kitchen',
+  id: 'S-790', feature: 'Groceries views', title: 'On Bought, an item bought twice in a month adds both purchases', persona: 'grocery-shopper', brief: 'grocery-purchase-log',
   steps: [
-    'Open Settings, press App in the row of group buttons and find the panel "My kitchen" under Recommended amounts. If it already lists an appliance or a note, remove each appliance and clear "Anything else (optional)" first.',
-    'Press "Add appliance", name it Air fryer oven and press the mode buttons "Air Fry", "Bake" and "Reheat".',
-    'Press "Add appliance" again, name it Rice cooker and press no mode.',
-    'In "Anything else (optional)" type: one large nonstick pan, and press Enter. Then reload the page and go back to the panel.',
+    'Open Groceries, then Shopping, tick an item that has a price, and note the price.',
+    'Open Inventory and untick the same item (you ran out).',
+    'Open Shopping and tick it again.',
+    'Open Bought and look at the item’s row and the line above the list.',
   ],
   expected: [
-    'Step 1: the panel reads "The assistant uses this when you ask how to cook something, so you need not say it each time. What you type in the chat wins. It is sent to the assistant with every question you ask it."',
-    'Step 2: each of the three mode buttons shows as on; the other seven (Air Roast, Air Broil, Broil, Toast, Dehydrate, Pressure cook, Slow cook) show as off.',
-    'Step 4: both appliances are listed, Air fryer oven with the same three modes on, Rice cooker with none, and "Anything else (optional)" still reads "one large nonstick pan".',
+    'The row reads the total of both purchases followed by "paid".',
+    'The line above the list counts both purchases, and agrees with Spent apart from any tax or discount.',
   ],
 };
 

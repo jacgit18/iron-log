@@ -234,6 +234,13 @@ export function planLine(plan: BoardDay, ahead: boolean): string | null {
   return `Planned: ${parts.join(' · ')}`;
 }
 
+/** The one line of a folded past day (brief quiet-past-days): its eaten calories and protein, or that nothing was logged. A day with food that has no calories still counts as logged. */
+export function pastSummary(v: Pick<DayView, 'eaten' | 'meters'>): string {
+  if (v.eaten.length === 0) return 'No food logged';
+  const value = (key: Meter['key']) => fmtNum(v.meters.find(m => m.key === key)?.value ?? 0);
+  return `${value('kcal')} kcal · ${value('protein')} g protein`;
+}
+
 /** A day as the board draws it: four meters (calories, protein, fat from the diet log on every day, so food only counts once it is eaten or checked off; a day ahead reads 0 and shows its plan in `planLine`; water from the water log against that day's goal), the plan's meals, and the eaten food. */
 export function dayView(day: string, today: string, a: { plan: Plan; recipes: Recipe[]; meals: SavedMeal[]; moved?: Readonly<Record<string, string>>; diet: DietEntry[]; supp: Supplements; body: { d: string; w: number }[]; targets: DayTargets; hintsOff?: readonly PlanSlot[]; hintSkips?: Readonly<Record<string, readonly PlanSlot[]>> }): DayView {
   const plan = boardDay(a.plan, day, a.recipes, a.meals, a.targets.kcal, a.moved, { off: a.hintsOff, skips: a.hintSkips });
