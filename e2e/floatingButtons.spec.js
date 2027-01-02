@@ -44,6 +44,24 @@ test.describe('+ New program on a phone', () => {
   }
 });
 
+test.describe('+ New program at 200% text', () => {
+  for (const w of [320, 381, 390]) {
+    test(`at ${w}px both header buttons stay inside the card`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: 800 });
+      await page.goto('/#/program');
+      await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+      await page.evaluate(() => document.fonts.ready);
+      const head = page.locator('.proghead');
+      const c = await box(head);
+      for (const name of ['New program', /^Tips · /]) {
+        const b = await box(head.getByRole('button', { name }));
+        expect(b.x).toBeGreaterThanOrEqual(c.x);
+        expect(b.x + b.width).toBeLessThanOrEqual(c.x + c.width);
+      }
+    });
+  }
+});
+
 for (const [w, h] of [[320, 700], [390, 800], [1440, 900]]) {
   test(`${w}px: the idle Rest timer is a 44px circle named "Rest timer", inside the screen, and starts a rest`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });

@@ -89,14 +89,15 @@
   justify-content: space-between;
   gap: var(--sp-8);
 }
-/* The 64px basis keeps the two buttons on the eyebrow's line (the eyebrow takes two lines there); only with very large text do they move below it. */
+/* The 64px basis keeps the two buttons on the eyebrow's line (the eyebrow takes two lines there); with very large text they move below it. */
 .ph-eyerow .ph-eyebrow {
   flex: 1 1 64px;
   min-width: 0;
 }
+/* With very large text the two buttons are wider than the card together: they take their own line and stack, against the right edge. */
 .ph-eyerow .ph-actions {
-  flex-shrink: 0;
-  flex-wrap: nowrap;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 .ph-eyebrow {
   font-size: var(--h-label);
