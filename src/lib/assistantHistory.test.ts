@@ -193,6 +193,12 @@ describe('a recipe draft card is kept with its turn (brief recipe-draft, ADR 205
     expect(cleanStore(withRecipe({ event: recipe }), null).items[0]!.turns[1]!.recipe).toEqual({ event: recipe, tried: true });
     expect(restoreTurns(cleanStore(withRecipe({ event: recipe, gone: true }), null).items[0]!)[1]!.recipe).toEqual({ event: recipe, gone: true, tried: true });
   });
+  it('keeps a second card with its own state and the amount typed on a card', () => {
+    const r = { event: recipe, tried: true, usual: 10, also: { event: { ...recipe, name: 'Glaze' }, saved: true, tried: true } };
+    const c = toConversation('a', 1, [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', recipe: r }])!;
+    expect(cleanStore(toStored([c], null), null).items[0]!.turns[1]!.recipe).toEqual(r);
+    expect(cleanStore(withRecipe({ event: recipe, usual: 500, also: { event: { name: '' } } }), null).items[0]!.turns[1]!.recipe).toEqual({ event: recipe, tried: true });
+  });
   it('never stores the numbers of a card (the price is in memory only), and cleans a stored event again', () => {
     const c = toConversation('a', 1, [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', recipe: { event: recipe, tried: true, price: { s: 'done' } } } as never])!;
     expect(JSON.stringify(c)).not.toContain('price');

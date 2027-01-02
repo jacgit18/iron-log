@@ -85,3 +85,13 @@ describe('withoutClaims hyphenated nutrient words', () => {
     expect(withoutClaims('1 cup milk (about 8 g fat)', false)).toBe('1 cup milk');
   });
 });
+
+describe('more pieces than the card can count (review of PR 1255)', () => {
+  it('drops the unit, so a serving is not called one piece when 36 cookies were cut to 24', () => {
+    const e = cleanRecipeDraft({ name: 'Cookies', servings: 36, unit: 'cookie', plural: 'cookies', usual: 2, lines: ['200 g flour'] }).event!;
+    expect(e.servings).toBe(24);
+    expect(e).not.toHaveProperty('unit');
+    expect(e).not.toHaveProperty('plural');
+    expect(e).not.toHaveProperty('usual');
+  });
+});

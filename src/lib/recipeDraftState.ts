@@ -1,7 +1,8 @@
-import type { Recipe, RecipeIngredient } from '../types.ts';
+import type { Recipe, RecipeCategory, RecipeIngredient } from '../types.ts';
+import { cleanUsual } from '../shared/recipes.js';
 import type { RecipeDraftEvent } from '../shared/recipeDraft.js';
 import type { Resolve } from './ingredientsClient.js';
-import { countedText, failureText, fillNumbers, type Filled } from './recipeFill.js';
+import { countedLines, countedText, failureText, fillNumbers, type Filled } from './recipeFill.js';
 
 // The recipe draft card's pure state (brief recipe-draft, ADR 205): how a draft's lines become ingredient rows, what the card shows while and after Fill nutrition prices it, and the recipe that Save to Recipes
 // writes. Numbers come only from `fillNumbers` over the matched USDA rows; a card that could not be priced has no numbers and still saves. Nothing here fetches or stores.
@@ -9,8 +10,8 @@ import { countedText, failureText, fillNumbers, type Filled } from './recipeFill
 /** What the card knows about its numbers: being worked out, found, answered with nothing countable, or not available (offline, over the limit, down). */
 export type Price =
   | { s: 'pricing' }
-  | { s: 'done'; filled: Filled }
-  | { s: 'none' }
+  | { s: 'done'; filled: Filled; /** Lines that should have counted and did not. */ missed?: string[] }
+  | { s: 'none'; missed?: string[] }
   | { s: 'failed'; reason: 'offline' | 'cap' | 'unavailable'; retryAfterSec: number | null };
 
 // A leading amount: a number or fraction (optionally a range or a mixed number) with an optional unit, written as a person does ("2", "400 g", "1 1/2 cups", "½ tsp").
@@ -31,13 +32,16 @@ export function ingredientOf(line: string): RecipeIngredient {
 export function priceFromResolve(res: Resolve, event: Pick<RecipeDraftEvent, 'servings'>): Price {
   if (!res.ok) return { s: 'failed', reason: res.reason, retryAfterSec: res.reason === 'cap' ? res.retryAfterSec : null };
   const filled = fillNumbers(res.lines, new Set(), event.servings);
-  return filled ? { s: 'done', filled } : { s: 'none' };
+  const counted = new Set(countedLines(res.lines));
+  const missed = res.lines.flatMap((m, i) => (m.status === 'skip' || counted.has(i) ? [] : [m.line]));
+  const named = missed.length ? { missed } : {};
+  return filled ? { s: 'done', filled, ...named } : { s: 'none', ...named };
 }
 
 /** The card's one line under the name about its numbers. */
-export function priceLine(price: Price | undefined, tried: boolean): string {
+export function priceLine(price: Price | undefined, tried: boolean, unit?: string): string {
   if (price?.s === 'pricing') return 'Working out the numbers…';
-  if (price?.s === 'done') return `Estimated from USDA, per serving · ${countedText(price.filled.est.of, price.filled.est.n)}`;
+  if (price?.s === 'done') return `Estimated from USDA, per ${unit ?? 'serving'} · ${countedText(price.filled.est.of, price.filled.est.n)}`;
   if (price?.s === 'none') return 'No ingredient line could be counted, so there are no numbers. You can still save it.';
   if (price?.s === 'failed') return `${failureText(price.reason, price.retryAfterSec)} You can still save it.`;
   return tried ? 'The numbers are not worked out yet.' : '';
@@ -52,11 +56,37 @@ export function savedLine(withNumbers: boolean | null, price: Price | undefined)
   return `Saved to Recipes${priced === false ? ', without numbers' : ''}. You can change it there.`;
 }
 
-/** The recipe Save to Recipes writes: a custom recipe (category Other, no source), the lines as ingredient rows, the steps, the servings and, when the card was priced, the numbers per serving with the Estimated mark. */
-export function recipeFromDraft(event: RecipeDraftEvent, price: Price | undefined): Omit<Recipe, 'id'> {
+// A sauce, a rub, a drink or a dessert is not something eaten for its protein: no amount is suggested for them.
+const NOT_FOR_PROTEIN: readonly RecipeCategory[] = ['sauces', 'seasonings', 'drinks', 'dessert'];
+/** The most a suggestion names; past it the recipe is not a way to get that protein, so nothing is said. */
+const MAX_SUGGESTED = 24;
+
+/** How many pieces (or servings) give about a third of the day's protein target: whole ones when the recipe counts in pieces, halves otherwise. Never more than the recipe makes. Null with no target, no protein, or a category nobody eats for protein. Worked out here, never by the model. */
+export function suggestUsual(event: Pick<RecipeDraftEvent, 'cat' | 'unit' | 'servings'>, protein: number, target: number | null): number | null {
+  if (!target || target <= 0 || !(protein > 0) || (event.cat && NOT_FOR_PROTEIN.includes(event.cat))) return null;
+  const raw = target / 3 / protein;
+  const n = event.unit ? Math.max(1, Math.round(raw)) : Math.max(0.5, Math.round(raw * 2) / 2);
+  return n <= Math.min(MAX_SUGGESTED, event.servings) ? n : null;
+}
+
+/** An amount typed in the card's box, to the nearest half and inside 0.5 to 99; null for anything else. */
+export function typedUsual(text: string): number | null {
+  const n = Number(text.trim().replace(',', '.'));
+  if (!text.trim() || !Number.isFinite(n)) return null;
+  const half = Math.round(n * 2) / 2;
+  return half >= 0.5 && half <= 99 ? half : null;
+}
+
+/** The recipe Save to Recipes writes: a custom recipe (no source) in the draft's category (Other without one), the lines as ingredient rows (a saved-food line keeps its link while that food is still here), the steps, the servings, the unit, the usual amount and, when the card was priced, the numbers per serving with the Estimated mark. A link has no amount of the part's unit, so the part's numbers never replace the priced ones. */
+export function recipeFromDraft(event: RecipeDraftEvent, price: Price | undefined, opts: { usual?: number | null; recipes?: readonly Pick<Recipe, 'id'>[] } = {}): Omit<Recipe, 'id'> {
   const filled = price?.s === 'done' ? price.filled : null;
+  const usual = cleanUsual(opts.usual ?? event.usual);
+  const here = new Set((opts.recipes ?? []).map(r => r.id));
+  const ing = event.lines.map((l, i) => { const rid = event.links?.find(k => k.i === i)?.id; return { ...ingredientOf(l), ...(rid && here.has(rid) ? { rid } : {}) }; });
   return {
-    n: event.name, cat: 'other', ing: event.lines.map(ingredientOf), steps: [...event.steps], servings: event.servings,
+    n: event.name, cat: event.cat ?? 'other', ing, steps: [...event.steps], servings: event.servings,
+    ...(event.unit ? { unit: event.unit, ...(event.plural ? { plural: event.plural } : {}) } : {}),
+    ...(usual !== null ? { usual } : {}),
     ...(event.minutes ? { minutes: event.minutes } : {}),
     ...(filled ? { kcal: filled.kcal, p: filled.p, ...(filled.c !== undefined ? { c: filled.c } : {}), ...(filled.f !== undefined ? { f: filled.f } : {}), ...(filled.micro ? { micro: filled.micro } : {}), est: filled.est } : {}),
   };

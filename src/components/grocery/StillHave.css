@@ -1,0 +1,41 @@
+@layer base, components;
+@layer components {
+/* The "Still have these?" list on Shopping (brief grocery-still-have). */
+.gstilltoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 44px;
+}
+.gstilllist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gstilllist>li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-8);
+  padding: var(--sp-8) 0;
+  border-bottom: 1px solid var(--line);
+}
+.gstillname {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gstillname .note {
+  margin: 0;
+}
+.gstillacts {
+  display: flex;
+  gap: var(--sp-8);
+}
+.gstillacts .btn {
+  min-height: 44px;
+}
+}
