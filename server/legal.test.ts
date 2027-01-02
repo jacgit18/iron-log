@@ -243,6 +243,10 @@ describe('the policy and the system agree', () => {
     expect(text).toContain('all of it is sent with every question, general ones included');
     expect(text).toContain('the earlier questions and answers of the same conversation, and your saved kitchen if you have one');
     expect(text).toContain('erasing your settings removes it');
+    // brief assistant-price-estimates, ADR 217 (privacy 1.30): a price draft is saved only by a tap, marked as an estimate, and its card is not kept in History.
+    expect(text).toContain('nothing is saved unless you tap Save prices, which saves them on that month’s lines marked as estimates');
+    expect(text).toContain('That card is not kept in your History');
+    expect(text).toContain('it cannot change your plan or save a price by itself');
     // the line about automated decisions no longer says AI only ever reads a photo.
     expect(text).toContain('Where the assistant (above) answers a question');
   });

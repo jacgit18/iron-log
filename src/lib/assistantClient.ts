@@ -1,5 +1,6 @@
 import { signIn } from '../sync/devUser.js';
 import { readMealEvent, type MealDraftEvent } from '../shared/mealDraft.js';
+import { readPriceEvent, type PriceDraftEvent } from '../shared/priceDraft.js';
 import { readRecipeEvent, type RecipeDraftEvent } from '../shared/recipeDraft.js';
 import { readWeekEvent, type WeekDraftEvent } from '../shared/weekDraft.js';
 import type { DraftEvent, DraftLeft, DraftRequest, ProgramDraft } from '../shared/programDraft.js';
@@ -10,7 +11,7 @@ export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export type Status = { ok: true; on: boolean; why?: 'off' | 'no-key'; capped: boolean; retryAfterSec: number | null; maxQuestion: number; maxMessages: number } | { ok: false; reason: 'offline' | 'unavailable' };
 export type { DraftEvent };
 export type Reply =
-  | { ok: true; text: string; tools: string[]; draft?: DraftEvent; /** A meal draft (ADR 196): saved-food ids and amounts only. */ meal?: MealDraftEvent; /** A week draft (ADR 203): saved-food ids, days, meals and portions only. */ week?: WeekDraftEvent; /** A recipe draft (ADR 205): name, servings, ingredient lines and steps; no number about the food. */ recipe?: RecipeDraftEvent; /** The second recipe of the same answer (a dish and its sauce). */ recipeAlso?: RecipeDraftEvent }
+  | { ok: true; text: string; tools: string[]; draft?: DraftEvent; /** A meal draft (ADR 196): saved-food ids and amounts only. */ meal?: MealDraftEvent; /** A week draft (ADR 203): saved-food ids, days, meals and portions only. */ week?: WeekDraftEvent; /** A recipe draft (ADR 205): name, servings, ingredient lines and steps; no number about the food. */ recipe?: RecipeDraftEvent; /** The second recipe of the same answer (a dish and its sauce). */ recipeAlso?: RecipeDraftEvent; /** A price draft (ADR 217): estimated prices for bought items with none. */ prices?: PriceDraftEvent }
   | { ok: false; reason: 'offline' | 'unavailable' | 'off' | 'cap' | 'long'; retryAfterSec: number | null; counted?: boolean };
 
 const headers = () => ({ 'content-type': 'application/json', 'x-client-version': __APP_VERSION__, ...signIn() });
@@ -45,10 +46,12 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
   let week: WeekDraftEvent | undefined;
   let recipe: RecipeDraftEvent | undefined;
   let recipeAlso: RecipeDraftEvent | undefined;
+  let prices: PriceDraftEvent | undefined;
   // A draft or a meal draft that arrived is kept even when the stream then ends without its closing sentence.
   const withDraft = (r: Reply | null): Reply | null => {
-    const extra = { ...(draft ? { draft } : {}), ...(meal ? { meal } : {}), ...(week ? { week } : {}), ...(recipe ? { recipe } : {}), ...(recipeAlso ? { recipeAlso } : {}) };
-    if (r?.ok) return draft || meal || week || recipe ? { ...r, ...extra } : r;
+    const extra = { ...(draft ? { draft } : {}), ...(meal ? { meal } : {}), ...(week ? { week } : {}), ...(recipe ? { recipe } : {}), ...(recipeAlso ? { recipeAlso } : {}), ...(prices ? { prices } : {}) };
+    if (r?.ok) return draft || meal || week || recipe || prices ? { ...r, ...extra } : r;
+    if (!r && prices && !draft && !meal && !week && !recipe) return { ok: true, text: 'Here is the price draft.', tools: ['propose_prices'], prices };
     if (!r && (draft || meal || week || recipe)) return { ok: true, text: draft ? 'Here is the draft.' : recipe && !meal && !week ? 'Here is the recipe draft.' : week && !meal ? 'Here is the week draft.' : 'Here is the meal draft.', tools: [draft ? 'draft_program' : recipe && !meal && !week ? 'propose_recipe' : week && !meal ? 'propose_week' : 'propose_meal'], ...extra };
     return r;
   };
@@ -59,6 +62,7 @@ export async function ask(messages: ChatMessage[], onTool: (name: string) => voi
     else if (e.t === 'found' && Array.isArray(e.ids)) extra.onFound?.(e.ids.filter((x): x is string => typeof x === 'string'));
     else if (e.t === 'draft' && e.draft && typeof e.draft === 'object') draft = { draft: e.draft as ProgramDraft, left: (e.left ?? {}) as DraftLeft, note: typeof e.note === 'string' ? e.note : '', ...(e.request && typeof e.request === 'object' ? { request: e.request as DraftRequest } : {}) };
     else if (e.t === 'meal') { const m = readMealEvent(e.meal); if (m) meal = m; }
+    else if (e.t === 'prices') { const p = readPriceEvent(e.prices); if (p) prices = p; }
     else if (e.t === 'week') { const w = readWeekEvent(e.week); if (w) week = w; }
     else if (e.t === 'recipe') { const r = readRecipeEvent(e.recipe); if (r && !recipe) recipe = r; else if (r) recipeAlso ??= r; }
     else if (e.t === 'answer' && typeof e.text === 'string') reply = { ok: true, text: e.text, tools: Array.isArray(e.tools) ? e.tools.filter((x): x is string => typeof x === 'string') : [] };

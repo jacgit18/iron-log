@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
-import { groceryFacts, MAX_BOUGHT } from './assistantGrocery.js';
+import { groceryAnswer, groceryFacts, MAX_BOUGHT } from './assistantGrocery.js';
 
 const item = (id: string, extra: Partial<GroceryItem> = {}): GroceryItem => ({ id, n: id, store: 'Aldi', qty: 1, cents: null, every: true, out: false, ...extra });
 const month = (lines: GroceryMonth['lines'], extra: Partial<GroceryMonth> = {}): GroceryMonth => ({ lines, pulled: [], ...extra });
@@ -132,5 +132,39 @@ describe('groceryFacts', () => {
     const items = Array.from({ length: MAX_BOUGHT + 2 }, (_, i) => item(`i${i}`));
     const out = groceryFacts({ stores: [], items }, jan(Object.fromEntries(items.map(i => [i.id, { got: true as const, cents: 1 }]))), '2027-01-01', {});
     expect(out).toMatchObject({ items: MAX_BOUGHT + 2, more: 2 });
+  });
+});
+
+// Brief assistant-price-estimates: a saved estimate is its own state, and unpriced purchases are numbered for a price draft.
+describe('groceryAnswer for a price draft', () => {
+  const draftOf = (g: Grocery, m: Record<string, GroceryMonth>, q: Parameters<typeof groceryFacts>[3]) => {
+    const keys = new Map<string, number>();
+    return groceryAnswer(g, m, '2027-01-01', q, k => keys.get(k) ?? keys.set(k, keys.size + 1).get(k)!);
+  };
+  const g: Grocery = { stores: ['Aldi'], items: [item('a'), item('b'), item('c')] };
+  const m = (lines: GroceryMonth['lines'], extra: Partial<GroceryMonth> = {}) => ({ '2027-01': month(lines, extra) });
+
+  it('says a saved estimate is one, counts it in the sum and gives it no number', () => {
+    const { facts, set } = draftOf(g, m({ a: { got: true, cents: 250, est: true }, b: { got: true, cents: 100, buys: [{ at: '2027-01-01T08:00', cents: 120, est: true }] }, c: { got: true, unpriced: true } }), {});
+    expect(facts).toMatchObject({ pricedSum: '$4.70', estimatedItems: 2, estimatedSum: '$3.70', unpricedItems: 1 });
+    expect(((facts as { bought: unknown }).bought as { name: string; priceState: string; n?: number }[]).map(b => [b.name, b.priceState, b.n]).sort()).toEqual([['a', 'estimate', undefined], ['b', 'estimate', undefined], ['b', 'saved', undefined], ['c', 'none', 1]]);
+    expect(set!.items).toEqual([{ n: 1, month: '2027-01', id: 'c', name: 'c', qty: 1, save: true }]);
+  });
+  it('fits to what is left after the priced items and the recorded tax', () => {
+    const { set } = draftOf(g, m({ a: { got: true, cents: 2296 }, b: { got: true, unpriced: true } }, { tax: { Aldi: 61 } }), { total: 32.57 });
+    expect(set).toMatchObject({ statedCents: 3257, fitCents: 900, notes: [] });
+    expect(set!.refuse).toBeUndefined();
+  });
+  it('refuses a total that does not cover the priced items and a cent for each of the rest', () => {
+    expect(draftOf(g, m({ a: { got: true, cents: 2000 }, b: { got: true, unpriced: true } }), { total: 20 }).set).toMatchObject({ refuse: 'total-too-low', fitCents: null });
+    expect(draftOf(g, m({ a: { got: true, cents: 2000 }, b: { got: true, unpriced: true } }), { total: 10 }).set).toMatchObject({ refuse: 'total-too-low' });
+  });
+  it('numbers a purchase closed by Ran out or of a removed item, marked as one that cannot be saved', () => {
+    const { facts, set } = draftOf({ stores: [], items: [item('a')] }, m({ a: { got: true, unpriced: true, buys: [{ at: '2027-01-01T08:00', unpriced: true }, { at: '2027-01-01T09:00', unpriced: true }] } }), {});
+    expect(set!.items.map(i => [i.n, i.save]).sort()).toEqual([[1, false], [2, false], [3, true]]); // newest first: the closed purchases have dates
+    expect(((facts as { bought: unknown }).bought as { canSave?: boolean }[]).filter(b => b.canSave === false)).toHaveLength(2);
+  });
+  it('leaves no draft when every purchase has a price', () => {
+    expect(draftOf(g, m({ a: { got: true, cents: 100 } }), {}).set).toBeUndefined();
   });
 });

@@ -553,6 +553,29 @@ describe('the plan tool (brief assistant-plan-read, ADR 202)', () => {
     const p = systemPrompt('2026-12-20');
     for (const w of ['Grocery prices are in scope', 'call each one a guess', 'Never call a guess their price', 'the one exception to never estimating', 'never add or subtract them yourself', 'total only with latest, or, without latest, when they say it covers everything bought that month', 'call again with that month', 'If it has currentPrice', 'with counted false']) expect(p, w).toContain(w);
   });
+  it('drafts prices fitted to the stated total, sends the page one prices event and tells the model no price', async () => {
+    const item = (id: string) => ({ id, n: id, store: 'Aldi', qty: 1, cents: null, every: true, out: false });
+    const groceries = vi.fn(async () => ({ grocery: { stores: [], items: ['a', 'b', 'c'].map(item) }, months: { '2026-12': { lines: { a: { got: true as const, cents: 300 }, b: { got: true as const, unpriced: true as const }, c: { got: true as const, unpriced: true as const } }, pulled: [] } } }));
+    const m = fakeModel(toolUse('get_grocery_prices', { total: 12 }), toolUse('propose_prices', { prices: [{ n: 1, price: 2 }] }, 'tu_2'), toolUse('propose_prices', { prices: [{ n: 1, price: 2 }, { n: 2, price: 4 }] }, 'tu_3'), text('Check the card.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => planned, groceries, now: () => Date.parse('2026-12-20T12:00:00Z') });
+    const r = await ask('Fill in the missing prices. I paid 12.');
+    expect(m.sent[0]!.tools.map((t: { name: string }) => t.name)).toContain('propose_prices');
+    expect(JSON.parse(resultOf(m, 2).content as string)).toEqual({ error: 'give one guess for every purchase that has a number', missing: [2] });
+    expect(JSON.parse(resultOf(m, 3).content as string)).toEqual({ shown: true, items: 2, fitted: true, fittedTo: '$9.00' });
+    expect(r.events.filter(e => e.t === 'prices')).toEqual([{ t: 'prices', prices: { lines: [{ month: '2026-12', id: 'b', name: 'b', cents: 300 }, { month: '2026-12', id: 'c', name: 'c', cents: 600 }], statedCents: 1200, fitCents: 900, others: 0, notes: [] } }]);
+  });
+  it('drafts no prices without a grocery read in the same question', async () => {
+    const m = fakeModel(toolUse('propose_prices', { prices: [{ n: 1, price: 2 }] }), text('I could not.'));
+    const { ask } = await start({ key: 'k', fetch: m.fetch, load: async () => planned });
+    const r = await ask('Fill in the prices');
+    expect(JSON.parse(resultOf(m, 1).content as string)).toMatchObject({ shown: false });
+    expect(r.events.some(e => e.t === 'prices')).toBe(false);
+  });
+  it('the prompt says how to draft prices, that only a tap saves, and what a receipt replaces', () => {
+    const p = systemPrompt('2026-12-20');
+    for (const w of ['You can draft prices with propose_prices', 'never scale, add up or ask them to lower guesses yourself', 'only their tap on Save prices does', 'A scanned receipt replaces the estimate on the items it matches', 'items it does not match keep the estimate', 'say it is an estimate']) expect(p, w).toContain(w);
+    expect(p).not.toContain('You cannot save a price');
+  });
   it('the prompt names the tool, the quote-only rule, Week to Shopping and that it cannot add or change anything', () => {
     const p = systemPrompt('2026-12-28');
     for (const w of ['get_week_plan', 'never add, round, convert, count or estimate', 'tap Week to Shopping on the Nutrition board', 'call get_week_plan first, even when you will then say you cannot add anything', 'you cannot add anything to Shopping or change the plan', 'Never name an ingredient that is not in toBuy', 'Never state a day count, a date range or a limit on how far ahead you can read', 'nothingShown']) expect(p).toContain(w);
