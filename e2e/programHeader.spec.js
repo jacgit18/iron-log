@@ -97,13 +97,12 @@ test.describe('on a computer', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('no tab row, the identity card, A | B full width, Tips in the card and Create as the floating pill', async ({ page }) => {
+  test('no tab row, the identity card, A | B full width, Tips and + New program in the card', async ({ page }) => {
     await open(page);
     await expect(card(page).getByRole('group', { name: 'Program tab view' })).toHaveCount(0);
     await expect(card(page).getByRole('button', { name: /^Tips · / })).toBeVisible();
-    await expect(card(page).getByRole('button', { name: '+ New program' })).toBeHidden();
+    await expect(card(page).locator('.ph-eyerow').getByRole('button', { name: '+ New program' })).toBeVisible();
     await expect(card(page).locator('.ph-top')).toHaveCount(0); // no empty top band
-    await expect(page.locator('.programfab')).toBeVisible();
     const seg = await card(page).getByRole('group', { name: 'Program to edit' }).boundingBox();
     const c = await card(page).boundingBox();
     expect(seg.width).toBeGreaterThan(c.width - 40);

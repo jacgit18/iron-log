@@ -1,19 +1,27 @@
 @layer base, components;
 @layer components {
+/* The idle Rest timer button: a 44px gold circle holding the timer icon, named "Rest timer". */
 .fab {
   position: fixed;
   right: var(--gr);
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-timer);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--r-pill);
-  padding: var(--sp-12) 18px;
-  font-weight: 700;
+  border-radius: 50%;
   background: var(--accent-fill);
   color: var(--accent-ink);
   box-shadow: 0 4px 14px rgba(0,0,0,.18);
 }
-/* The round assistant button (AssistantButton.tsx) sits at the right edge, so while it is drawn (body.asst) the pill moves left by its width plus a gap (PILL_SHIFT_PX in lib/assistantButton.ts). Also moves the New program pill (ProgramFab.css). */
+.fab svg {
+  width: 22px;
+  height: 22px;
+}
+/* The round assistant button (AssistantButton.tsx) sits at the right edge, so while it is drawn (body.asst) the Rest timer button moves left by its width plus a gap (PILL_SHIFT_PX in lib/assistantButton.ts). */
 body.asst .fab {
   right: calc(var(--gr) + 52px);
 }
@@ -121,9 +129,6 @@ body.asst .fab {
   .tb-btns .btn {
     flex: none;
     min-height: 44px;
-  }
-  .fab {
-    padding: var(--sp-10) var(--sp-16);
   }
 }
 }
