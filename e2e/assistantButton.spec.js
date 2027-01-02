@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-// The round assistant button (brief ai-assistant-floating-button, ADR 179). A unit test cannot catch what this checks: real bounding boxes next to the Rest timer pill, the New program pill and
+// The round assistant button (brief ai-assistant-floating-button, ADR 179). A unit test cannot catch what this checks: real bounding boxes next to the Rest timer circle, the header's + New program and
 // the running timer bar, at phone and desktop widths in both themes, and where the button is hidden. /api is scripted (there is no real API behind `vite preview`).
 const json = (body, status = 200) => route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const me = (account = {}) => ({ ok: true, userId: 'u1', account: { kind: 'session', email: 'boss@example.com', name: 'Boss', isAdmin: true, isPaid: false, plan: 'free', ...account } });
@@ -26,7 +26,7 @@ async function open(page, path, { admin = true, scheme = 'light' } = {}) {
 
 for (const scheme of ['light', 'dark']) {
   for (const [w, h] of [[390, 800], [320, 700]]) {
-    test(`phone ${w}px ${scheme}: the Rest timer pill sits left of the button, the New program pill too, and nothing leaves the screen or covers the tab bar`, async ({ page }) => {
+    test(`phone ${w}px ${scheme}: the Rest timer circle sits left of the button, + New program clears it, and nothing leaves the screen or covers the tab bar`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await open(page, '/#/board', { scheme });
       await expect(btn(page)).toBeVisible();
@@ -38,6 +38,7 @@ for (const scheme of ['light', 'dark']) {
       expect(b.y + b.height).toBeLessThanOrEqual(tabs.y);
       const pill = await box(page.getByRole('button', { name: 'Rest timer' }));
       expect(apart(pill, b)).toBe(true);
+      expect([pill.width, pill.height]).toEqual([44, 44]);
       expect(pill.x + pill.width).toBeLessThanOrEqual(b.x);
       expect(pill.x).toBeGreaterThanOrEqual(0);
       expect(pill.y + pill.height).toBeLessThanOrEqual(tabs.y);
@@ -45,7 +46,6 @@ for (const scheme of ['light', 'dark']) {
       const fab = await box(page.getByRole('button', { name: '+ New program' }));
       const b2 = await box(btn(page));
       expect(apart(fab, b2)).toBe(true);
-      expect(fab.x + fab.width).toBeLessThanOrEqual(b2.x);
       expect(fab.x).toBeGreaterThanOrEqual(0);
     });
 
@@ -69,7 +69,7 @@ for (const scheme of ['light', 'dark']) {
     });
   }
 
-  test(`desktop 1920px ${scheme}: the button is at the bottom-right and the Rest timer pill is left of it`, async ({ page }) => {
+  test(`desktop 1920px ${scheme}: the button is at the bottom-right and the Rest timer circle is left of it`, async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await open(page, '/#/board', { scheme });
     const b = await box(btn(page));
@@ -94,7 +94,7 @@ test('the button is on every screen but Settings, hidden while a sheet is open, 
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(btn(page)).toHaveCount(0);
   const pillUnder = await box(page.getByRole('button', { name: 'Rest timer' }));
-  expect(pillUnder.x).toBe(pillBefore.x); // the pill keeps its place behind the sheet: only the button hides
+  expect(pillUnder.x).toBe(pillBefore.x); // the circle keeps its place behind the sheet: only the button hides
   await page.keyboard.press('Escape');
   await expect(btn(page)).toBeVisible();
   await page.goto('/#/settings');
