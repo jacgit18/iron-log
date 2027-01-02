@@ -3,7 +3,7 @@ import type { Scenario } from '../scenarios.ts';
 const scenario: Scenario = {
   id: 'S-802', feature: 'Program tab clarity', title: 'While the rest timer runs, + New program stays in the Program header', persona: 'superset-builder', brief: 'floating-buttons', edge: true,
   steps: [
-    'On a phone (or a window below 700 px), open the Board and press the round "Rest timer" button at the bottom right.',
+    'On a phone at least 390 px wide (or a window from 390 to 700 px), open the Board and press the round "Rest timer" button at the bottom right.',
     'Open the Program tab while the timer bar is still counting.',
     'Press "+ New program" in the top card.',
     'Press "Cancel", then press "Stop" on the timer bar.',
