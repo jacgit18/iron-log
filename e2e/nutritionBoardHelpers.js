@@ -30,6 +30,12 @@ export const stubReader = page => page.addInitScript(() => {
   navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
 });
 export const closeSheet = async page => { await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click(); await expect(page.getByRole('dialog')).toHaveCount(0); };
+// The daily snacks sheet is opened from Manage (brief snacks-in-manage).
+export const openDailySnacks = async page => {
+  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Manage' }).getByRole('button', { name: /^(Set up daily|Daily) snacks$/ }).click();
+  return page.getByRole('dialog', { name: 'Daily snacks' });
+};
 // The drink sheet of a day column (a short name such as "Sun 20", or the day's `data-day` date such as 2026-09-24).
 export const openDrink = async (page, day) => {
   await page.locator(`.nb-col[data-day="${day}"]`).getByRole('button', { name: /^\+ Drink/ }).click();

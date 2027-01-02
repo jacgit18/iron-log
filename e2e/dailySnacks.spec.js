@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures.js';
-import { closeSheet, openNutrition, todayCol } from './nutritionBoardHelpers.js';
+import { closeSheet, openDailySnacks, openNutrition, todayCol } from './nutritionBoardHelpers.js';
 
 // Daily snacks (brief daily-snacks). The rules (which snacks show on a day, skips, the list's limit and cleaning) are node tests in dailySnacks.test.ts and dietSlice.test.ts;
 // this covers the wiring a node test cannot: Snack after Dinner, the setup sheet, the same snacks on today and a day ahead, ticking one today only, skipping one for a day, and a reload. The fixed clock is Thursday 2026-09-24.
@@ -11,10 +11,9 @@ const snack = c => c.locator('.wb-slot', { has: c.page().locator('.wb-slothd b',
 const openTray = async c => { const b = snack(c).getByRole('button', { name: /^Available · / }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click(); };
 const mk = (id, n, kcal, p) => ({ id, n, cat: 'sides', ing: [{ n: 'x' }], steps: ['Cook.'], kcal, p });
 const seedRecipes = async page => { await page.evaluate(l => localStorage.setItem('ironlog:recipes/main', JSON.stringify({ schema: 1, items: l })), [mk('yog', 'Yogurt', 120, 17), mk('bar', 'Bar', 210, 20)]); await page.reload(); };
-// Sets up the list from the Snack section, the way a person does.
+// Sets up the list from Manage, the way a person does.
 const setUp = async page => {
-  await todayCol(page).getByRole('button', { name: 'Set up daily snacks' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Daily snacks' });
+  const sheet = await openDailySnacks(page);
   for (const n of ['Yogurt', 'Bar']) {
     await sheet.getByRole('button', { name: 'Add snack', exact: true }).click();
     await sheet.getByRole('button', { name: `Add ${n} to daily snacks` }).click();
@@ -26,8 +25,10 @@ test('Snack sits after Dinner, says so when empty, and a saved list shows on tod
   await seedRecipes(page);
   await openNutrition(page);
   await expect(todayCol(page).locator('.wb-slothd b')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Supplements', 'Hydration']); // the four meals in order, then the day's other sections
-  await expect(snack(todayCol(page))).toContainText('No daily snacks yet');
-  await expect(snack(col(page, TOMORROW)).getByRole('button', { name: 'Set up daily snacks' })).toBeVisible(); // any editable day can start it, not only today
+  const snackButtons = page.locator('.nb-col .wb-slot').getByRole('button', { name: /daily snacks$/i });
+  await expect(snack(todayCol(page))).toContainText('No daily snacks yet. Set them up in Manage.');
+  await expect(snack(col(page, TOMORROW))).toContainText('Set them up in Manage.');
+  await expect(snackButtons).toHaveCount(0); // the list is set up in Manage, not under Snack
   await setUp(page);
   for (const c of [todayCol(page), col(page, TOMORROW)]) {
     await expect(snack(c).locator('.wb-slothd')).toContainText('0 planned · 2 available');
@@ -36,7 +37,7 @@ test('Snack sits after Dinner, says so when empty, and a saved list shows on tod
     await expect(snack(c)).toContainText('Yogurt');
     await expect(snack(c)).toContainText('Bar');
   }
-  await expect(snack(todayCol(page)).getByRole('button', { name: 'Daily snacks', exact: true })).toBeVisible(); // the same control now edits the list
+  await expect(snackButtons).toHaveCount(0);
   await page.reload();
   await openNutrition(page);
   await openTray(col(page, TOMORROW));
@@ -58,8 +59,7 @@ test('ticking a daily snack logs it today only; skipping one skips that day; rem
   await skip.click(); // two taps
   await expect(snack(todayCol(page))).not.toContainText('Bar');
   await expect(snack(col(page, TOMORROW))).toContainText('Bar');
-  await snack(todayCol(page)).getByRole('button', { name: 'Daily snacks', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Daily snacks' });
+  const sheet = await openDailySnacks(page);
   const remove = sheet.getByRole('button', { name: /Remove Yogurt from daily snacks/ });
   await remove.click();
   await remove.click(); // two taps
@@ -68,11 +68,21 @@ test('ticking a daily snack logs it today only; skipping one skips that day; rem
   await expect(todayCol(page).getByRole('checkbox', { name: 'Uncheck Yogurt as eaten' })).toBeChecked(); // what you ate today stays on today
 });
 
+test('Done and Back leave the snacks sheet opened from Manage for the board', async ({ page }) => {
+  await openNutrition(page);
+  for (const leave of [() => closeSheet(page), () => page.goBack()]) {
+    await expect(await openDailySnacks(page)).toBeVisible();
+    await leave();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(todayCol(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Manage', exact: true })).toBeFocused();
+  }
+});
+
 test('the Daily snacks sheet and its picker have no accessibility violations', async ({ page }) => {
   await seedRecipes(page);
   await openNutrition(page);
-  await todayCol(page).getByRole('button', { name: 'Set up daily snacks' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Daily snacks' });
+  const sheet = await openDailySnacks(page);
   await expect(sheet.getByRole('button', { name: 'Add snack', exact: true })).toBeVisible(); // the sheet is on screen before axe looks for it
   expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([]);
   await sheet.getByRole('button', { name: 'Add snack', exact: true }).click();

@@ -19,7 +19,7 @@ import '../supplements/Supplements.css';
 
 const HINT_MEALS = ['breakfast', 'lunch', 'dinner'] as const; // a snack needs nothing, so it has no hint to switch
 
-// The Manage sheet (brief nutrition-board, PR 2; brief targets-into-manage): daily targets with the weight goal under them (read-only: the goal is edited in Progress, the link opens the Body weight chart), the base water goal with its reminder link, and the places the old page scattered. Supplements and library opens the one supplement list here (brief supplement-merged-list);
+// The Manage sheet (brief nutrition-board, PR 2; brief targets-into-manage): daily targets with the weight goal under them (read-only: the goal is edited in Progress, the link opens the Body weight chart), the base water goal with its reminder link, and the places the old page scattered. Supplements and library opens the one supplement list here (brief supplement-merged-list); Daily snacks opens the saved snack list's own sheet.
 export default function ManageSheet() {
   const closeModal = useAppStore(s => s.closeModal);
   const modal = useAppStore(s => s.modal);
@@ -64,6 +64,7 @@ export default function ManageSheet() {
       {HINT_MEALS.every(m => cfg.diet?.hintsOff?.includes(m)) && <p className="note">Hints are off for every meal.</p>}
       <div className="sect">Library</div>
       <ul className="nb-manage">
+        <li><button type="button" className="btn" id="nb-manage-snacks" onClick={() => useAppStore.getState().openModal({ type: 'nbsnacks' })}>{cfg.diet?.snacks?.length ? 'Daily snacks' : 'Set up daily snacks'}</button><span className="note">The snacks you always buy and eat. They show in Snack.</span></li>
         <li><button type="button" className="btn" id="sched-edit" onClick={() => setEditing(true)}>Supplements and library</button><span className="note">Edit what you take and when, and your whole supplement list.</span></li>
       </ul>
       <div className="actions"><button type="button" className="btn primary" onClick={closeModal}>Done</button></div>
