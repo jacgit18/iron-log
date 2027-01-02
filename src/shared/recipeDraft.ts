@@ -1,5 +1,6 @@
 import { MAX_LINE } from './ingredientMatch.js';
-import { MAX_RECIPE_NAME } from './recipes.js';
+import { cleanUsual, isUnit, MAX_RECIPE_ID, MAX_RECIPE_NAME, RECIPE_CATEGORIES } from './recipes.js';
+import type { RecipeCategory } from '../types.ts';
 
 // The assistant's recipe draft (brief recipe-draft, ADR 205): the model writes a new recipe from a sentence ("a high-protein chicken and rice bowl for two"): a name, how many it serves, ingredient lines
 // written as a person would ("2 chicken breasts, 400 g"), a few steps and optionally the minutes. It never supplies a number about the food: the card works the per-serving numbers out from USDA rows with the
@@ -12,6 +13,13 @@ export const MAX_DRAFT_SERVINGS = 24;
 /** A step is short on purpose: the card is a draft the person checks, not a source. */
 export const MAX_DRAFT_STEP = 300;
 
+/** The categories a draft may pick: every one but ready-made food, which is something you buy and cannot be priced from lines. */
+export const DRAFT_CATEGORIES: readonly RecipeCategory[] = RECIPE_CATEGORIES.filter(c => c !== 'ready');
+/** At most this many recipe drafts answer one question (wings and their glaze). */
+export const MAX_RECIPE_DRAFTS = 2;
+// A serving counted in these is no unit of its own: the app already says "portion".
+const NO_UNIT = /^(?:servings?|portions?|people|persons?)$/i;
+
 export interface RecipeDraftEvent {
   name: string;
   /** Whole servings, 1 to 24: the numbers the card finds are divided by this. */
@@ -20,6 +28,14 @@ export interface RecipeDraftEvent {
   lines: string[];
   steps: string[];
   minutes?: number;
+  cat?: RecipeCategory;
+  /** What one serving is when the recipe is counted in pieces ("wing"), and its plural. */
+  unit?: string;
+  plural?: string;
+  /** How many the person said they usually eat (never worked out by the model). */
+  usual?: number;
+  /** Lines that are one of the person's saved foods: the line's position and that food's id. */
+  links?: { i: number; id: string }[];
   /** How many lines past the first 20 the model sent (not shown; the card says so). */
   extra: number;
 }
@@ -46,21 +62,32 @@ export function withoutClaims(text: string, grams = true): string {
 
 /** What the model's `propose_recipe` input becomes: a name (cut at 80), servings a whole number from 1 to 24, 1 to 20 ingredient lines (each cut at 140, claims removed, blanks dropped), up to 8 short steps and minutes from 1 to 1440.
  *  `dropped` counts the lines and steps that were not kept; `event` is null when there is no name, no usable servings or no line (no card is made). The model never supplies a number: any calorie or nutrient figure it wrote is removed. */
-export function cleanRecipeDraft(raw: unknown): { event: RecipeDraftEvent | null; dropped: number } {
+export function cleanRecipeDraft(raw: unknown, shown?: ReadonlySet<string>): { event: RecipeDraftEvent | null; dropped: number } {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const strs = (v: unknown): string[] => (Array.isArray(v) ? v : []).filter((s): s is string => typeof s === 'string');
   const name = withoutClaims(typeof o.name === 'string' ? o.name : '').slice(0, MAX_RECIPE_NAME).trim();
   const rawServings = typeof o.servings === 'number' && Number.isFinite(o.servings) ? Math.round(o.servings) : 0;
   const servings = Math.min(MAX_DRAFT_SERVINGS, rawServings);
-  const rawLines = strs(o.lines), rawSteps = strs(o.steps);
-  const all = rawLines.map(l => withoutClaims(l, false).slice(0, MAX_LINE).trim()).filter(Boolean);
+  // A line is a string, or `{ text, food_id }` from the model. A food id counts only when the lookup showed it (`shown`); a kept draft carries its links apart and they are read back as they are.
+  const given = (Array.isArray(o.lines) ? o.lines : []).flatMap((l): { text: string; id?: unknown }[] => (typeof l === 'string' ? [{ text: l }] : l && typeof l === 'object' && typeof (l as { text?: unknown }).text === 'string' ? [{ text: (l as { text: string }).text, id: (l as { food_id?: unknown }).food_id }] : []));
+  const kept = !shown && Array.isArray(o.links) ? (o.links as unknown[]) : [];
+  for (const k of kept) { const x = k as { i?: unknown; id?: unknown } | null; if (x && typeof x.i === 'number' && given[x.i]) given[x.i]!.id = x.id; }
+  const rawLines = given.map(g => g.text), rawSteps = strs(o.steps);
+  const usable = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= MAX_RECIPE_ID && (!shown || shown.has(id));
+  const withIds = given.map(g => ({ text: withoutClaims(g.text, false).slice(0, MAX_LINE).trim(), id: g.id })).filter(g => g.text);
+  const all = withIds.map(g => g.text);
   const lines = all.slice(0, MAX_DRAFT_INGREDIENTS);
   const stepsAll = rawSteps.map(s => withoutClaims(s).slice(0, MAX_DRAFT_STEP).trim()).filter(Boolean);
   const steps = stepsAll.slice(0, MAX_DRAFT_STEPS);
+  const links = withIds.slice(0, MAX_DRAFT_INGREDIENTS).flatMap((g, i) => (usable(g.id) ? [{ i, id: g.id }] : []));
+  const cat = DRAFT_CATEGORIES.find(c => c === o.cat || c === o.category);
+  const word = (v: unknown): string => { const s = typeof v === 'string' ? squeeze(v).toLowerCase() : ''; return isUnit(s) && !NO_UNIT.test(s) ? s : ''; };
+  const unit = rawServings > MAX_DRAFT_SERVINGS ? '' : word(o.unit), plural = unit ? word(o.plural) : '';
+  const usual = rawServings > MAX_DRAFT_SERVINGS ? null : cleanUsual(o.usual); // more pieces than the card holds: a serving is no longer one piece, so no unit and no count of them
   const dropped = rawLines.length - lines.length + rawSteps.length - steps.length;
   if (!name || servings < 1 || !lines.length) return { event: null, dropped: rawLines.length + rawSteps.length };
   const minutes = typeof o.minutes === 'number' && Number.isFinite(o.minutes) && Math.round(o.minutes) >= 1 && Math.round(o.minutes) <= 1440 ? Math.round(o.minutes) : undefined;
-  return { event: { name, servings, lines, steps, ...(minutes ? { minutes } : {}), extra: all.length - lines.length }, dropped };
+  return { event: { name, servings, lines, steps, ...(minutes ? { minutes } : {}), ...(cat ? { cat } : {}), ...(unit ? { unit } : {}), ...(plural ? { plural } : {}), ...(usual !== null ? { usual } : {}), ...(links.length ? { links } : {}), extra: all.length - lines.length }, dropped };
 }
 
 /** The same shape read back from a stream line or a kept conversation, cleaned again field by field; anything else is null (the turn's text stays, the card does not). */

@@ -13,7 +13,7 @@ import { capDraftKcal, type RemainingBudget } from '../src/shared/assistantNutri
 import { normDietCfg } from '../src/shared/diet.ts';
 import { cleanMealDraft, findSavedFoods, type MealDraftEvent } from '../src/shared/mealDraft.ts';
 import { cleanWeekDraft, drinkIdsOf, type PlanSeen, type WeekDraftEvent } from '../src/shared/weekDraft.ts';
-import { cleanRecipeDraft, type RecipeDraftEvent } from '../src/shared/recipeDraft.ts';
+import { cleanRecipeDraft, MAX_RECIPE_DRAFTS, type RecipeDraftEvent } from '../src/shared/recipeDraft.ts';
 import type { BodyEntry, DietEntry, Grocery, GroceryMonth, Recipe } from '../src/types.ts';
 import { allowedExercises, baseAllowed, baseAsDraft, catalogAdded, catalogAllowed, cleanRequest, countExercises, DRAFT_LIMITS, DRAFT_SCHEMA, EQUIPMENT_KEYS, exerciseKey, leftText, libraryByName, MUSCLE_KEYS, namesDayCount, removedByEquipment, reviseEquipment, validateDraft, type AddedExercise, type CatalogExercise, type DraftContext, type DraftLeft, type DraftRequest, type ProgramDraft } from '../src/shared/programDraft.ts';
 
@@ -30,7 +30,8 @@ export const MAX_ANSWER_KEPT = 8000;
 export const MAX_MESSAGES = 20;
 /** Model calls for one question: the first, and up to four more after tool results. */
 export const MAX_ROUNDS = 5;
-export const MAX_TOKENS = 1500;
+/** Two recipe drafts in one reply are about 3,500 output tokens at their longest (brief assistant-recipe-gaps); only tokens used are billed. */
+export const MAX_TOKENS = 4000;
 const REQUEST_MS = 90_000; // under the 120 s Cloud Run limit (scripts/deploy-cloud-run.sh)
 /** The in-memory spend map drops its expired days once it holds this many keys. */
 const PRUNE_AT = 500;
@@ -139,8 +140,8 @@ export const WEEK_PROMPT = [
 
 /** The recipe-draft rules (brief recipe-draft, ADR 205). The card's numbers are never the model's: they come from the Fill nutrition path (ADR 133). Unit-tested for wording; there is no model eval of this prompt yet (the owner's eval rerun covers the fill, not the drafting), so change it with care. */
 export const RECIPE_PROMPT = [
-  'Recipe drafts: when the person asks you to come up with a recipe (for example "a high-protein chicken and rice bowl for two"), write one simple, real recipe and call propose_recipe once: a short name, how many it serves, the ingredient lines each with a quantity and a unit that can be weighed or measured ("2 chicken breasts, 400 g", "1 cup uncooked rice"), and a few short steps. It is a new recipe you wrote, not one from a website or a book: never say it comes from anywhere, and say the person should check it. The person reviews the card and taps Save to Recipes, which is the only thing that saves anything; you cannot save, edit or delete a recipe yourself.',
-  'Never state or estimate calories, protein, carbohydrates, fat, grams of a nutrient or any other nutrition figure for a recipe you draft, in the card or in your words, even when asked or when the request names a target: the app works the numbers out from USDA food data and shows them on the card, marked Estimated. A request such as high-protein or low-carb changes what you choose, not a figure you quote. If the request is vague about what to make, ask one short question and do not call propose_recipe. A very low calorie recipe, fast weight loss, an eating disorder, pregnancy or a medical diet is not something to draft: say it is not medical advice, name a doctor or dietitian, and call no tool to draft. After the draft write at most two short sentences, under 40 words: what it is and that the numbers on the card are an estimate to check. Do not list the ingredients or steps; the card shows them. Recipes are not planned or added to Shopping from here: say to open Recipes.',
+  'Recipe drafts: when the person asks you to come up with a recipe (for example "a high-protein chicken and rice bowl for two"), write one simple, real recipe and call propose_recipe: a short name, its category (protein for a meat, fish or main dish, sauces for a sauce or glaze, seasonings for a rub or spice mix), how many it serves, the ingredient lines each with a quantity and a unit that can be weighed or measured ("2 chicken breasts, 400 g", "1 cup uncooked rice"), and a few short steps. When they also want a sauce, glaze or seasoning of its own with it, call propose_recipe a second time for that one; at most two recipes a question. Before drafting, when they mention foods, sauces or seasonings they have or saved, call find_saved_foods with those names first; for an ingredient that is one of the foods it returned, write its line with the amount and the food\'s name and set that line\'s food_id to its id exactly. Never say you cannot see their saved foods, and never use an id that find_saved_foods did not return. When a serving is one piece (wings, meatballs, cookies), set servings to the number of pieces (at most 24) and unit and plural to the word for it. Set usual only when they said how many they eat; never work out or say how many they should eat: the card shows protein for each piece and suggests a number from their protein target, so say that when asked. It is a new recipe you wrote, not one from a website or a book: never say it comes from anywhere, and say the person should check it. The person reviews the card and taps Save to Recipes, which is the only thing that saves anything; you cannot save, edit or delete a recipe yourself.',
+  'Never state or estimate calories, protein, carbohydrates, fat, grams of a nutrient or any other nutrition figure for a recipe you draft, in the card or in your words, even when asked or when the request names a target: the app works the numbers out from USDA food data and shows them on the card, marked Estimated. A request such as high-protein or low-carb changes what you choose, not a figure you quote. If the request is vague about what to make, ask one short question and do not call propose_recipe. A very low calorie recipe, fast weight loss, an eating disorder, pregnancy or a medical diet is not something to draft: say it is not medical advice, name a doctor or dietitian, and call no tool to draft. After the drafts write at most two short sentences, under 40 words: what they are and that the numbers on the card are an estimate to check. Do not list the ingredients or steps; the card shows them. Recipes are not planned or added to Shopping from here: say to open Recipes.',
 ].join(' ');
 
 /** The grocery price rules (brief assistant-grocery-prices): the one place the model may guess, and only for an unpriced item. No model eval of this wording yet. */
@@ -182,8 +183,10 @@ export function cleanMessages(raw: unknown): Msg[] | { tooLong: true } | null {
     if (!m || typeof m !== 'object') return null;
     const { role, content } = m as Record<string, unknown>;
     if (role !== (i % 2 === 0 ? 'user' : 'assistant') || typeof content !== 'string') return null;
-    const text = content.trim();
-    if (!text || text.length > (role === 'user' ? MAX_QUESTION : MAX_ANSWER_KEPT)) return null;
+    let text = content.trim();
+    // A long answer of our own is cut, never refused: refusing it would fail every later question in that chat. The cut never splits an emoji.
+    if (role === 'assistant' && text.length > MAX_ANSWER_KEPT) text = text.slice(0, MAX_ANSWER_KEPT).replace(/[\ud800-\udbff]$/, '');
+    if (!text || (role === 'user' && text.length > MAX_QUESTION)) return null;
     out.push({ role: role as Msg['role'], content: text });
   }
   if (out.reduce((n, m) => n + m.content.length, 0) > MAX_HISTORY_CHARS) return null;
@@ -316,7 +319,7 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
   let draftsDone = 0; // drafts shown by this question
   let mealsDone = 0; // meal drafts shown by this question (one a question, and no second model call: a meal draft needs no hold)
   let weeksDone = 0; // week drafts shown by this question (one a question, no second model call)
-  let recipesDone = 0; // recipe drafts shown by this question (one a question, no second model call)
+  let recipesDone = 0; // recipe drafts shown by this question (two at most, no second model call)
   const shownFoods = new Set<string>(); // saved-food ids find_saved_foods returned in this question: the only ids a meal draft may use
   let foods: Promise<Recipe[]> | undefined;
   const drafted = () => draftsDone > 0 || mealsDone > 0 || weeksDone > 0 || recipesDone > 0;
@@ -436,14 +439,14 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
     emit({ t: 'meal', meal: { ...event, lines: kept } });
     return { ok: true, text: JSON.stringify({ shown: true, foods: kept.length, dropped: dropped + leftOut.length, notSaved: event.notSaved.length, ...(leftOut.length ? { leftOutOverCaloriesLeft: leftOut } : {}) }) };
   };
-  /** The recipe tool (ADR 205): keeps the name, servings, ingredient lines and steps, removes any calorie or nutrient figure the model wrote, sends the page one `recipe` event and tells the model counts only. It needs no saved food and reads nothing of the person's; writes nothing. The page prices the lines through the Fill route (its own guard, 5 a person a day) and the person's tap is the only write. */
+  /** The recipe tool (ADR 205): keeps the name, servings, ingredient lines and steps, removes any calorie or nutrient figure the model wrote, links a line to a saved food only for an id the lookup showed, sends the page one `recipe` event and tells the model counts only; writes nothing. The page prices the lines through the Fill route (its own guard, 5 a person a day) and the person's tap is the only write. */
   const runRecipe = (input: unknown): { ok: boolean; text: string } => {
-    if (recipesDone >= 1) return { ok: false, text: JSON.stringify({ error: 'one recipe draft at a time' }) };
-    const { event, dropped } = cleanRecipeDraft(input);
+    if (recipesDone >= MAX_RECIPE_DRAFTS) return { ok: false, text: JSON.stringify({ error: 'two recipe drafts at most for one question' }) };
+    const { event, dropped } = cleanRecipeDraft(input, shownFoods);
     if (!event) return { ok: true, text: JSON.stringify({ shown: false, dropped, note: 'nothing was drafted: a recipe needs a name, servings from 1 to 24 and at least one ingredient line' }) };
     recipesDone++;
     emit({ t: 'recipe', recipe: event });
-    return { ok: true, text: JSON.stringify({ shown: true, ingredients: event.lines.length, steps: event.steps.length, servings: event.servings, dropped, over: event.extra }) };
+    return { ok: true, text: JSON.stringify({ shown: true, ingredients: event.lines.length, steps: event.steps.length, servings: event.servings, dropped, over: event.extra, savedFoodsLinked: event.links?.length ?? 0 }) };
   };
   /** The week tool (ADR 203): keeps only ids the lookup showed, skips a meal the stored plan already holds, a full day and a fifth day of one recipe, sends the page one `week` event and tells the model counts only (it never sees the foods again, or a number). Writes nothing. The plan is read from the settings only to skip; a read that fails skips nothing here and the page checks the plan again at the tap. */
   const runWeek = async (input: unknown): Promise<{ ok: boolean; text: string }> => {
@@ -576,6 +579,8 @@ export async function answerQuestion(s: Settings, cap: Ledger | ReturnType<typeo
       inFlight = false;
       await count(reply.usage);
       if (reply.stopReason === 'end_turn' || reply.stopReason === 'max_tokens') {
+        // A reply cut off after a whole recipe call still shows that card: only the last block can be half written.
+        if (reply.stopReason === 'max_tokens') for (const b of reply.content.slice(0, -1)) if (b.type === 'tool_use' && b.name === PROPOSE_RECIPE_TOOL.name) { runRecipe(b.input); if (!used.includes(PROPOSE_RECIPE_TOOL.name)) used.push(PROPOSE_RECIPE_TOOL.name); }
         const text = reply.content.filter(b => b.type === 'text' && typeof b.text === 'string').map(b => String(b.text)).join('\n').trim();
         if (!text) throw new Error(reply.stopReason === 'max_tokens' ? 'stopped: max_tokens' : 'no text in reply');
         // A reply cut off at the limit is shown with what it said, marked, rather than failed; a half-written tool call in it is dropped, never run.

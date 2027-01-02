@@ -97,6 +97,14 @@ describe('resolveLines', () => {
     expect(out.ok && out.lines.map(l => l.status)).toEqual(['none', 'none', 'matched', 'skip', 'none']); // 21 was shown for line 1, not line 0
   });
 
+  it('counts only the meat of a stated bone-in weight (2 lb wings is not 907 g of food)', async () => {
+    const plan = { lines: [{ term: 'chicken wings', grams: 900, gramsFrom: 'text', skip: false }, { term: 'chicken wings', grams: 900, gramsFrom: 'text', skip: false }] };
+    FOODS['chicken wings'] = [usdaFood(41, 'Chicken, wing, meat and skin, raw', 191)];
+    const { fn } = fakeFetch({ plan, picks: { picks: [0, 1].map(i => ({ i, id: 41, approximate: false })) } });
+    const out = await resolveLines(['2 lb chicken wings', '2 lb boneless chicken wings'], deps(fn, memCache()));
+    expect(out.ok && out.lines.map(l => [l.grams, l.gramsFrom, l.confidence])).toEqual([[562.5, 'converted', 'high'], [907.2, 'text', 'high']]);
+  });
+
   it('drops grams outside 1 to 5000 and turns that line into none', async () => {
     const plan = { lines: [{ term: 'eggs', grams: 9000, gramsFrom: 'converted', skip: false }, { term: 'eggs', grams: 0, gramsFrom: 'converted', skip: false }, { term: 'eggs', grams: null, gramsFrom: 'guess', skip: false }] };
     const { fn } = fakeFetch({ plan, picks: { picks: [0, 1, 2].map(i => ({ i, id: 21, approximate: false })) } });

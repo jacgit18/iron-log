@@ -6,7 +6,7 @@ import { askExtra, countsAsDraft, MESSAGES, readChips, revisingAfter, dropRevisi
 import { draftChange, type DraftChange } from '../lib/draftChange.js';
 import { namesOf, type CardDay } from '../lib/draftProgram.js';
 import { CONSENT_KEY, consentGiven, consentRecord } from '../lib/assistantConsent.js';
-import { cleanConversation, draftsIn, fitForSync, restoreTurns, SYNCED_MAX_BYTES, toConversation, upsert, type Conversation } from '../lib/assistantHistory.js';
+import { cleanConversation, draftsIn, fitForSync, restoreTurns, SYNCED_MAX_BYTES, toConversation, upsert, type Conversation, type StoredRecipeCard } from '../lib/assistantHistory.js';
 import { LS } from '../lib/storage.js';
 import type { MealDraftEvent } from '../shared/mealDraft.js';
 import type { RecipeDraftEvent } from '../shared/recipeDraft.js';
@@ -19,7 +19,12 @@ import { useAppStore } from './useAppStore.js';
 // New conversation or a reload clears it. Each conversation is also saved to History after every answer (store/chatHistory.ts; synced, ADR 210). The request itself lives here, not in the sheet, so closing the sheet while an answer is
 // on its way loses nothing; only New conversation cuts a request off.
 export interface SavedDraft { id: string; name: string; added: number }
-export interface Turn extends ChatMessage { read?: string[]; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; /** A week draft card (ADR 203): ids, days, meals and portions; `done` once Add to plan was tapped (the card is not offered again, also after a reload). */ week?: { event: WeekDraftEvent; gone?: boolean; done?: boolean }; /** A recipe draft card (ADR 205): the event has no number; `price` is what Fill nutrition found (kept in memory only), `tried` that the numbers were asked for once (kept, so a reopened conversation never asks again by itself), `saved` that Save to Recipes was tapped. */ recipe?: { event: RecipeDraftEvent; gone?: boolean; saved?: boolean; tried?: boolean; price?: Price }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
+/** A recipe card as the chat holds it: what is kept, plus the numbers Fill nutrition found (memory only). */
+export interface RecipeCard extends StoredRecipeCard { price?: Price }
+/** Which of a turn's two recipe cards an action is for. */
+export type RecipeAt = 0 | 1;
+export const recipeAt = (r: (RecipeCard & { also?: RecipeCard }) | undefined, at: RecipeAt): RecipeCard | undefined => (at === 0 ? r : r?.also);
+export interface Turn extends ChatMessage { read?: string[]; /** A meal draft card (ADR 196): saved-food ids and amounts; nothing in it is a number about a food. */ meal?: { event: MealDraftEvent; gone?: boolean }; /** A week draft card (ADR 203): ids, days, meals and portions; `done` once Add to plan was tapped (the card is not offered again, also after a reload). */ week?: { event: WeekDraftEvent; gone?: boolean; done?: boolean }; /** A recipe draft card (ADR 205): the event has no number; `price` is what Fill nutrition found (kept in memory only), `tried` that the numbers were asked for once (kept, so a reopened conversation never asks again by itself), `saved` that Save to Recipes was tapped. */ recipe?: RecipeCard & { also?: RecipeCard }; draft?: { event: DraftEvent; names: Record<string, string>; /** What this revision changed against the draft it replaced (a fresh draft has none). */ change?: DraftChange; gone?: boolean; saved?: SavedDraft; /** What the card showed when it was saved (its rows would resolve to library exercises afterwards). */ frozen?: CardDay[]; /** The days left open (the first when unset). */ open?: number[] } }
 
 export interface ChatState {
   /** The screen the sheet was opened from (a tab name); display only, never sent. */
@@ -63,10 +68,12 @@ export interface ChatState {
   discardMeal(turn: number): void;
   discardWeek(turn: number): void;
   weekAdded(turn: number): void;
-  discardRecipe(turn: number): void;
-  recipeSaved(turn: number): void;
+  discardRecipe(turn: number, at?: RecipeAt): void;
+  recipeSaved(turn: number, at?: RecipeAt): void;
+  /** The usual amount typed on a recipe card. */
+  setRecipeUsual(turn: number, at: RecipeAt, usual: number): void;
   /** Works the recipe card's numbers out through Fill nutrition (one fill): automatically once when the draft arrives, and again only when the person taps the button. Never throws. */
-  priceRecipe(turn: number): Promise<void>;
+  priceRecipe(turn: number, at?: RecipeAt): Promise<void>;
 }
 
 /** What stops a question from being sent right now: one is already being answered, the assistant is off, the day's allowance is used, the conversation is full, or there is no connection. */
@@ -120,6 +127,13 @@ function followSaved(before: { id: string }[], after: { id: string; data: unknow
   useAssistantChat.setState({ turns, draftsMade: draftsIn(turns), revising: null });
 }
 
+/** The turns with one recipe card of one turn changed. */
+const patchRecipe = (turns: Turn[], turn: number, at: RecipeAt, patch: Partial<RecipeCard>): Turn[] => turns.map((t, i) => {
+  if (i !== turn || !t.recipe) return t;
+  if (at === 0) return { ...t, recipe: { ...t.recipe, ...patch } };
+  return t.recipe.also ? { ...t, recipe: { ...t.recipe, also: { ...t.recipe.also, ...patch } } } : t;
+});
+
 let abort: AbortController | null = null;
 let seen: string[] = []; // catalog exercise ids the search tool found in this conversation; sent back so a later draft may use them (the server re-reads each)
 
@@ -160,9 +174,11 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
     set(s => ({ revising: revisingAfter(s.revising, { ok: r.ok, aborted }), ...(countsAsDraft({ ok: r.ok, hasDraft: r.ok && !!r.draft, aborted }) ? { draftsMade: s.draftsMade + 1 } : {}), pending: null }));
     if (r.ok) {
       const draft = r.draft ? { event: r.draft, names: namesOf(r.draft.draft, useAppStore.getState().cfg), ...(shownEvent ? { change: draftChange(shownEvent.draft, r.draft.draft) } : {}) } : undefined;
-      set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}), ...(r.meal ? { meal: { event: r.meal } } : {}), ...(r.week ? { week: { event: r.week } } : {}), ...(r.recipe ? { recipe: { event: r.recipe } } : {}) }] }));
+      set(s => ({ turns: [...s.turns, { role: 'user', content: q }, { role: 'assistant', content: r.text, read: readChips(r.tools), ...(draft ? { draft } : {}), ...(r.meal ? { meal: { event: r.meal } } : {}), ...(r.week ? { week: { event: r.week } } : {}), ...(r.recipe ? { recipe: { event: r.recipe, ...(r.recipeAlso ? { also: { event: r.recipeAlso } } : {}) } } : {}) }] }));
       keepLive();
-      if (r.recipe) void get().priceRecipe(get().turns.length - 1); // the card prices itself once, automatically (owner pick, brief recipe-draft)
+      const last = get().turns.length - 1; // each card prices itself once, automatically (owner pick, brief recipe-draft): one fill each
+      if (r.recipe) void get().priceRecipe(last);
+      if (r.recipeAlso) void get().priceRecipe(last, 1);
       return;
     }
     set({ text: q }); // the question stays in the box to send again (usually not counted: see `counted`)
@@ -182,13 +198,14 @@ export const useAssistantChat = create<ChatState>((set, get) => ({
   setDraftOpen: (turn, open) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.draft ? { ...t, draft: { ...t.draft, open } } : t)) })),
   discardWeek: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.week ? { ...t, week: { ...t.week, gone: true } } : t)) })); keepLive(); },
   weekAdded: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.week ? { ...t, week: { ...t.week, done: true } } : t)) })); keepLive(); },
-  discardRecipe: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.recipe ? { ...t, recipe: { ...t.recipe, gone: true } } : t)) })); keepLive(); },
-  recipeSaved: turn => { set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.recipe ? { ...t, recipe: { ...t.recipe, saved: true } } : t)) })); keepLive(); },
-  priceRecipe: async turn => {
-    const held = get().turns[turn]?.recipe;
+  discardRecipe: (turn, at = 0) => { set(s => ({ turns: patchRecipe(s.turns, turn, at, { gone: true }) })); keepLive(); },
+  recipeSaved: (turn, at = 0) => { set(s => ({ turns: patchRecipe(s.turns, turn, at, { saved: true }) })); keepLive(); },
+  setRecipeUsual: (turn, at, usual) => { set(s => ({ turns: patchRecipe(s.turns, turn, at, { usual }) })); keepLive(); },
+  priceRecipe: async (turn, at = 0) => {
+    const held = recipeAt(get().turns[turn]?.recipe, at);
     if (!held || held.gone || held.price?.s === 'pricing' || held.price?.s === 'done' || held.price?.s === 'none') return; // one fill per draft: never again after an answer, even one that counted nothing
     const event = held.event;
-    const put = (patch: { tried?: true; price: Price }) => set(s => ({ turns: s.turns.map((t, i) => (i === turn && t.recipe?.event === event ? { ...t, recipe: { ...t.recipe, ...patch } } : t)) })); // only the card this call began with: a new conversation replaced the turns
+    const put = (patch: { tried?: true; price: Price }) => set(s => (recipeAt(s.turns[turn]?.recipe, at)?.event === event ? { turns: patchRecipe(s.turns, turn, at, patch) } : {})); // only the card this call began with: a new conversation replaced the turns
     put({ tried: true, price: { s: 'pricing' } });
     keepLive();
     put({ price: priceFromResolve(await resolveLines(event.lines, AbortSignal.timeout(60_000)), event) }); // a request that never answers settles as unavailable, so the card's Save is never held for good
