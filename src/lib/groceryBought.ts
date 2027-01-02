@@ -22,6 +22,9 @@ export const paidSort = (i: GroceryItem, m: GroceryMonth): number | null => {
 /** The words on a Bought row that has earlier purchases: what they all came to. Null leaves the row's count and price (one purchase, or nothing priced). */
 export const paidPill = (i: GroceryItem, m: GroceryMonth): string | null => { const paid = paidCost(i, m); return buysOf(m.lines[i.id]).length && paid ? `${money(paid)} paid` : null; };
 
+/** Whether any purchase in what was paid for an item this month, ticked or closed, has an estimated price (ADR 216). */
+export const paidHasEstimate = (i: GroceryItem, m: GroceryMonth): boolean => { const l = lineOf(i, m); return (l.got && !!l.est) || buysOf(m.lines[i.id]).some(b => b.est); };
+
 type Group = { store: string; items: GroceryItem[] };
 
 /** Every row shown, for "Select all". */

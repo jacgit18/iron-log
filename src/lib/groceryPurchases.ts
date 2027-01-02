@@ -26,7 +26,7 @@ export function closeOpen(raw: GroceryLine, frozen: Frozen): GroceryLine | null 
   const b: GroceryBuy = {};
   if (raw.at) b.at = raw.at;
   if (raw.prices?.length) { b.prices = raw.prices; if (raw.packShares) b.packShares = raw.packShares; }
-  else { b.qty = frozen.qty; if (frozen.cents != null) b.cents = frozen.cents; else b.unpriced = true; }
+  else { b.qty = frozen.qty; if (frozen.cents != null) { b.cents = frozen.cents; if (raw.est && raw.cents === frozen.cents) b.est = true; } else b.unpriced = true; }
   b.share = raw.share ?? frozen.share;
   b.store = frozen.store;
   if (raw.rc) b.rc = true;

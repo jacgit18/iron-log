@@ -3,9 +3,10 @@ import { useAppStore } from '../../store/useAppStore.js';
 import { centsText, lineCost, lineOf, money, unitWords } from '../../lib/grocery.js';
 import { allPeople, hasSharing, partiesFor, shareText } from '../../lib/grocerySettle.js';
 import { hasNoPrice } from '../../lib/groceryChips.js';
-import { paidPill } from '../../lib/groceryBought.js';
+import { paidHasEstimate, paidPill } from '../../lib/groceryBought.js';
 import { buyCost, buysOf, stampText } from '../../lib/groceryPurchases.js';
 import Icon from '../Icon.jsx';
+import EstTag from './EstTag.js';
 import { COUNT_ERROR, PRICE_ERROR } from './groceryMessages.js';
 import { commitPrice, commitQty } from './commitNumber.js';
 import { NumBox } from './NumBox.js';
@@ -26,6 +27,7 @@ export default function GetRow({ g, item, month, mk, bought, future, carries, on
   const split = hasSharing(g); const raw = month.lines[item.id]; const people = allPeople(g);
   const paid = bought && !(l.got && hasNoPrice(l)) ? paidPill(item, month) : null; // an open purchase with no price still asks for one
   const pill = paid ?? (l.prices ? `${l.prices.length} × avg ${money(Math.round(total / l.prices.length))}` : l.got && hasNoPrice(l) ? 'Add price' : `${w.qty(l.qty)} × ${l.cents == null ? 'no price' : `${money(l.cents)}${w.per}`}`); // the visible words of the count and price button; its accessible name starts with them
+  const est = paid ? paidHasEstimate(item, month) : !!l.est; // a paid total is marked when any purchase in it is an estimate (ADR 216)
   // Said on every row that is not plain "Just me": the store's group split shows by default, not only after the row is changed (ADR 059 amended 2026-10-23).
   const parties = partiesFor(g, item, raw); // always computed: with no groups it reads Just me, never Not mine
   const customSplit = raw?.packShares?.some(Boolean) ? 'Packs split' : raw?.share || item.share || (split && shareText(parties) !== 'Just me') ? shareText(parties) : '';
@@ -43,8 +45,8 @@ export default function GetRow({ g, item, month, mk, bought, future, carries, on
           {item.store !== usual && <small className="gnote gmoved">Usually {usual || 'Anywhere'}</small>}
           {split && customSplit && <span className="gsplittag gsplitunder">{customSplit}</span>}
         </button>
-        <button type="button" className="gqty" aria-expanded={open} aria-controls={moreId} aria-label={`${pill}, ${w.count.toLowerCase()} and price of ${item.n}`} onClick={() => onOpen(!open)}>
-          <span className={`gpill${!paid && l.cents == null && !l.prices ? ' noprice' : ''}`}>{pill}</span>
+        <button type="button" className="gqty" aria-expanded={open} aria-controls={moreId} aria-label={`${pill}${est ? ' est. estimated' : ''}, ${w.count.toLowerCase()} and price of ${item.n}`} onClick={() => onOpen(!open)}>
+          <span className={`gpill${!paid && l.cents == null && !l.prices ? ' noprice' : ''}`}>{pill}{est && <EstTag />}</span>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} />
         </button>
       </div>
@@ -81,8 +83,8 @@ export default function GetRow({ g, item, month, mk, bought, future, carries, on
           ))}
           {(buysOf(raw).length > 0 || (l.got && raw?.at)) && (
             <ul className="gbuys" aria-label={`Purchases of ${item.n} this month`}>
-              {l.got && <li>{stampText(raw?.at, year) || 'Bought'}{' · '}{l.prices ? `${l.prices.length} packs, ${money(total)}` : `${w.qty(l.qty)} × ${l.cents == null ? 'no price' : `${money(l.cents)}${w.per}`}`}{item.store ? ` · ${item.store}` : ''}</li>}
-              {[...buysOf(raw)].reverse().map((b, i) => <li key={i}>{stampText(b.at, year) || 'Earlier'}{' · '}{b.prices ? `${b.prices.length} packs, ${money(buyCost(b))}` : `${w.qty(b.qty ?? 1)} × ${b.cents == null ? 'no price' : `${money(b.cents)}${w.per}`}`}{b.store ? ` · ${b.store}` : ''}</li>)}
+              {l.got && <li>{stampText(raw?.at, year) || 'Bought'}{' · '}{l.prices ? `${l.prices.length} packs, ${money(total)}` : `${w.qty(l.qty)} × ${l.cents == null ? 'no price' : `${money(l.cents)}${w.per}`}`}{l.est && <EstTag />}{item.store ? ` · ${item.store}` : ''}</li>}
+              {[...buysOf(raw)].reverse().map((b, i) => <li key={i}>{stampText(b.at, year) || 'Earlier'}{' · '}{b.prices ? `${b.prices.length} packs, ${money(buyCost(b))}` : `${w.qty(b.qty ?? 1)} × ${b.cents == null ? 'no price' : `${money(b.cents)}${w.per}`}`}{b.est && <EstTag />}{b.store ? ` · ${b.store}` : ''}</li>)}
             </ul>
           )}
           <span className="gtotal" aria-label={`Total for ${item.n}`}>{l.cents == null && !l.prices ? '' : money(total)}</span>

@@ -5,6 +5,7 @@ import { ME } from '../../lib/grocerySplit.js';
 import { monthOwes, storeStatus, type RowStatus } from '../../lib/grocerySettle.js';
 import type { Grocery, GroceryMonth } from '../../types.ts';
 import AcrossStores from './AcrossStores.js';
+import EstTag from './EstTag.js';
 import './SplitSummary.css';
 
 // What a month's shared groceries come to: what you paid, your own share (the number that is your spending), and what is owed to you, then
@@ -59,8 +60,8 @@ export default function SplitSummary({ g, month, mk }: { g: Grocery; month: Groc
               return (
                 <li key={r.id + r.kind} className={`${(r.kind === 'owesYou' || r.kind === 'youOwe') && !r.paid ? 'act' : ''}${r.paid ? ' settled' : ''}`.trim() || undefined}>
                   <span className="gsplitsay">{say(r, payer)}{r.paid && <small className="gsplitok">{r.auto ? 'Share already paid' : 'Paid'}</small>}</span>
-                  <span>{money(r.cents)}</span>
-                  <button type="button" className="btn sm ghost gsplitbtn" aria-label={`${text}: ${say(r, payer)} ${money(r.cents)}`} onClick={() => s.setGroceryPaid(mk, store, r.id, !r.paid)}>{text}</button>
+                  <span>{money(r.cents)}{r.est && <EstTag />}</span>
+                  <button type="button" className="btn sm ghost gsplitbtn" aria-label={`${text}: ${say(r, payer)} ${money(r.cents)}${r.est ? ' estimated' : ''}`} onClick={() => s.setGroceryPaid(mk, store, r.id, !r.paid)}>{text}</button>
                 </li>
               );
             })}
