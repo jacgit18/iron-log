@@ -73,7 +73,7 @@ describe('the spend map and the history', () => {
     const turn = (i: number) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: 'x'.repeat(i % 2 === 0 ? 900 : 7000) });
     const big = Array.from({ length: 11 }, (_, i) => turn(i)); // 6 x 900 + 5 x 7000 = 40,400
     expect(big.reduce((n, m) => n + m.content.length, 0)).toBeGreaterThan(MAX_HISTORY_CHARS);
-    expect(cleanMessages(big)).toBeNull();
+    expect(cleanMessages(big)).toEqual({ tooLong: true });
     expect(cleanMessages(big.slice(0, 7))).not.toBeNull();
   });
 });
