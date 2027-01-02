@@ -97,7 +97,7 @@ export default function IngredientRows({ rows, open, onOpen, restored, options, 
               <span className="note">Linked to your {partOf(x.rid)?.cat === 'ready' ? 'food' : 'meal'}.</span>
             </div>
           )}
-          {x.rid && x.q === undefined && <p className="note rc-linknote">Linked to your sauce or seasoning.</p>}
+          {x.rid && x.q === undefined && <p className="note rc-linknote">Linked to your {['sauces', 'seasonings'].includes(partOf(x.rid)?.cat ?? '') ? 'sauce or seasoning' : partOf(x.rid)?.cat === 'ready' ? 'food' : 'recipe'}.</p>}
           {!x.sub && !alt.has(i) && <button type="button" className="btn sm ghost rc-altlink" onClick={() => { setAlt(new Set(alt).add(i)); focus(`rc-alt-${i}`); }}>+ Alternative</button>}
           {x.skip && <p className="note rc-skipnote">Skipped. <button type="button" className="btn sm" aria-label={`Include again: ${x.n || `ingredient ${i + 1}`}`} onClick={() => onSet(i, { skip: undefined })}>Include again</button></p>}
           {open === i && <AmountPicker key={x.amt} value={x.amt} name={x.n} recents={recents} onDone={text => done(i, text)} onClose={() => close(i)} />}
