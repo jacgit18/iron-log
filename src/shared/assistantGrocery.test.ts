@@ -58,6 +58,16 @@ describe('groceryFacts', () => {
     const out = groceryFacts(g, { '2027-01': month({ oats: { got: true, unpriced: true, at: '2027-01-01T18:00', buys: [{ at: '2027-01-01T08:00', qty: 1, cents: 250 }] } }) }, '2027-01-01', { latest: 1 });
     expect(out).toMatchObject({ bought: [{ priceState: 'none', past: [{ month: '2027-01', price: '$2.50 each' }] }] });
   });
+  it('leaves estimates out of past prices, from an open line and a closed purchase alike', () => {
+    const g: Grocery = { stores: [], items: [item('oats')] };
+    const out = groceryFacts(g, {
+      '2026-11': month({ oats: { got: true, cents: 310, est: true, at: '2026-11-02T10:00' } }),
+      '2026-12': month({ oats: { buys: [{ at: '2026-12-01T10:00', qty: 1, cents: 320, est: true }, { at: '2026-12-08T10:00', qty: 1, cents: 250 }] } }),
+      '2027-01': month({ oats: { got: true, unpriced: true, at: '2027-01-01T18:00' } }),
+    }, '2027-01-01', { latest: 1 });
+    expect(out).toMatchObject({ bought: [{ past: [{ month: '2026-12', price: '$2.50 each' }] }] });
+    expect(JSON.stringify(out)).not.toMatch(/3\.10|3\.20/);
+  });
   it('sends no person, group, payer, share or note', () => {
     expect(JSON.stringify(ask({}))).not.toMatch(/sam|home|secret|share|payer/i);
   });

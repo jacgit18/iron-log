@@ -441,6 +441,9 @@ export interface RecipesSlice {
 }
 
 /** The grocery list (ADR 039): the catalogue and every saved month, saved like every other document (synced when syncing is on). */
+/** One estimated price for a bought, unpriced line of a month: whole cents for one (ADR 216). */
+export interface GroceryEstimate { month: string; id: string; cents: number }
+
 export interface GrocerySlice {
   grocery: Grocery;
   groceryMonths: Record<string, GroceryMonth>; // "YYYY-MM" -> that month; a month with no entry is the fresh list
@@ -467,6 +470,7 @@ export interface GrocerySlice {
   keepGroceryItem(month: string, id: string): boolean; // "Still have it": stamps the item's `keptAt` with today, with Undo; false when nothing changed
   setGroceryQty(month: string, id: string, qty: number): void;
   setGroceryCents(month: string, id: string, cents: number | null): void;
+  saveGroceryEstimates(estimates: readonly GroceryEstimate[]): { saved: GroceryEstimate[]; skipped: GroceryEstimate[] }; // estimated prices for bought, unpriced month lines only; one Undo (noteRemoved 'groceryest')
   setGroceryPrices(month: string, id: string, prices: number[] | null): void;
   setGroceryLineStore(month: string, id: string, store: string | null): string | null; // where it was bought that month ('' is Anywhere; its usual store or null clears the choice)
   makeGroceryStoreUsual(month: string, id: string): string | null; // Move to made permanent: the item's own store becomes the one it is in that month
