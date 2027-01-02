@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DietEntry, Recipe, Supplements } from '../types.ts';
-import { addFlows, addMode, addMenu, addingTo, mealAddShown, mealFlows, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival, pastSummary } from './nutritionBoard.js';
+import { addFlows, emptyMealText, addMode, addMenu, addingTo, mealAddShown, mealFlows, carbsMeter, mealForHour, mealFigures, mealKcalText, mealOverText, slotOverText, placeEaten, suppPickList, toolbarFlows, dayView, daysShown, foodEditable, hydrationView, mealByTime, meterLabel, onBoard, planLine, startMeal, suppMeter, supplementDay, weekDates, weekDays, weekLabel, weekOf, windowDays, oldestLogged, stepWeek, weekChoices, weekName, weekRange, dayOnArrival, pastSummary } from './nutritionBoard.js';
 
 const TODAY = '2026-11-08'; // a Sunday
 const supp = (over: Partial<Supplements> = {}): Supplements => ({ waterGoal: 64, waterMode: 'weight', water: {}, boost: {}, items: [], taken: {}, ...over });
@@ -509,5 +509,17 @@ describe('pastSummary', () => {
   it('says no food logged only when the day has no entries', () => {
     expect(pastSummary(view(past, { diet: [entry(TODAY, 999, 99)] }))).toBe('No food logged');
     expect(pastSummary(view(past, { diet: [entry(past, 0, 0)] }))).toBe('0 kcal · 0 g protein');
+  });
+});
+
+describe('emptyMealText: what an empty meal says', () => {
+  it('points to Manage when Snack has no daily snacks and the day can be edited', () => {
+    expect(emptyMealText('snack', false, true)).toBe('No daily snacks yet. Set them up in Manage.');
+    expect(emptyMealText('snack', false, false)).toBe('No daily snacks yet');
+  });
+  it('says nothing is planned otherwise', () => {
+    expect(emptyMealText('snack', true, true)).toBe('Nothing planned for Snack.');
+    expect(emptyMealText('lunch', false, true)).toBe('Nothing planned for Lunch.');
+    expect(emptyMealText(null, false, true)).toBe('Nothing planned');
   });
 });

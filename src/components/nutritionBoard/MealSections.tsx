@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { splitMeal, trayRows } from '../../lib/availableTray.js';
 import { dayStock, stockContext } from '../../lib/boardStock.js';
-import { mealAddShown, mealFigures, mealKcalText, shortDay, slotOverText, type EatenPlacement } from '../../lib/nutritionBoard.js';
+import { emptyMealText, mealAddShown, mealFigures, mealKcalText, shortDay, slotOverText, type EatenPlacement } from '../../lib/nutritionBoard.js';
 import { drinkIdsOf } from '../../lib/recipeUses.js';
 import { handyTrays } from '../../lib/repeats.js';
 import { MARK_LABEL, SLOT_LABEL, type BoardDay, type BoardSlot } from '../../lib/weekBoard.js';
@@ -19,7 +19,7 @@ import type { Resolved } from '../../lib/dietPlan.js';
 const ORDER = PLAN_SLOTS;
 const SLOT_KEY = ['', ...ORDER];
 
-// A day's meals (brief nutrition-board; header wording of brief nutrition-planned-available-tray: "2 planned · 5 available", then "245 kcal eaten" first once something is eaten, with a muted warning past the meal's share of a set target): Breakfast, Lunch, Dinner and Snack always (brief daily-snacks), with "Nothing planned for Lunch." when the plate is empty. The plate holds what is planned or eaten; everything else, and the foods kept handy, waits in the meal's closed Available tray (AvailableTray). Snack also lists the saved daily snacks (shown, not stored) and has the Daily snacks control; with no list it says "No daily snacks yet" and offers to set one up. Each meal shows its plate check and one-tap fixes; a planned item opens Less, More, Move to and Remove (today it also has a check box that logs it as eaten);
+// A day's meals (brief nutrition-board; header wording of brief nutrition-planned-available-tray: "2 planned · 5 available", then "245 kcal eaten" first once something is eaten, with a muted warning past the meal's share of a set target): Breakfast, Lunch, Dinner and Snack always (brief daily-snacks), with "Nothing planned for Lunch." when the plate is empty. The plate holds what is planned or eaten; everything else, and the foods kept handy, waits in the meal's closed Available tray (AvailableTray). Snack also lists the saved daily snacks (shown, not stored); the list is set up in Manage (`emptyMealText` says so when Snack is empty). Each meal shows its plate check and one-tap fixes; a planned item opens Less, More, Move to and Remove (today it also has a check box that logs it as eaten);
 // drag moves it to another meal or day. Today's food that nobody planned sits in the meal for the hour it was logged, with an eaten mark; tapping it opens the row sheet (brief nutrition-items-row-sheet-and-more). Every meal on a day ahead, empty or not, has an Add control in its header (today logs eaten food, which has no meal, so it keeps the toolbar) that opens the Add sheet on that day with that meal picked (brief nutrition-header-sheet-wording). Meals are the plan, so last week has none.
 export default function MealSections({ view, placed, today, editable, onLog, onMsg, onAdd }: { view: BoardDay; placed: EatenPlacement['meals']; today: string; editable: boolean; onLog: (r: Resolved, index: number) => void; onMsg: Say; onAdd: (meal: PlanSlot) => void }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -62,10 +62,7 @@ export default function MealSections({ view, placed, today, editable, onLog, onM
             <div className="wb-slothd"><b>{s.slot ? SLOT_LABEL[s.slot] : 'Not set'}</b><span>{mealKcalText({ planned, available: rows.length, anyEaten }, eatenKcal)}{over && <em className="wb-over"> · {over}</em>}</span></div>
             {mealAddShown(s.slot, view.day, today) && <button type="button" className="btn sm nb-slotadd" aria-label={`Add to ${SLOT_LABEL[s.slot!]}`} onClick={() => onAdd(s.slot!)}><Icon name="plus" /><span className="nb-slotadd-t"> Add</span></button>}
           </div>
-          {plate.length === 0 && extra.length === 0 && <span className="nb-empty">{s.slot === 'snack' && !hasSnacks && rows.length === 0 ? 'No daily snacks yet' : s.slot ? `Nothing planned for ${SLOT_LABEL[s.slot]}.` : 'Nothing planned'}</span>}
-          {s.slot === 'snack' && editable && (hasSnacks
-            ? <button type="button" className="btn sm ghost nb-slotadd" onClick={() => st().openModal({ type: 'nbsnacks' })}>Daily snacks</button>
-            : <button type="button" className={`btn sm${view.day === today ? '' : ' ghost'} nb-slotadd`} onClick={() => st().openModal({ type: 'nbsnacks' })}>Set up daily snacks</button>)}
+          {plate.length === 0 && extra.length === 0 && <span className="nb-empty">{emptyMealText(s.slot, hasSnacks || rows.length > 0, editable)}</span>}
           {s.need.length > 0 && plate.length > 0 && (
             <div className="wb-plate" role="group" aria-label={`${s.slot ? SLOT_LABEL[s.slot] : ''} plate check`}>
               {s.need.map(m => <span key={m} className={`wb-mk${s.have.includes(m) ? ' on' : ''}`}>{s.have.includes(m) ? '✓ ' : ''}{MARK_LABEL[m]}</span>)}
