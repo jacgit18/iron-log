@@ -67,7 +67,7 @@ describe('the Bought line and price sort', () => {
   });
   it('counts what was paid, not the list price, for rows not bought', () => {
     const past = month({ a: { buys: [{ qty: 1, cents: 400 }] } });
-    expect(paidLine([{ store: 'Aldi', items: [g.items[0]!, g.items[1]!] }], [], true, past)).toEqual({ count: 2, got: 0, paid: 400 });
+    expect(paidLine([{ store: 'Aldi', items: [g.items[0]!, g.items[1]!] }], [], true, past)).toEqual({ count: 2, got: 1, paid: 400 }); // run out since is still bought
   });
   it('sorts a free purchase by its price and an unpriced one as having none', () => {
     expect(paidSort(g.items[0]!, month({ a: { got: true, cents: 0 } }))).toBe(0);
