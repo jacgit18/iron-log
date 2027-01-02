@@ -38,6 +38,9 @@ test('Snack sits after Dinner, says so when empty, and a saved list shows on tod
     await expect(snack(c)).toContainText('Bar');
   }
   await expect(snackButtons).toHaveCount(0);
+  await page.getByRole('button', { name: 'Manage', exact: true }).click(); // with a saved list, Manage's button drops "Set up"
+  await expect(page.getByRole('dialog', { name: 'Manage' }).getByRole('button', { name: 'Daily snacks', exact: true })).toBeVisible();
+  await closeSheet(page);
   await page.reload();
   await openNutrition(page);
   await openTray(col(page, TOMORROW));

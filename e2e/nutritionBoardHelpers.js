@@ -30,7 +30,7 @@ export const stubReader = page => page.addInitScript(() => {
   navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
 });
 export const closeSheet = async page => { await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click(); await expect(page.getByRole('dialog')).toHaveCount(0); };
-// The daily snacks sheet is opened from Manage (brief snacks-in-manage).
+// The daily snacks sheet is opened from Manage (PR 1275).
 export const openDailySnacks = async page => {
   await page.getByRole('button', { name: 'Manage', exact: true }).click();
   await page.getByRole('dialog', { name: 'Manage' }).getByRole('button', { name: /^(Set up daily|Daily) snacks$/ }).click();
