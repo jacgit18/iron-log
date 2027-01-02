@@ -1708,10 +1708,6 @@ body.timing {
     flex: 1;
     min-height: 44px;
   }
-  .actions .filllast {
-    flex-basis: 100%;
-    margin-right: 0 !important;
-  }
   .scrim {
     padding: 0;
   }

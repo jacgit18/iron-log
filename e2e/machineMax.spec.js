@@ -5,7 +5,13 @@ import { test, expect } from './fixtures.js';
 // The numbers (clamp, rep goal, advice wording, Stalled) are unit tests in machineMax.test.ts and machineMaxBoard.test.ts; this covers the wiring.
 const CARD = 'A-d1s1';
 
-const openLog = async page => { await page.click(`#log-${CARD}-0`); return page.getByRole('dialog'); };
+// The max box is behind the Log sheet's Exercise setup fold.
+const openLog = async page => {
+  await page.click(`#log-${CARD}-0`);
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: /^Exercise setup/ }).click();
+  return sheet;
+};
 const logSet = async (sheet, w, r) => {
   await sheet.locator('input[aria-label^="Set 1 weight"]').fill(String(w));
   await sheet.locator('input[aria-label^="Set 1 reps"]').fill(String(r));

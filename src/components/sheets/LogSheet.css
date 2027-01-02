@@ -107,4 +107,44 @@
     color: var(--muted);
   }
 }
+/* The new-log form (brief log-sheet-fold): Cancel and Save stay at the bottom of the sheet, and the exercise's setup is behind a fold.
+   The sheet's own bottom padding moves into the bar, and scroll padding keeps a field that takes focus above it. */
+.sheet.logsheet {
+  padding-bottom: 0;
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+.sheet.logsheet:has(.logbar .err) {
+  scroll-padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+}
+.logbar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  flex-shrink: 0;
+  margin: 0 -18px;
+  padding: var(--sp-12) 18px calc(var(--sp-12) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.logbar .err {
+  flex-basis: 100%;
+  margin: 0;
+}
+.logfold {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4) var(--sp-8);
+  min-height: 44px;
+}
+.logsetup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.logsetup[hidden] {
+  display: none;
+}
 }
