@@ -105,7 +105,7 @@ const NO_CARD: Record<'none' | 'total-too-low' | 'nothing-to-save', string> = {
 export function priceResult(out: PriceDraftResult): { ok: boolean; body: Record<string, unknown> } {
   if (!out.ok) {
     if (out.why === 'missing') return { ok: false, body: { error: 'give one guess for every purchase that has a number', missing: out.missing } };
-    if (out.why === 'unknown') return { ok: false, body: { error: 'use only the numbers get_grocery_prices gave in this question' } };
+    if (out.why === 'unknown') return { ok: false, body: { error: 'use only the numbers from your latest get_grocery_prices call; call it once for everything you mean to price' } };
     return { ok: true, body: { shown: false, note: NO_CARD[out.why] } };
   }
   const { fitCents, lines, others, notes } = out.event;

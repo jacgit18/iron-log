@@ -1,3 +1,4 @@
+import { MAX_CENTS } from '../shared/grocery.js';
 import { describe, expect, it } from 'vitest';
 import type { Grocery, GroceryItem, GroceryMonth } from '../types.ts';
 import type { PriceDraftEvent } from '../shared/priceDraft.js';
@@ -31,4 +32,9 @@ describe('price draft card', () => {
     expect(draftNotes(loose)).toHaveLength(3);
     expect(draftNotes(event)[0]).toContain('fitted to the $9.61 left');
   });
+});
+
+it('refuses a price too large to save', () => {
+  expect(typedCents(String(MAX_CENTS / 100 + 1))).toBeNull();
+  expect(typedCents(String(MAX_CENTS / 100))).toBe(MAX_CENTS);
 });

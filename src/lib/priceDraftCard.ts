@@ -1,5 +1,6 @@
 import type { Grocery, GroceryMonth } from '../types.ts';
 import type { PriceDraftEvent } from '../shared/priceDraft.js';
+import { MAX_CENTS } from '../shared/grocery.js';
 import { lineOf, lineTotal, money, parseDollars, unitWords } from './grocery.js';
 
 // What the price draft card shows (brief assistant-price-estimates, ADR 217), worked out from the live Shopping list so the card never claims a line that has
@@ -39,10 +40,10 @@ export function priceRows(event: PriceDraftEvent, grocery: Grocery, months: Read
   });
 }
 
-/** The price in a box, or null when it is not a price above zero. */
+/** The price in a box, or null when it is not a price above zero that can be saved. */
 export function typedCents(text: string): number | null {
   const c = parseDollars(text);
-  return c != null && c > 0 ? c : null;
+  return c != null && c > 0 && c <= MAX_CENTS ? c : null;
 }
 
 /** What the card's open rows add up to with the prices in the boxes; null while a box holds no price. */
