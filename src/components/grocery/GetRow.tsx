@@ -56,7 +56,7 @@ export default function GetRow({ g, item, month, mk, bought, future, carries, on
               onCommit={t => commitQty(t, n => s.setGroceryQty(mk, item.id, n))} />
           </label>
           <label className="gfield">{w.price}
-            <NumBox label={`${w.price} of ${item.n}, dollars`} className="gprice" value={l.prices ? '' : centsText(l.cents)} error={PRICE_ERROR} disabled={!!l.prices && !item.unit}
+            <NumBox label={`${w.price} of ${item.n}, dollars`} className="gprice" value={l.prices ? '' : centsText(l.cents)} error={PRICE_ERROR} disabled={!!l.prices && !item.unit} confirm={l.est}
               onCommit={t => commitPrice(t, c => s.setGroceryCents(mk, item.id, c))} />
           </label>
           {l.prices && !item.unit && <span className="note">Each pack has its own price, below. Remove them to set one price.</span>}

@@ -42,3 +42,22 @@ test('an estimated price reads est. on the row, in the settle-up and in the hist
   await expect(page.getByRole('dialog')).toContainText('Estimated prices are listed but not counted.');
   await expect(page.getByRole('dialog')).toContainText('No prices saved');
 });
+
+// The box saves on leaving only when its text changed; over an estimate, the same price committed by the person is a real price and takes the mark off.
+for (const [how, act] of [
+  ['Enter', async box => { await box.press('Enter'); }],
+  ['typing it again and leaving', async box => { await box.fill(''); await box.pressSequentially('3.50'); await box.blur(); }],
+]) {
+  test(`the same price committed by ${how} clears the estimate mark`, async ({ page }) => {
+    await seed(page);
+    await open(page, 'bought');
+    await page.getByRole('button', { name: /^1 × \$3\.50 est\./ }).click();
+    const box = page.getByRole('textbox', { name: 'Price each of Greek yogurt, dollars' });
+    const est = () => page.evaluate(() => JSON.parse(localStorage.getItem('ironlog:grocery/2026-09')).lines.yog.est ?? false);
+    await box.focus(); await box.blur(); // only looked at: still an estimate
+    expect(await est()).toBe(true);
+    await act(box);
+    await expect(page.getByRole('button', { name: '1 × $3.50, count and price of Greek yogurt' })).toBeVisible();
+    await expect.poll(est).toBe(false);
+  });
+}
