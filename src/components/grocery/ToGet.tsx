@@ -150,7 +150,7 @@ export default function ToGet({ g, months, nowKey, mode, off0, onOff, priceFor, 
     return { count: a.count + gt.count, got: a.got + gt.got, cents: a.cents + gt.planned };
   }, { count: 0, got: 0, cents: 0 });
   // Bought and a past month say what was paid, every purchase of the month counted; `sum.cents` is what the rows are priced at, for the list still ahead.
-  const done = onBought || off < 0 ? paidLine(shown, removedBought(g, month), listStores, chip === ALL_CHIP && !q.trim(), month) : null;
+  const done = onBought || off < 0 ? paidLine(shown, removedBought(g, month), chip === ALL_CHIP && !q.trim(), month) : null;
   const summaryText = done && onBought ? boughtSummaryText(done.count, done.paid) : current ? getSummaryText(sum.count, sum.cents)
     : done ? `${done.got}/${done.count} bought${done.paid ? ` · ${money(done.paid)}` : ''}` : `${sum.got}/${sum.count} bought${sum.cents ? ` · ${money(sum.cents)}` : ''}`;
   const main = (
