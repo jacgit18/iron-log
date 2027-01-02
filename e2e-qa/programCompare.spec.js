@@ -4,7 +4,7 @@ import { signInAs } from './persona.js';
 // QA scenario S-67: a day empty on both sides says so, a day with exercises on one side lists them as "Not in this program" on the other, and the section
 // is closed again after leaving the Program tab and coming back. The scenario names New user, who has no Program A, so this uses Heavy logger and makes
 // two blank programs to compare (a blank against Program A is the one-sided day). It runs on a phone: from 700 px Compare is a view that is always open,
-// so the closing section (and the + New program pill that makes a program there) exist only at phone width.
+// so the closing section (and the + New program button this walk uses there) exist only at phone width.
 const makeBlank = async (page, name) => {
   await page.getByRole('button', { name: '+ New program' }).click();
   const sheet = page.getByRole('dialog');
