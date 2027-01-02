@@ -9,6 +9,9 @@ export const BUTTON_PX = 44;
 /** The tabs the button never shows on: Settings holds the account and the assistant's own privacy text. */
 const NO_BUTTON_TABS: readonly string[] = ['settings'];
 
+/** Whether this session is offered the assistant at all (the button, and the entry in Create a program): a signed-in account whose session has not expired and that is not suspended. */
+export const assistantOffered = (input: { known: boolean; expired: boolean; suspended: boolean }): boolean => input.known && !input.expired && !input.suspended;
+
 /** Whether the button is drawn: a signed-in account, not on Settings or the Assistant page, and not while a sheet is open. */
 export function showAssistantButton(input: { on: boolean; tab: string; sheetOpen: boolean }): boolean {
   return input.on && !input.sheetOpen && !NO_BUTTON_TABS.includes(input.tab);

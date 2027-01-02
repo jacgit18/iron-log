@@ -1,3 +1,4 @@
+import { assistantOffered } from '../../lib/assistantButton.js';
 import { KNOWN_KEY } from '../../lib/gate.js';
 import { LS } from '../../lib/storage.js';
 import { useAssistantChat } from '../../store/assistantChat.js';
@@ -18,5 +19,5 @@ export function useAssistantOn(): boolean {
   // A signed-in session has been seen and not signed out (lib/gate.ts). An expired one pauses sync for auth, and a suspended account is refused by the server: the chat could only fail then.
   const expired = useAppStore(s => s.sync?.state === 'paused' && s.sync.pausedBecause === 'auth');
   const suspended = useSuspended();
-  return LS.get(KNOWN_KEY) === true && !expired && !suspended;
+  return assistantOffered({ known: LS.get(KNOWN_KEY) === true, expired, suspended });
 }
