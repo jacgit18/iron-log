@@ -119,12 +119,12 @@ export const startMeal = (last: PlanSlot | null | undefined, minutes: number): P
 export type AddMode = 'log' | 'plan';
 export const addMode = (day: string, today: string): AddMode => (day > today ? 'plan' : 'log');
 
-/** Whether a meal shows its own Add button in its header: on a day ahead and on today, for every real meal, empty or not. On a day ahead it plans into the meal that was pressed; on today it logs into it (the entry carries the meal, `DietEntry.s`, button review N8). An earlier day draws no meals, so it has no button: it uses the toolbar. */
 /** An empty meal's line. Snack with no saved daily snacks and nothing in its tray says so, and points to Manage (where the list is set up) on a day that can be edited. */
 export function emptyMealText(slot: PlanSlot | null | undefined, snacksOrTray: boolean, editable: boolean): string {
   if (slot === 'snack' && !snacksOrTray) return editable ? 'No daily snacks yet. Set them up in Manage.' : 'No daily snacks yet';
   return slot ? `Nothing planned for ${SLOT_LABEL[slot]}.` : 'Nothing planned';
 }
+/** Whether a meal shows its own Add button in its header: on a day ahead and on today, for every real meal, empty or not. On a day ahead it plans into the meal that was pressed; on today it logs into it (the entry carries the meal, `DietEntry.s`, button review N8). An earlier day draws no meals, so it has no button: it uses the toolbar. */
 export const mealAddShown = (slot: PlanSlot | null | undefined, day: string, today: string): boolean => !!slot && (addMode(day, today) === 'plan' || day === today);
 
 /** The ways of adding that put food into the meal that was pressed on today: the ones whose log goes through the one stamped port. The scan, Copy yesterday and Save as a meal are not (a scan reads the camera and saves to Recipes; the other two act on a whole day), so they stay on the toolbar and the full menu. */
